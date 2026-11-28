@@ -69,6 +69,6 @@ extension NoteCanvas.Coordinator {
       self.loading = false
       self.redrawPage(self.unionOf(wasBuried + buried.map(\.stroke)))
     }
-    if hold { holdTheLook(swap) } else { swap() }
+    if hold { holdTheLook(area: unionOf(wasBuried + buried.map(\.stroke)), swap) } else { swap() }
   }
 }

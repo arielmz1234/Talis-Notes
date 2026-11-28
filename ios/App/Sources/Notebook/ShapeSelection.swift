@@ -181,7 +181,8 @@ extension NoteCanvas.Coordinator {
   /// [pageShows]: the page already shows what it draws of them (see `coverPage`), so that leaves
   /// the overlay now; left on for the usual moment, anything see-through was seen twice, darker,
   /// until the overlay went. Carried writing still waits for the canvas.
-  func dropShapes(pageShows: Bool = false) {
+  /// [area]: where the page was changed (page units), so the overlay waits for its tiles there.
+  func dropShapes(pageShows: Bool = false, area: CGRect? = nil) {
     lasso.overlayTicket += 1
     let ticket = lasso.overlayTicket
     // The carried highlighter is already back on the page, in this frame (HighlightInk.swift).
@@ -210,9 +211,17 @@ extension NoteCanvas.Coordinator {
       }
       clear()
     }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-      waited = true
-      clear()
+    // The page's tiles there are drawn by then (a fixed quarter second was too short on an older iPad).
+    if let area {
+      whenTilesDrawn(area) {
+        waited = true
+        clear()
+      }
+    } else {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+        waited = true
+        clear()
+      }
     }
   }
 }

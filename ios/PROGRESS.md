@@ -15,6 +15,42 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## The owner's videos of 28 Nov 2026, evening (Windows, no Swift: compiled and checked in CI only)
+
+Five videos from the owner's iPad (iPad7,3), read frame by frame. Nothing here ran on an iPad.
+
+- **Resizing: the boxes vanished after letting go and came back tile by tile, with old pieces
+  left about.** Whatever stood in for the page while its tiles were drawn again (a picture of part
+  of it, `coverPage`; the carried overlay; `holdTheLook`) went after a fixed wait (0.4, 0.25, 0.16 s),
+  and on that iPad the tiles take longer (writing under the boxes is drawn into them). Now the tiles
+  say when they're drawn (TileWaits.swift): `PagesLayer` counts every request to draw again
+  (`generation`, bumped in `setNeedsDisplay`) and reports each tile drawn with the generation it was
+  drawn at (`tileDrawn`); the coordinator keeps what's waiting to be drawn (`tileDirty`), and
+  `whenTilesDrawn(area)` runs once every part of it that's on screen and waiting has been drawn
+  since, plus the tiles' 0.1 s fade (at most 2 s). The patches, the overlay (`dropShapes(area:)`)
+  and the held look (`holdTheLook(area:)`) wait for it.
+- **Moving writing: it showed twice and flickered.** Picked up, the writing leaves PencilKit's
+  drawing, but PencilKit shows it where it was until it has drawn everything again.
+  `coverLiftedInk` covers its old place (over PencilKit, under the carried writing and the frame)
+  with a picture of the page and the writing left there, drawn there and then, until PencilKit has
+  rendered.
+- **Zooming out: the page's things loaded again; zooming in: the writing stayed soft while held.**
+  ZoomInk.swift reworked: while the page rests (0.6 s after it stops, or after a change), pictures
+  are drawn ahead off the main thread at a low priority: the page as its tiles draw it, two screens
+  round on every side, and the writing as PencilKit draws it (wide, and sharp for the screen). A
+  pinch puts them in at once: the page's under the page's tiles (an undrawn tile shows it instead of
+  blank paper; drawn tiles are opaque over it; it goes 1.5 s after the pinch, or at once when the page
+  changes), the writing's over the page with PencilKit's views hidden, sharpened as the zoom asks
+  while the pinch is held. PencilKit's views are now everything on the canvas that isn't the app's
+  (class names containing "TalisNotes", the patches and covers, text views, scroll indicators),
+  not names starting "PK": if that was why nothing stood in before, this finds them.
+- **Opening a notebook showed it at 100% and then jumped, then loaded.** PencilKit can ignore a
+  zoom set that early, and the notebook was shown after a fixed 0.3 s anyway. Now the zoom is asked
+  again until it has taken (`fitWidth(attempt:)`), and the notebook (all but invisible meanwhile, so
+  its tiles and PencilKit still draw) fades in once its pictures are decoded, the tiles on screen are
+  drawn and PencilKit has rendered (`revealWhenDrawn`, at most 1.2 s).
+- `testTapsAnywhereOnTheBarsButtons` passed in CI: every off-centre tap on back, pens and tools landed.
+
 ## The owner's third list of 28 Nov 2026 (Windows, no Swift: compiled and checked in CI only)
 
 - **Writing blurry while a zoom is held** (sharp only once the fingers lift): the stand-in picture

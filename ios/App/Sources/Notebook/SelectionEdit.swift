@@ -297,6 +297,12 @@ extension NoteCanvas.Coordinator {
     for l in [under, behind, front].compactMap({ $0 }) { lasso.shapeLayer.addSublayer(l) }
     CATransaction.commit()
     lasso.overlayTicket += 1
+    // PencilKit shows the picked-up writing where it was until it has drawn all its writing again:
+    // carried, it showed twice for a moment (the owner's video, 28 Nov 2026). Its old place is
+    // covered by a picture of the page without it until then.
+    coverLiftedInk(before.strokes.enumerated().compactMap { i, pk in
+      i < stored.count && lasso.picked.contains(stored[i].stroke.id) && !Self.isHidden(pk) ? pk : nil
+    })
     loading = true
     setDrawing(PKDrawing(strokes: left))
     loading = false
@@ -306,6 +312,70 @@ extension NoteCanvas.Coordinator {
         CATransaction.setDisableActions(true)
         behind.opacity = 1
         CATransaction.commit()
+      }
+    }
+  }
+
+  /// Covers where [gone] (strokes leaving PencilKit's drawing) are shown, with a picture of the page
+  /// and the writing left there, until PencilKit has drawn its drawing without them.
+  private func coverLiftedInk(_ gone: [PKStroke]) {
+    guard let canvas, let pages, !gone.isEmpty else { return }
+    let z = canvas.zoomScale
+    let scale = canvas.traitCollection.displayScale
+    let seen = CGRect(x: canvas.bounds.minX / z, y: canvas.bounds.minY / z, width: canvas.bounds.width / z, height: canvas.bounds.height / z)
+    let world = CGRect(origin: .zero, size: pages.worldSize)
+    let r = gone.reduce(CGRect.null) { $0.union($1.renderBounds) }.insetBy(dx: -3, dy: -3).intersection(seen).intersection(world).integral
+    guard !r.isNull, r.width >= 1, r.height >= 1, r.width * z * scale * r.height * z * scale <= 4_000_000 else { return }
+    if pages.pages.under.pdfPages.contains(where: { $0.rect.intersects(r) }), !SharpPage.free { return }
+    let goneKeys = Set(gone.map(StrokeKey.init))
+    var marks: [PKStroke] = [], ink: [PKStroke] = []
+    for (i, pk) in canvas.drawing.strokes.enumerated() where i < stored.count && !goneKeys.contains(StrokeKey(pk)) {
+      let s = stored[i].stroke
+      if Self.drawnByNotebook(s) {
+        // The highlighter, which the notebook draws under the writing.
+        if !lasso.picked.contains(s.id) { marks.append(s.pkStroke(mask: mask(for: s))) }
+      } else if !Self.isHidden(pk), pk.renderBounds.intersects(r) {
+        ink.append(pk)
+      }
+    }
+    marks = marks.filter { $0.renderBounds.intersects(r) }
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = scale
+    format.opaque = false
+    let size = CGSize(width: r.width * z, height: r.height * z)
+    var image: UIImage?
+    canvas.traitCollection.performAsCurrent {
+      image = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+        let cg = ctx.cgContext
+        cg.scaleBy(x: z, y: z)
+        cg.translateBy(x: -r.minX, y: -r.minY)
+        cg.clip(to: r)
+        pages.pages.paint(in: cg, scale: z, pdf: .kept)
+        for strokes in [marks, ink] where !strokes.isEmpty {
+          PKDrawing(strokes: strokes).image(from: r, scale: z * scale).draw(in: r)
+        }
+      }
+    }
+    guard let image else { return }
+    let cover = UIView(frame: CGRect(x: r.minX * z, y: r.minY * z, width: size.width, height: size.height))
+    cover.isUserInteractionEnabled = false
+    cover.isOpaque = false
+    cover.layer.contents = image.cgImage
+    cover.layer.contentsScale = scale
+    // Over PencilKit's writing, under what's carried and the selection's frame.
+    cover.layer.zPosition = 5
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    liftCover?.removeFromSuperview()
+    canvas.addSubview(cover)
+    CATransaction.commit()
+    liftCover = cover
+    afterRender { [weak self, weak cover] in
+      // A frame more, so PencilKit's new drawing is on screen before the cover goes.
+      DispatchQueue.main.async {
+        guard let cover else { return }
+        cover.removeFromSuperview()
+        if self?.liftCover === cover { self?.liftCover = nil }
       }
     }
   }
@@ -408,13 +478,13 @@ extension NoteCanvas.Coordinator {
     }
     inkBase = nil
     restack()
+    let to = pickedItems.reduce(nil) { joined($0, CGRect($1.bounds)) }
     if changes, carriesPageItems {
       // The page as it is now, where it was and where it is, shown at once (its tiles follow).
-      let to = pickedItems.reduce(nil) { joined($0, CGRect($1.bounds)) }
       let old = coverPage(from), new = coverPage(to)
       pageShows = old && new
     }
-    dropShapes(pageShows: pageShows)
+    dropShapes(pageShows: pageShows, area: changes ? joined(from, to) : from)
     setSelection(lasso.picked, menu: menu)
   }
 

@@ -55,6 +55,8 @@ final class PagesLayer: CATiledLayer, @unchecked Sendable {
     var under = UnderItems()
     var drawsPaper = true
     var endless: CGSize?
+    /// Counts the times the tiles were asked to draw again, so a tile drawn since can be told apart.
+    var generation = 0
   }
 
   private let lock = NSLock()
@@ -109,13 +111,38 @@ final class PagesLayer: CATiledLayer, @unchecked Sendable {
 
   override class func fadeDuration() -> CFTimeInterval { 0.08 }
 
+  /// Told (on a tile's own thread) each time a tile has been drawn: where (page units) and the
+  /// `generation` it was drawn at. Set once, before the first tile.
+  nonisolated(unsafe) var tileDrawn: (@Sendable (CGRect, Int) -> Void)?
+  /// Told (on the main thread) when tiles are asked to draw again: where, or nil for all of them.
+  nonisolated(unsafe) var invalidated: ((CGRect?) -> Void)?
+
+  /// How many times the tiles have been asked to draw again.
+  var generation: Int { read(\.generation) }
+
+  override func setNeedsDisplay() {
+    write { $0.generation += 1 }
+    super.setNeedsDisplay()
+    invalidated?(nil)
+  }
+
+  override func setNeedsDisplay(_ r: CGRect) {
+    write { $0.generation += 1 }
+    super.setNeedsDisplay(r)
+    invalidated?(r)
+  }
+
   var worldSize: CGSize {
     let s = read { $0 }
     return s.endless ?? CGSize(width: CGFloat(s.layout.width), height: CGFloat(s.layout.rect(max(s.count, 1) - 1).bottom))
   }
 
   // A tile: a PDF's page is drawn once as a picture and every tile of it is cut from that.
-  override func draw(in cg: CGContext) { paint(in: cg, pdf: .picture) }
+  override func draw(in cg: CGContext) {
+    let generation = read(\.generation)
+    paint(in: cg, pdf: .picture)
+    tileDrawn?(cg.boundingBoxOfClipPath, generation)
+  }
 
   /// Draws what's under [cg]'s clip at [scale] points (or pixels) per world unit; on a tile that's
   /// read from its transform. [print] draws the paper as printed paper (the PDF). [pdf]: how an
@@ -460,6 +487,7 @@ struct NoteCanvas: UIViewRepresentable {
     c.canvas = v
     c.pages = pages
     c.underlay = paper
+    c.installTileReports()
     c.installPageChrome(on: v, above: pages)
     let marks = HighlightView(frame: .zero)
     v.insertSubview(marks, aboveSubview: pages)
@@ -512,6 +540,13 @@ struct NoteCanvas: UIViewRepresentable {
     var zoomInk = ZoomInkState()
     /// The zoom the selection's frame and dots were last drawn for.
     var chromeZoom: CGFloat = 0
+    /// What covers picked-up writing's old place until PencilKit has drawn the page without it (`liftInk`).
+    var liftCover: UIView?
+    /// Waiting for the page's tiles to be drawn (see TileWaits.swift).
+    var tileWaits: [TileWait] = []
+    var tileWaitCount = 0
+    /// Parts of the page asked to draw again and not drawn since, with the generation they were asked at.
+    var tileDirty: [(rect: CGRect, generation: Int)] = []
     /// What's stored, in drawing order, with the key that recognises each stroke in the PKDrawing.
     var stored: [(key: StrokeKey, stroke: InkStroke)] = []
     var pageCount = 1
@@ -531,6 +566,7 @@ struct NoteCanvas: UIViewRepresentable {
       canvas.drawing = d
       ownDrawing = canvas.drawing
       refreshHighlights(d)
+      zoomInkChanged()
     }
     /// The window's undo manager outlives this screen, so its steps are dropped on leaving: kept,
     /// Undo stayed lit after reopening with nothing real behind it (Android starts each visit fresh).
@@ -650,13 +686,17 @@ struct NoteCanvas: UIViewRepresentable {
 
     /// Bumped by each load: decoded pictures from an older one are dropped.
     var loadTicket = 0
+    /// Pictures are being decoded, and what waits for them.
+    var picturesLoading = false
+    var pictureWaiters: [() -> Void] = []
 
     /// Decodes the pictures and fills [load] hadn't yet, off the main thread, then puts every one in
     /// its place in the stack and redraws where they are.
     private func decodeLater(_ pictures: [Slot<PlacedPicture, PictureRow>], _ fills: [Slot<FillPicture, ItemRow>]) {
       loadTicket += 1
-      guard pictures.contains(where: { $0.ready == nil }) || fills.contains(where: { $0.ready == nil }) else { return }
+      guard pictures.contains(where: { $0.ready == nil }) || fills.contains(where: { $0.ready == nil }) else { return picturesDone() }
       let ticket = loadTicket
+      picturesLoading = true
       nonisolated(unsafe) let pictures = pictures, fills = fills
       DispatchQueue.global(qos: .userInitiated).async {
         let placedPictures = pictures.compactMap { slot -> PlacedPicture? in
@@ -674,6 +714,7 @@ struct NoteCanvas: UIViewRepresentable {
         nonisolated(unsafe) let done = (placedPictures, placedFills)
         DispatchQueue.main.async { [weak self] in
           guard let self, self.loadTicket == ticket, let pages = self.pages else { return }
+          defer { self.picturesDone() }
           pages.pages.under.pictures = done.0
           pages.pages.under.fills = done.1
           let fresh = done.0.filter { p in !pictures.contains { $0.ready?.row == p.row } }.map(\.rect)
@@ -917,7 +958,9 @@ struct NoteCanvas: UIViewRepresentable {
         fittedSize = canvas.bounds.size
         // Hidden until it's where she left off, so it doesn't show at the top first and then jump.
         firstPlacing = true
-        canvas.alpha = 0
+        // All but invisible rather than invisible: at no opacity at all, the page's tiles and
+        // PencilKit may not draw, and it's shown once they have (`revealWhenDrawn`).
+        canvas.alpha = 0.011
         // The page's whole width on screen (a slide-shaped PDF page is far wider than A4), once the
         // canvas has its size.
         DispatchQueue.main.async { [weak self] in self?.fitWidth() }
@@ -938,7 +981,7 @@ struct NoteCanvas: UIViewRepresentable {
     }
 
     /// The first page's whole width on screen, from the top of the first page.
-    private func fitWidth() {
+    private func fitWidth(attempt: Int = 0) {
       guard let canvas, let pages else { return }
       // It opens where she left off (Android keeps the view per notebook); the first time, the page's width.
       let saved = parent.notebook.viewport.flatMap { v -> Viewport? in v.zoom > 0.05 ? v : nil }
@@ -952,17 +995,55 @@ struct NoteCanvas: UIViewRepresentable {
           ?? CGPoint(x: -canvas.contentInset.left, y: -canvas.contentInset.top)
         canvas.setContentOffset(at, animated: false)
         self.reportView()
-        if self.firstPlacing {
-          self.firstPlacing = false
-          UIView.animate(withDuration: 0.12) { canvas.alpha = 1 }
-        }
+        if self.firstPlacing { self.revealWhenDrawn() }
       }
       canvas.setZoomScale(zoom, animated: false)
-      if abs(canvas.zoomScale - zoom) < 0.0005 { return place() }
-      // PKCanvasView can ignore a plain zoom change this early (the animated one works); the page
-      // stays hidden while it zooms.
-      canvas.setZoomScale(zoom, animated: true)
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { place() }
+      if abs(canvas.zoomScale - zoom) < 0.0005 || attempt >= 40 { return place() }
+      // PKCanvasView can ignore a zoom change this early (an animated one gets through): it's asked
+      // again until it has taken, the notebook still hidden. Shown before (after a fixed wait), it
+      // opened at 100% and then jumped to where she left off (the owner's video, 28 Nov 2026).
+      if attempt == 0 { canvas.setZoomScale(zoom, animated: true) }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.fitWidth(attempt: attempt + 1) }
+    }
+
+    /// The notebook is in its place: it shows once its pictures are in, the page's tiles drawn and
+    /// PencilKit has drawn the writing (at most 1.2 s), fading in, so nothing is seen loading.
+    private func revealWhenDrawn() {
+      var shown = false, pictures = false, tiles = false, ink = false
+      let reveal = { [weak self] in
+        guard !shown, let self, let canvas = self.canvas else { return }
+        shown = true
+        self.firstPlacing = false
+        UIView.animate(withDuration: 0.15, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { canvas.alpha = 1 }
+        self.prepareZoomPictures()
+      }
+      let check = {
+        if pictures, tiles, ink { reveal() }
+      }
+      whenPicturesLoaded {
+        pictures = true
+        self.whenTilesDrawn(nil) {
+          tiles = true
+          check()
+        }
+      }
+      afterRender {
+        ink = true
+        check()
+      }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { reveal() }
+    }
+
+    private func picturesDone() {
+      picturesLoading = false
+      let waiting = pictureWaiters
+      pictureWaiters = []
+      for f in waiting { f() }
+    }
+
+    /// Runs [f] once the pictures being decoded for this notebook are in (at once if none are).
+    func whenPicturesLoaded(_ f: @escaping () -> Void) {
+      if picturesLoading { pictureWaiters.append(f) } else { f() }
     }
 
     private func centre() {
@@ -1002,10 +1083,16 @@ struct NoteCanvas: UIViewRepresentable {
       makeRoom()
     }
 
-    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { makeRoom() }
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+      makeRoom()
+      prepareZoomPictures()
+    }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-      if !decelerate { makeRoom() }
+      if !decelerate {
+        makeRoom()
+        prepareZoomPictures()
+      }
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -1053,6 +1140,7 @@ struct NoteCanvas: UIViewRepresentable {
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
       guard !loading, canvasView.drawing != ownDrawing else { return }
+      zoomInkChanged()
       sync(canvasView.drawing)
       reportUndo()
     }

@@ -50,8 +50,6 @@ extension NoteCanvas.Coordinator {
   static let carriedMarks = "carried-marks"
   /// A picture of part of the page is never bigger than this many pixels: drawing more at once would stall the touch.
   private static let patchPixels: CGFloat = 6_000_000
-  /// How long a picture of part of the page stays over its tiles: they're drawn again well within this.
-  private static let patchStay: TimeInterval = 0.4
 
   /// Keeps the plain paper under the pages in step with them.
   func layoutUnderlay() {
@@ -101,7 +99,9 @@ extension NoteCanvas.Coordinator {
     // Over the tiles and any older picture, under the writing and everything else.
     canvas.insertSubview(patch, aboveSubview: patches.last ?? pages)
     patches.append(patch)
-    DispatchQueue.main.asyncAfter(deadline: .now() + Self.patchStay) { [weak self, weak patch] in
+    // Until the tiles under it are drawn as the page is now (a fixed wait was too short on an older
+    // iPad: the page showed blank, or old pieces, after it went).
+    whenTilesDrawn(r) { [weak self, weak patch] in
       guard let patch else { return }
       patch.removeFromSuperview()
       self?.patches.removeAll { $0 === patch }

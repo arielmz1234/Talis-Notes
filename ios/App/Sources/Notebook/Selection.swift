@@ -526,7 +526,7 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
     // The page changes in one go: what it looked like stays on screen until the new look is drawn
     // (PencilKit draws all of its writing again when the drawing is set, and the page's tiles take a
     // moment), then fades over to it.
-    holdTheLook {
+    holdTheLook(area: moving.reduce(nil) { joined($0, CGRect($1.bounds)) }) {
       commit(remove: moving, add: moving.map(placed))
       select(items.map(placed))
     }
@@ -538,7 +538,8 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
   /// shows the result (PencilKit has drawn it and the page's tiles have had their moment), with a
   /// quick fade. A change that redraws the whole canvas is then seen as one clean switch, never as
   /// the writing and the page being drawn again bit by bit.
-  func holdTheLook(_ work: () -> Void) {
+  /// [area]: where the page changes (page units): the picture waits for the page's tiles there.
+  func holdTheLook(area: CGRect? = nil, _ work: () -> Void) {
     // Only over a canvas that's showing and holding still: moving, a picture of it would be left behind.
     guard let canvas, let host = canvas.superview, canvas.window != nil, canvas.alpha > 0.5,
       !canvas.isZooming, !canvas.isDragging, !canvas.isDecelerating, !canvas.isZoomBouncing
@@ -569,9 +570,16 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
         done()
       }
     }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
-      waited = true
-      done()
+    if let area {
+      whenTilesDrawn(area) {
+        waited = true
+        done()
+      }
+    } else {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+        waited = true
+        done()
+      }
     }
   }
 
