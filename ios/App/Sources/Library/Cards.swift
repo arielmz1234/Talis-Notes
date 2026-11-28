@@ -422,9 +422,10 @@ struct PrimaryButtonStyle: ButtonStyle {
     configuration.label.font(TaliType.labelLarge).foregroundStyle(c.onAccent).lineLimit(1).fixedSize(horizontal: true, vertical: false)
       .padding(.horizontal, 20).frame(minHeight: 48)
       .background(RoundedRectangle(cornerRadius: 16).fill(c.accentGradient))
-      .contentShape(Rectangle())
       .scaleEffect(configuration.isPressed ? 0.96 : 1)
       .animation(.easeOut(duration: configuration.isPressed ? 0.09 : 0.16), value: configuration.isPressed)
+      // Touched over its whole size while pressed in too (see `PressStyle`).
+      .contentShape(Rectangle())
   }
 }
 
@@ -438,9 +439,10 @@ struct QuietButtonStyle: ButtonStyle {
     configuration.label.font(TaliType.labelLarge).foregroundStyle(warning ? c.danger : c.accent).lineLimit(1).fixedSize(horizontal: true, vertical: false)
       .padding(.horizontal, 18).frame(minHeight: 44)
       .background(RoundedRectangle(cornerRadius: 14).fill(wash))
-      .contentShape(Rectangle())
       .scaleEffect(configuration.isPressed ? 0.96 : 1)
       .animation(.easeOut(duration: configuration.isPressed ? 0.09 : 0.16), value: configuration.isPressed)
+      // Touched over its whole size while pressed in too (see `PressStyle`).
+      .contentShape(Rectangle())
   }
 }
 

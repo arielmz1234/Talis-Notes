@@ -705,10 +705,17 @@ struct FloatingBar<Content: View>: View {
 
   var body: some View {
     HStack(spacing: 0) { content }
+      // Its icon buttons are touched over the bar's whole height, never past it.
+      .environment(\.barTouchRoom, max((height - 44) / 2, 0))
       .padding(.horizontal, 6).padding(.vertical, 4)
       .frame(height: height)
       .cloudSurface(radius: 22, crown: crown)
   }
+}
+
+extension EnvironmentValues {
+  /// How far above and below its 44 pt an icon button in a bar may be touched (the bar's own room).
+  @Entry var barTouchRoom: CGFloat = 0
 }
 
 /// A 44 pt icon button with 14 pt corners and a 22 pt icon (Android's `ToolButton`).
@@ -720,6 +727,7 @@ struct ToolIcon: View {
   var enabled = true
   var action: () -> Void
   @Environment(\.tali) private var c
+  @Environment(\.barTouchRoom) private var room
 
   var body: some View {
     Button(action: action) {
@@ -732,9 +740,12 @@ struct ToolIcon: View {
           Image(systemName: system).font(.system(size: 19)).foregroundStyle(enabled ? c.ink : c.inkFaint.opacity(0.5))
         }
       }
-      .frame(width: 44, height: 44).contentShape(Rectangle())
+      .frame(width: 44, height: 44)
+      // The bar's whole height takes a finger's tap, the layout unchanged.
+      .padding(.vertical, room).contentShape(Rectangle())
     }
     .buttonStyle(PressStyle(scale: 0.9))
+    .padding(.vertical, -room)
     .disabled(!enabled)
     .accessibilityLabel(label)
   }
