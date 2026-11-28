@@ -103,10 +103,12 @@ private struct FillWalls: @unchecked Sendable {
       cg.restoreGState()
     }
     cg.setLineCap(.round)
-    cg.setLineJoin(.round)
     cg.setStrokeColor(UIColor.black.cgColor)
     for s in shapes {
-      for line in s.strokes where line.count > 1 { cg.addLines(between: line.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) }) }
+      // Shapes as they're drawn: sharp corners (the ink above keeps its round ones).
+      cg.setLineJoin(.miter)
+      cg.setMiterLimit(CGFloat(ShapeOutline.miterLimit))
+      cg.addPath(s.outlinePath())
       cg.setLineWidth(CGFloat(s.size))
       cg.strokePath()
     }

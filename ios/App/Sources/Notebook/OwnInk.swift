@@ -73,6 +73,8 @@ extension NoteCanvas.Coordinator {
   }
 
   private func ownBegan(_ t: UITouch) {
+    // In case the page was still gliding: it stops, and the stroke is written where the pen is.
+    if t.type == .pencil { stopScrollForPen() }
     own.mode = ownInk
     switch own.mode {
     case .laser: laserBegan(worldPoint(of: t))

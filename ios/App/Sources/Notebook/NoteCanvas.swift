@@ -43,20 +43,76 @@ struct UnderItems: @unchecked Sendable {
 /// Paper, pictures and shapes for the page column, drawn in tiles off the main thread so they stay
 /// sharp at any zoom. Everything it reads is set from the main thread before it's asked to draw.
 final class PagesLayer: CATiledLayer, @unchecked Sendable {
-  nonisolated(unsafe) var layout = Pages.portrait
-  nonisolated(unsafe) var count = 1
-  nonisolated(unsafe) var paper = PaperSpec(style: .GRID)
+  /// Everything a tile is drawn from. Tiles are drawn on background threads while the main thread
+  /// changes these, so they're only ever read or written under the lock, and a tile draws from its
+  /// own copy: read bare, a tile could take hold of the old lists just as the main thread let them go
+  /// (the iPad crashed drawing covered writing, 28 Nov 2026).
+  private struct State {
+    var layout = Pages.portrait
+    var count = 1
+    var paper = PaperSpec(style: .GRID)
+    var picture: CGImage?
+    var under = UnderItems()
+    var drawsPaper = true
+    var endless: CGSize?
+  }
+
+  private let lock = NSLock()
+  nonisolated(unsafe) private var state = State()
+
+  private func read<T>(_ f: (State) -> T) -> T {
+    lock.lock()
+    defer { lock.unlock() }
+    return f(state)
+  }
+
+  private func write(_ f: (inout State) -> Void) {
+    lock.lock()
+    // The old values are let go once the lock is open again, out of the tiles' way.
+    let old = state
+    f(&state)
+    lock.unlock()
+    withExtendedLifetime(old) {}
+  }
+
+  var layout: Pages {
+    get { read(\.layout) }
+    set { write { $0.layout = newValue } }
+  }
+  var count: Int {
+    get { read(\.count) }
+    set { write { $0.count = newValue } }
+  }
+  var paper: PaperSpec {
+    get { read(\.paper) }
+    set { write { $0.paper = newValue } }
+  }
   /// A picture paper's image, once loaded.
-  nonisolated(unsafe) var picture: CGImage?
-  nonisolated(unsafe) var under = UnderItems()
+  var picture: CGImage? {
+    get { read(\.picture) }
+    set { write { $0.picture = newValue } }
+  }
+  var under: UnderItems {
+    get { read(\.under) }
+    set { write { $0.under = newValue } }
+  }
   /// Off when the paper is already painted (a PDF export painting it over a whole long page).
-  nonisolated(unsafe) var drawsPaper = true
+  var drawsPaper: Bool {
+    get { read(\.drawsPaper) }
+    set { write { $0.drawsPaper = newValue } }
+  }
   /// An endless canvas's size so far (paper all over it); nil for pages.
-  nonisolated(unsafe) var endless: CGSize?
+  var endless: CGSize? {
+    get { read(\.endless) }
+    set { write { $0.endless = newValue } }
+  }
 
   override class func fadeDuration() -> CFTimeInterval { 0.08 }
 
-  var worldSize: CGSize { endless ?? CGSize(width: CGFloat(layout.width), height: CGFloat(layout.rect(max(count, 1) - 1).bottom)) }
+  var worldSize: CGSize {
+    let s = read { $0 }
+    return s.endless ?? CGSize(width: CGFloat(s.layout.width), height: CGFloat(s.layout.rect(max(s.count, 1) - 1).bottom))
+  }
 
   // A tile: a PDF's page is drawn once as a picture and every tile of it is cut from that.
   override func draw(in cg: CGContext) { paint(in: cg, pdf: .picture) }
@@ -65,6 +121,9 @@ final class PagesLayer: CATiledLayer, @unchecked Sendable {
   /// read from its transform. [print] draws the paper as printed paper (the PDF). [pdf]: how an
   /// imported PDF's pages are drawn (see `SharpPage.Way`).
   func paint(in cg: CGContext, scale given: CGFloat? = nil, print: Bool = false, pdf: SharpPage.Way = .lines) {
+    // One copy of everything, taken at once (see `State`).
+    let s = read { $0 }
+    let layout = s.layout, count = s.count, paper = s.paper, picture = s.picture, under = s.under, drawsPaper = s.drawsPaper, endless = s.endless
     let rect = cg.boundingBoxOfClipPath
     let scale = given ?? max(cg.ctm.a / max(contentsScale, 1), 0.01)
     if drawsPaper, let endless {
@@ -92,11 +151,12 @@ final class PagesLayer: CATiledLayer, @unchecked Sendable {
     // In their own order in the stack, so Send to back puts one behind another picture too.
     for pic in under.pictures.filter({ !$0.row.front }).sorted(by: { $0.row.z < $1.row.z }) { draw(pic) }
     for f in under.fills where CGRect(f.row.rect).intersects(rect) { f.draw(in: cg) }
+    // Shapes have sharp corners, as drawn with a ruler (round ends on open lines).
     cg.setLineCap(.round)
-    cg.setLineJoin(.round)
+    cg.setLineJoin(.miter)
+    cg.setMiterLimit(CGFloat(ShapeOutline.miterLimit))
     func draw(_ s: ShapeRow) {
-      let path = CGMutablePath()
-      for line in s.strokes { path.addLines(between: line.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) }) }
+      let path = s.outlinePath()
       guard path.boundingBox.insetBy(dx: -CGFloat(s.size) * 2, dy: -CGFloat(s.size) * 2).intersects(rect) else { return }
       if let fill = s.fill, s.geometry.closed, let outline = s.geometry.paths(s.size).first, outline.count > 2 {
         let f = CGMutablePath()
@@ -163,6 +223,28 @@ final class PagesLayer: CATiledLayer, @unchecked Sendable {
   }
 }
 
+extension ShapeRow {
+  /// Its outline as a path, in world units times [z]: a line that comes back to its start is
+  /// closed, so with mitred joins it has sharp corners all the way round (see `ShapeOutline`).
+  func outlinePath(scale z: CGFloat = 1) -> CGPath {
+    let path = CGMutablePath()
+    for piece in outline where piece.points.count > 1 {
+      path.addLines(between: piece.points.map { CGPoint(x: CGFloat($0.x) * z, y: CGFloat($0.y) * z) })
+      if piece.closed { path.closeSubpath() }
+    }
+    return path
+  }
+}
+
+extension CAShapeLayer {
+  /// Drawn as shapes are: sharp corners, round ends on open lines.
+  func drawsShapes() {
+    lineCap = .round
+    lineJoin = .miter
+    miterLimit = CGFloat(ShapeOutline.miterLimit)
+  }
+}
+
 /// How a text box looks (Android's `TextItem.layoutFor`): the sans-serif system font at its size, lines
 /// 1.3 times the size apart, each paragraph running the way its first letters do (Hebrew from the right).
 enum TextLook {
@@ -219,6 +301,14 @@ final class NoteCanvasView: PKCanvasView {
   /// pinch (Endless.swift). Turning the scroll view's pinch off isn't enough: the scroll view turns it
   /// back on whenever its zoom limits are set, and then it zoomed straight past the resistance.
   var ownPinchAllowed: () -> Bool = { true }
+
+  /// A finger or the pen is landing on the canvas (hovering doesn't count).
+  var onTouchDown: (UIEvent?) -> Void = { _ in }
+
+  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+    if event?.type == .touches { onTouchDown(event) }
+    return super.hitTest(point, with: event)
+  }
 
   override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
     if g === pinchGestureRecognizer, !ownPinchAllowed() { return false }
@@ -378,6 +468,7 @@ struct NoteCanvas: UIViewRepresentable {
       c?.updateContent()
       c?.drawChrome()
     }
+    v.onTouchDown = { [weak c] e in c?.touchDown(e) }
     c.load()
     return v
   }
@@ -417,6 +508,8 @@ struct NoteCanvas: UIViewRepresentable {
     var patches: [UIView] = []
     /// The endless canvas's own pinch (see Endless.swift).
     var endlessPinch = EndlessPinchState()
+    /// A picture of the writing standing in for PencilKit's while she pinches (see ZoomInk.swift).
+    var zoomInk = ZoomInkState()
     /// What's stored, in drawing order, with the key that recognises each stroke in the PKDrawing.
     var stored: [(key: StrokeKey, stroke: InkStroke)] = []
     var pageCount = 1
@@ -546,7 +639,7 @@ struct NoteCanvas: UIViewRepresentable {
       stored = drawn.map { (StrokeKey($0.0), $0.1) }
       setDrawing(PKDrawing(strokes: drawn.map(\.0)))
       loading = false
-      restack()
+      restack(hold: false)
       applyPinchMode()
       updateContent()
       applyTool()
@@ -793,6 +886,7 @@ struct NoteCanvas: UIViewRepresentable {
         marks.setZoom(z, screen: canvas.traitCollection.displayScale)
       }
       if resized { pages.setNeedsDisplay() }
+      layoutZoomInk()
       layoutUnderlay()
       canvas.contentSize = CGSize(width: world.width * z, height: world.height * z)
       updateChrome()
@@ -823,6 +917,7 @@ struct NoteCanvas: UIViewRepresentable {
     var firstPlacing = false
 
     func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) {
+      zoomInkBegin()
       if scrollView.isTracking || scrollView.isZoomBouncing || scrollView.pinchGestureRecognizer?.state == .began { zoomedByHand = true }
     }
 
@@ -886,6 +981,7 @@ struct NoteCanvas: UIViewRepresentable {
     }
 
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
+      zoomInkEnd()
       updateContent()
       makeRoom()
     }

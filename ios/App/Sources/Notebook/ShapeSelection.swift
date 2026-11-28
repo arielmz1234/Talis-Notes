@@ -73,8 +73,7 @@ extension NoteCanvas.Coordinator {
     layers += upShapes.map { (s: ShapeRow) -> CALayer in
       let l = CAShapeLayer()
       l.name = s.id
-      l.lineCap = .round
-      l.lineJoin = .round
+      l.drawsShapes()
       trace(s, on: l, zoom: z)
       return l
     }
@@ -144,11 +143,7 @@ extension NoteCanvas.Coordinator {
   var carriesPageItems: Bool { lasso.shapeLayer.sublayers?.contains { $0.name != Self.carriedInk && $0.name != Self.carriedMarks } ?? false }
 
   private func trace(_ s: ShapeRow, on l: CAShapeLayer, zoom z: CGFloat) {
-    let path = CGMutablePath()
-    for line in s.strokes {
-      path.addLines(between: line.map { CGPoint(x: CGFloat($0.x) * z, y: CGFloat($0.y) * z) })
-    }
-    l.path = path
+    l.path = s.outlinePath(scale: z)
     l.strokeColor = UIColor(argb: parent.settings.dark ? DarkInk.onDarkPaper(s.inkColor) : s.inkColor).cgColor
     l.lineWidth = CGFloat(s.size) * z
     if let fill = s.fill, s.geometry.closed { l.fillColor = UIColor(argb: fill).cgColor } else { l.fillColor = UIColor.clear.cgColor }

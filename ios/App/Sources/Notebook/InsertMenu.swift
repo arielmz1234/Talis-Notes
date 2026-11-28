@@ -20,7 +20,10 @@ struct InsertButton: View {
       row(.pdf, "doc.richtext", L("pdf_pages"), L("lecture_slides_or_a_problem_sheet"))
     } label: {
       Image(systemName: "photo.badge.plus").font(.system(size: 19)).foregroundStyle(c.ink).frame(width: 44, height: 44)
+        // The whole square and the bar's height, not just the icon's own lines.
+        .tallTouch()
     }
+    .padding(.vertical, -TallTouch.extra)
     .accessibilityLabel(L("insert"))
     .accessibilityIdentifier("tool-insert")
   }

@@ -15,7 +15,8 @@ extension NoteCanvas.Coordinator {
   static func isHidden(_ pk: PKStroke) -> Bool { pk.mask.map { $0.bounds == hiddenSpot } ?? false }
 
   /// Works out again which writing is covered, and moves it between PencilKit and the page.
-  func restack() {
+  /// [hold]: keep the screen's look while it's redrawn (off while a notebook is being loaded).
+  func restack(hold: Bool = true) {
     guard let canvas, let pages, lasso.before == nil, inkBase == nil else { return }
     let strokes = canvas.drawing.strokes
     guard strokes.count == stored.count else { return }
@@ -50,14 +51,24 @@ extension NoteCanvas.Coordinator {
     let wasBuried = under.buried.map(\.stroke)
     defer { refreshHighlights() }
     guard !changed.isEmpty || wasBuried.map(\.id) != buried.map(\.stroke.id) || zip(wasBuried, buried).contains(where: { $0 != $1.stroke }) else { return }
-    pages.pages.under.buried = buried
-    if !changed.isEmpty {
-      loading = true
-      canvas.undoManager?.disableUndoRegistration()
-      setDrawing(PKDrawing(strokes: next))
-      canvas.undoManager?.enableUndoRegistration()
-      loading = false
+    guard !changed.isEmpty else {
+      pages.pages.under.buried = buried
+      redrawPage(unionOf(wasBuried + buried.map(\.stroke)))
+      return
     }
-    redrawPage(unionOf(wasBuried + buried.map(\.stroke)))
+    // Writing moves between PencilKit and the page (something was put down over it or taken off
+    // it): PencilKit draws all of its writing again, which takes it a moment, and meanwhile the
+    // writing showed nowhere or over what now covers it. The screen keeps its look until both have
+    // caught up, then switches in one go (as Bring to front and Send to back do).
+    let swap = {
+      pages.pages.under.buried = buried
+      self.loading = true
+      canvas.undoManager?.disableUndoRegistration()
+      self.setDrawing(PKDrawing(strokes: next))
+      canvas.undoManager?.enableUndoRegistration()
+      self.loading = false
+      self.redrawPage(self.unionOf(wasBuried + buried.map(\.stroke)))
+    }
+    if hold { holdTheLook(swap) } else { swap() }
   }
 }

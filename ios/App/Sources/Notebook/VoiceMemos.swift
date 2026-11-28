@@ -216,8 +216,10 @@ struct MicButton: View {
       Image(systemName: "mic").font(.system(size: 19)).foregroundStyle(on ? c.blue : c.ink)
         .frame(width: 44, height: 44)
         .background(RoundedRectangle(cornerRadius: 14).fill(on ? c.blueSoft : .clear))
+        .tallTouch()
     }
     .buttonStyle(PressStyle(scale: 0.9))
+    .padding(.vertical, -TallTouch.extra)
     .background(GeometryReader { g in Color.clear.onAppear { memos.micFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in memos.micFrame = f } })
     .accessibilityLabel(on ? L("voice_memo") : L("record_a_voice_memo"))
     .accessibilityIdentifier("tool-voice")

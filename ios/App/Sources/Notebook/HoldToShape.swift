@@ -115,8 +115,7 @@ extension NoteCanvas.Coordinator {
     v.addGestureRecognizer(w)
     hold.watcher = w
     hold.layer.fillColor = UIColor.clear.cgColor
-    hold.layer.lineCap = .round
-    hold.layer.lineJoin = .round
+    hold.layer.drawsShapes()
     hold.layer.zPosition = 9
     v.layer.addSublayer(hold.layer)
     installCircleSelect(on: v)
@@ -297,13 +296,9 @@ extension NoteCanvas.Coordinator {
       return
     }
     let z = canvas.zoomScale
-    let path = CGMutablePath()
-    for line in shape.strokes {
-      path.addLines(between: line.map { CGPoint(x: CGFloat($0.x) * z, y: CGFloat($0.y) * z) })
-    }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    hold.layer.path = path
+    hold.layer.path = shape.outlinePath(scale: z)
     hold.layer.strokeColor = UIColor(argb: shape.inkColor).cgColor
     hold.layer.lineWidth = CGFloat(shape.size) * z
     CATransaction.commit()

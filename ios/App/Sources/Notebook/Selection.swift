@@ -539,7 +539,10 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
   /// quick fade. A change that redraws the whole canvas is then seen as one clean switch, never as
   /// the writing and the page being drawn again bit by bit.
   func holdTheLook(_ work: () -> Void) {
-    guard let canvas, let host = canvas.superview else { return work() }
+    // Only over a canvas that's showing and holding still: moving, a picture of it would be left behind.
+    guard let canvas, let host = canvas.superview, canvas.window != nil, canvas.alpha > 0.5,
+      !canvas.isZooming, !canvas.isDragging, !canvas.isDecelerating, !canvas.isZoomBouncing
+    else { return work() }
     lookTicket += 1
     let ticket = lookTicket
     if heldLook == nil, let snap = canvas.snapshotView(afterScreenUpdates: false) {
@@ -570,6 +573,15 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
       waited = true
       done()
     }
+  }
+
+  /// A finger or the pen lands while a picture of the canvas is held over it: it goes at once, so
+  /// whatever she does next (writing, carrying, scrolling) is seen as it happens.
+  func letGoOfTheLook() {
+    guard let snap = heldLook else { return }
+    heldLook = nil
+    lookTicket += 1
+    snap.removeFromSuperview()
   }
 
   // MARK: Thickness, shown while the slider moves
@@ -619,7 +631,35 @@ extension NoteCanvas.Coordinator {
     strokes.reduce(nil) { joined($0, CGRect($1.bounds)) }
   }
 
+  /// With room for their sharp corners, which reach out past the line's own thickness.
   func unionOf(_ list: [ShapeRow]) -> CGRect? {
-    list.reduce(nil) { all, s in joined(all, s.geometry.bounds(s.size).map { CGRect($0) }) }
+    list.reduce(nil) { all, s in
+      let reach = CGFloat(ShapeOutline.cornerReach(size: s.size))
+      return joined(all, s.geometry.bounds(s.size).map { CGRect($0).insetBy(dx: -reach, dy: -reach) })
+    }
+  }
+}
+
+extension NoteCanvas.Coordinator {
+  /// Something lands on the canvas (from `NoteCanvasView.hitTest`, before any gesture sees it).
+  func touchDown(_ event: UIEvent?) {
+    letGoOfTheLook()
+    if event?.allTouches?.contains(where: { $0.type == .pencil && $0.phase == .began }) ?? false { stopScrollForPen() }
+  }
+
+  /// The pen landing while the page still glides (or is being dragged) stops it where it is, so the
+  /// stroke is written on the page as it stands; it used to be written while the page slid under it.
+  /// Only Apple Pencil: a finger landing is the scroll view's own business, as before.
+  func stopScrollForPen() {
+    guard let canvas else { return }
+    if canvas.isDecelerating {
+      canvas.setContentOffset(canvas.contentOffset, animated: false)
+    }
+    let writes = ownInk != nil || [Tool.eraser, .lasso, .shape, .fill].contains(parent.tool)
+    if writes, !parent.viewOnly, canvas.isDragging, [UIGestureRecognizer.State.began, .changed].contains(canvas.panGestureRecognizer.state) {
+      // Turning the scroll view's pan off and on again ends the finger's drag here.
+      canvas.panGestureRecognizer.isEnabled = false
+      canvas.panGestureRecognizer.isEnabled = true
+    }
   }
 }
