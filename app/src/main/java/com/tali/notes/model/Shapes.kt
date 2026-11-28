@@ -347,8 +347,8 @@ data class ArcShape(val center: Pt, val radius: Float, val start: Float, val swe
         copy(start = end - s, sweep = s)
       }
       1 -> copy(sweep = snapArc(positiveTurn(dir * (ang - start))) * dir)
-      // The middle: size and direction, keeping the same turn.
-      else -> copy(radius = max(4f, p.dist(center)), start = ang - sweep / 2)
+      // The middle dot only changes the radius; it stays turned as it was (the owner, 28 Nov 2026).
+      else -> copy(radius = max(4f, p.dist(center)))
     }
   }
 
@@ -430,7 +430,7 @@ const val CURVE_DOTS = 5
 /**
  * Part of a circle, closed like a slice of pie: [sweep] of a full turn (so 50% is a half circle with
  * its diameter, 25% a quarter circle). Its end dots change how much of the circle it is, snapping
- * to whole 5% steps and to quarters; the middle dot resizes and turns it.
+ * to whole 5% steps and to quarters; the middle dot changes its radius only.
  */
 @Serializable
 @SerialName("sector")
@@ -460,8 +460,8 @@ data class SectorShape(val center: Pt, val radius: Float, val start: Float, val 
         copy(start = end - s, sweep = s)
       }
       1 -> copy(sweep = snapSweep(positiveTurn(ang - start)))
-      // The middle: size and direction, keeping the same amount of circle.
-      else -> copy(radius = max(4f, p.dist(center)), start = ang - sweep / 2)
+      // The middle dot only changes the radius; it stays turned as it was (the owner, 28 Nov 2026).
+      else -> copy(radius = max(4f, p.dist(center)))
     }
   }
 

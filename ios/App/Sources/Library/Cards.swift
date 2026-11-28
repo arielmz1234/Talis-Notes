@@ -406,8 +406,12 @@ func relativeTime(_ millis: Int64) -> String {
 struct PressStyle: ButtonStyle {
   var scale: CGFloat = 0.96
   func makeBody(configuration: Configuration) -> some View {
-    configuration.label.contentShape(Rectangle()).scaleEffect(configuration.isPressed ? scale : 1)
+    configuration.label.scaleEffect(configuration.isPressed ? scale : 1)
       .animation(.easeOut(duration: configuration.isPressed ? 0.09 : 0.16), value: configuration.isPressed)
+      // Touched over its whole size even while it's pressed in: shaped before the scale, the touch
+      // area shrank with it, and a finger landing near the edge was outside it by the time it lifted,
+      // so the tap was lost (the owner, 28 Nov 2026: buttons hard to press with a finger).
+      .contentShape(Rectangle())
   }
 }
 
@@ -418,9 +422,10 @@ struct PrimaryButtonStyle: ButtonStyle {
     configuration.label.font(TaliType.labelLarge).foregroundStyle(c.onAccent).lineLimit(1).fixedSize(horizontal: true, vertical: false)
       .padding(.horizontal, 20).frame(minHeight: 48)
       .background(RoundedRectangle(cornerRadius: 16).fill(c.accentGradient))
-      .contentShape(Rectangle())
       .scaleEffect(configuration.isPressed ? 0.96 : 1)
       .animation(.easeOut(duration: configuration.isPressed ? 0.09 : 0.16), value: configuration.isPressed)
+      // Touched over its whole size while pressed in too (see `PressStyle`).
+      .contentShape(Rectangle())
   }
 }
 
@@ -434,9 +439,10 @@ struct QuietButtonStyle: ButtonStyle {
     configuration.label.font(TaliType.labelLarge).foregroundStyle(warning ? c.danger : c.accent).lineLimit(1).fixedSize(horizontal: true, vertical: false)
       .padding(.horizontal, 18).frame(minHeight: 44)
       .background(RoundedRectangle(cornerRadius: 14).fill(wash))
-      .contentShape(Rectangle())
       .scaleEffect(configuration.isPressed ? 0.96 : 1)
       .animation(.easeOut(duration: configuration.isPressed ? 0.09 : 0.16), value: configuration.isPressed)
+      // Touched over its whole size while pressed in too (see `PressStyle`).
+      .contentShape(Rectangle())
   }
 }
 

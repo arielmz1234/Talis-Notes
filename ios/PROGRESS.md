@@ -15,6 +15,112 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## The owner's third list of 28 Nov 2026 (Windows, no Swift: compiled and checked in CI only)
+
+- **Writing blurry while a zoom is held** (sharp only once the fingers lift): the stand-in picture
+  (ZoomInk.swift) is drawn again off the main thread while the pinch goes on, as sharp as the zoom
+  then asks, whenever it has gone soft (under 80% of the screen's sharpness) or no longer covers
+  the screen (`sharpenZoomInk`, from every zoom and scroll step and again after each picture
+  comes); the new picture goes over the old before that goes.
+- **The selection menu shook while the page moved, and the page jittered with a menu open**: every
+  frame of a scroll set the menu's place inside a 0.14 s ease-out, so it trailed and caught up.
+  Only moved, it now goes with the selection at once, as on Android (the ease stays for showing,
+  hiding and changing what's picked up). Each of those frames also redrew the notebook screen, and
+  `applyTool` set PencilKit's tool, drawing policy and drawing gesture every time: now only what
+  changed is set. The selection's frame and dots, which lie on the page and scroll with it, are
+  drawn again on a scroll only for a new zoom or when a part not drawn yet comes on screen.
+- **Buttons still took two or three taps**: pens and thickness dots were tap gestures, which give
+  up if the finger moves a little while it's down; they're buttons now (`StillPress`, drawn the same
+  pressed). `testTapsAnywhereOnTheBarsButtons` (in the quick run's ScreenshotTests) taps the back
+  button, two pens and two tools near their edges and corners and prints the misses as "TAPGRID".
+  Not found: why the back button (already a button) missed on the owner's iPad; the test is there
+  to show whether it's where a finger lands.
+
+## The owner's second list of 28 Nov 2026 (Windows, no Swift: compiled and checked in CI only)
+
+Nothing here was run on an iPad: the owner tries the `.ipa`. Core tests (new ones included) and the
+quick CI's screenshots checked it.
+
+- **Crash drawing the page** (report from the owner's iPad7,3, iOS 17.7.9: signal 5 on a Core
+  Animation worker thread, symbolicated by hand from the CI `.ipa`: `PagesLayer.draw(in:)` →
+  `paint`, letting go of a copy of a covered stroke's `PKStroke`). The page's tiles are drawn on
+  background threads while the main thread changes what they draw from (`under`, the paper, the
+  page count): a tile could take hold of the old lists just as the main thread let them go.
+  `PagesLayer` now keeps all of it in one `State` behind a lock; a tile copies it once at the start
+  and draws from its copy, and the old values are let go outside the lock.
+- **Writing reloaded when something over it moved** (a picture carried off writing it covered, a
+  shape put down over a stroke): the covered writing moved between PencilKit and the page, and
+  PencilKit drew all its writing again meanwhile, so the writing was missing, or showed over what
+  now covers it, for a moment. `restack` makes that change inside `holdTheLook`, as Bring to front
+  and Send to back already did, so it's one clean switch. Any touch landing lets go of the held
+  picture at once (`letGoOfTheLook`, from `NoteCanvasView.hitTest`), and it isn't taken while the
+  canvas scrolls or zooms, or while a notebook loads (`restack(hold: false)`).
+- **Writing flickered and reloaded after zooming in and out** (her video: zooming out quickly from
+  close in, the writing was gone for about 6 frames, then came back bit by bit). PencilKit drops
+  what it drew for one zoom and draws again for the next. ZoomInk.swift: as a pinch begins (the
+  scroll view's or the endless canvas's), a picture of the writing is drawn off the main thread
+  with `PKDrawing.image` (sharp for the screen and a quarter round it, coarser for two screens on
+  every side, 8 MP between them), laid over the page like its own layers, and PencilKit's views
+  (subviews whose class starts "PK") are hidden while it stands in; once the pinch is over and
+  PencilKit says it has rendered, they come back and the picture goes. If no such views are found,
+  nothing stands in and it's noted once in the crash log with the views' names.
+- **The pen landing mid-scroll wrote while the page slid** (`stopScrollForPen`): Apple Pencil
+  landing stops a gliding page where it is, and ends a finger's drag when a writing tool is in
+  use; a finger landing is unchanged.
+- **Buttons in the notebook were hard to press with a finger**: `PressStyle` shrinks a button to
+  90% while it's pressed, and the touch area shrank with it, so a finger landing near an edge was
+  outside the button by the time it lifted and the tap was lost (the pen lands in the middle).
+  The touch area is now set after the shrink. The toolbar's tools, keyboard, insert (which only
+  took touches on the icon's own lines), mic, quick colours and thickness dots are also touched
+  over the bar's whole height (`tallTouch`), with nothing moved.
+- **Erasing many strokes went one by one**: PencilKit was given the writing left after every pen
+  sample that touched something (several a frame), and each time it starts drawing everything
+  again. Now it's given it once per batch of samples and never while it's still drawing the last
+  (`showErased`, with a 0.1 s fallback); the sweep's end always gives it the final state.
+- **Shapes had round corners**: drawn with round joins as open lines. `ShapeRow.outlinePieces`
+  (TaliCore, Android's `ShapeOutline.pieces`) closes a line that comes back to its start, and every
+  place a shape is drawn (the page's tiles, the carried selection, hold-to-shape and the Shapes
+  tool's live shape, Auto arrow, the fill tool's walls) uses `outlinePath` with mitred joins
+  (limit 4, as Android) and round ends on open lines. Redrawn areas grow by `cornerReach`.
+  `ShapeOutlineTests`.
+- **An arc's or part circle's middle dot also turned it**: it now only changes the radius
+  (`ShapeHandles`, `theMiddleDotOnlyChangesTheRadius`). The owner asked for this in both apps; the
+  Android commit is separate.
+
+## The owner's list of 28 Nov 2026 (Windows, no Swift: compiled and checked in CI only)
+
+Nothing here was run on an iPad: the owner tries the `.ipa`. The core tests (new ones included) and
+the quick CI's iPad screenshot pass are what checked it.
+
+- **Bring to front / Send to back redrew the whole page**: setting PencilKit's drawing (the covered
+  writing moving between PencilKit and the page) makes it draw all its writing again, and the page's
+  tiles take a moment too. `holdTheLook` (Selection.swift) keeps a picture of the canvas as it was
+  over it while the change is drawn (until PencilKit says it has rendered and the tiles have had
+  0.16 s), then fades over to it in 0.1 s, so a press is one clean switch.
+- **Writing sent back didn't go under a picture sent back earlier** (pictures behind the writing are
+  drawn under everything, so a line over one could never go under it, and a second press said
+  "already at the back"). `Arrange.plan`: sent to the back, writing, shapes and text go under the
+  pictures they lie on too: those pictures come forward into the stack (`front`), just above what
+  was sent back and below everything else, so nothing else changes. Area fills and an imported PDF's
+  pages are paper and never count (a PDF page at z 0 used to make every Send to back "work").
+  `ArrangeTests` has the owner's case.
+- **The name bar filled its room with blank space**: `.frame(maxWidth: 200)` takes all the room
+  it's offered. `UpTo(200)` (NotebookView.swift) is as wide as the name, at most 200, shortened only
+  when the row is short, so with room to spare the gaps between the bars grow, as on Android.
+- **A fast stroke showed a tail past its end for a moment after lifting**: the live stroke was drawn
+  through the system's predicted touches as they came. `PredictionGuard` (TaliCore, Android's, with
+  its tests ported) only draws a guess that carries on the pen's way (within 50°), at most 1.2 times
+  the distance of the last five samples and 2.5 mm on screen, none when the pen is nearly still, and
+  none while the pen is lifting (its pressure under 75% of its firmest of the last eight samples
+  and still falling; iOS only, Android's Ink ends the stroke on the lift event itself).
+- **The stroke changed as the pen lifted**: the predicted samples were smoothed and modelled
+  (`InkModel`'s 20 ms window) together with the real ones, so the stroke's last few millimetres were
+  bent toward the guess, and moved back once it was kept without it. Now the live stroke is the
+  stroke exactly as it would be kept if the pen lifted now, with the tamed guess drawn on from its
+  end at the end's width (`showLive(tail:)`, `pkStroke(mask:drawn:)`). And the live picture is placed
+  on whole device pixels of the page (it was on whole world units, between pixels at most zooms, so
+  it was resampled a touch soft and seemed to sharpen when the canvas took over).
+
 ## Joined into the Android repo; shorter CI (25 Nov 2026, Windows)
 
 The owner merged the two repos: this app is now `ios/` in `arielmz1234/Talis-Notes` (Android at

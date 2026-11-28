@@ -104,5 +104,14 @@ class SectorShapeTest {
     val big = arc.withHandle(2, Pt.polar(150f, PI.toFloat() / 4)) as ArcShape
     assertEquals(150f, big.radius, 1e-3f)
     assertEquals(90, big.degrees)
+    // Dragged well round to the side, it still only grows: it isn't turned.
+    val aside = arc.withHandle(2, Pt.polar(150f, arc.start + arc.sweep / 2 + 0.6f)) as ArcShape
+    assertEquals(150f, aside.radius, 1e-3f)
+    assertEquals(arc.start, aside.start, 1e-6f)
+    assertEquals(arc.sweep, aside.sweep, 1e-6f)
+    val slice = SectorShape.of(Pt(0f, 0f), Pt(100f, 0f), 0.25f)
+    val wider = slice.withHandle(2, Pt.polar(150f, slice.start + slice.sweep / 2 + 0.6f)) as SectorShape
+    assertEquals(150f, wider.radius, 1e-3f)
+    assertEquals(slice.start, wider.start, 1e-6f)
   }
 }

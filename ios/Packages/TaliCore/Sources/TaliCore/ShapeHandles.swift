@@ -175,7 +175,9 @@ extension ShapeGeometry {
       case 1:
         return .arc(center: center, radius: radius, start: start, sweep: snapArc(positiveTurn(dir * (ang - start))) * dir, arrowEnd: arrowEnd)
       default:
-        return .arc(center: center, radius: max(4, p.dist(center)), start: ang - sweep / 2, sweep: sweep, arrowEnd: arrowEnd)
+        // The middle dot only changes the radius: the arc stays turned as it was (the owner, 28 Nov
+        // 2026: following the pen round, it turned the arc as easily as it resized it).
+        return .arc(center: center, radius: max(4, p.dist(center)), start: start, sweep: sweep, arrowEnd: arrowEnd)
       }
     case let .curve(points):
       // Even dots move point `index / 2`; odd ones (add dots) put a new point there.
@@ -193,7 +195,8 @@ extension ShapeGeometry {
       case 1:
         return .sector(center: center, radius: radius, start: start, sweep: SectorShape.snapSweep(positiveTurn(ang - start)))
       default:
-        return .sector(center: center, radius: max(4, p.dist(center)), start: ang - sweep / 2, sweep: sweep)
+        // Only the radius, as an arc's middle dot.
+        return .sector(center: center, radius: max(4, p.dist(center)), start: start, sweep: sweep)
       }
     case let .triangle(a, b, c, turn):
       guard index >= 0 else { return self }

@@ -49,8 +49,7 @@ extension NoteCanvas.Coordinator {
     v.panGestureRecognizer.require(toFail: w)
     shapeTool.watcher = w
     shapeTool.layer.fillColor = UIColor.clear.cgColor
-    shapeTool.layer.lineCap = .round
-    shapeTool.layer.lineJoin = .round
+    shapeTool.layer.drawsShapes()
     shapeTool.layer.zPosition = 9
     v.layer.addSublayer(shapeTool.layer)
     shapeTool.squareHint.strokeColor = UIColor(argb: Int32(bitPattern: 0xC87A_4ED6)).cgColor
@@ -147,11 +146,7 @@ extension NoteCanvas.Coordinator {
     let hint = CGMutablePath()
     if let (a, b) = s.geometry.squareHint { hint.addLines(between: [a, b].map { CGPoint(x: CGFloat($0.x) * z, y: CGFloat($0.y) * z) }) }
     shapeTool.squareHint.path = hint
-    let path = CGMutablePath()
-    for line in s.strokes where line.count > 1 {
-      path.addLines(between: line.map { CGPoint(x: CGFloat($0.x) * z, y: CGFloat($0.y) * z) })
-    }
-    shapeTool.layer.path = path
+    shapeTool.layer.path = s.outlinePath(scale: z)
     shapeTool.layer.strokeColor = UIColor(argb: s.inkColor).cgColor
     shapeTool.layer.lineWidth = CGFloat(s.size) * z
     shapeTool.layer.fillColor = (s.geometry.closed ? s.fill.map { UIColor(argb: $0).cgColor } : nil) ?? UIColor.clear.cgColor

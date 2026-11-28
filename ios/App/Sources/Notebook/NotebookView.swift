@@ -122,7 +122,20 @@ struct NotebookView: View {
             canRedo = r
           },
           onPageCount: { pageCount = $0 },
-          onSelection: { r in withAnimation(.easeOut(duration: 0.14)) { selection = r } },
+          onSelection: { r in
+            // Only moved (the page scrolled or zoomed under it): the menu goes with it at once, as
+            // on Android. Eased each frame, it trailed the selection and caught up, and shook.
+            if let r, var was = selection {
+              was.rect = r.rect
+              if was == r {
+                var t = Transaction()
+                t.disablesAnimations = true
+                withTransaction(t) { selection = r }
+                return
+              }
+            }
+            withAnimation(.easeOut(duration: 0.14)) { selection = r }
+          },
           onHint: { show($0) },
           onTextBar: { textBar = $0 },
           onPasteOffer: { p in withAnimation(.easeOut(duration: 0.16)) { pasteOffer = p } },
@@ -599,7 +612,9 @@ struct NotebookView: View {
   private var nameBar: some View {
         FloatingBar(crown: .none, height: 44) {
           HStack(spacing: 8) {
-            Text(title).font(TaliType.titleSmall).foregroundStyle(barColors.ink).lineLimit(1).frame(maxWidth: 200, alignment: .leading)
+            // As wide as the name and no wider (at most 200), shortened only when the row is short:
+            // with room to spare the bar hugs it and the gaps between the bars grow, as on Android.
+            UpTo(200) { Text(title).font(TaliType.titleSmall).foregroundStyle(barColors.ink).lineLimit(1) }
             Image(systemName: "pencil").font(.system(size: 14)).foregroundStyle(barColors.inkFaint).fixedSize()
           }
           .padding(.leading, 10).padding(.trailing, 8).padding(.vertical, 6)
@@ -677,6 +692,25 @@ struct NotebookView: View {
 }
 
 /// A floating bar (Android's `FloatingBar`): a cloud surface with 22 pt corners, 52 pt tall.
+/// Its content as wide as it wants up to [limit], or the room offered when that's less (a plain
+/// `.frame(maxWidth:)` fills whatever room it's offered, leaving blank space beside a short name).
+struct UpTo: SwiftUI.Layout {
+  var limit: CGFloat
+
+  init(_ limit: CGFloat) { self.limit = limit }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard let v = subviews.first else { return .zero }
+    let ideal = v.sizeThatFits(.unspecified)
+    let w = min(ideal.width, limit, proposal.width ?? .infinity)
+    return CGSize(width: w, height: v.sizeThatFits(ProposedViewSize(width: w, height: proposal.height)).height)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    subviews.first?.place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+  }
+}
+
 struct FloatingBar<Content: View>: View {
   var crown: CloudCrown = .none
   var height: CGFloat = 52
@@ -684,10 +718,17 @@ struct FloatingBar<Content: View>: View {
 
   var body: some View {
     HStack(spacing: 0) { content }
+      // Its icon buttons are touched over the bar's whole height, never past it.
+      .environment(\.barTouchRoom, max((height - 44) / 2, 0))
       .padding(.horizontal, 6).padding(.vertical, 4)
       .frame(height: height)
       .cloudSurface(radius: 22, crown: crown)
   }
+}
+
+extension EnvironmentValues {
+  /// How far above and below its 44 pt an icon button in a bar may be touched (the bar's own room).
+  @Entry var barTouchRoom: CGFloat = 0
 }
 
 /// A 44 pt icon button with 14 pt corners and a 22 pt icon (Android's `ToolButton`).
@@ -699,6 +740,7 @@ struct ToolIcon: View {
   var enabled = true
   var action: () -> Void
   @Environment(\.tali) private var c
+  @Environment(\.barTouchRoom) private var room
 
   var body: some View {
     Button(action: action) {
@@ -711,9 +753,12 @@ struct ToolIcon: View {
           Image(systemName: system).font(.system(size: 19)).foregroundStyle(enabled ? c.ink : c.inkFaint.opacity(0.5))
         }
       }
-      .frame(width: 44, height: 44).contentShape(Rectangle())
+      .frame(width: 44, height: 44)
+      // The bar's whole height takes a finger's tap, the layout unchanged.
+      .padding(.vertical, room).contentShape(Rectangle())
     }
     .buttonStyle(PressStyle(scale: 0.9))
+    .padding(.vertical, -room)
     .disabled(!enabled)
     .accessibilityLabel(label)
   }

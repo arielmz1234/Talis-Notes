@@ -339,6 +339,16 @@ extension ShapeRow {
     return paths.flatMap { Dashes.cut($0, size: size, line: style) }
   }
 
+  /// Its outline as drawn (Android's `ShapeOutline.pieces`): the lines of [strokes], each marked
+  /// closed when it comes back to where it started (the start then not repeated), so it's drawn with
+  /// sharp corners all the way round and no ends meeting at a rounded corner.
+  public var outlinePieces: [ShapeOutline.Piece] {
+    strokes.map { p in
+      let closed = p.count >= 4 && p[0].dist(p[p.count - 1]) < 0.01
+      return ShapeOutline.Piece(points: closed ? Array(p.dropLast()) : p, closed: closed)
+    }
+  }
+
   /// The colour it's drawn in (Android's `Brushes.shapeInk`): a highlighter's shape is see-through
   /// like its ink, other shapes keep the opacity they were given, and a colour saved without any is opaque.
   public var inkColor: Int32 {

@@ -155,6 +155,68 @@ final class ScreenshotTests: ShotCase {
 
   /// The notebook's name on the toolbar row, as on Android: beside the tools, shortened when the
   /// row is short, never under the bar (an 11-inch iPad on its side has the least room).
+  /// A finger doesn't land in a button's middle: taps anywhere on the back button, a pen or a tool
+  /// (near its edges and corners too) each do what the button does (the owner, 28 Nov 2026: buttons
+  /// took two or three tries). The misses are printed as "TAPGRID".
+  func testTapsAnywhereOnTheBarsButtons() {
+    continueAfterFailure = true
+    guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+    XCUIDevice.shared.orientation = .landscapeLeft
+    let app = launch()
+    settle()
+    app.buttons["add"].firstMatch.tap()
+    settle()
+    if app.buttons["add-notebook"].firstMatch.waitForExistence(timeout: 3) { app.buttons["add-notebook"].firstMatch.tap() }
+    XCTAssertTrue(app.buttons["create"].firstMatch.waitForExistence(timeout: 4))
+    app.buttons["create"].firstMatch.tap()
+    settle()
+    if app.buttons["write"].exists {
+      app.buttons["write"].firstMatch.tap()
+      settle()
+    }
+    let spots: [CGVector] = [
+      CGVector(dx: 0.5, dy: 0.5), CGVector(dx: 0.12, dy: 0.12), CGVector(dx: 0.88, dy: 0.12), CGVector(dx: 0.12, dy: 0.88),
+      CGVector(dx: 0.88, dy: 0.88), CGVector(dx: 0.5, dy: 0.08), CGVector(dx: 0.5, dy: 0.92), CGVector(dx: 0.08, dy: 0.5), CGVector(dx: 0.92, dy: 0.5),
+    ]
+    // Two of a kind taken in turn, each tap at another spot: the one tapped must end up chosen.
+    func alternate(_ a: String, _ b: String) {
+      var missed: [String] = []
+      for (i, spot) in spots.enumerated() {
+        for id in [a, b] {
+          let e = app.buttons[id].firstMatch
+          guard e.waitForExistence(timeout: 2) else { missed.append("\(id) gone"); continue }
+          e.coordinate(withNormalizedOffset: spot).tap()
+          Thread.sleep(forTimeInterval: 0.5)
+          if !app.buttons[id].firstMatch.isSelected { missed.append("\(id) at \(spot.dx),\(spot.dy) (try \(i))") }
+        }
+      }
+      print("TAPGRID \(a)/\(b): \(missed.count) of \(spots.count * 2) missed \(missed)")
+      XCTAssertTrue(missed.isEmpty, "taps on \(a) and \(b) missed: \(missed)")
+    }
+    alternate("pen-p2", "pen-p1")
+    alternate("tool-eraser", "tool-lasso")
+    // Back to the library from anywhere on the back button, and into the notebook again.
+    var missed: [String] = []
+    for spot in spots.prefix(5) {
+      let back = app.buttons["back"].firstMatch
+      guard back.waitForExistence(timeout: 3) else { missed.append("no back"); break }
+      back.coordinate(withNormalizedOffset: spot).tap()
+      if !app.buttons["add"].firstMatch.waitForExistence(timeout: 3) {
+        missed.append("back at \(spot.dx),\(spot.dy)")
+        continue
+      }
+      settle()
+      app.descendants(matching: .any)["notebook-New notebook"].firstMatch.tap()
+      settle()
+      if app.buttons["write"].exists {
+        app.buttons["write"].firstMatch.tap()
+        settle()
+      }
+    }
+    print("TAPGRID back: \(missed.count) of 5 missed \(missed)")
+    XCTAssertTrue(missed.isEmpty, "taps on back missed: \(missed)")
+  }
+
   func testNotebookNameOnTheToolbarRow() {
     continueAfterFailure = true
     guard UIDevice.current.userInterfaceIdiom == .pad else { return }

@@ -73,15 +73,11 @@ extension NoteCanvas.Coordinator {
   private func showArrow(_ shape: ShapeRow) {
     guard let canvas else { return }
     let z = canvas.zoomScale
-    let path = CGMutablePath()
-    for line in shape.strokes where line.count > 1 {
-      path.addLines(between: line.map { CGPoint(x: CGFloat($0.x) * z, y: CGFloat($0.y) * z) })
-    }
+    let path = shape.outlinePath(scale: z)
     let dark = pages?.pages.paper.dark ?? false
     let layer = CAShapeLayer()
     layer.fillColor = UIColor.clear.cgColor
-    layer.lineCap = .round
-    layer.lineJoin = .round
+    layer.drawsShapes()
     layer.zPosition = 9
     layer.path = path
     layer.strokeColor = UIColor(argb: dark ? DarkInk.onDarkPaper(shape.inkColor) : shape.inkColor).cgColor

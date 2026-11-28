@@ -103,10 +103,12 @@ private struct FillWalls: @unchecked Sendable {
       cg.restoreGState()
     }
     cg.setLineCap(.round)
-    cg.setLineJoin(.round)
     cg.setStrokeColor(UIColor.black.cgColor)
     for s in shapes {
-      for line in s.strokes where line.count > 1 { cg.addLines(between: line.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) }) }
+      // Shapes as they're drawn: sharp corners (the ink above keeps its round ones).
+      cg.setLineJoin(.miter)
+      cg.setMiterLimit(CGFloat(ShapeOutline.miterLimit))
+      cg.addPath(s.outlinePath())
       cg.setLineWidth(CGFloat(s.size))
       cg.strokePath()
     }
@@ -155,7 +157,8 @@ extension NoteCanvas.Coordinator {
   /// The pen fills; a finger only where fingers draw.
   func applyFillTool() {
     guard let canvas, let tap = fillTool.tap else { return }
-    tap.isEnabled = parent.tool == .fill && !parent.viewOnly
+    let on = parent.tool == .fill && !parent.viewOnly
+    if tap.isEnabled != on { tap.isEnabled = on }
     let fingers: Bool
     switch canvas.drawingPolicy {
     case .anyInput: fingers = true
@@ -163,7 +166,8 @@ extension NoteCanvas.Coordinator {
     default: fingers = !UIPencilInteraction.prefersPencilOnlyDrawing
     }
     let types: [UITouch.TouchType] = fingers ? [.direct, .pencil] : [.pencil]
-    tap.allowedTouchTypes = types.map { NSNumber(value: $0.rawValue) }
+    let allowed = types.map { NSNumber(value: $0.rawValue) }
+    if tap.allowedTouchTypes != allowed { tap.allowedTouchTypes = allowed }
   }
 
   @objc func fillTapped(_ g: UITapGestureRecognizer) {

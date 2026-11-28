@@ -156,13 +156,17 @@ struct MainToolbar: View {
       HStack(alignment: .bottom, spacing: 0) {
         ForEach(pens) { pen in
           let on = pen.id == activeId
-          PenGlyph(type: pen.type, color: Color(uiColor: UIColor(argb: shown(pen.color))), line: pen.lineStyle)
-            .offset(y: on ? 2 : 16)
-            .frame(width: 32, height: 56, alignment: .top)
-            .contentShape(Rectangle())
-            .onTapGesture { tapPen(pen) }
+          // A button rather than a tap: a tap is lost if the finger moves a little while it's down,
+          // a button only if it slides off (the owner, 28 Nov 2026: pens took two or three tries).
+          Button { tapPen(pen) } label: {
+            PenGlyph(type: pen.type, color: Color(uiColor: UIColor(argb: shown(pen.color))), line: pen.lineStyle)
+              .offset(y: on ? 2 : 16)
+              .frame(width: 32, height: 56, alignment: .top)
+              .contentShape(Rectangle())
+          }
+            .buttonStyle(StillPress())
             .accessibilityLabel(penName(pen.type))
-            .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAddTraits(on ? .isSelected : [])
             .accessibilityIdentifier("pen-\(pen.id)")
         }
       }
@@ -194,7 +198,7 @@ struct MainToolbar: View {
         if !quick.isEmpty {
           HStack(spacing: 0) {
             ForEach(quick, id: \.self) { col in
-              ColorDot(color: Color(argb: UInt32(bitPattern: shown(Int32(bitPattern: col)))), selected: UInt32(bitPattern: pen.color) | 0xFF00_0000 == col | 0xFF00_0000, size: 22) {
+              ColorDot(color: Color(argb: UInt32(bitPattern: shown(Int32(bitPattern: col)))), selected: UInt32(bitPattern: pen.color) | 0xFF00_0000 == col | 0xFF00_0000, size: 22, touchExtra: 13) {
                 pens[i].color = Int32(bitPattern: col)
               }
               .accessibilityLabel(L("colour"))
@@ -279,8 +283,10 @@ struct MainToolbar: View {
             onKeyboard()
           } label: {
             Image(systemName: "keyboard").font(.system(size: 19)).foregroundStyle(c.ink).frame(width: compactTools ? 44 : 40, height: 44).contentShape(Rectangle())
+              .tallTouch()
           }
           .buttonStyle(PressStyle(scale: 0.9))
+          .padding(.vertical, -TallTouch.extra)
           .accessibilityLabel(L("keyboard"))
           .accessibilityIdentifier("tool-keyboard"))))
     return items
@@ -361,11 +367,13 @@ struct MainToolbar: View {
         .background {
           if on { RoundedRectangle(cornerRadius: 14).fill(c.blueSoft).matchedGeometryEffect(id: "tool", in: toolGlide) }
         }
-        // Its own 44 pt and no more: the rounded highlight of the tool in use took taps meant for
-        // the tool before it (seen on iOS 27: with the lasso on, a tap on the eraser reached the lasso).
+        // Its own 44 pt across and no more: the rounded highlight of the tool in use took taps meant
+        // for the tool before it (seen on iOS 27: with the lasso on, a tap on the eraser reached the lasso).
         .contentShape(Rectangle())
+        .tallTouch()
     }
     .buttonStyle(PressStyle(scale: 0.9))
+    .padding(.vertical, -TallTouch.extra)
     .accessibilityLabel(label)
     .accessibilityAddTraits(on ? .isSelected : [])
     .accessibilityIdentifier("tool-\(id)")
@@ -427,6 +435,29 @@ struct ToolStrip: View {
   }
 }
 
+/// A button that looks the same pressed (the pens, which stand up when chosen, and the thickness dots).
+struct StillPress: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View { configuration.label.contentShape(Rectangle()) }
+}
+
+extension View {
+  /// This view as the label of a button doing [action], drawn as it is.
+  func wrappedInButton(_ action: @escaping () -> Void) -> some View {
+    Button(action: action) { self }.buttonStyle(StillPress())
+  }
+}
+
+/// A toolbar button is touched over the bar's whole height (it's drawn 44 pt tall in a 60 pt bar),
+/// so a finger landing a little above or below it still presses it. The label gets the room inside
+/// the button and the button gives it back outside, so nothing moves.
+enum TallTouch {
+  static let extra: CGFloat = 8
+}
+
+extension View {
+  func tallTouch() -> some View { padding(.vertical, TallTouch.extra).contentShape(Rectangle()) }
+}
+
 struct BarDivider: View {
   @Environment(\.tali) private var c
   var body: some View { Rectangle().fill(c.line).frame(width: 1, height: 28).padding(.horizontal, 6) }
@@ -437,12 +468,18 @@ struct ColorDot: View {
   var color: Color
   var selected: Bool
   var size: CGFloat = 30
+  /// Touched this much further above and below than it's drawn (in a bar taller than the dot).
+  var touchExtra: CGFloat = 0
   var action: () -> Void
   @Environment(\.tali) private var c
 
   var body: some View {
-    Button(action: action) { ColorDotFace(color: color, selected: selected, size: size) }
+    Button(action: action) {
+      ColorDotFace(color: color, selected: selected, size: size)
+        .padding(.vertical, touchExtra).contentShape(Rectangle())
+    }
       .buttonStyle(.plain).contentShape(Rectangle())
+      .padding(.vertical, -touchExtra)
       .accessibilityAddTraits(selected ? .isSelected : [])
   }
 }
@@ -467,16 +504,19 @@ struct QuickSizes: View {
           .background {
             if i == current { RoundedRectangle(cornerRadius: 12).fill(c.accentSoft).matchedGeometryEffect(id: "size", in: glide) }
           }
+          .padding(.vertical, 12)
           .contentShape(Rectangle())
-          .onTapGesture {
+          // A button rather than a tap, as the pens.
+          .wrappedInButton {
             if i == current {
               editing = true
             } else {
               withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { pen = pen.pickSize(i) }
             }
           }
+          // Touched over the bar's height, drawn as before.
+          .padding(.vertical, -12)
           .accessibilityLabel(L("thickness_n", i + 1))
-          .accessibilityAddTraits(.isButton)
           .popover(isPresented: Binding(get: { editing && i == current }, set: { editing = $0 })) {
             VStack(alignment: .leading, spacing: 6) {
               Text(L("thickness_n", i + 1)).font(TaliType.titleSmall).foregroundStyle(c.ink)

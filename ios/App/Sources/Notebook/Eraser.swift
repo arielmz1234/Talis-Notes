@@ -17,6 +17,8 @@ struct EraserState {
   var watcher: StrokeWatcher?
   var sweep: EraserSweep?
   let cursor = CAShapeLayer()
+  /// Counts what PencilKit is given while erasing, so only the latest wait counts.
+  var renders = 0
 }
 
 /// One pass of the eraser, from landing to lifting: a single undo step.
@@ -35,6 +37,10 @@ struct EraserSweep {
   /// Fills being rubbed out: their pictures as they are now, not yet saved (see FillEraser.swift).
   var rubbed: [String: CGContext] = [:]
   var changed = false
+  /// The writing left has changed since PencilKit was last given it.
+  var inkDirty = false
+  /// PencilKit is drawing what it was last given: it isn't given more until it has shown that.
+  var rendering = false
 }
 
 /// The eraser (Android's `startErase`, `eraseSegment`, `finishErase`). PencilKit's own knows neither
@@ -72,12 +78,39 @@ extension NoteCanvas.Coordinator {
       before: pageState, last: p,
       ink: zip(canvas.drawing.strokes, stored).map { EraserSweep.Ink(pk: $0, stroke: $1.stroke, box: $1.stroke.bounds) })
     erase(to: p)
+    showErased()
     moveCursor(to: t)
   }
 
   private func eraseMoved(_ touches: [UITouch]) {
     for t in touches { erase(to: worldPoint(of: t)) }
+    showErased()
     if let t = touches.last { moveCursor(to: t) }
+  }
+
+  /// PencilKit is given the writing that's left: once for all the pen's samples at a time, and never
+  /// while it's still drawing what it was given before. It draws all of its writing again each time
+  /// it's given some, which takes it a moment; given more every sample (several a frame), it kept
+  /// starting over, and a quick sweep through many strokes took them away late and one by one.
+  /// [now]: the sweep is over, so PencilKit gets the last of it straight away.
+  private func showErased(now: Bool = false) {
+    guard var sweep = erasing.sweep, sweep.inkDirty, now || !sweep.rendering else { return }
+    sweep.inkDirty = false
+    sweep.rendering = true
+    loading = true
+    setDrawing(PKDrawing(strokes: sweep.ink.map(\.pk)))
+    loading = false
+    erasing.sweep = sweep
+    erasing.renders += 1
+    let ticket = erasing.renders
+    let next = { [weak self] in
+      guard let self, self.erasing.renders == ticket, self.erasing.sweep?.rendering == true else { return }
+      self.erasing.sweep?.rendering = false
+      self.showErased()
+    }
+    afterRender(next)
+    // PencilKit doesn't always say it's done (nothing it shows changed): not waited on for long.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { next() }
   }
 
   /// The circle shows only while erasing (Android: one that followed the pen's hover looked like a mark left behind).
@@ -158,9 +191,7 @@ extension NoteCanvas.Coordinator {
     if shapesChanged { setShapes(keptShapes) }
     if inkChanged {
       sweep.ink = ink
-      loading = true
-      setDrawing(PKDrawing(strokes: ink.map(\.pk)))
-      loading = false
+      sweep.inkDirty = true
     }
     sweep.changed = sweep.changed || inkChanged || shapesChanged || fillsChanged
     erasing.sweep = sweep
@@ -175,7 +206,9 @@ extension NoteCanvas.Coordinator {
 
   private func eraseEnded(_ cancelled: Bool) {
     erasing.cursor.isHidden = true
-    guard let canvas, let sweep = erasing.sweep else { return }
+    guard let canvas, erasing.sweep != nil else { return }
+    showErased(now: true)
+    guard let sweep = erasing.sweep else { return }
     erasing.sweep = nil
     guard sweep.changed else { return }
     if cancelled {

@@ -188,6 +188,21 @@ struct SectorShapeTests {
     }
   }
 
+  @Test func theMiddleDotOnlyChangesTheRadius() {
+    // Dragged out and well round to the side, an arc and a part circle grow and stay turned as they were.
+    let shapes = [
+      ShapeGeometry.arc(center: Pt(0, 0), radius: 100, start: 0, sweep: .pi / 2, arrowEnd: false),
+      SectorShape.of(Pt(0, 0), Pt(100, 0), 0.25),
+    ]
+    for g in shapes {
+      let before = arc(g)
+      let e = arc(g.withHandle(2, Pt.polar(150, before.start + before.sweep / 2 + 0.6)))
+      #expect(abs(e.radius - 150) < 1e-3)
+      #expect(abs(e.start - before.start) < 1e-6 && abs(e.sweep - before.sweep) < 1e-6)
+      #expect(e.center == before.center)
+    }
+  }
+
   @Test func goingPastAFullTurnStartsAgainFromNothing() {
     let s = SectorShape.of(Pt(0, 0), Pt(100, 0), 0.5)
     // 361° round from the fixed end is 1°.
