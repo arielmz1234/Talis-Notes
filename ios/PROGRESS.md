@@ -56,7 +56,7 @@ quick CI's screenshots checked it.
   sample that touched something (several a frame), and each time it starts drawing everything
   again. Now it's given it once per batch of samples and never while it's still drawing the last
   (`showErased`, with a 0.1 s fallback); the sweep's end always gives it the final state.
-- **Shapes had round corners**: drawn with round joins as open lines. `ShapeRow.outline`
+- **Shapes had round corners**: drawn with round joins as open lines. `ShapeRow.outlinePieces`
   (TaliCore, Android's `ShapeOutline.pieces`) closes a line that comes back to its start, and every
   place a shape is drawn (the page's tiles, the carried selection, hold-to-shape and the Shapes
   tool's live shape, Auto arrow, the fill tool's walls) uses `outlinePath` with mitred joins

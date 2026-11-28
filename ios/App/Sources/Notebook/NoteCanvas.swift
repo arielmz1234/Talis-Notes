@@ -228,7 +228,7 @@ extension ShapeRow {
   /// closed, so with mitred joins it has sharp corners all the way round (see `ShapeOutline`).
   func outlinePath(scale z: CGFloat = 1) -> CGPath {
     let path = CGMutablePath()
-    for piece in outline where piece.points.count > 1 {
+    for piece in outlinePieces where piece.points.count > 1 {
       path.addLines(between: piece.points.map { CGPoint(x: CGFloat($0.x) * z, y: CGFloat($0.y) * z) })
       if piece.closed { path.closeSubpath() }
     }

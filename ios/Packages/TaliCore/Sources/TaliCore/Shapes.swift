@@ -342,7 +342,7 @@ extension ShapeRow {
   /// Its outline as drawn (Android's `ShapeOutline.pieces`): the lines of [strokes], each marked
   /// closed when it comes back to where it started (the start then not repeated), so it's drawn with
   /// sharp corners all the way round and no ends meeting at a rounded corner.
-  public var outline: [ShapeOutline.Piece] {
+  public var outlinePieces: [ShapeOutline.Piece] {
     strokes.map { p in
       let closed = p.count >= 4 && p[0].dist(p[p.count - 1]) < 0.01
       return ShapeOutline.Piece(points: closed ? Array(p.dropLast()) : p, closed: closed)

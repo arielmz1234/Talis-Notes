@@ -10,7 +10,7 @@ struct ShapeOutlineTests {
 
   @Test func aRectangleIsOneClosedLineWithFourCorners() throws {
     let box = ShapeGeometry.poly(points: [Pt(0, 0), Pt(100, 0), Pt(100, 60), Pt(0, 60)], closed: true)
-    let pieces = ShapeRow(geometry: box, pen: "FINELINER", color: black, size: 4).outline
+    let pieces = ShapeRow(geometry: box, pen: "FINELINER", color: black, size: 4).outlinePieces
     #expect(pieces.count == 1)
     let piece = try #require(pieces.first)
     #expect(piece.closed)
@@ -19,13 +19,13 @@ struct ShapeOutlineTests {
 
   @Test func aLineStaysOpen() {
     let line = ShapeGeometry.line(a: Pt(0, 0), b: Pt(100, 0), arrowStart: false, arrowEnd: false, ticks: false)
-    let pieces = ShapeRow(geometry: line, pen: "FINELINER", color: black, size: 4).outline
+    let pieces = ShapeRow(geometry: line, pen: "FINELINER", color: black, size: 4).outlinePieces
     #expect(pieces.count == 1 && !pieces[0].closed && pieces[0].points.count == 2)
   }
 
   @Test func aDashedOutlineIsOpenPieces() {
     let box = ShapeGeometry.poly(points: [Pt(0, 0), Pt(300, 0), Pt(300, 200), Pt(0, 200)], closed: true)
-    let pieces = ShapeRow(geometry: box, pen: "FINELINER", color: black, size: 4, line: "LONG_DASH").outline
+    let pieces = ShapeRow(geometry: box, pen: "FINELINER", color: black, size: 4, line: "LONG_DASH").outlinePieces
     #expect(pieces.count > 4)
     #expect(pieces.allSatisfy { !$0.closed })
   }
