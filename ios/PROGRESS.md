@@ -15,6 +15,27 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## The owner's third list of 28 Nov 2026 (Windows, no Swift: compiled and checked in CI only)
+
+- **Writing blurry while a zoom is held** (sharp only once the fingers lift): the stand-in picture
+  (ZoomInk.swift) is drawn again off the main thread while the pinch goes on, as sharp as the zoom
+  then asks, whenever it has gone soft (under 80% of the screen's sharpness) or no longer covers
+  the screen (`sharpenZoomInk`, from every zoom and scroll step and again after each picture
+  comes); the new picture goes over the old before that goes.
+- **The selection menu shook while the page moved, and the page jittered with a menu open**: every
+  frame of a scroll set the menu's place inside a 0.14 s ease-out, so it trailed and caught up.
+  Only moved, it now goes with the selection at once, as on Android (the ease stays for showing,
+  hiding and changing what's picked up). Each of those frames also redrew the notebook screen, and
+  `applyTool` set PencilKit's tool, drawing policy and drawing gesture every time: now only what
+  changed is set. The selection's frame and dots, which lie on the page and scroll with it, are
+  drawn again on a scroll only for a new zoom or when a part not drawn yet comes on screen.
+- **Buttons still took two or three taps**: pens and thickness dots were tap gestures, which give
+  up if the finger moves a little while it's down; they're buttons now (`StillPress`, drawn the same
+  pressed). `testTapsAnywhereOnTheBarsButtons` (in the quick run's ScreenshotTests) taps the back
+  button, two pens and two tools near their edges and corners and prints the misses as "TAPGRID".
+  Not found: why the back button (already a button) missed on the owner's iPad; the test is there
+  to show whether it's where a finger lands.
+
 ## The owner's second list of 28 Nov 2026 (Windows, no Swift: compiled and checked in CI only)
 
 Nothing here was run on an iPad: the owner tries the `.ipa`. Core tests (new ones included) and the

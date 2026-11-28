@@ -122,7 +122,20 @@ struct NotebookView: View {
             canRedo = r
           },
           onPageCount: { pageCount = $0 },
-          onSelection: { r in withAnimation(.easeOut(duration: 0.14)) { selection = r } },
+          onSelection: { r in
+            // Only moved (the page scrolled or zoomed under it): the menu goes with it at once, as
+            // on Android. Eased each frame, it trailed the selection and caught up, and shook.
+            if let r, var was = selection {
+              was.rect = r.rect
+              if was == r {
+                var t = Transaction()
+                t.disablesAnimations = true
+                withTransaction(t) { selection = r }
+                return
+              }
+            }
+            withAnimation(.easeOut(duration: 0.14)) { selection = r }
+          },
           onHint: { show($0) },
           onTextBar: { textBar = $0 },
           onPasteOffer: { p in withAnimation(.easeOut(duration: 0.16)) { pasteOffer = p } },

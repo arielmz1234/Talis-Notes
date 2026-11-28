@@ -507,6 +507,7 @@ extension NoteCanvas.Coordinator {
 
   func drawChrome() {
     guard let canvas else { return }
+    chromeZoom = canvas.zoomScale
     var c = SelectionChrome()
     c.guides = lasso.snap.guides
     c.zoom = CGFloat(zoom)

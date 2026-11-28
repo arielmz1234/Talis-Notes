@@ -510,6 +510,8 @@ struct NoteCanvas: UIViewRepresentable {
     var endlessPinch = EndlessPinchState()
     /// A picture of the writing standing in for PencilKit's while she pinches (see ZoomInk.swift).
     var zoomInk = ZoomInkState()
+    /// The zoom the selection's frame and dots were last drawn for.
+    var chromeZoom: CGFloat = 0
     /// What's stored, in drawing order, with the key that recognises each stroke in the PKDrawing.
     var stored: [(key: StrokeKey, stroke: InkStroke)] = []
     var pageCount = 1
@@ -772,28 +774,42 @@ struct NoteCanvas: UIViewRepresentable {
       // never when iOS's own "Only Draw with Apple Pencil" is on. (`.default` followed only that
       // setting, which is off unless she turns it on, so with a first-generation Pencil fingers wrote.)
       // Fingers write in UI tests, which have no pencil.
+      // This runs on every update of the notebook screen (every frame while the page moves with a
+      // menu open), so PencilKit is only told what has changed: set again each time, its tool and
+      // drawing gesture were reset every frame.
+      let policy: PKCanvasViewDrawingPolicy
       switch parent.settings.fingerDraws {
       case nil:
         let pen = PencilSeen.yes || UIPencilInteraction.prefersPencilOnlyDrawing
-        canvas.drawingPolicy = ProcessInfo.processInfo.arguments.contains("-uitest") || !pen ? .anyInput : .pencilOnly
-      case true?: canvas.drawingPolicy = .anyInput
-      case false?: canvas.drawingPolicy = .pencilOnly
+        policy = ProcessInfo.processInfo.arguments.contains("-uitest") || !pen ? .anyInput : .pencilOnly
+      case true?: policy = .anyInput
+      case false?: policy = .pencilOnly
       }
+      if canvas.drawingPolicy != policy { canvas.drawingPolicy = policy }
       applyFillTool()
-      lasso.pan?.isEnabled = !parent.viewOnly
-      shapeTool.watcher?.isEnabled = !parent.viewOnly && parent.tool == .shape
+      let pans = !parent.viewOnly
+      if let pan = lasso.pan, pan.isEnabled != pans { pan.isEnabled = pans }
+      let shapes = !parent.viewOnly && parent.tool == .shape
+      if let w = shapeTool.watcher, w.isEnabled != shapes { w.isEnabled = shapes }
+      let tool: PKInkingTool
       switch parent.tool {
       case .pen(let id):
         lastPenId = id
         let pen = parent.pens.first { $0.id == id } ?? PenSlot.defaults[0]
-        canvas.tool = PKInkingTool(pen.type.ink, color: UIColor(argb: pen.inkColor), width: InkWidth.toolWidth(pen.size, pen.type.ink))
+        tool = PKInkingTool(pen.type.ink, color: UIColor(argb: pen.inkColor), width: InkWidth.toolWidth(pen.size, pen.type.ink))
       case .eraser, .lasso, .shape, .fill, .laser:
         // Our own eraser, lasso, Shapes, Fill and laser (Android's): the canvas doesn't draw while they're in use.
-        canvas.tool = PKInkingTool(.monoline, color: .clear, width: 1)
+        tool = PKInkingTool(.monoline, color: .clear, width: 1)
+      }
+      var toolChanged = false
+      if (canvas.tool as? PKInkingTool) != tool {
+        canvas.tool = tool
+        toolChanged = true
       }
       // After the tool is set: setting it switches PencilKit's drawing back on (it then drew its own
       // stroke under ours until the pen lifted). A touch editing the selection doesn't write.
-      canvas.drawingGestureRecognizer.isEnabled = inkOn && lasso.drag == nil
+      let draws = inkOn && lasso.drag == nil
+      if toolChanged || canvas.drawingGestureRecognizer.isEnabled != draws { canvas.drawingGestureRecognizer.isEnabled = draws }
     }
 
     /// Whether PencilKit draws: a pen, not just looking, and not a pen whose ink the notebook draws
@@ -993,10 +1009,14 @@ struct NoteCanvas: UIViewRepresentable {
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+      // The fingers moving the page mid-pinch: what comes on screen is drawn sharp too.
+      if zoomInk.view != nil { sharpenZoomInk() }
       growEndless()
       updateChrome()
       reportView()
-      if lasso.bounds != nil { drawChrome() }
+      // The selection's frame and dots lie on the page and scroll with it: drawn again only for a
+      // new zoom (drawn every frame of a scroll, they cost the scroll its smoothness).
+      if lasso.bounds != nil, let canvas, canvas.zoomScale != chromeZoom || !lasso.chrome.covers(over: canvas) { drawChrome() }
       reportSelection()
       if textEdit.view != nil { reportTextBar() }
     }

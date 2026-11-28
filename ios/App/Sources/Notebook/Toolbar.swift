@@ -156,13 +156,17 @@ struct MainToolbar: View {
       HStack(alignment: .bottom, spacing: 0) {
         ForEach(pens) { pen in
           let on = pen.id == activeId
-          PenGlyph(type: pen.type, color: Color(uiColor: UIColor(argb: shown(pen.color))), line: pen.lineStyle)
-            .offset(y: on ? 2 : 16)
-            .frame(width: 32, height: 56, alignment: .top)
-            .contentShape(Rectangle())
-            .onTapGesture { tapPen(pen) }
+          // A button rather than a tap: a tap is lost if the finger moves a little while it's down,
+          // a button only if it slides off (the owner, 28 Nov 2026: pens took two or three tries).
+          Button { tapPen(pen) } label: {
+            PenGlyph(type: pen.type, color: Color(uiColor: UIColor(argb: shown(pen.color))), line: pen.lineStyle)
+              .offset(y: on ? 2 : 16)
+              .frame(width: 32, height: 56, alignment: .top)
+              .contentShape(Rectangle())
+          }
+            .buttonStyle(StillPress())
             .accessibilityLabel(penName(pen.type))
-            .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAddTraits(on ? .isSelected : [])
             .accessibilityIdentifier("pen-\(pen.id)")
         }
       }
@@ -431,6 +435,18 @@ struct ToolStrip: View {
   }
 }
 
+/// A button that looks the same pressed (the pens, which stand up when chosen, and the thickness dots).
+struct StillPress: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View { configuration.label.contentShape(Rectangle()) }
+}
+
+extension View {
+  /// This view as the label of a button doing [action], drawn as it is.
+  func wrappedInButton(_ action: @escaping () -> Void) -> some View {
+    Button(action: action) { self }.buttonStyle(StillPress())
+  }
+}
+
 /// A toolbar button is touched over the bar's whole height (it's drawn 44 pt tall in a 60 pt bar),
 /// so a finger landing a little above or below it still presses it. The label gets the room inside
 /// the button and the button gives it back outside, so nothing moves.
@@ -490,7 +506,8 @@ struct QuickSizes: View {
           }
           .padding(.vertical, 12)
           .contentShape(Rectangle())
-          .onTapGesture {
+          // A button rather than a tap, as the pens.
+          .wrappedInButton {
             if i == current {
               editing = true
             } else {
@@ -500,7 +517,6 @@ struct QuickSizes: View {
           // Touched over the bar's height, drawn as before.
           .padding(.vertical, -12)
           .accessibilityLabel(L("thickness_n", i + 1))
-          .accessibilityAddTraits(.isButton)
           .popover(isPresented: Binding(get: { editing && i == current }, set: { editing = $0 })) {
             VStack(alignment: .leading, spacing: 6) {
               Text(L("thickness_n", i + 1)).font(TaliType.titleSmall).foregroundStyle(c.ink)

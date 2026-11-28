@@ -157,7 +157,8 @@ extension NoteCanvas.Coordinator {
   /// The pen fills; a finger only where fingers draw.
   func applyFillTool() {
     guard let canvas, let tap = fillTool.tap else { return }
-    tap.isEnabled = parent.tool == .fill && !parent.viewOnly
+    let on = parent.tool == .fill && !parent.viewOnly
+    if tap.isEnabled != on { tap.isEnabled = on }
     let fingers: Bool
     switch canvas.drawingPolicy {
     case .anyInput: fingers = true
@@ -165,7 +166,8 @@ extension NoteCanvas.Coordinator {
     default: fingers = !UIPencilInteraction.prefersPencilOnlyDrawing
     }
     let types: [UITouch.TouchType] = fingers ? [.direct, .pencil] : [.pencil]
-    tap.allowedTouchTypes = types.map { NSNumber(value: $0.rawValue) }
+    let allowed = types.map { NSNumber(value: $0.rawValue) }
+    if tap.allowedTouchTypes != allowed { tap.allowedTouchTypes = allowed }
   }
 
   @objc func fillTapped(_ g: UITapGestureRecognizer) {

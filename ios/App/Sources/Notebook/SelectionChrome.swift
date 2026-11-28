@@ -87,6 +87,14 @@ final class SelectionChromeView: UIView {
     Float((label as NSString).size(withAttributes: [.font: badgeFont]).width) + 18
   }
 
+  /// Whether what's drawn already covers all of it that's on screen now (or near it).
+  func covers(over canvas: UIScrollView) -> Bool {
+    if chrome.isEmpty { return true }
+    let seen = canvas.bounds.insetBy(dx: -32, dy: -32)
+    let want = (chrome.extent?.insetBy(dx: -8, dy: -8).intersection(seen) ?? .null).integral
+    return want.isNull || want.isEmpty || (!isHidden && frame.contains(want))
+  }
+
   func show(_ chrome: SelectionChrome, over canvas: UIScrollView) {
     self.chrome = chrome
     // Only as big as what it draws (and no bigger than the screen), in the canvas's own

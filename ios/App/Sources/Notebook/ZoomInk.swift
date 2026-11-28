@@ -19,6 +19,12 @@ struct ZoomInkState {
   var hidden: [UIView] = []
   /// A pinch is going on.
   var pinching = false
+  /// The sharp picture of what's on screen, what it covers (page units) and its pixels per unit.
+  var close: CALayer?
+  var closeArea = CGRect.null
+  var closeScale: CGFloat = 0
+  /// A sharper picture is being drawn.
+  var sharpening = false
 }
 
 @MainActor enum ZoomInkNote {
@@ -95,7 +101,10 @@ extension NoteCanvas.Coordinator {
       // Smooth when zoomed far out (the wide picture shrinks a lot).
       l.minificationFilter = .trilinear
       v.layer.addSublayer(l)
+      if rect == close.0 { zoomInk.close = l }
     }
+    zoomInk.closeArea = close.0
+    zoomInk.closeScale = CGFloat(closeImage.width) / max(close.0.width, 1)
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     canvas.insertSubview(v, aboveSubview: highlights ?? pages)
@@ -113,6 +122,53 @@ extension NoteCanvas.Coordinator {
     v.bounds = CGRect(origin: .zero, size: pages.worldSize)
     v.transform = CGAffineTransform(scaleX: z, y: z)
     v.layer.position = .zero
+    sharpenZoomInk()
+  }
+
+  /// While she holds a pinch, what's on screen is drawn again as sharp as the zoom now asks, off the
+  /// main thread, whenever the picture has gone soft or no longer covers the screen (as Android's
+  /// tiles are drawn again while the view rests): zoomed in and held, the writing used to stay
+  /// blurry until the fingers lifted.
+  func sharpenZoomInk() {
+    guard let canvas, let pages, zoomInk.pinching, zoomInk.view != nil, !zoomInk.sharpening else { return }
+    let z = max(canvas.zoomScale, 0.01)
+    let screen = canvas.traitCollection.displayScale
+    let seen = CGRect(x: canvas.bounds.minX / z, y: canvas.bounds.minY / z, width: canvas.bounds.width / z, height: canvas.bounds.height / z)
+    let want = z * screen
+    if zoomInk.closeArea.contains(seen.intersection(CGRect(origin: .zero, size: pages.worldSize))), zoomInk.closeScale >= want * 0.8 { return }
+    let area = seen.insetBy(dx: -seen.width * 0.15, dy: -seen.height * 0.15).intersection(CGRect(origin: .zero, size: pages.worldSize))
+    guard !area.isNull, area.width > 0, area.height > 0 else { return }
+    let scale = min(want, (Self.zoomInkPixels / 2 / (area.width * area.height)).squareRoot())
+    let dark = parent.settings.dark
+    let ticket = zoomInk.ticket
+    zoomInk.sharpening = true
+    nonisolated(unsafe) let d = canvas.drawing
+    DispatchQueue.global(qos: .userInitiated).async {
+      let style = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
+      var image: CGImage?
+      style.performAsCurrent { image = d.image(from: area, scale: scale).cgImage }
+      nonisolated(unsafe) let done = image
+      DispatchQueue.main.async { [weak self] in
+        guard let self else { return }
+        self.zoomInk.sharpening = false
+        guard ticket == self.zoomInk.ticket, let v = self.zoomInk.view, let done else { return }
+        let l = CALayer()
+        l.frame = area
+        l.contents = done
+        l.contentsGravity = .resize
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        // The sharper picture goes over the old one before that goes, so nothing blinks.
+        v.layer.addSublayer(l)
+        self.zoomInk.close?.removeFromSuperlayer()
+        CATransaction.commit()
+        self.zoomInk.close = l
+        self.zoomInk.closeArea = area
+        self.zoomInk.closeScale = scale
+        // The fingers may have moved on meanwhile.
+        self.sharpenZoomInk()
+      }
+    }
   }
 
   /// The pinch is over: PencilKit's views come back once it has drawn the writing for this zoom.
@@ -139,5 +195,8 @@ extension NoteCanvas.Coordinator {
     CATransaction.commit()
     zoomInk.hidden = []
     zoomInk.view = nil
+    zoomInk.close = nil
+    zoomInk.closeArea = .null
+    zoomInk.closeScale = 0
   }
 }
