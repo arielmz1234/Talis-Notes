@@ -91,5 +91,8 @@ class PptxReaderTest {
     assertEquals(listOf(7.9, 16.1, 21.4), chart.series[1].values.filterNotNull())
     assertNotNull(chart.legend)
     assertEquals("b", chart.legend)
+    // Its labels say only "show the value": PowerPoint reads the switches left out as on.
+    assertTrue(chart.showValues && chart.showSeries && chart.showCategory && chart.labelKey)
+    assertTrue(!chart.showPercent)
   }
 }

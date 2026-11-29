@@ -175,11 +175,11 @@ fun SlideStrip(
       ) {
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f)) {
-            Text(
+            // Shrinks rather than cutting off: "Diapositives" lost its last letter at the strip's narrowest.
+            com.tali.notes.ui.components.FitText(
               stringResource(if (kind == DocKind.SLIDES) R.string.slides else R.string.pages),
               style = MaterialTheme.typography.titleSmall,
               color = c.ink,
-              maxLines = 1,
             )
             Text("${current + 1} / $count", style = MaterialTheme.typography.labelSmall, color = c.inkFaint, maxLines = 1)
           }

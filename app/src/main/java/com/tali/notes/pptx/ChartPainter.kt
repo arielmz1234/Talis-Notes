@@ -18,6 +18,8 @@ import kotlin.math.sin
 class ChartPainter(private val c: Canvas, private val chart: Chart, private val box: Box) {
   private val label = FontBook.paint(chart.font, chart.textSize, false, false, chart.textArgb)
   private val lineH = chart.textSize * 1.2f
+  /** Data labels, drawn after every bar, line and slice so none hides one (as PowerPoint does). */
+  private val labels = ArrayList<() -> Unit>()
 
   fun draw() {
     c.save()
@@ -35,6 +37,7 @@ class ChartPainter(private val c: Canvas, private val chart: Chart, private val 
       ChartKind.PIE, ChartKind.DOUGHNUT -> pie(area)
       else -> axes(area)
     }
+    labels.forEach { it() }
     c.restore()
   }
 
@@ -252,11 +255,10 @@ class ChartPainter(private val c: Canvas, private val chart: Chart, private val 
                 RectF(x0, vy(max(base, top)), x0 + barW, vy(min(base, top).coerceAtLeast(vmin)))
               }
             c.drawRect(r, p)
-            if (chart.showValues) {
-              val s2 = format(v0)
-              if (horizontal) c.drawText(s2, r.right + 3f, r.centerY() + chart.textSize * 0.35f, label)
-              else c.drawText(s2, r.centerX() - label.measureText(s2) / 2, (if (stacked) r.centerY() + chart.textSize * 0.35f else r.top - 3f), label)
-            }
+            val lines = labelLines(s, i, v0, null)
+            val key = colorOf(s.pointFills[i] ?: s.fill)
+            if (horizontal) drawLabel(lines, r.right + 3f, r.centerY(), above = false, key = key, left = true)
+            else drawLabel(lines, r.centerX(), if (stacked) r.centerY() else r.top - 3f, above = !stacked, key = key)
           }
         }
       }
@@ -265,8 +267,10 @@ class ChartPainter(private val c: Canvas, private val chart: Chart, private val 
         val base = DoubleArray(n)
         chart.series.forEach { s ->
           val pts = ArrayList<Pair<Float, Float>>()
+          val at = ArrayList<Int>()
           s.values.forEachIndexed { i, v0 ->
             if (i >= n || v0 == null) return@forEachIndexed
+            at += i
             var v = v0
             if (stacked) {
               v += base[i]
@@ -303,10 +307,9 @@ class ChartPainter(private val c: Canvas, private val chart: Chart, private val 
               pts.forEach { (x, y) -> c.drawCircle(x, y, 2.5f, p) }
             }
           }
-          if (chart.showValues) pts.forEachIndexed { i, (x, y) ->
-            val v = s.values.filterNotNull().getOrNull(i) ?: return@forEachIndexed
-            val s2 = format(v)
-            c.drawText(s2, x - label.measureText(s2) / 2, y - 5f, label)
+          pts.forEachIndexed { k, (x, y) ->
+            val i = at[k]
+            drawLabel(labelLines(s, i, s.values[i], null), x, y - 5f, above = true, key = s.line?.fill?.let(::colorOf) ?: colorOf(s.fill))
           }
         }
       }
@@ -346,15 +349,70 @@ class ChartPainter(private val c: Canvas, private val chart: Chart, private val 
       }
       c.drawPath(path, p)
       c.drawPath(path, edge)
-      if (chart.showValues || chart.showPercent) {
+      val lines = labelLines(s, i, vals[i], v / total)
+      if (lines.isNotEmpty()) {
         val mid = Math.toRadians((a + sweep / 2).toDouble())
         val rr = if (hole > 0f) d / 2 * (1 + hole) / 2 else d / 2 * 0.65f
         val tx = oval.centerX() + (rr * cos(mid)).toFloat()
         val ty = oval.centerY() + (rr * sin(mid)).toFloat()
-        val text = if (chart.showPercent) "${Math.round(v / total * 100)}%" else format(vals[i])
-        c.drawText(text, tx - label.measureText(text) / 2, ty + chart.textSize * 0.35f, label)
+        drawLabel(lines, tx, ty, above = false, key = colorOf(s.pointFills[i] ?: s.fill))
       }
       a += sweep
+    }
+  }
+
+  /**
+   * A data label's lines, as PowerPoint writes them: series name, category name, value and
+   * percentage (each only if asked for), joined by the chart's separator (", " if none) and
+   * wrapped at word breaks to a fifth of the chart's width.
+   */
+  private fun labelLines(s: ChartSeries, i: Int, v: Double?, share: Double?): List<String> {
+    val parts =
+      listOfNotNull(
+        if (chart.showSeries) s.name else null,
+        if (chart.showCategory) chart.categories.getOrNull(i) else null,
+        if (chart.showValues && v != null) format(v) else null,
+        if (chart.showPercent && share != null) "${Math.round(share * 100)}%" else null,
+      ).filter { it.isNotEmpty() }
+    if (parts.isEmpty()) return emptyList()
+    val most = max(box.w * 0.2f, label.measureText("00000"))
+    val out = ArrayList<String>()
+    parts.joinToString(chart.labelSeparator ?: ", ").split('\n').forEach { para ->
+      var line = ""
+      para.split(' ').forEach { w ->
+        val t = if (line.isEmpty()) w else "$line $w"
+        if (line.isNotEmpty() && label.measureText(t) > most) {
+          out += line
+          line = w
+        } else line = t
+      }
+      out += line
+    }
+    return out
+  }
+
+  /**
+   * Label lines centred on [x] (or starting there, [left]); [y] is the last line's baseline when
+   * [above], else the block's middle. A legend key (the series' colour) goes before the first line.
+   */
+  private fun drawLabel(lines: List<String>, x: Float, y: Float, above: Boolean, key: Int, left: Boolean = false) {
+    if (lines.isNotEmpty()) labels += { paintLabel(lines, x, y, above, key, left) }
+  }
+
+  private fun paintLabel(lines: List<String>, x: Float, y: Float, above: Boolean, key: Int, left: Boolean) {
+    val size = chart.textSize * 0.6f
+    val keyW = if (chart.labelKey) size + chart.textSize * 0.25f else 0f
+    val n = lines.size
+    lines.forEachIndexed { k, s ->
+      val base = if (above) y - lineH * (n - 1 - k) else y + chart.textSize * 0.35f + lineH * (k - (n - 1) / 2f)
+      val extra = if (k == 0) keyW else 0f
+      val x0 = if (left) x else x - (label.measureText(s) + extra) / 2
+      if (extra > 0f) {
+        val kp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = key }
+        val cy = base - chart.textSize * 0.35f
+        c.drawRect(x0, cy - size / 2, x0 + size, cy + size / 2, kp)
+      }
+      c.drawText(s, x0 + extra, base, label)
     }
   }
 }

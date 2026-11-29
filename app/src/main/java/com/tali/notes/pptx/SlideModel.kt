@@ -167,6 +167,11 @@ class Chart(
   val legend: String?,
   val showValues: Boolean,
   val showPercent: Boolean,
+  /** Data labels also naming the series or category, with a legend key, parts joined by [labelSeparator] (", " if null). */
+  val showSeries: Boolean = false,
+  val showCategory: Boolean = false,
+  val labelKey: Boolean = false,
+  val labelSeparator: String? = null,
   val holeSize: Float,
   val textArgb: Int,
   val textSize: Float,

@@ -49,8 +49,17 @@ internal class ChartReader(private val reader: PptxReader, private val path: Str
       }
     if (series.isEmpty()) return null
     val labels = sers.firstOrNull()?.child("dLbls") ?: typeEl.child("dLbls")
-    val showVal = labels?.child("showVal")?.flag("val") == true && labels.child("delete")?.flag("val") != true
-    val showPct = labels?.child("showPercent")?.flag("val") == true && labels.child("delete")?.flag("val") != true
+    // Labels on: each part PowerPoint shows. A part the file leaves out counts as shown (PowerPoint
+    // reads a missing switch as on; its own files always write every one).
+    val labelsOn = labels != null && labels.child("delete")?.flag("val") != true
+    fun shows(name: String) = labelsOn && (labels!!.child(name)?.flag("val") ?: true)
+    val pieLike = kind == ChartKind.PIE || kind == ChartKind.DOUGHNUT
+    val showVal = shows("showVal")
+    val showPct = pieLike && shows("showPercent")
+    val showSer = shows("showSerName")
+    val showCat = shows("showCatName")
+    val showKey = shows("showLegendKey")
+    val separator = labels?.child("separator")?.text?.takeIf { it.isNotEmpty() }
     val valAx = plot.child("valAx")
     val catAx = plot.child("catAx") ?: plot.child("dateAx") ?: plot.children("valAx").getOrNull(1)
     // Text: the chart's own text properties, else 10 pt dark grey.
@@ -87,6 +96,10 @@ internal class ChartReader(private val reader: PptxReader, private val path: Str
       legend = legend,
       showValues = showVal,
       showPercent = showPct,
+      showSeries = showSer,
+      showCategory = showCat,
+      labelKey = showKey,
+      labelSeparator = separator,
       holeSize = (typeEl.child("holeSize")?.int("val") ?: 50) / 100f,
       textArgb = textArgb,
       textSize = textSize,
