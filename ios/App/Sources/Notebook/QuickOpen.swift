@@ -21,12 +21,18 @@ struct QuickOpen: View {
     return Array((opened + rest).prefix(QuickOpen.recentMax))
   }
 
+  @Environment(\.barTouchRoom) private var room
+
   var body: some View {
     FloatingBar(crown: .littleTwin) {
       Button { open = true } label: {
-        RecentNotebookIcon(color: c.ink).frame(width: 44, height: 44).contentShape(Rectangle())
+        // The bar's whole height and the padding beside it take a finger's tap (as ToolIcon), the
+        // layout unchanged: the owner's taps often landed just off the 44-point square.
+        RecentNotebookIcon(color: c.ink).frame(width: 44, height: 44)
+          .padding(.vertical, room).padding(.horizontal, 6).contentShape(Rectangle())
       }
       .buttonStyle(PressStyle(scale: 0.9))
+      .padding(.vertical, -room).padding(.horizontal, -6)
       .accessibilityLabel(L("recent_notebooks"))
       .accessibilityIdentifier("quick-open")
     }

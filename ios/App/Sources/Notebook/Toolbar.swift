@@ -191,11 +191,12 @@ struct MainToolbar: View {
           .background(RoundedRectangle(cornerRadius: 10).fill(panel == .pen ? c.accentSoft : .clear))
           // A bigger target than the arrow: the touch area takes the bar's whole height and the empty
           // padding beside it (never a pen's or colour's own area), the arrow and the layout unchanged.
-          .padding(.leading, 4).padding(.trailing, 2).padding(.vertical, 8)
+          // Nothing to its right: it took taps meant for the first quick colour (the owner, 29 Nov 2026).
+          .padding(.leading, 4).padding(.vertical, 8)
           .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .padding(.leading, -4).padding(.trailing, -2).padding(.vertical, -8)
+      .padding(.leading, -4).padding(.vertical, -8)
       .accessibilityLabel(L("pen_settings"))
       .accessibilityIdentifier("toolbar-pen-settings")
       if showColors, let i = activeIndex {

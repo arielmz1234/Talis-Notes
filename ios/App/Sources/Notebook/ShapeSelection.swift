@@ -157,11 +157,8 @@ extension NoteCanvas.Coordinator {
         cg.setFillColor(HighlightLook.colour(m.stroke, dark: dark))
         cg.fillPath()
       }
-      let lines = shown.filter { $0.outline == nil }
-      guard !lines.isEmpty else { return }
-      UITraitCollection(userInterfaceStyle: dark ? .dark : .light).performAsCurrent {
-        PKDrawing(strokes: lines.map(\.pk)).image(from: box, scale: z * scale).draw(in: box)
-      }
+      // Drawn as the page draws writing (vector lines), so it looks the same carried as put down.
+      for l in shown where l.outline == nil { l.stroke.draw(in: cg, dark: dark) }
     }.cgImage
     return l
   }
