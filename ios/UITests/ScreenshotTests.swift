@@ -405,12 +405,14 @@ final class ScreenshotTests: ShotCase {
         settle()
         shot("5g-slides-page-3")
       }
-      if app.buttons["strip-hide"].exists {
-        app.buttons["strip-hide"].firstMatch.tap()
+      let hide = app.descendants(matching: .any)["strip-hide"].firstMatch
+      if hide.waitForExistence(timeout: 4) {
+        hide.tap()
         settle()
         shot("5h-slides-strip-closed")
-        if app.buttons["strip-tab"].exists {
-          app.buttons["strip-tab"].firstMatch.tap()
+        let tab = app.descendants(matching: .any)["strip-tab"].firstMatch
+        if tab.waitForExistence(timeout: 4) {
+          tab.tap()
           settle()
         }
       }

@@ -86,7 +86,10 @@ final class SlideTextLayout {
 
   /// The attributes a run is drawn with (its font, colour, letter spacing on top of [extra]).
   private static func attributes(_ font: SlideFonts.Picked, _ r: PPT.Run) -> [NSAttributedString.Key: Any] {
-    [NSAttributedString.Key(kCTFontAttributeName as String): font.font, NSAttributedString.Key(kCTForegroundColorAttributeName as String): SlideColor.cg(r.argb)]
+    // Only the ligatures a script needs (Arabic): letters are placed one by one, and a "ti" or "fl"
+    // ligature given one letter's kerning lost its second letter.
+    [NSAttributedString.Key(kCTFontAttributeName as String): font.font, NSAttributedString.Key(kCTForegroundColorAttributeName as String): SlideColor.cg(r.argb),
+     NSAttributedString.Key(kCTLigatureAttributeName as String): 0]
   }
 
   private func prepare(_ p: PPT.Para) -> P {

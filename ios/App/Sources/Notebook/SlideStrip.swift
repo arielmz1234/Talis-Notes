@@ -139,6 +139,7 @@ struct SlideStrip: View {
     .frame(width: w)
     .frame(maxHeight: .infinity)
     .cloudSurface(radius: 20, shadowDepth: 7)
+    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("slide-strip")
   }
 }
