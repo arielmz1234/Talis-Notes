@@ -31,6 +31,8 @@ extension PPT {
       // Its rows (every 8 styles) set what a chart leaves out, measured in PowerPoint: line widths, and
       // row 5 a white framed chart with the colour tinted 20% behind the plot, row 6 a black one.
       let row = (styleNo - 1) / 8
+      // A chart naming no style at all draws its gridlines and axes black (PowerPoint, measured).
+      let lineGrey: UInt32 = root.resolvedChildren.contains { $0.name == "style" } ? Self.styleGrey : 0xFF00_0000
       let vary = typeEl.child("varyColors")?.flag("val") ?? (kind == .pie || kind == .doughnut)
       let sers = typeEl.all("ser").sorted { ($0.child("order")?.int("val") ?? 0) < ($1.child("order")?.int("val") ?? 0) }
       var categories: [String] = []
@@ -83,8 +85,8 @@ extension PPT {
       let textArgb = defRPr?.child("solidFill").flatMap { ctx.scheme.colorIn($0) } ?? (row == 5 ? 0xFFFF_FFFF : ctx.scheme.scheme("tx1") ?? 0xFF00_0000)
       let font = defRPr?.child("latin")?.attr("typeface").map { reader.resolveFont($0, ctx) } ?? reader.resolveFont("+mn-lt", ctx)
       let grid = valAx?.child("majorGridlines")
-      let gridArgb = grid?.at("spPr", "ln").flatMap { reader.line([$0], nil, ctx)?.fill.color } ?? Self.styleGrey
-      let axisArgb = catAx?.at("spPr", "ln").flatMap { reader.line([$0], nil, ctx)?.fill.color } ?? Self.styleGrey
+      let gridArgb = grid?.at("spPr", "ln").flatMap { reader.line([$0], nil, ctx)?.fill.color } ?? lineGrey
+      let axisArgb = catAx?.at("spPr", "ln").flatMap { reader.line([$0], nil, ctx)?.fill.color } ?? lineGrey
       let autoDeleted = chart.child("autoTitleDeleted")?.flag("val") == true
       var title: TextBody?
       if let t = chart.child("title") {
