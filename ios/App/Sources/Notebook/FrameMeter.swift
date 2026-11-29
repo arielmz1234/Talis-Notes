@@ -21,7 +21,7 @@ final class FrameMeter: NSObject {
   /// zoom chip for a second, it flips.
   static var cameraFix = true
 
-  enum Activity: String { case pen, scroll, zoom, idle }
+  enum Activity: String { case pen, scroll, zoom, move, idle }
 
   private var link: CADisplayLink?
   private var last: CFTimeInterval = 0

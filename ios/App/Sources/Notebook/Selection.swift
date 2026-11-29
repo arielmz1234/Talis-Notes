@@ -73,7 +73,10 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
       // The loop takes every sample; a drag only where the touch is now (redrawing what's carried
       // for each sample would fall behind the pen).
       let samples = self?.lasso.drag == nil ? e.coalescedTouches(for: t) ?? [t] : [t]
+      let t0 = CACurrentMediaTime()
+      if self?.lasso.drag != nil { FrameMeter.shared.note(.move) }
       for s in samples { self?.lassoStep(.changed, s) }
+      FrameMeter.shared.noteWork(self?.lasso.drag != nil ? "drag" : "lasso", since: t0)
     }
     pan.ended = { [weak self] cancelled in self?.lassoStep(cancelled ? .cancelled : .ended, nil) }
     pan.isEnabled = false

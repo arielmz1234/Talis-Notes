@@ -770,6 +770,45 @@ extension EnvironmentValues {
 }
 
 /// A 44 pt icon button with 14 pt corners and a 22 pt icon (Android's `ToolButton`).
+/// Catches a tap with a UIKit control: it fires when a touch ends inside it however late iOS hands
+/// the touch over (see ToolIcon), and says while it's held for the pressed look.
+struct TapCatcher: UIViewRepresentable {
+  var enabled = true
+  @Binding var pressed: Bool
+  var action: () -> Void
+
+  final class Control: UIControl {
+    var onTap: () -> Void = {}
+    var onPress: (Bool) -> Void = { _ in }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+      super.touchesBegan(touches, with: event)
+      onPress(true)
+    }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+      super.touchesEnded(touches, with: event)
+      onPress(false)
+      // A finger may slide a little while tapping: inside the button grown by 20 points still counts.
+      if let t = touches.first, bounds.insetBy(dx: -20, dy: -20).contains(t.location(in: self)) { onTap() }
+    }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+      super.touchesCancelled(touches, with: event)
+      onPress(false)
+    }
+  }
+
+  func makeUIView(context: Context) -> Control {
+    let c = Control()
+    c.backgroundColor = .clear
+    return c
+  }
+
+  func updateUIView(_ c: Control, context: Context) {
+    c.isUserInteractionEnabled = enabled
+    c.onTap = action
+    c.onPress = { p in if pressed != p { pressed = p } }
+  }
+}
+
 struct ToolIcon: View {
   var system: String = ""
   /// Android's own icon (Material's), drawn 22 pt as its `ToolButton` draws it, instead of [system].
@@ -780,11 +819,14 @@ struct ToolIcon: View {
   @Environment(\.tali) private var c
   @Environment(\.barTouchRoom) private var room
 
+  @State private var pressed = false
+
   var body: some View {
-    Button(action: {
-      FrameMeter.shared.button("ACTION \(label)")
-      action()
-    }) {
+    // Taps are caught by a UIKit control (`TapCatcher`), not SwiftUI's button: at the top of the
+    // screen iOS holds a touch back ~0.1 s (in case it's a pull-down), so a quick tap reaches the
+    // app as a press and lift together, and SwiftUI's button often dropped those (the owner's
+    // iPad Pro 10.5, 30 Nov 2026: 7 taps in a row on Quick open lost). A control takes them all.
+    Group {
       // A plain rectangle: with a rounded one, taps on the right half of the button before this one
       // came here instead (seen on iOS 27: half of Undo fired Redo).
       Group {
@@ -798,10 +840,17 @@ struct ToolIcon: View {
       // The bar's whole height takes a finger's tap, the layout unchanged.
       .padding(.vertical, room).contentShape(Rectangle())
     }
-    .buttonStyle(PressStyle(scale: 0.9))
+    .scaleEffect(pressed ? 0.9 : 1)
+    .animation(.easeOut(duration: pressed ? 0.09 : 0.16), value: pressed)
+    .overlay(TapCatcher(enabled: enabled, pressed: $pressed) {
+      FrameMeter.shared.button("ACTION \(label)")
+      action()
+    })
     .padding(.vertical, -room)
-    .disabled(!enabled)
+    .accessibilityElement(children: .ignore)
+    .accessibilityAddTraits(.isButton)
     .accessibilityLabel(label)
+    .accessibilityAction { if enabled { action() } }
   }
 }
 

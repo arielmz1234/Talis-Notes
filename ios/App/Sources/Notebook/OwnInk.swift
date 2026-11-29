@@ -184,7 +184,10 @@ extension NoteCanvas.Coordinator {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     own.live.contents = nil
-    own.live.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
+    // Scaled about the page's corner: about its own middle (the default), the live stroke sat a few
+    // points off the kept one when zoomed in, and jumped as the pen lifted (the owner, 30 Nov 2026).
+    own.live.anchorPoint = .zero
+    own.live.frame = .zero
     own.live.masksToBounds = false
     own.live.sublayerTransform = CATransform3DMakeScale(z, z, 1)
     let wanted = pieces.fill != nil ? 1 : pieces.lines.count
