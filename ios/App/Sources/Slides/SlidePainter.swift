@@ -95,8 +95,13 @@ final class SlidePainter {
       }
       cg.restoreGState()
     }
-    for (g, p) in paths where g.filled { paintFill(cg, s.fill, bounds, p, shade: g.shade) }
-    if let ln = s.line { for (g, p) in paths where g.stroked { stroke(cg, ln, p, g) } }
+    let outline = CGMutablePath()
+    for (g, p) in paths where g.filled { outline.addPath(p) }
+    if let glow = s.effects?.glow, !s.fill.isNone { self.glow(cg, glow, outline, box) }
+    withEffects(cg, s.effects, box, outline) {
+      for (g, p) in paths where g.filled { paintFill(cg, s.fill, bounds, p, shade: g.shade) }
+      if let ln = s.line { for (g, p) in paths where g.stroked { stroke(cg, ln, p, g) } }
+    }
     cg.restoreGState()
     guard let t = s.text else { return }
     if let tb = s.textBox {
@@ -422,22 +427,123 @@ final class SlidePainter {
       cg.fillPath()
       cg.restoreGState()
     }
-    cg.saveGState()
-    if let clip {
-      for p in clip { cg.addPath(p) }
-      cg.clip()
-    }
-    cg.setAlpha(pic.alpha)
-    drawCropped(cg, img, pic.crop, bounds)
-    cg.restoreGState()
-    if let ln = pic.line {
-      if let shapes = pic.clip {
-        for g in shapes { stroke(cg, ln, Self.path(g), g) }
-      } else {
-        stroke(cg, ln, CGPath(rect: bounds, transform: nil), PPT.GeoPath(cmds: [.close]))
+    let outline = CGMutablePath()
+    if let clip { for p in clip { outline.addPath(p) } } else { outline.addRect(bounds) }
+    if let glow = pic.effects?.glow { self.glow(cg, glow, outline, box) }
+    withEffects(cg, pic.effects, box, outline) {
+      cg.saveGState()
+      if clip != nil {
+        cg.addPath(outline)
+        cg.clip()
+      }
+      cg.setAlpha(pic.alpha)
+      drawCropped(cg, img, pic.crop, bounds)
+      cg.restoreGState()
+      if let ln = pic.line {
+        if let shapes = pic.clip {
+          for g in shapes { stroke(cg, ln, Self.path(g), g) }
+        } else {
+          stroke(cg, ln, CGPath(rect: bounds, transform: nil), PPT.GeoPath(cmds: [.close]))
+        }
       }
     }
     cg.restoreGState()
+  }
+
+  // MARK: effects
+
+  /// A soft colour round [outline], reaching about [radius] out from it, under the shape.
+  private func glow(_ cg: CGContext, _ g: PPT.Glow, _ outline: CGPath, _ box: PPT.Box) {
+    let room = CGRect(x: -g.radius * 2, y: -g.radius * 2, width: box.w + g.radius * 4, height: box.h + g.radius * 4)
+    guard let mask = Self.blurredMask(room, blur: g.radius * Self.glowBlur, { m in
+      m.addPath(outline)
+      m.setLineWidth(g.radius)
+      m.setLineJoin(.round)
+      m.drawPath(using: .fillStroke)
+    }) else { return }
+    cg.saveGState()
+    cg.clip(to: room, mask: mask)
+    cg.setFillColor(SlideColor.cg(g.argb))
+    cg.fill(room)
+    cg.restoreGState()
+  }
+
+  /// Draws [body] with its edges faded (soft edges: the outline shrunk and blurred, so it reaches
+  /// nothing at the edge and everything a radius in, like PowerPoint), then its reflection under it.
+  private func withEffects(_ cg: CGContext, _ fx: PPT.Effects?, _ box: PPT.Box, _ outline: CGPath, _ body: () -> Void) {
+    guard let fx else { return body() }
+    let soft = fx.softEdge
+    var softMask: CGImage?
+    let room = CGRect(x: -soft, y: -soft, width: box.w + soft * 2, height: box.h + soft * 2)
+    if soft > 0.1 {
+      let sx = max(0.01, (box.w - 2 * Self.softInset * soft) / box.w), sy = max(0.01, (box.h - 2 * Self.softInset * soft) / box.h)
+      var k = CGAffineTransform(translationX: box.w / 2, y: box.h / 2).scaledBy(x: sx, y: sy).translatedBy(x: -box.w / 2, y: -box.h / 2)
+      let inner = outline.copy(using: &k) ?? outline
+      softMask = Self.blurredMask(room, blur: soft * Self.softBlur) { m in
+        m.addPath(inner)
+        m.fillPath()
+      }
+    }
+    func faded() {
+      guard let softMask else { return body() }
+      cg.saveGState()
+      cg.clip(to: room, mask: softMask)
+      body()
+      cg.restoreGState()
+    }
+    faded()
+    guard let r = fx.reflection else { return }
+    let top = box.h + r.dist, height = box.h * r.scaleY
+    let area = CGRect(x: -box.w, y: top, width: box.w * 3, height: height)
+    guard let fade = Self.fadeMask(r) else { return }
+    cg.saveGState()
+    cg.clip(to: area)
+    cg.clip(to: area, mask: fade)
+    cg.translateBy(x: 0, y: top + height)
+    cg.scaleBy(x: 1, y: -r.scaleY)
+    faded()
+    cg.restoreGState()
+  }
+
+  /// Blur radii against the effect's radius, as on Android (CG's shadow blur is about twice the
+  /// Gaussian's deviation; Android's blur radius about 1.73 times it).
+  private static let softBlur = 0.79
+  private static let glowBlur = 0.52
+  /// How far in a soft edge is half faded, against its radius.
+  private static let softInset = 0.85
+  private static let maskScale = 3.0
+
+  /// A grey mask over [room] (white = shown): what [draw] fills, blurred by [blur] points. Drawn
+  /// unflipped, so it lines up when clipped to in the y-down slide context.
+  private static func blurredMask(_ room: CGRect, blur: Double, _ draw: (CGContext) -> Void) -> CGImage? {
+    let k = min(maskScale, 2400 / max(room.width, room.height))
+    let w = max(1, Int((room.width * k).rounded(.up))), h = max(1, Int((room.height * k).rounded(.up)))
+    guard let m = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+    m.setFillColor(gray: 0, alpha: 1)
+    m.fill(CGRect(x: 0, y: 0, width: w, height: h))
+    // Drawn off to the left with its shadow thrown back into the picture: only the blurred shadow lands.
+    let away = Double(w) + blur * k * 4 + 10
+    m.setShadow(offset: CGSize(width: away, height: 0), blur: blur * k, color: CGColor(gray: 1, alpha: 1))
+    m.scaleBy(x: k, y: k)
+    m.translateBy(x: -room.minX - away / k, y: -room.minY)
+    m.setFillColor(gray: 1, alpha: 1)
+    m.setStrokeColor(gray: 1, alpha: 1)
+    draw(m)
+    return m.makeImage()
+  }
+
+  /// A reflection's fade, top to bottom: [startAlpha] down to [endAlpha] at [endPos] of its height.
+  private static func fadeMask(_ r: PPT.Reflection) -> CGImage? {
+    let h = 256
+    guard let m = CGContext(data: nil, width: 1, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+    // Row y of the unflipped bitmap lands y down the area in the slide's y-down context.
+    for y in 0..<h {
+      let t = min(1, (Double(y) + 0.5) / Double(h) / max(r.endPos, 0.001))
+      let a = r.startAlpha + (r.endAlpha - r.startAlpha) * t
+      m.setFillColor(gray: a, alpha: 1)
+      m.fill(CGRect(x: 0, y: y, width: 1, height: 1))
+    }
+    return m.makeImage()
   }
 
   // MARK: tables

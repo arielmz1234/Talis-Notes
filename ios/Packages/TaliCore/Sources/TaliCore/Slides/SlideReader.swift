@@ -324,7 +324,8 @@ extension PPT {
       // SmartArt shapes keep their text in a box of its own, turned by the shape's turn and its own.
       let textBox = e.child("txXfrm").map { xf.box($0.child("off"), $0.child("ext"), box.rot + Double($0.long("rot") ?? 0) / 60000, false, false) }
       let text = textBody(e.child("txBody"), chain, ph, style, ctx, nil)
-      return .shape(Shape(box: box, paths: geom.paths, fill: f, line: ln, text: text, shadow: sh, textRect: geom.textRect, textBox: textBox))
+      let fx = effects(sps.lazy.compactMap { $0.child("effectLst") }.first, style, ctx)
+      return .shape(Shape(box: box, paths: geom.paths, fill: f, line: ln, text: text, shadow: sh, textRect: geom.textRect, textBox: textBox, effects: fx))
     }
 
     private func geometry(_ sps: [Node], _ box: Box) -> Geometry {
@@ -346,7 +347,7 @@ extension PPT {
       if clip == nil, let c = sp?.child("custGeom") { clip = Geometries.custom(c, box.w, box.h).paths }
       let ln = line(sp?.child("ln").map { [$0] } ?? [], e.child("style"), ctx)
       let alpha = Double(blip.child("alphaModFix")?.long("amt") ?? 100_000) / 100_000
-      return .picture(Picture(box: box, image: img, crop: crop(blipFill.child("srcRect")), clip: clip, line: ln, alpha: alpha, recolor: recolor(blip, ctx), shadow: shadow(sp?.child("effectLst"), e.child("style"), ctx)))
+      return .picture(Picture(box: box, image: img, crop: crop(blipFill.child("srcRect")), clip: clip, line: ln, alpha: alpha, recolor: recolor(blip, ctx), shadow: shadow(sp?.child("effectLst"), e.child("style"), ctx), effects: effects(sp?.child("effectLst"), e.child("style"), ctx)))
     }
 
     private func crop(_ r: Node?) -> Crop {
@@ -548,6 +549,30 @@ extension PPT {
       if list == nil, let ref = style?.child("effectRef"), let idx = ref.int("idx"), idx > 0 { list = ctx.theme.effectStyles[safe: idx - 1]?.child("effectLst") }
       guard let list else { return nil }
       return shadowOf(list, ctx, style?.child("effectRef").flatMap { ctx.scheme.colorIn($0) })
+    }
+
+    /// Soft edges, glow and reflection from an effect list (the shape's own, else its style's).
+    private func effects(_ effects: Node?, _ style: Node?, _ ctx: Ctx) -> Effects? {
+      var list = effects
+      if list == nil, let ref = style?.child("effectRef"), let idx = ref.int("idx"), idx > 0 { list = ctx.theme.effectStyles[safe: idx - 1]?.child("effectLst") }
+      guard let list else { return nil }
+      var fx = Effects()
+      fx.softEdge = Double(list.child("softEdge")?.long("rad") ?? 0) / emu
+      if let g = list.child("glow") {
+        let rad = Double(g.long("rad") ?? 0) / emu
+        if rad > 0.1, let color = ctx.scheme.colorIn(g, style?.child("effectRef").flatMap { ctx.scheme.colorIn($0) }) { fx.glow = Glow(argb: color, radius: rad) }
+      }
+      if let r = list.child("reflection") {
+        // Only the usual kind: mirrored straight down (PowerPoint's reflection presets).
+        let sy = Double(r.long("sy") ?? 100_000) / 100_000
+        let dir = Double(r.long("dir") ?? 5_400_000) / 60000
+        if sy < 0, abs(dir - 90) <= 1 {
+          fx.reflection = Reflection(startAlpha: Double(r.long("stA") ?? 100_000) / 100_000, endAlpha: Double(r.long("endA") ?? 0) / 100_000,
+                                     endPos: Double(r.long("endPos") ?? 100_000) / 100_000, dist: Double(r.long("dist") ?? 0) / emu, scaleY: -sy)
+        }
+      }
+      if fx.softEdge <= 0.1, fx.glow == nil, fx.reflection == nil { return nil }
+      return fx
     }
 
     // MARK: text

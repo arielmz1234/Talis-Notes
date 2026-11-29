@@ -31,6 +31,13 @@ Following Android 1.0.38 (`app/src/main/java/com/tali/notes/pptx/`, see `../CLAU
   pages; the canvas places pages beside it (`NoteCanvas.leftInset`, `insetChanged`).
 - **Tests:** `SlideReaderTests` reads `../testdata/sample-deck` (Android's tests read the same parts);
   the seed adds it as "Statics slides", and `ScreenshotTests` shoots it (5e-5h).
+- **Effects** (later the same day, after Android): soft edges, glow and reflections on shapes and
+  pictures (`PPT.Effects`; `withEffects`, `glow` in `SlidePainter`). Soft edges and glow are
+  blurred grey masks (`blurredMask`: the outline drawn off to one side with its shadow thrown
+  back, so only the blur lands), clipped to with `clip(to:mask:)`, which PDF keeps as a soft mask;
+  a reflection is the faded body mirrored under the box through a gradient mask (`fadeMask`).
+  Numbers matched on Android against PowerPoint's own export; the sample deck's second slide has
+  all three (CI shot 5f). Reflections leave out a shape's text.
 - Not tried on an iPad.
 
 ## The owner's list of 29 Nov 2026 (Mac with Xcode; no Android emulator or JDK)

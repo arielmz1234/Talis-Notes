@@ -63,6 +63,7 @@ extension PPT {
     public let shadow: Shadow?
     public let textRect: TextRect
     public let textBox: Box?
+    public var effects: Effects? = nil
   }
 
   public struct Picture: Sendable {
@@ -74,6 +75,7 @@ extension PPT {
     public let alpha: Double
     public let recolor: Recolor?
     public let shadow: Shadow?
+    public var effects: Effects? = nil
   }
 
   /// Duotone (dark to light between two colours), greyscale, brightness and contrast (-1...1).
@@ -187,6 +189,30 @@ extension PPT {
     public let blur: Double
     public let dx: Double
     public let dy: Double
+  }
+
+  /// PowerPoint's other effects on a shape or picture (Android's `Effects`): [softEdge] fades its
+  /// edges out over that many points; [glow] a soft colour round it; [reflection] a mirrored copy
+  /// under it, fading away.
+  public struct Effects: Sendable {
+    public var softEdge: Double = 0
+    public var glow: Glow?
+    public var reflection: Reflection?
+  }
+
+  public struct Glow: Sendable {
+    public let argb: UInt32
+    public let radius: Double
+  }
+
+  /// [startAlpha] at its top fading to [endAlpha] at [endPos] (0...1) of its height; [dist] below the
+  /// shape; [scaleY] its height against the shape's.
+  public struct Reflection: Sendable {
+    public let startAlpha: Double
+    public let endAlpha: Double
+    public let endPos: Double
+    public let dist: Double
+    public let scaleY: Double
   }
 
   /// [anchor] 0 top, 1 middle, 2 bottom. [vert]: turned 90 or 270 degrees. Shrink on overflow:
