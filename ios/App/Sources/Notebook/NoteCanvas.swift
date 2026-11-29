@@ -217,9 +217,6 @@ final class PagesLayer: CALayer, @unchecked Sendable {
     stack += under.texts.indices.map { (under.texts[$0].z, 1, $0) }
     stack += front.indices.map { (front[$0].row.z, 2, $0) }
     stack += ink.indices.map { (ink[$0].stroke.z, 3, $0) }
-    // PencilKit draws ink for the interface style in force: the paper's own, as on the canvas.
-    let style = UITraitCollection(userInterfaceStyle: paper.dark ? .dark : .light)
-    let inkScale = max(abs(cg.ctm.a), 0.05)
     // Writing next to other writing in the stack is drawn in one go, the highlighter under the rest
     // (as Android draws it).
     var run: [PageInk] = []
@@ -233,15 +230,18 @@ final class PagesLayer: CALayer, @unchecked Sendable {
         cg.setFillColor(HighlightLook.colour(m.stroke, dark: paper.dark))
         cg.fillPath()
       }
-      guard !lines.isEmpty else { return }
-      let drawing = PKDrawing(strokes: lines.map(\.pk))
-      let area = lines.reduce(CGRect.null) { $0.union($1.box) }.intersection(rect)
-      guard !area.isNull, !area.isEmpty else { return }
-      var image: UIImage?
-      style.performAsCurrent { image = drawing.image(from: area, scale: inkScale) }
-      UIGraphicsPushContext(cg)
-      image?.draw(in: area)
-      UIGraphicsPopContext()
+      // Drawn as vector lines (`InkStroke.draw`, measured to match PencilKit's widths), as the live
+      // ink is: PencilKit rendering a picture of them for every tile cost 10-60 ms a tile on an iPad
+      // Pro 10.5 (29 Nov 2026), which made zooming load and the page lag behind.
+      for l in lines {
+        cg.saveGState()
+        if let m = l.pk.mask {
+          cg.addPath(m.cgPath)
+          cg.clip()
+        }
+        l.stroke.draw(in: cg, dark: paper.dark)
+        cg.restoreGState()
+      }
     }
     for item in stack.sorted(by: { ($0.z, $0.kind, $0.index) < ($1.z, $1.kind, $1.index) }) {
       if item.kind == 3 {
