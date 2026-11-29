@@ -15,6 +15,38 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## Smoothness and taps, measured on a real iPad, 29-30 Nov 2026 (Windows + USB, no Mac)
+
+How: `FrameMeter.swift` (test builds, `FrameMeter.enabled`): one log line a second (frames shown and
+dropped, worst frame, what was happening, screen rebuilds, main-thread work, page tile draw and wait
+times), every touch down/up with the view it hit and what delays it, button presses and actions,
+pick-up/put-down timings. Read live from Windows: `pip install pymobiledevice3`, iPad on USB,
+`python -m pymobiledevice3 syslog live | grep FrameMeter`. The ipa comes from *Run workflow* on the
+branch (the ipa job alone takes ~10 min). Measured on the owner's iPad Pro 10.5 (A10X, 120 Hz, iPadOS
+17.7.9). Earlier sessions judged by feel in Mac simulators, which can't show either problem.
+
+Found and fixed:
+- **Writing dropped 50-100 frames a second**: OwnInk re-rendered a picture of the whole stroke
+  (`PKDrawing.image`) on every pen move. Now vector pieces (`InkStroke.livePieces`) drawn by Core
+  Animation: 1-13 dropped. The live layer is anchored at the page's corner and sized to the content
+  (anchored in its middle the stroke sat a few points off when zoomed in; with no size it wasn't
+  drawn on the page's right side).
+- **Tiles took 10-60 ms each**: they drew writing with `PKDrawing.image` per tile. Now
+  `InkStroke.draw` (vector, as the PDF export): 1-5 ms. Carried writing is drawn the same way.
+- **Bar buttons took 2-3 taps, Back 7 in a row once**: iOS's top-edge gate
+  (`_UISystemGestureGateGestureRecognizer`) holds touches there ~0.1 s, so a quick tap reached the
+  app as press and lift together, and SwiftUI's Button dropped many. Now `.defersSystemGestures(on:
+  .top)`, and bar buttons, Quick open, pens and thickness dots catch taps with a UIKit control
+  (`TapCatcher`), which also takes a quick tap iOS cancels (an open menu claimed every other tap).
+  The zoom/page fix (`CameraState`) keeps per-frame values out of NotebookView's state.
+- **Picked-up strokes stuck at their old place**: the carried copy was hidden 170-190 ms after a
+  pick-up until the queued tiles were redrawn. Now `PageTiles.drawNow` draws the on-screen tiles
+  under it at once and the copy shows in the same frame (not yet checked on the iPad).
+
+Still to do: very fast taps on Quick open sometimes missed (check with the cancelled-touch rule);
+the eraser feels rough; the pick-up fix needs checking; switch `FrameMeter.enabled` off before a
+release (it keeps a 120 Hz display link running).
+
 ## PowerPoint slides and the page strip, 29 Nov 2026 (Windows, no Swift: checked in CI only)
 
 Following Android 1.0.38 (`app/src/main/java/com/tali/notes/pptx/`, see `../CLAUDE.md`).
