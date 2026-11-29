@@ -123,6 +123,13 @@ extension PPT {
     public var filled = true
     public var stroked = true
     public var shade = 0.0
+
+    public init(cmds: [PathCmd], filled: Bool = true, stroked: Bool = true, shade: Double = 0) {
+      self.cmds = cmds
+      self.filled = filled
+      self.stroked = stroked
+      self.shade = shade
+    }
   }
 
   /// Where a shape's text goes, in the shape's own coordinates.
@@ -204,6 +211,11 @@ extension PPT {
   public struct Spacing: Sendable {
     public var pct: Double?
     public var pts: Double?
+
+    public init(pct: Double? = nil, pts: Double? = nil) {
+      self.pct = pct
+      self.pts = pts
+    }
   }
 
   public struct Para: Sendable {
