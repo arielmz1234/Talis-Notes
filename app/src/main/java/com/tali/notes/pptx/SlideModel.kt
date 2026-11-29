@@ -208,6 +208,10 @@ class Chart(
   val numberFormat: String?,
   val markers: Boolean,
   val smooth: Boolean,
+  /** The chart area's outline, if any. */
+  val border: Line? = null,
+  /** The category axis's own label size, when it has one ([textSize] otherwise). */
+  val categorySize: Float? = null,
 )
 
 enum class ChartKind { BAR, LINE, PIE, DOUGHNUT, AREA, SCATTER, RADAR }

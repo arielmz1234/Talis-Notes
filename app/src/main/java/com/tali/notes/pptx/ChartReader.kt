@@ -13,7 +13,11 @@ internal class ChartReader(private val reader: PptxReader, private val path: Str
     val root = reader.pkg.xml(path) ?: return null
     val chart = root.child("chart") ?: return null
     // Office's chart style (1-48): its colours are 1 grey, 2 every accent, 3-8 one accent each, every 8 styles.
-    style = ((root.resolvedKids().firstOrNull { it.local == "style" }?.int("val") ?: 2).let { if (it > 100) it - 100 else it } - 1) % 8 + 1
+    // Its rows (every 8 styles) set what a chart leaves out, measured in PowerPoint: line widths, and
+    // row 5 a white framed chart with the colour tinted 20% behind the plot, row 6 a black one.
+    val styleNo = (root.resolvedKids().firstOrNull { it.local == "style" }?.int("val") ?: 2).let { if (it > 100) it - 100 else it }.coerceIn(1, 48)
+    style = (styleNo - 1) % 8 + 1
+    val row = (styleNo - 1) / 8
     val plot = chart.child("plotArea") ?: return null
     val kinds = mapOf(
       "barChart" to ChartKind.BAR, "bar3DChart" to ChartKind.BAR, "lineChart" to ChartKind.LINE, "line3DChart" to ChartKind.LINE,
@@ -37,7 +41,7 @@ internal class ChartReader(private val reader: PptxReader, private val path: Str
         val sp = s.child("spPr")
         val auto = autoColor(idx, sers.size)
         val fill = sp?.kids()?.firstOrNull { it.local in PptxReader.FILLS }?.let { reader.fill(it, ctx, null) } ?: Fill.Solid(auto)
-        val defaultLine = if (kind == ChartKind.LINE || kind == ChartKind.SCATTER || kind == ChartKind.RADAR) Line(2.25f, Fill.Solid(auto), cap = 1, join = 0) else null
+        val defaultLine = if (kind == ChartKind.LINE || kind == ChartKind.SCATTER || kind == ChartKind.RADAR) Line(ROW_LINE[row], Fill.Solid(auto), cap = 1, join = 0) else null
         val line = sp?.child("ln")?.let { ln -> reader.line(listOf(ln), null, ctx) ?: if (ln.child("noFill") != null) null else defaultLine?.let { d -> ln.long("w")?.let { d.copy(width = it / EMU) } ?: d } } ?: defaultLine
         val points = HashMap<Int, Fill>()
         if (vary) values.indices.forEach { points[it] = Fill.Solid(autoColor(it, values.size)) }
@@ -67,11 +71,11 @@ internal class ChartReader(private val reader: PptxReader, private val path: Str
     val axisTx = (valAx ?: catAx)?.child("txPr")
     val defRPr = axisTx?.at("p", "pPr", "defRPr") ?: txPr?.at("p", "pPr", "defRPr")
     val textSize = (defRPr?.long("sz") ?: txPr?.at("p", "pPr", "defRPr")?.long("sz") ?: 1000) / 100f
-    val textArgb = defRPr?.child("solidFill")?.let { ctx.scheme.colorIn(it) } ?: 0xFF595959.toInt()
+    val textArgb = defRPr?.child("solidFill")?.let { ctx.scheme.colorIn(it) } ?: if (row == 5) 0xFFFFFFFF.toInt() else ctx.scheme.scheme("tx1") ?: 0xFF000000.toInt()
     val font = defRPr?.child("latin")?.attr("typeface")?.let { reader.resolveFont(it, ctx) } ?: reader.resolveFont("+mn-lt", ctx)
     val grid = valAx?.child("majorGridlines")
-    val gridArgb = grid?.at("spPr", "ln")?.let { reader.line(listOf(it), null, ctx) }?.fill?.let { (it as? Fill.Solid)?.argb } ?: 0xFFD9D9D9.toInt()
-    val axisArgb = catAx?.at("spPr", "ln")?.let { reader.line(listOf(it), null, ctx) }?.fill?.let { (it as? Fill.Solid)?.argb } ?: 0xFFBFBFBF.toInt()
+    val gridArgb = grid?.at("spPr", "ln")?.let { reader.line(listOf(it), null, ctx) }?.fill?.let { (it as? Fill.Solid)?.argb } ?: STYLE_GREY
+    val axisArgb = catAx?.at("spPr", "ln")?.let { reader.line(listOf(it), null, ctx) }?.fill?.let { (it as? Fill.Solid)?.argb } ?: STYLE_GREY
     val autoDeleted = chart.child("autoTitleDeleted")?.flag("val") == true
     val title =
       chart.child("title")?.let { t ->
@@ -83,8 +87,15 @@ internal class ChartReader(private val reader: PptxReader, private val path: Str
     val legend = chart.child("legend")?.let { it.child("legendPos")?.attr("val") ?: "r" }
     val gap = typeEl.child("gapWidth")?.int("val")?.toFloat() ?: 150f
     val overlap = typeEl.child("overlap")?.int("val")?.toFloat() ?: if ((typeEl.child("grouping")?.attr("val") ?: "clustered").contains("tacked")) 100f else 0f
-    val bg = root.child("spPr")?.kids()?.firstOrNull { it.local in PptxReader.FILLS }?.let { reader.fill(it, ctx, null) } ?: Fill.None
-    val plotBg = plot.child("spPr")?.kids()?.firstOrNull { it.local in PptxReader.FILLS }?.let { reader.fill(it, ctx, null) } ?: Fill.None
+    val ownBg = root.child("spPr")?.kids()?.firstOrNull { it.local in PptxReader.FILLS }
+    val bg = ownBg?.let { reader.fill(it, ctx, null) } ?: when (row) { 4 -> Fill.Solid(0xFFFFFFFF.toInt()); 5 -> Fill.Solid(0xFF000000.toInt()); else -> Fill.None }
+    val border = root.child("spPr")?.child("ln")?.let { reader.line(listOf(it), null, ctx) } ?: if (row == 4 && ownBg == null) Line(0.75f, Fill.Solid(STYLE_GREY)) else null
+    val plotBg = plot.child("spPr")?.kids()?.firstOrNull { it.local in PptxReader.FILLS }?.let { reader.fill(it, ctx, null) }
+      ?: when (row) {
+        4 -> Fill.Solid(ColorScheme.mixLinear(if (style <= 2) 0xFF000000.toInt() else ctx.scheme.scheme("accent${style - 2}") ?: 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0.8f))
+        5 -> Fill.Solid(0xFF3F3F3F.toInt())
+        else -> Fill.None
+      }
     val marker = typeEl.child("marker")?.flag("val") ?: sers.any { it.at("marker", "symbol")?.attr("val").let { v -> v != null && v != "none" } }
     return Chart(
       kind = kind,
@@ -116,6 +127,8 @@ internal class ChartReader(private val reader: PptxReader, private val path: Str
       numberFormat = valAx?.child("numFmt")?.attr("formatCode"),
       markers = marker,
       smooth = sers.any { it.child("smooth")?.flag("val") == true },
+      border = border,
+      categorySize = catAx?.child("txPr")?.at("p", "pPr", "defRPr")?.long("sz")?.let { it / 100f },
     )
   }
 
@@ -123,6 +136,13 @@ internal class ChartReader(private val reader: PptxReader, private val path: Str
     TextBody(0f, 0f, 0f, 0f, 0, false, true, 0, 1, listOf(Para(Align.CENTER, false, 0f, 0f, Spacing(pct = 1f), Spacing(pts = 0f), Spacing(pts = 0f), null, listOf(Run(t, size, false, false, false, false, argb, font, 0f, 0f, null)), size, font, emptyList(), 72f)))
 
   private var style = 2
+
+  private companion object {
+    /** Gridlines, axes and the row-5 frame, in every style. */
+    val STYLE_GREY = 0xFF868686.toInt()
+    /** Line widths by style row (points). */
+    val ROW_LINE = floatArrayOf(2.25f, 3.5f, 3.5f, 5.5f, 3.5f, 3.5f)
+  }
 
   /**
    * Series colours as Office picks them. Colourful (style 2): the six accents, then darker, then

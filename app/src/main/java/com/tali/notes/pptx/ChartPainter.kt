@@ -14,10 +14,18 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 
+/** How far apart a value axis's steps are at the least, against its labels' size (PowerPoint, measured). */
+private const val AXIS_STEP = 2f
+/** The label size a hidden value axis is spaced for. */
+private const val HIDDEN_AXIS_PT = 10f
+
 /** Draws a [Chart] in its box (slide points), laid out as Office lays charts out by default. */
 class ChartPainter(private val c: Canvas, private val chart: Chart, private val box: Box) {
   private val label = FontBook.paint(chart.font, chart.textSize, false, false, chart.textArgb)
   private val lineH = chart.textSize * 1.2f
+  private val catSize = chart.categorySize ?: chart.textSize
+  private val catLabel = FontBook.paint(chart.font, catSize, false, false, chart.textArgb)
+  private val catLineH = catSize * 1.2f
   /** Data labels, drawn after every bar, line and slice so none hides one (as PowerPoint does). */
   private val labels = ArrayList<() -> Unit>()
 
@@ -26,6 +34,12 @@ class ChartPainter(private val c: Canvas, private val chart: Chart, private val 
     c.translate(box.x, box.y)
     c.clipRect(-2f, -2f, box.w + 2f, box.h + 2f)
     fill(chart.background, RectF(0f, 0f, box.w, box.h))
+    chart.border?.let { ln ->
+      (ln.fill as? Fill.Solid)?.let { f ->
+        val h = ln.width / 2
+        c.drawRect(RectF(h, h, box.w - h, box.h - h), Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = ln.width; color = f.argb })
+      }
+    }
     var area = RectF(box.w * 0.02f + 4f, 6f, box.w - box.w * 0.02f - 4f, box.h - 6f)
     chart.title?.let { t ->
       val layout = TextLayout(t, area.width())
@@ -129,9 +143,22 @@ class ChartPainter(private val c: Canvas, private val chart: Chart, private val 
     return prefix + nf.format(v)
   }
 
+  /** [s] broken at its spaces into lines no wider than [width] (a word wider than that keeps a line of its own). */
+  private fun wrap(s: String, width: Float): List<String> {
+    if (catLabel.measureText(s) <= width) return listOf(s)
+    val out = ArrayList<String>()
+    var line = ""
+    for (w in s.split(' ').filter { it.isNotEmpty() }) {
+      val tried = if (line.isEmpty()) w else "$line $w"
+      if (line.isNotEmpty() && catLabel.measureText(tried) > width) { out += line; line = w } else line = tried
+    }
+    if (line.isNotEmpty()) out += line
+    return out.ifEmpty { listOf(s) }
+  }
+
   /**
    * A tidy axis for values between [lo] and [hi]: (min, max, step), as Excel picks it: the finest
-   * step of 1, 2 or 5 (times a power of ten) that leaves room for its labels along [length] points,
+   * step of 1, 2 or 5 (times a power of ten) that keeps steps [AXIS_STEP] label sizes apart along [length] points,
    * with the top a step past the largest value plus a twentieth.
    */
   private fun scale(lo0: Double, hi0: Double, length: Float): Triple<Double, Double, Double> {
@@ -141,7 +168,8 @@ class ChartPainter(private val c: Canvas, private val chart: Chart, private val 
     val range = hi - lo
     val top = hi + (if (hi0 > 0) range * 0.05 else 0.0)
     val bottom = if (lo0 < 0) lo - range * 0.05 else lo
-    val most = max(2, (length / (chart.textSize * 2.7f)).toInt())
+    // Measured: 10 pt labels 20 points a step, 12 pt 24-29; a hidden axis as if its labels were 10 pt.
+    val most = max(2, (length / (AXIS_STEP * (if (chart.valueAxis) chart.textSize else HIDDEN_AXIS_PT))).toInt())
     var mag = 10.0.pow(floor(log10(range / most)) - 1)
     while (true) {
       for (m in doubleArrayOf(1.0, 2.0, 5.0)) {
@@ -181,8 +209,11 @@ class ChartPainter(private val c: Canvas, private val chart: Chart, private val 
     val horizontal = chart.horizontal && chart.kind == ChartKind.BAR
     val valueLabels = ticks.map { format(it, percent) }
     val valW = if (chart.valueAxis && !horizontal) (valueLabels.maxOfOrNull { label.measureText(it) } ?: 0f) + 6f else 0f
-    val catLabelW = chart.categories.maxOfOrNull { label.measureText(it) } ?: 0f
-    val catH = if (chart.categoryAxis && !horizontal) lineH + 4f else 0f
+    val catLabelW = chart.categories.maxOfOrNull { catLabel.measureText(it) } ?: 0f
+    // Under the plot, a label wider than its slot wraps at its spaces, as PowerPoint does.
+    val slotGuess = (area0.width() - valW - 4f) / n
+    val catLines = if (chart.categoryAxis && !horizontal) chart.categories.map { wrap(it, slotGuess) } else emptyList()
+    val catH = if (chart.categoryAxis && !horizontal) catLineH * (catLines.maxOfOrNull { it.size } ?: 1) + 4f else 0f
     val catW = if (chart.categoryAxis && horizontal) catLabelW + 8f else 0f
     val valH = if (chart.valueAxis && horizontal) lineH + 4f else 0f
     val plot = RectF(area0.left + valW + catW, area0.top + chart.textSize * 0.6f, area0.right - 4f, area0.bottom - catH - valH)
@@ -215,11 +246,13 @@ class ChartPainter(private val c: Canvas, private val chart: Chart, private val 
       if (horizontal) {
         // Bars run top to bottom in reverse category order, as Office draws them.
         val y = plot.bottom - slot * (i + 0.5f)
-        c.drawText(s, plot.left - 6f - label.measureText(s), y + chart.textSize * 0.35f, label)
+        c.drawText(s, plot.left - 6f - catLabel.measureText(s), y + catSize * 0.35f, catLabel)
       } else {
         val x = if (chart.kind == ChartKind.BAR) plot.left + slot * (i + 0.5f) else if (n > 1) plot.left + plot.width() * i / (n - 1).coerceAtLeast(1) * (if (chart.kind == ChartKind.AREA || chart.kind == ChartKind.LINE) 1f else 1f) else plot.centerX()
         val cx = if (chart.kind == ChartKind.BAR || chart.kind == ChartKind.LINE) plot.left + slot * (i + 0.5f) else x
-        c.drawText(s, cx - label.measureText(s) / 2, plot.bottom + chart.textSize + 3f, label)
+        (catLines.getOrNull(i) ?: listOf(s)).forEachIndexed { li, part ->
+          c.drawText(part, cx - catLabel.measureText(part) / 2, plot.bottom + catSize + 3f + li * catLineH, catLabel)
+        }
       }
     }
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
