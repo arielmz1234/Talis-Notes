@@ -176,6 +176,7 @@ final class PageTiles {
   /// What's under [area] (world units; nil: everywhere) is drawn again. It stays as it was on
   /// screen until the new pictures are all ready.
   func invalidate(_ area: CGRect?) {
+    FrameMeter.shared.noteCaller("invalidate")
     let version = painter.version
     var waits: [Key: Int] = [:]
     let grown = area?.insetBy(dx: -2, dy: -2)

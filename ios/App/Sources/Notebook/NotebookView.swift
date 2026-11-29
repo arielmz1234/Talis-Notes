@@ -780,8 +780,10 @@ struct TapCatcher: UIViewRepresentable {
   final class Control: UIControl {
     var onTap: () -> Void = {}
     var onPress: (Bool) -> Void = { _ in }
+    private var downAt: (CFTimeInterval, CGPoint)?
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
       super.touchesBegan(touches, with: event)
+      downAt = touches.first.map { (CACurrentMediaTime(), $0.location(in: self)) }
       onPress(true)
     }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -793,6 +795,14 @@ struct TapCatcher: UIViewRepresentable {
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
       super.touchesCancelled(touches, with: event)
       onPress(false)
+      // iOS cancels a tap something else claimed first (an open menu's tap-outside-to-close took
+      // every other tap on Quick open, 30 Nov 2026). Barely moved and quickly lifted, it's a tap.
+      if let (at, from) = downAt, let t = touches.first, CACurrentMediaTime() - at < 0.3,
+        hypot(t.location(in: self).x - from.x, t.location(in: self).y - from.y) < 10 {
+        FrameMeter.shared.button("tap taken from a cancelled touch")
+        onTap()
+      }
+      downAt = nil
     }
   }
 

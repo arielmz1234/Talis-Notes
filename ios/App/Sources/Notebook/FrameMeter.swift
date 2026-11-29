@@ -81,6 +81,21 @@ final class FrameMeter: NSObject {
     tileWaitMost = max(tileWaitMost, wait)
   }
 
+  private var callers: [String: Int] = [:]
+
+  /// [label] was called; who called it is logged (the first two callers each second).
+  func noteCaller(_ label: String) {
+    guard Self.enabled else { return }
+    let n = callers[label, default: 0]
+    callers[label] = n + 1
+    if n < 2 {
+      let who = Thread.callStackSymbols.dropFirst(2).prefix(4).map { line in
+        line.split(separator: " ", omittingEmptySubsequences: true).dropFirst(3).prefix(1).joined()
+      }.joined(separator: " < ")
+      Self.log.notice("FrameMeter caller \(label, privacy: .public): \(who, privacy: .public)")
+    }
+  }
+
   /// A button's press began or ended, or its action ran.
   func button(_ what: String) {
     guard Self.enabled else { return }
@@ -113,6 +128,8 @@ final class FrameMeter: NSObject {
         let t = tiles > 0 ? "tiles=\(tiles) draw=avg \(Int(tileDraw / Double(tiles) * 1000))ms max \(Int(tileDrawMost * 1000))ms wait-max=\(Int(tileWaitMost * 1000))ms" : ""
         Self.log.notice("FrameMeter work \(w, privacy: .public) \(t, privacy: .public)")
       }
+      if !callers.isEmpty { Self.log.notice("FrameMeter calls \(self.callers.map { "\($0.key)=\($0.value)" }.joined(separator: " "), privacy: .public)") }
+      callers = [:]
       work = [:]
       tiles = 0
       tileDraw = 0
