@@ -4499,9 +4499,11 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     if (!settings.autoArrow || viewOnly || slot.type.isHighlighter || pts.size < 2) return
     val d = doc ?: return
     val now = SystemClock.uptimeMillis()
-    val one = AutoArrow.oneStroke(pts, lastArrowHead)
+    // Zoomed in, an arrow counts by how big it looks (see `AutoArrow.unit`).
+    val unit = AutoArrow.unit(camera.zoom)
+    val one = AutoArrow.oneStroke(pts, lastArrowHead, unit)
     val before = prev?.takeIf { one == null && it.slot == slot.id && it.color == slot.color && now - it.at < AUTO_ARROW_GAP_MS }
-    val arrow = one ?: before?.let { AutoArrow.pair(it.points, pts, lastArrowHead) }
+    val arrow = one ?: before?.let { AutoArrow.pair(it.points, pts, lastArrowHead, unit) }
     if (arrow == null) {
       // Kept for the next stroke (short strokes only: a line or a head, never a page of writing).
       lastStroke = Rect.around(pts)?.takeIf { pts.size <= MAX_ARROW_POINTS }?.let { LastStroke(pts, it, slot.id, slot.color, now) }
