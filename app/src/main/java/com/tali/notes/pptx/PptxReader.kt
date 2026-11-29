@@ -298,7 +298,8 @@ internal class PptxReader(val pkg: OfficePackage) {
     val txXfrm = e.child("txXfrm")
     val textBox = txXfrm?.let { xf.box(it.child("off"), it.child("ext"), box.rot + (it.long("rot") ?: 0) / 60000f, false, false) }
     val text = textBody(e.child("txBody"), chain, ph, style, ctx, null)
-    return ShapeEl(box, geom.paths, fill, line, text, shadow, geom.textRect, textBox)
+    val effects = effects(sps.firstNotNullOfOrNull { it.child("effectLst") }, style, ctx)
+    return ShapeEl(box, geom.paths, fill, line, text, shadow, geom.textRect, textBox, effects)
   }
 
   private fun geometry(sps: List<Element>, box: Box): Geometry {
@@ -323,7 +324,7 @@ internal class PptxReader(val pkg: OfficePackage) {
       ?: sp?.child("custGeom")?.let { ShapeGeometry.custom(it, box.w, box.h).paths }
     val line = line(listOfNotNull(sp?.child("ln")), e.child("style"), ctx)
     val alpha = (blip.child("alphaModFix")?.long("amt") ?: 100000) / 100000f
-    return PictureEl(box, image, crop(blipFill.child("srcRect")), clip, line, alpha, recolor(blip, ctx), shadow(sp?.child("effectLst"), e.child("style"), ctx))
+    return PictureEl(box, image, crop(blipFill.child("srcRect")), clip, line, alpha, recolor(blip, ctx), shadow(sp?.child("effectLst"), e.child("style"), ctx), effects(sp?.child("effectLst"), e.child("style"), ctx))
   }
 
   private fun crop(r: Element?): Crop =
@@ -537,6 +538,32 @@ internal class PptxReader(val pkg: OfficePackage) {
     val dist = (sh.long("dist") ?: 0) / EMU
     val dir = Math.toRadians((sh.long("dir") ?: 0) / 60000.0)
     return Shadow(color, (sh.long("blurRad") ?: 0) / EMU, (dist * cos(dir)).toFloat(), (dist * sin(dir)).toFloat())
+  }
+
+  /** Soft edges, glow and reflection from an effect list (the shape's own, else its style's). */
+  private fun effects(effects: Element?, style: Element?, ctx: Ctx): Effects? {
+    val list =
+      effects
+        ?: style?.child("effectRef")?.let { ref ->
+          val idx = ref.int("idx") ?: 0
+          if (idx > 0) ctx.theme.effectStyles.getOrNull(idx - 1)?.child("effectLst") else null
+        }
+        ?: return null
+    val soft = (list.child("softEdge")?.long("rad") ?: 0) / EMU
+    val glow = list.child("glow")?.let { g ->
+      val rad = (g.long("rad") ?: 0) / EMU
+      val color = ctx.scheme.colorIn(g, style?.child("effectRef")?.let { ctx.scheme.colorIn(it) })
+      if (rad > 0.1f && color != null) Glow(color, rad) else null
+    }
+    val reflection = list.child("reflection")?.let { r ->
+      // Only the usual kind: mirrored straight down (PowerPoint's reflection presets).
+      val sy = (r.long("sy") ?: 100000) / 100000f
+      val dir = (r.long("dir") ?: 5400000) / 60000f
+      if (sy >= 0f || kotlin.math.abs(dir - 90f) > 1f) null
+      else Reflection((r.long("stA") ?: 100000) / 100000f, (r.long("endA") ?: 0) / 100000f, (r.long("endPos") ?: 100000) / 100000f, (r.long("dist") ?: 0) / EMU, -sy)
+    }
+    if (soft <= 0.1f && glow == null && reflection == null) return null
+    return Effects(soft.toFloat(), glow, reflection)
   }
 
   // ---- text ----

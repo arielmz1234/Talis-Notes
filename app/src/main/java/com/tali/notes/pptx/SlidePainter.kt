@@ -9,9 +9,12 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -20,6 +23,12 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sin
+
+/** Blur radii against the effect's radius, matched to PowerPoint's export by eye. */
+private const val SOFT_BLUR = 0.68f
+/** How far in a soft edge is half faded, against its radius. */
+private const val SOFT_INSET = 0.85f
+private const val GLOW_BLUR = 0.45f
 
 /**
  * Draws a [Slide] onto a canvas whose units are the slide's points (scale the canvas for pixels).
@@ -96,8 +105,12 @@ class SlidePainter(private val deck: Deck, private val pixelsPerPoint: Float) {
           c.restore()
         }
       }
-      for ((g, path) in paths) if (g.filled) paintFill(c, s.fill, bounds, path, g.shade)
-      s.line?.let { ln -> for ((g, path) in paths) if (g.stroked) stroke(c, ln, path, g) }
+      val outline = Path().apply { for ((g, path) in paths) if (g.filled) addPath(path) }
+      s.effects?.glow?.let { if (s.fill !is Fill.None) glow(c, it, outline) }
+      withEffects(c, s.effects, box, outline) {
+        for ((g, path) in paths) if (g.filled) paintFill(c, s.fill, bounds, path, g.shade)
+        s.line?.let { ln -> for ((g, path) in paths) if (g.stroked) stroke(c, ln, path, g) }
+      }
     }
     val tb = s.textBox
     if (s.text != null && tb != null) {
@@ -406,19 +419,81 @@ class SlidePainter(private val deck: Deck, private val pixelsPerPoint: Float) {
         if (clip != null) clip.forEach { c.drawPath(it, p) } else c.drawRect(bounds, p)
         c.restore()
       }
-      c.save()
-      clip?.let { paths -> val all = Path(); paths.forEach { all.addPath(it) }; c.clipPath(all) }
-      val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-        alpha = (pic.alpha * 255).toInt().coerceIn(0, 255)
-        pic.recolor?.let { colorFilter = ColorMatrixColorFilter(matrix(it)) }
-      }
-      drawCropped(c, bmp, pic.crop, bounds, p)
-      c.restore()
-      pic.line?.let { ln ->
-        if (clip != null) pic.clip.forEach { g -> stroke(c, ln, pathOf(g), g) }
-        else stroke(c, ln, Path().apply { addRect(bounds, Path.Direction.CW) }, GeoPath(listOf(PathCmd.Close)))
+      val outline = Path().apply { if (clip != null) clip.forEach { addPath(it) } else addRect(bounds, Path.Direction.CW) }
+      pic.effects?.glow?.let { glow(c, it, outline) }
+      withEffects(c, pic.effects, box, outline) {
+        c.save()
+        clip?.let { c.clipPath(outline) }
+        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+          alpha = (pic.alpha * 255).toInt().coerceIn(0, 255)
+          pic.recolor?.let { colorFilter = ColorMatrixColorFilter(matrix(it)) }
+        }
+        drawCropped(c, bmp, pic.crop, bounds, p)
+        c.restore()
+        pic.line?.let { ln ->
+          if (clip != null) pic.clip.forEach { g -> stroke(c, ln, pathOf(g), g) }
+          else stroke(c, ln, Path().apply { addRect(bounds, Path.Direction.CW) }, GeoPath(listOf(PathCmd.Close)))
+        }
       }
     }
+  }
+
+  // ---- effects ----
+
+  /** A soft colour round [outline], reaching about [Glow.radius] out from it, under the shape. */
+  private fun glow(c: Canvas, g: Glow, outline: Path) {
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = g.argb
+      style = Paint.Style.FILL_AND_STROKE
+      strokeWidth = g.radius
+      strokeJoin = Paint.Join.ROUND
+      maskFilter = BlurMaskFilter(g.radius * GLOW_BLUR, BlurMaskFilter.Blur.NORMAL)
+    }
+    c.drawPath(outline, p)
+  }
+
+  /**
+   * Draws [body] with its edges faded (soft edges: the outline shrunk and blurred, so it
+   * reaches nothing at the edge and everything a radius in, like PowerPoint), then its reflection under it.
+   */
+  private fun withEffects(c: Canvas, fx: Effects?, box: Box, outline: Path, body: () -> Unit) {
+    if (fx == null) return body()
+    val soft = fx.softEdge
+    fun faded() {
+      if (soft <= 0.1f) return body()
+      val room = RectF(-soft, -soft, box.w + soft, box.h + soft)
+      c.saveLayer(room, null)
+      body()
+      val k = Matrix().apply {
+        setScale(max(0.01f, (box.w - 2 * SOFT_INSET * soft) / box.w), max(0.01f, (box.h - 2 * SOFT_INSET * soft) / box.h), box.w / 2, box.h / 2)
+      }
+      val inner = Path(outline).apply { transform(k) }
+      // The mask is a layer of its own laid over with DST_IN, so everything outside it goes too.
+      c.saveLayer(room, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+      c.drawPath(inner, Paint(Paint.ANTI_ALIAS_FLAG).apply { maskFilter = BlurMaskFilter(soft * SOFT_BLUR, BlurMaskFilter.Blur.NORMAL) })
+      c.restore()
+      c.restore()
+    }
+    faded()
+    val r = fx.reflection ?: return
+    val top = box.h + r.dist
+    val height = box.h * r.scaleY
+    c.save()
+    c.clipRect(RectF(-box.w, top, box.w * 2, top + height))
+    c.saveLayer(RectF(-box.w, top, box.w * 2, top + height), null)
+    c.save()
+    c.translate(0f, top + height)
+    c.scale(1f, -r.scaleY)
+    faded()
+    c.restore()
+    val a0 = (r.startAlpha * 255).toInt().coerceIn(0, 255)
+    val a1 = (r.endAlpha * 255).toInt().coerceIn(0, 255)
+    c.drawRect(RectF(-box.w, top - 2f, box.w * 2, top + height + 2f), Paint().apply {
+      shader = LinearGradient(0f, top, 0f, top + max(1f, height * r.endPos), a0 shl 24, a1 shl 24, Shader.TileMode.CLAMP)
+      xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+    })
+    c.restore()
+    c.restore()
   }
 
   private fun group(c: Canvas, g: GroupEl) {

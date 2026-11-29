@@ -21,9 +21,9 @@ sealed interface El {
 
 /** A shape: its outline pieces (in the box's own coordinates, 0..w, 0..h), how it's filled and drawn round, and its text. */
 /** [textBox]: SmartArt's own place for the text (on the slide, with its own turn), instead of [textRect] in the shape. */
-class ShapeEl(override val box: Box, val paths: List<GeoPath>, val fill: Fill, val line: Line?, val text: TextBody?, val shadow: Shadow?, val textRect: TextRect, val textBox: Box? = null) : El
+class ShapeEl(override val box: Box, val paths: List<GeoPath>, val fill: Fill, val line: Line?, val text: TextBody?, val shadow: Shadow?, val textRect: TextRect, val textBox: Box? = null, val effects: Effects? = null) : El
 
-class PictureEl(override val box: Box, val image: String, val crop: Crop, val clip: List<GeoPath>?, val line: Line?, val alpha: Float, val recolor: Recolor?, val shadow: Shadow?) : El
+class PictureEl(override val box: Box, val image: String, val crop: Crop, val clip: List<GeoPath>?, val line: Line?, val alpha: Float, val recolor: Recolor?, val shadow: Shadow?, val effects: Effects? = null) : El
 
 /** A picture's colour changes: duotone (dark to light between two colours), greyscale, brightness and contrast (-1..1). */
 data class Recolor(val duoDark: Int? = null, val duoLight: Int? = null, val grey: Boolean = false, val bright: Float = 0f, val contrast: Float = 0f)
@@ -90,6 +90,17 @@ data class Line(
 data class ArrowEnd(val kind: String, val w: Int, val len: Int)
 
 data class Shadow(val argb: Int, val blur: Float, val dx: Float, val dy: Float)
+
+/**
+ * PowerPoint's other effects on a shape or picture: [softEdge] fades its edges out over that many points;
+ * [glow] a soft colour round it; [reflection] a mirrored copy under it fading away.
+ */
+data class Effects(val softEdge: Float = 0f, val glow: Glow? = null, val reflection: Reflection? = null)
+
+data class Glow(val argb: Int, val radius: Float)
+
+/** [startAlpha] at its top fading to [endAlpha] at [endPos] (0..1) of its height; [dist] below the shape; [scaleY] its height against the shape's. */
+data class Reflection(val startAlpha: Float, val endAlpha: Float, val endPos: Float, val dist: Float, val scaleY: Float)
 
 /** [anchor] 0 top, 1 middle, 2 bottom. [vert]: text turned 90 or 270 degrees. */
 class TextBody(
