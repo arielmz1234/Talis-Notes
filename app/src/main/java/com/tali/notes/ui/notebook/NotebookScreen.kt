@@ -112,6 +112,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
@@ -543,6 +544,8 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     ToolbarPuffs(puffs, showing = !vm.focus, bars = bars)
     AnimatedVisibility(
       visibleState = chrome,
+      // Over the page strip, so a panel opening near it is never covered.
+      modifier = Modifier.zIndex(1f),
       // Each bar animates itself (barEnter / barExit), so they can follow one another.
       enter = androidx.compose.animation.EnterTransition.None,
       exit = androidx.compose.animation.ExitTransition.None,
@@ -835,7 +838,8 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     // The strip of pages down the left while just looking at a PDF, slides or pictures.
     val stripPages = vm.pageCount ?: 0
     val stripKind = meta?.kind ?: com.tali.notes.data.DocKind.NOTEBOOK
-    val stripShown = ready && viewing && !vm.focus && doc != null && stripPages >= 2 && stripKind != com.tali.notes.data.DocKind.NOTEBOOK
+    // While looking and while writing alike (the owner, 29 Nov 2026), unless the eye has hidden everything.
+    val stripShown = ready && !vm.focus && doc != null && stripPages >= 2 && stripKind != com.tali.notes.data.DocKind.NOTEBOOK
     // The room it takes (px), given to the canvas once it's there, so pages fit beside the strip.
     var stripRoom by remember { mutableStateOf(0f) }
     val roomNow = if (stripShown) stripRoom else 0f
@@ -851,7 +855,9 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
         phone = phone,
         onGo = { i -> holder.view?.runSafely { goToPage(i) } },
         onRoom = { px -> stripRoom = px },
-        modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 84.dp, bottom = 12.dp),
+        // Writing, it starts under the toolbars (two lines of them on a narrow screen).
+        modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing)
+          .padding(top = if (viewing) 84.dp else if (narrow) 160.dp else 96.dp, bottom = 12.dp),
       )
     }
     // The side scroller: shows while the page moves, drag it to travel through the whole notebook.

@@ -1037,6 +1037,7 @@ struct NoteCanvas: UIViewRepresentable {
     }
 
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
+      FrameMeter.shared.note(.zoom)
       zoomEndsPull()
       updateContent()
       layoutTextEditor()
@@ -1065,6 +1066,7 @@ struct NoteCanvas: UIViewRepresentable {
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+      FrameMeter.shared.note(.scroll)
       updateTiles()
       growEndless()
       updateChrome()
