@@ -810,7 +810,9 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     // Recording a voice memo: the bar hangs just below the mic button, over everything.
     RecorderPanel(vm, anchor = { micAnchor[0] }, onAdd = vm::keepDraft)
     PdfViewerBar(
-      visible = ready && viewing,
+      // The eye hides it all, as it hides the toolbars when writing.
+      visible = ready && viewing && !vm.focus,
+      onHide = { vm.focus = true },
       title = meta?.title ?: "",
       saved = !unsaved,
       kind = meta?.kind ?: com.tali.notes.data.DocKind.PDF,
@@ -833,7 +835,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     // The strip of pages down the left while just looking at a PDF, slides or pictures.
     val stripPages = vm.pageCount ?: 0
     val stripKind = meta?.kind ?: com.tali.notes.data.DocKind.NOTEBOOK
-    val stripShown = ready && viewing && doc != null && stripPages >= 2 && stripKind != com.tali.notes.data.DocKind.NOTEBOOK
+    val stripShown = ready && viewing && !vm.focus && doc != null && stripPages >= 2 && stripKind != com.tali.notes.data.DocKind.NOTEBOOK
     // The room it takes (px), given to the canvas once it's there, so pages fit beside the strip.
     var stripRoom by remember { mutableStateOf(0f) }
     val roomNow = if (stripShown) stripRoom else 0f
@@ -861,7 +863,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
       modifier = Modifier.align(Alignment.CenterEnd).windowInsetsPadding(WindowInsets.safeDrawing)
         .padding(top = if (viewing) 120.dp else if (narrow) 220.dp else 150.dp, bottom = 84.dp),
     )
-    ShowToolbarsButton(vm.focus && !viewing, Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 26.dp, end = 22.dp)) { vm.focus = false }
+    ShowToolbarsButton(vm.focus, Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 26.dp, end = 22.dp)) { vm.focus = false }
 
     pasteOffer?.let { offer ->
       PasteBubble(offer, onDismiss = { pasteOffer = null }) {
@@ -1081,6 +1083,7 @@ private fun PdfViewerBar(
   onPages: (() -> Unit)?,
   onFit: () -> Unit,
   onDarkPaper: (Boolean) -> Unit,
+  onHide: () -> Unit,
   bottom: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
   val c = Tali.colors
@@ -1142,7 +1145,10 @@ private fun PdfViewerBar(
         Spacer(Modifier.width(10.dp))
         Box(Modifier.arrive(3)) {
           var open by remember { mutableStateOf(false) }
-          FloatingBar(Modifier.height(52.dp), crown = CloudCrown.SOFT_EDGE) { ToolButton(Icons.Outlined.MoreHoriz, stringResource(R.string.more)) { open = true } }
+          FloatingBar(Modifier.height(52.dp), crown = CloudCrown.SOFT_EDGE) {
+            ToolButton(Icons.Outlined.VisibilityOff, stringResource(R.string.hide_toolbars), onClick = onHide)
+            ToolButton(Icons.Outlined.MoreHoriz, stringResource(R.string.more)) { open = true }
+          }
           DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surface, offset = androidx.compose.ui.unit.DpOffset(0.dp, 6.dp)) {
             if (onPages != null) {
               DropdownMenuItem(
