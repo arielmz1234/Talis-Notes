@@ -212,37 +212,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A PDF or pictures from your files"
+            "value": "A PDF, slides or pictures from your files"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un PDF o imágenes de tus archivos"
+            "value": "Un PDF, diapositivas o imágenes de tus archivos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un PDF ou des images de vos fichiers"
+            "value": "Un PDF, des diapositives ou des images de vos fichiers"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um PDF ou imagens dos seus arquivos"
+            "value": "Um PDF, slides ou imagens dos seus arquivos"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ملف PDF أو صور من ملفاتك"
+            "value": "ملف PDF أو شرائح أو صور من ملفاتك"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "PDF או תמונות מהקבצים שלך"
+            "value": "PDF, מצגת או תמונות מהקבצים שלך"
           }
         }
       }
@@ -862,47 +862,6 @@
         }
       }
     },
-    "add_the_picture": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add the picture"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añadir la imagen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajouter l'image"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adicionar a imagem"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إضافة الصورة"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "הוספת התמונה"
-          }
-        }
-      }
-    },
     "add_them_to_my_notebooks": {
       "extractionState": "manual",
       "localizations": {
@@ -940,47 +899,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "להוסיף למחברות שלי"
-          }
-        }
-      }
-    },
-    "add_these": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add %1$@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añadir %1$@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajouter %1$@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adicionar %1$@"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إضافة %1$@"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "הוספת %1$@"
           }
         }
       }
@@ -1231,6 +1149,47 @@
         }
       }
     },
+    "adding_n_slide_n_of_n": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adding “%1$@”, slide %2$@ of %3$@…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadiendo «%1$@», diapositiva %2$@ de %3$@…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajout de « %1$@ », diapositive %2$@ sur %3$@…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionando “%1$@”, slide %2$@ de %3$@…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ إضافة «%1$@»، الشريحة %2$@ من %3$@…"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מוסיפים את \"%1$@\", שקופית %2$@ מתוך %3$@…"
+          }
+        }
+      }
+    },
     "adding_pages_n_of_n": {
       "extractionState": "manual",
       "localizations": {
@@ -1309,6 +1268,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "מוסיפים את התמונות…"
+          }
+        }
+      }
+    },
+    "adding_slides_n_of_n": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adding slides… %1$@ of %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadiendo diapositivas… %1$@ de %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajout des diapositives… %1$@ sur %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionando slides… %1$@ de %2$@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ إضافة الشرائح… %1$@ من %2$@"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מוסיף שקופיות… %1$@ מתוך %2$@"
           }
         }
       }
@@ -3031,47 +3031,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "הובא לחזית"
-          }
-        }
-      }
-    },
-    "called_n": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Called “%1$@”"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Llamado «%1$@»"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nommé « %1$@ »"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chamado “%1$@”"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "باسم «%1$@»"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "בשם \"%1$@\""
           }
         }
       }
@@ -7955,47 +7914,6 @@
         }
       }
     },
-    "eraser_can_erase_it": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eraser can erase it"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El borrador puede borrarlo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La gomme peut l'effacer"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A borracha pode apagá-lo"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يمكن للممحاة مسحه"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "המחק יכול למחוק אותו"
-          }
-        }
-      }
-    },
     "erases": {
       "extractionState": "manual",
       "localizations": {
@@ -9642,37 +9560,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scribble back and forth over writing with a pen and it goes, no eraser needed. Turn it on in the eraser’s settings: tap the eraser, then tap it again."
+            "value": "Turn on Scribble to delete in the eraser's panel. Then scribble back and forth over writing with the pen, and it goes with the scribble. Undo brings it back."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Garabatea de un lado a otro sobre lo escrito con un bolígrafo y desaparece, sin borrador. Actívalo en los ajustes del borrador: toca el borrador y vuelve a tocarlo."
+            "value": "Activa Garabatear para borrar en el panel de la goma. Luego garabatea de un lado a otro sobre lo escrito con el bolígrafo y se borra junto con el garabato. Deshacer lo recupera."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gribouillez d’avant en arrière sur l’écriture avec un stylo et elle disparaît, sans gomme. Activez-le dans les réglages de la gomme : touchez la gomme, puis touchez-la à nouveau."
+            "value": "Activez Gribouiller pour effacer dans le panneau de la gomme. Gribouillez ensuite d'avant en arrière sur l'écriture avec le stylo : elle s'efface avec le gribouillis. Annuler la fait revenir."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rabisque de um lado para o outro sobre a escrita com uma caneta e ela some, sem borracha. Ative nos ajustes da borracha: toque na borracha e toque de novo."
+            "value": "Ative Rabiscar para apagar no painel da borracha. Depois rabisque de um lado para o outro sobre a escrita com a caneta, e ela some junto com o rabisco. Desfazer traz de volta."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اخربش ذهابًا وإيابًا فوق الكتابة بالقلم فتختفي، دون ممحاة. فعّلها من إعدادات الممحاة: انقر على الممحاة ثم انقر عليها مرة أخرى."
+            "value": "فعّل «الخربشة للحذف» في لوحة الممحاة. ثم اخربش ذهابًا وإيابًا فوق الكتابة بالقلم، فتُحذف مع الخربشة. التراجع يعيدها."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "מקשקשים הלוך ושוב על הכתב עם עט והוא נמחק, בלי מחק. מפעילים את זה בהגדרות המחק: מקישים על המחק ואז מקישים עליו שוב."
+            "value": "מפעילים את \"קשקוש למחיקה\" בחלונית המחק. אחר כך מקשקשים עם העט הלוך ושוב על הכתב, והוא נמחק יחד עם הקשקוש. ביטול מחזיר אותו."
           }
         }
       }
@@ -11604,6 +11522,47 @@
         }
       }
     },
+    "hide_pages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide pages"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar páginas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer les pages"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar páginas"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إخفاء الصفحات"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הסתרת העמודים"
+          }
+        }
+      }
+    },
     "hide_toolbars": {
       "extractionState": "manual",
       "localizations": {
@@ -11969,47 +11928,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "הוספה"
-          }
-        }
-      }
-    },
-    "into_which_notebook": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Into which notebook?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿En qué cuaderno?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dans quel carnet ?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Em qual caderno?"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إلى أي دفتر؟"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "לאיזו מחברת?"
           }
         }
       }
@@ -12584,47 +12502,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "לאסו"
-          }
-        }
-      }
-    },
-    "lasso_can_pick_it_up": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lasso can pick it up"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El lazo puede seleccionarlo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le lasso peut le prendre"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O laço pode pegá-lo"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يمكن للاسو تحديده"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "הלאסו יכול לבחור אותו"
           }
         }
       }
@@ -15335,47 +15212,6 @@
         }
       }
     },
-    "n_pdfs": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ PDFs"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ PDF"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ PDF"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ PDFs"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ ملفات PDF"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ קובצי PDF"
-          }
-        }
-      }
-    },
     "n_pictures": {
       "extractionState": "manual",
       "localizations": {
@@ -15495,6 +15331,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ נבחרו"
+          }
+        }
+      }
+    },
+    "n_slides": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ slides"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ diapositivas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ diapositives"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ slides"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ شرائح"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ שקופיות"
           }
         }
       }
@@ -16811,6 +16688,47 @@
         }
       }
     },
+    "old_or_locked_presentation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This presentation can't be opened: it's an old .ppt file or it has a password. Save it again as .pptx, without a password."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede abrir esta presentación: es un archivo .ppt antiguo o tiene contraseña. Guárdala de nuevo como .pptx, sin contraseña."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d'ouvrir cette présentation : c'est un ancien fichier .ppt ou elle a un mot de passe. Enregistrez-la à nouveau en .pptx, sans mot de passe."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é possível abrir esta apresentação: é um arquivo .ppt antigo ou tem senha. Salve-a de novo como .pptx, sem senha."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر فتح هذا العرض التقديمي: إنه ملف ‎.ppt قديم أو محمي بكلمة مرور. احفظه مجددًا بصيغة ‎.pptx دون كلمة مرور."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אי אפשר לפתוח את המצגת: זה קובץ ‎.ppt ישן או שיש לה סיסמה. צריך לשמור אותה שוב כ-‎.pptx, בלי סיסמה."
+          }
+        }
+      }
+    },
     "oldest_first": {
       "extractionState": "manual",
       "localizations": {
@@ -16889,47 +16807,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "פועל"
-          }
-        }
-      }
-    },
-    "on_its_own": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On its own"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Por separado"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "À part"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Separado"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "وحده"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "בנפרד"
           }
         }
       }
@@ -17063,37 +16940,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only PDFs and pictures can be added."
+            "value": "Only PDFs, PowerPoint slides and pictures can be added."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo se pueden añadir PDF e imágenes."
+            "value": "Solo se pueden añadir PDF, presentaciones de PowerPoint e imágenes."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seuls les PDF et les images peuvent être ajoutés."
+            "value": "Seuls les PDF, les présentations PowerPoint et les images peuvent être ajoutés."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Só é possível adicionar PDFs e imagens."
+            "value": "Só é possível adicionar PDFs, apresentações do PowerPoint e imagens."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يمكن إضافة ملفات PDF والصور فقط."
+            "value": "يمكن إضافة ملفات PDF وعروض PowerPoint والصور فقط."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "אפשר להוסיף רק קובצי PDF ותמונות."
+            "value": "אפשר להוסיף רק קובצי PDF, מצגות PowerPoint ותמונות."
           }
         }
       }
@@ -17221,47 +17098,6 @@
         }
       }
     },
-    "open_now": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open now"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abierto ahora"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvert"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aberto agora"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مفتوح الآن"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "פתוחה עכשיו"
-          }
-        }
-      }
-    },
     "open_voice_memo": {
       "extractionState": "manual",
       "localizations": {
@@ -17381,6 +17217,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "פותח PDF…"
+          }
+        }
+      }
+    },
+    "opening_presentation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening presentation…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abriendo presentación…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouverture de la présentation…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrindo apresentação…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ فتح العرض التقديمي…"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "פותח מצגת…"
           }
         }
       }
@@ -23494,6 +23371,47 @@
         }
       }
     },
+    "show_pages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show pages"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar páginas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher les pages"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar páginas"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إظهار الصفحات"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הצגת העמודים"
+          }
+        }
+      }
+    },
     "show_toolbars": {
       "extractionState": "manual",
       "localizations": {
@@ -23572,6 +23490,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "גודל"
+          }
+        }
+      }
+    },
+    "slides": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slides"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diapositivas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diapositives"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slides"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الشرائح"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שקופיות"
           }
         }
       }
@@ -29644,6 +29603,47 @@
         }
       }
     },
+    "t_1_slide": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 slide"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 diapositiva"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 diapositive"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 slide"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شريحة واحدة"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שקופית אחת"
+          }
+        }
+      }
+    },
     "take_a_photo": {
       "extractionState": "manual",
       "localizations": {
@@ -30060,37 +30060,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": " · tap a page to look closer, hold and drag to move it"
+            "value": " · tap a page to look closer, hold to select it, hold and drag to move it"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": " · toca una página para verla de cerca, mantenla pulsada y arrástrala para moverla"
+            "value": " · toca una página para verla de cerca, mantenla pulsada para seleccionarla, o mantenla y arrástrala para moverla"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": " · touchez une page pour la voir de près, maintenez-la et faites-la glisser pour la déplacer"
+            "value": " · touchez une page pour la voir de près, maintenez-la pour la sélectionner, ou maintenez-la et faites-la glisser pour la déplacer"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": " · toque numa página para ver de perto, toque e segure e arraste para movê-la"
+            "value": " · toque numa página para ver de perto, toque e segure para selecioná-la, ou segure e arraste para movê-la"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": " · اضغط على صفحة لتراها عن قرب، واضغط عليها مطولًا واسحبها لنقلها"
+            "value": " · اضغط على صفحة لتراها عن قرب، واضغط عليها مطولًا لتحديدها، واضغط مطولًا واسحبها لنقلها"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": " · הקשה על עמוד מגדילה, לחיצה ארוכה וגרירה מזיזה אותו"
+            "value": " · הקשה על עמוד מגדילה, לחיצה ארוכה בוחרת אותו, לחיצה ארוכה וגרירה מזיזה אותו"
           }
         }
       }
@@ -30423,6 +30423,47 @@
         }
       }
     },
+    "that_file_isn_t_a_presentation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That file isn't a PowerPoint presentation this tablet can read."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese archivo no es una presentación de PowerPoint que esta tableta pueda leer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce fichier n'est pas une présentation PowerPoint lisible par cette tablette."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse arquivo não é uma apresentação do PowerPoint que este tablet consiga ler."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذا الملف ليس عرض PowerPoint يستطيع هذا الجهاز قراءته."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הקובץ הזה הוא לא מצגת PowerPoint שהטאבלט יכול לקרוא."
+          }
+        }
+      }
+    },
     "that_file_isn_t_a_tali": {
       "extractionState": "manual",
       "localizations": {
@@ -30706,6 +30747,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "המקום הזה לא מאפשר לאפליקציות לשמור לקובץ באופן קבוע. כדאי לנסות את Google Drive או את הטאבלט."
+          }
+        }
+      }
+    },
+    "that_presentation_has_no_slides": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That presentation has no slides"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa presentación no tiene diapositivas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette présentation n'a aucune diapositive"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa apresentação não tem slides"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يحتوي هذا العرض التقديمي على شرائح"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אין שקופיות במצגת הזו"
           }
         }
       }
@@ -31731,47 +31813,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ה-PDF הזה מוגן בסיסמה. מסירים את הסיסמה ומנסים שוב."
-          }
-        }
-      }
-    },
-    "this_pen_and_other_tools": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This pen and other tools"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Este bolígrafo y otras herramientas"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ce stylo et les autres outils"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esta caneta e outras ferramentas"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "هذا القلم وأدوات أخرى"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "העט הזה וכלים אחרים"
           }
         }
       }

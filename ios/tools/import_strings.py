@@ -60,7 +60,12 @@ def main(res):
     extra = json.loads((Path(__file__).resolve().parent / "ios_strings.json").read_text(encoding="utf-8"))
     for key, texts in extra.items():
         if key in table:
-            sys.exit(f"{key} is an Android string: ios_strings.json can't replace it")
+            # Android has it, maybe not in every language yet: its own wording stays, and
+            # ios_strings.json only fills the languages it lacks.
+            if all(lang in table[key] for lang in texts):
+                sys.exit(f"{key} is an Android string in every language: take it out of ios_strings.json")
+            table[key] = {**texts, **table[key]}
+            continue
         if set(texts) != set(LANGS.values()):
             sys.exit(f"{key} needs every language: {sorted(LANGS.values())}")
         table[key] = texts
