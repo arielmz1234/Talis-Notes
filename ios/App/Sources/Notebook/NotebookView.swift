@@ -99,8 +99,9 @@ struct NotebookView: View {
 
   /// The room the slide strip takes on the left (points), given to the canvas so pages fit beside it.
   @State private var stripRoom: CGFloat = 0
-  /// The strip of pages down the left while just looking at a PDF, slides or pictures.
-  private var stripShown: Bool { viewing && !hidden && notebook.kind != .notebook && notebook.pages != nil && pageCount >= 2 }
+  /// The strip of pages down the left on a PDF, slides or pictures, while looking and while writing
+  /// alike (the owner, 29 Nov 2026, as Android), unless the eye has hidden everything.
+  private var stripShown: Bool { !hidden && notebook.kind != .notebook && notebook.pages != nil && pageCount >= 2 }
 
   /// How wide the top row's parts are, to tell whether they fit on one line (see `oneRow`).
   @State private var rowWidths = RowWidths()
@@ -172,7 +173,8 @@ struct NotebookView: View {
             count: pageCount, current: page, kind: notebook.kind, aspect: CGFloat(notebook.pageLayout.width / notebook.pageLayout.height),
             phone: PhoneWriting.onPhone, bridge: bridge, version: pageCount, onGo: { command = .goToPage($0) }, room: $stripRoom
           )
-          .padding(.top, (20 + 52 + 12) * k)
+          // Writing, it starts under the toolbars (two lines of them on a narrow screen).
+          .padding(.top, (viewing ? 20 + 52 + 12 : narrow ? 20 + 52 + 18 + 60 + 12 : 20 + 60 + 12) * k)
           .padding(.bottom, 12)
           .transition(.opacity.combined(with: .offset(x: -24)))
         }
