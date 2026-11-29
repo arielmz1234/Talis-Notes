@@ -107,7 +107,11 @@ class SlidePainter(private val deck: Deck, private val pixelsPerPoint: Float) {
       }
       val outline = Path().apply { for ((g, path) in paths) if (g.filled) addPath(path) }
       s.effects?.glow?.let { if (s.fill !is Fill.None) glow(c, it, outline) }
-      withEffects(c, s.effects, box, outline) {
+      // The reflection shows the text too (in the shape's own frame: only when it isn't mirrored or a SmartArt box).
+      val reflectedText = s.text?.takeIf { s.textBox == null && !box.flipH && !box.flipV }?.let { t ->
+        { val r = s.textRect; text(c, t, RectF(r.l, r.t, r.r, r.b)) }
+      }
+      withEffects(c, s.effects, box, outline, reflectedText) {
         for ((g, path) in paths) if (g.filled) paintFill(c, s.fill, bounds, path, g.shade)
         s.line?.let { ln -> for ((g, path) in paths) if (g.stroked) stroke(c, ln, path, g) }
       }
@@ -454,9 +458,10 @@ class SlidePainter(private val deck: Deck, private val pixelsPerPoint: Float) {
 
   /**
    * Draws [body] with its edges faded (soft edges: the outline shrunk and blurred, so it
-   * reaches nothing at the edge and everything a radius in, like PowerPoint), then its reflection under it.
+   * reaches nothing at the edge and everything a radius in, like PowerPoint), then its reflection under it
+   * (with [reflected] drawn in it too: the shape's text).
    */
-  private fun withEffects(c: Canvas, fx: Effects?, box: Box, outline: Path, body: () -> Unit) {
+  private fun withEffects(c: Canvas, fx: Effects?, box: Box, outline: Path, reflected: (() -> Unit)? = null, body: () -> Unit) {
     if (fx == null) return body()
     val soft = fx.softEdge
     fun faded() {
@@ -485,6 +490,7 @@ class SlidePainter(private val deck: Deck, private val pixelsPerPoint: Float) {
     c.translate(0f, top + height)
     c.scale(1f, -r.scaleY)
     faded()
+    reflected?.invoke()
     c.restore()
     val a0 = (r.startAlpha * 255).toInt().coerceIn(0, 255)
     val a1 = (r.endAlpha * 255).toInt().coerceIn(0, 255)
