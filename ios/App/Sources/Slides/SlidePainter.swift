@@ -98,7 +98,13 @@ final class SlidePainter {
     let outline = CGMutablePath()
     for (g, p) in paths where g.filled { outline.addPath(p) }
     if let glow = s.effects?.glow, !s.fill.isNone { self.glow(cg, glow, outline, box) }
-    withEffects(cg, s.effects, box, outline) {
+    // The reflection shows the text too (in the shape's own frame: only when it isn't mirrored or a SmartArt box).
+    var reflectedText: (() -> Void)?
+    if let t = s.text, s.textBox == nil, !box.flipH, !box.flipV {
+      let r = s.textRect
+      reflectedText = { self.text(cg, t, CGRect(x: r.l, y: r.t, width: r.r - r.l, height: r.b - r.t)) }
+    }
+    withEffects(cg, s.effects, box, outline, reflected: reflectedText) {
       for (g, p) in paths where g.filled { paintFill(cg, s.fill, bounds, p, shade: g.shade) }
       if let ln = s.line { for (g, p) in paths where g.stroked { stroke(cg, ln, p, g) } }
     }
@@ -469,8 +475,9 @@ final class SlidePainter {
   }
 
   /// Draws [body] with its edges faded (soft edges: the outline shrunk and blurred, so it reaches
-  /// nothing at the edge and everything a radius in, like PowerPoint), then its reflection under it.
-  private func withEffects(_ cg: CGContext, _ fx: PPT.Effects?, _ box: PPT.Box, _ outline: CGPath, _ body: () -> Void) {
+  /// nothing at the edge and everything a radius in, like PowerPoint), then its reflection under it
+  /// (with [reflected] drawn in it too: the shape's text).
+  private func withEffects(_ cg: CGContext, _ fx: PPT.Effects?, _ box: PPT.Box, _ outline: CGPath, reflected: (() -> Void)? = nil, _ body: () -> Void) {
     guard let fx else { return body() }
     let soft = fx.softEdge
     var softMask: CGImage?
@@ -502,6 +509,7 @@ final class SlidePainter {
     cg.translateBy(x: 0, y: top + height)
     cg.scaleBy(x: 1, y: -r.scaleY)
     faded()
+    reflected?()
     cg.restoreGState()
   }
 

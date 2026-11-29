@@ -37,7 +37,8 @@ Following Android 1.0.38 (`app/src/main/java/com/tali/notes/pptx/`, see `../CLAU
   back, so only the blur lands), clipped to with `clip(to:mask:)`, which PDF keeps as a soft mask;
   a reflection is the faded body mirrored under the box through a gradient mask (`fadeMask`).
   Numbers matched on Android against PowerPoint's own export; the sample deck's second slide has
-  all three (CI shot 5f). Reflections leave out a shape's text.
+  all three (CI shot 5f). A shape's reflection shows its text too (not for mirrored shapes or
+  SmartArt text boxes).
 - Not tried on an iPad.
 
 ## The owner's list of 29 Nov 2026 (Mac with Xcode; no Android emulator or JDK)
