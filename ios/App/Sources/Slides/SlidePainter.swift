@@ -85,7 +85,16 @@ final class SlidePainter {
     placed(cg, box, flips: true)
     let paths = s.paths.map { ($0, Self.path($0)) }
     let bounds = CGRect(x: 0, y: 0, width: box.w, height: box.h)
-    if let sh = s.shadow, !s.fill.isNone {
+    if let sh = s.shadow, !s.fill.isNone, sh.shaped {
+      // The shadow falls the same way on the slide whichever way the shape is turned.
+      let a = -box.rot * .pi / 180
+      var dx = sh.dx * cos(a) - sh.dy * sin(a), dy = sh.dx * sin(a) + sh.dy * cos(a)
+      if box.flipH { dx = -dx }
+      if box.flipV { dy = -dy }
+      let outline = CGMutablePath()
+      for (g, p) in paths where g.filled { outline.addPath(p) }
+      shapedShadow(cg, sh, box, dx: dx, dy: dy, outline, lineWidth: 0)
+    } else if let sh = s.shadow, !s.fill.isNone {
       cg.saveGState()
       shadow(cg, sh)
       cg.setFillColor(SlideColor.cg(sh.argb))
@@ -425,12 +434,24 @@ final class SlidePainter {
     placed(cg, box, flips: true)
     let bounds = CGRect(x: 0, y: 0, width: box.w, height: box.h)
     let clip = pic.clip.map { $0.map(Self.path) }
-    if let sh = pic.shadow {
+    if let sh = pic.shadow, sh.shaped {
+      let outline = CGMutablePath()
+      if let clip { for p in clip { outline.addPath(p) } } else { outline.addRect(bounds) }
+      shapedShadow(cg, sh, box, dx: sh.dx, dy: sh.dy, outline, lineWidth: pic.line.flatMap { $0.fill.color != nil ? $0.width : nil } ?? 0)
+    } else if let sh = pic.shadow {
       cg.saveGState()
       shadow(cg, sh)
       cg.setFillColor(SlideColor.cg(sh.argb))
       if let clip { for p in clip { cg.addPath(p) } } else { cg.addRect(bounds) }
-      cg.fillPath()
+      // The shadow is of the whole picture, its frame included (PowerPoint's framed picture styles).
+      if let ln = pic.line, ln.fill.color != nil {
+        cg.setStrokeColor(SlideColor.cg(sh.argb))
+        cg.setLineWidth(ln.width)
+        cg.setLineJoin(.miter)
+        cg.drawPath(using: .fillStroke)
+      } else {
+        cg.fillPath()
+      }
       cg.restoreGState()
     }
     let outline = CGMutablePath()
@@ -457,6 +478,50 @@ final class SlidePainter {
   }
 
   // MARK: effects
+
+  /// A shadow scaled and skewed about its anchor in the box (a flattened "floor" shadow), drawn as a
+  /// blurred mask: a CG shadow would show the squashed shape it's cast from.
+  private func shapedShadow(_ cg: CGContext, _ sh: PPT.Shadow, _ box: PPT.Box, dx: Double, dy: Double, _ outline: CGPath, lineWidth: Double) {
+    // The box's own frame on the slide (turn and mirroring), so a level shadow can be shaped on the slide.
+    var frame = CGAffineTransform.identity
+    if !sh.turns {
+      let c = CGAffineTransform(translationX: box.w / 2, y: box.h / 2)
+      var m = CGAffineTransform.identity
+      if box.flipV { m = m.concatenating(CGAffineTransform(scaleX: 1, y: -1)) }
+      if box.flipH { m = m.concatenating(CGAffineTransform(scaleX: -1, y: 1)) }
+      m = m.concatenating(CGAffineTransform(rotationAngle: box.rot * .pi / 180))
+      frame = c.inverted().concatenating(m).concatenating(c)
+    }
+    // Anchored on the box as it is before turning (as PowerPoint does).
+    let r = CGRect(x: 0, y: 0, width: box.w, height: box.h)
+    let ax = ["tl", "l", "bl"].contains(sh.align) ? r.minX : ["tr", "r", "br"].contains(sh.align) ? r.maxX : r.midX
+    let ay = ["tl", "t", "tr"].contains(sh.align) ? r.minY : ["bl", "b", "br"].contains(sh.align) ? r.maxY : r.midY
+    var t = frame
+      .concatenating(CGAffineTransform(translationX: -ax, y: -ay))
+      .concatenating(CGAffineTransform(scaleX: sh.sx, y: sh.sy))
+      .concatenating(CGAffineTransform(a: 1, b: tan(sh.ky * .pi / 180), c: tan(sh.kx * .pi / 180), d: 1, tx: 0, ty: 0))
+      .concatenating(CGAffineTransform(translationX: ax, y: ay))
+      .concatenating(frame.inverted())
+      .concatenating(CGAffineTransform(translationX: dx, y: dy))
+    guard let path = outline.copy(using: &t) else { return }
+    let reach = sh.blur * 2 + lineWidth + 2
+    let room = path.boundingBox.insetBy(dx: -reach, dy: -reach)
+    guard room.width > 0, room.height > 0, let mask = Self.blurredMask(room, blur: sh.blur, { m in
+      m.addPath(path)
+      if lineWidth > 0 {
+        m.setLineWidth(lineWidth * (abs(sh.sx * sh.sy)).squareRoot())
+        m.setLineJoin(.miter)
+        m.drawPath(using: .fillStroke)
+      } else {
+        m.fillPath()
+      }
+    }) else { return }
+    cg.saveGState()
+    cg.clip(to: room, mask: mask)
+    cg.setFillColor(SlideColor.cg(sh.argb))
+    cg.fill(room)
+    cg.restoreGState()
+  }
 
   /// A soft colour round [outline], reaching about [radius] out from it, under the shape.
   private func glow(_ cg: CGContext, _ g: PPT.Glow, _ outline: CGPath, _ box: PPT.Box) {

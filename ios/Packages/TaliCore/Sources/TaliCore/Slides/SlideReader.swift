@@ -541,7 +541,9 @@ extension PPT {
       guard let sh = effects.child("outerShdw"), let color = ctx.scheme.colorIn(sh, ph) else { return nil }
       let dist = Double(sh.long("dist") ?? 0) / emu
       let dir = Double(sh.long("dir") ?? 0) / 60000 * .pi / 180
-      return Shadow(argb: color, blur: Double(sh.long("blurRad") ?? 0) / emu, dx: dist * cos(dir), dy: dist * sin(dir))
+      return Shadow(argb: color, blur: Double(sh.long("blurRad") ?? 0) / emu, dx: dist * cos(dir), dy: dist * sin(dir),
+                    sx: Double(sh.long("sx") ?? 100_000) / 100_000, sy: Double(sh.long("sy") ?? 100_000) / 100_000,
+                    kx: Double(sh.long("kx") ?? 0) / 60000, ky: Double(sh.long("ky") ?? 0) / 60000, align: sh.attr("algn") ?? "b", turns: sh.flag("rotWithShape") ?? true)
     }
 
     private func shadow(_ effects: Node?, _ style: Node?, _ ctx: Ctx) -> Shadow? {

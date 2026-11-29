@@ -184,11 +184,21 @@ extension PPT {
     public let len: Int
   }
 
+  /// An outer shadow. [sx], [sy] (negative mirrors) and the skews [kx], [ky] (degrees) shape it
+  /// about its anchor [align] (tl, t, tr, l, ctr, r, bl, b, br): PowerPoint's flattened "floor" shadows.
   public struct Shadow: Sendable {
     public let argb: UInt32
     public let blur: Double
     public let dx: Double
     public let dy: Double
+    public var sx = 1.0
+    public var sy = 1.0
+    public var kx = 0.0
+    public var ky = 0.0
+    public var align = "b"
+    /// Shaped in the shape's own frame (rotWithShape), else level on the slide.
+    public var turns = true
+    public var shaped: Bool { sx != 1 || sy != 1 || kx != 0 || ky != 0 }
   }
 
   /// PowerPoint's other effects on a shape or picture (Android's `Effects`): [softEdge] fades its

@@ -38,7 +38,10 @@ Following Android 1.0.38 (`app/src/main/java/com/tali/notes/pptx/`, see `../CLAU
   a reflection is the faded body mirrored under the box through a gradient mask (`fadeMask`).
   Numbers matched on Android against PowerPoint's own export; the sample deck's second slide has
   all three (CI shot 5f). A shape's reflection shows its text too (not for mirrored shapes or
-  SmartArt text boxes).
+  SmartArt text boxes). Shadows: a framed picture's shadow is cast by the frame too, and
+  "floor" shadows (`sx`, `sy`, skews, `algn`) are squashed about their anchor, level on the slide
+  unless `rotWithShape` (`shapedShadow`, a blurred mask too: a CG shadow would show the squashed
+  shape it's cast from).
 - Not tried on an iPad.
 
 ## The owner's list of 29 Nov 2026 (Mac with Xcode; no Android emulator or JDK)
