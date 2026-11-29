@@ -24,11 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddPhotoAlternate
-import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Screenshot
-import androidx.compose.material.icons.outlined.Keyboard
-import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.setValue
@@ -198,7 +193,7 @@ fun MainToolbar(
       stringResource(R.string.eraser) to { ToolButton(TaliIcons.Eraser, stringResource(R.string.eraser), selected = tool == Tool.ERASER, blue = true, selection = tools) { onTool(Tool.ERASER) } },
       stringResource(R.string.lasso) to {
         when {
-          settings.lassoShot -> ToolButton(Icons.Outlined.Screenshot, stringResource(R.string.screenshot_lasso), selected = tool == Tool.LASSO, blue = true, selection = tools) { onTool(Tool.LASSO) }
+          settings.lassoShot -> ToolButton(TaliIcons.ScreenshotLasso, stringResource(R.string.screenshot_lasso), selected = tool == Tool.LASSO, blue = true, selection = tools) { onTool(Tool.LASSO) }
           else -> ToolButton(if (settings.lassoFree) TaliIcons.FreeSelect else TaliIcons.LassoDotted, if (settings.lassoFree) stringResource(R.string.free_form_select) else stringResource(R.string.lasso), selected = tool == Tool.LASSO, blue = true, selection = tools) { onTool(Tool.LASSO) }
         }
       },
@@ -212,7 +207,7 @@ fun MainToolbar(
           contentAlignment = Alignment.Center,
         ) {
           when {
-            tool != Tool.SHAPE -> Icon(Icons.Outlined.Category, stringResource(R.string.shapes), tint = c.ink, modifier = Modifier.size(22.dp))
+            tool != Tool.SHAPE -> Icon(TaliIcons.Shapes, stringResource(R.string.shapes), tint = c.ink, modifier = Modifier.size(22.dp))
             customShape != null -> GeometryIcon(customShape.geometry, c.blue, size = 26.dp)
             packShape != null -> GeometryIcon(packShape.icon, c.blue, size = 26.dp)
             else -> ShapeIcon(shapeKind, c.blue, size = 26.dp)
@@ -222,7 +217,7 @@ fun MainToolbar(
       stringResource(R.string.insert) to {
         Box {
           var inserting by remember { mutableStateOf(false) }
-          ToolButton(Icons.Outlined.AddPhotoAlternate, stringResource(R.string.insert)) { inserting = true }
+          ToolButton(TaliIcons.AddPicture, stringResource(R.string.insert)) { inserting = true }
           DropdownMenu(expanded = inserting, onDismissRequest = { inserting = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surface) {
             DropdownMenuItem(
               text = { Column { Text(stringResource(R.string.picture)); Text(stringResource(R.string.from_your_photos_or_files), style = MaterialTheme.typography.bodySmall, color = c.inkFaint) } },
@@ -245,11 +240,11 @@ fun MainToolbar(
       // A voice memo, kept beside the page; pressed again while recording, it stops.
       stringResource(R.string.voice) to {
         androidx.compose.foundation.layout.Box(Modifier.onGloballyPositioned(onVoiceAnchor)) {
-          ToolButton(Icons.Outlined.Mic, if (recording) stringResource(R.string.voice_memo) else stringResource(R.string.record_a_voice_memo), selected = recording, blue = true, onClick = onVoice)
+          ToolButton(TaliIcons.Mic, if (recording) stringResource(R.string.voice_memo) else stringResource(R.string.record_a_voice_memo), selected = recording, blue = true, onClick = onVoice)
         }
       },
       // Typing: a text block where the next line would go.
-      stringResource(R.string.keyboard) to { ToolButton(Icons.Outlined.Keyboard, stringResource(R.string.type_text), blue = true, onClick = onKeyboard) },
+      stringResource(R.string.keyboard) to { ToolButton(TaliIcons.Keyboard, stringResource(R.string.type_text), blue = true, onClick = onKeyboard) },
     )
     ToolStrip(items, toolKey, tools)
     }

@@ -65,6 +65,64 @@ object TaliIcons {
     mirror("Mirror upside down", "M4.6 10.4 L19.4 10.4 L16.6 4.2 L7.2 5.6 Z", "M4.6 13.6 L19.4 13.6 L16.6 19.8 L7.2 18.4 Z")
   }
 
+  // The notebook's tool icons drawn as the iPad app shows them (the owner, 29 Nov 2026): the
+  // screenshot lasso, Shapes, insert a picture, the mic and the keyboard.
+
+  /** The screenshot lasso: a small camera inside the corners of a frame. */
+  val ScreenshotLasso: ImageVector by lazy {
+    outline(
+      "Screenshot lasso",
+      "M3.5 8.2 V5.7 A2.2 2.2 0 0 1 5.7 3.5 H8.2",
+      "M15.8 3.5 H18.3 A2.2 2.2 0 0 1 20.5 5.7 V8.2",
+      "M20.5 15.8 V18.3 A2.2 2.2 0 0 1 18.3 20.5 H15.8",
+      "M8.2 20.5 H5.7 A2.2 2.2 0 0 1 3.5 18.3 V15.8",
+      "M7.4 10.7 A1.3 1.3 0 0 1 8.7 9.4 H9.9 L10.8 8.2 H13.2 L14.1 9.4 H15.3 A1.3 1.3 0 0 1 16.6 10.7 V14.9 A1.3 1.3 0 0 1 15.3 16.2 H8.7 A1.3 1.3 0 0 1 7.4 14.9 Z",
+      "M13.9 12.7 A1.9 1.9 0 1 1 10.1 12.7 A1.9 1.9 0 1 1 13.9 12.7 Z",
+    )
+  }
+
+  /** Shapes: a square in front of a circle. */
+  val Shapes: ImageVector by lazy {
+    outline(
+      "Shapes",
+      "M5 10.5 H12 A1.5 1.5 0 0 1 13.5 12 V19 A1.5 1.5 0 0 1 12 20.5 H5 A1.5 1.5 0 0 1 3.5 19 V12 A1.5 1.5 0 0 1 5 10.5 Z",
+      "M8.58 10.5 A6 6 0 1 1 13.5 15.42",
+    )
+  }
+
+  /** Insert a picture: a photo (hills and a sun) with a plus at its corner. */
+  val AddPicture: ImageVector by lazy {
+    outline(
+      "Insert",
+      "M13.6 4.5 H5.6 A2.1 2.1 0 0 0 3.5 6.6 V17.4 A2.1 2.1 0 0 0 5.6 19.5 H17.4 A2.1 2.1 0 0 0 19.5 17.4 V11.2",
+      "M3.8 16.6 L8.4 12.2 L11.8 15.3 L14 13.3 L19.2 17.8",
+      "M10.2 8.9 A1.3 1.3 0 1 1 7.6 8.9 A1.3 1.3 0 1 1 10.2 8.9 Z",
+      "M18.6 2.6 V8.4",
+      "M15.7 5.5 H21.5",
+    )
+  }
+
+  /** The mic: its head, the stand round it and its stem. */
+  val Mic: ImageVector by lazy {
+    outline(
+      "Mic",
+      "M12 3.4 A3 3 0 0 1 15 6.4 V11.4 A3 3 0 0 1 9 11.4 V6.4 A3 3 0 0 1 12 3.4 Z",
+      "M6 11 A6 6 0 0 0 18 11",
+      "M12 17 V20.6",
+    )
+  }
+
+  /** The keyboard: two rows of keys and a space bar. */
+  val Keyboard: ImageVector by lazy {
+    outline(
+      "Keyboard",
+      "M4.6 6.4 H19.4 A2.1 2.1 0 0 1 21.5 8.5 V15.5 A2.1 2.1 0 0 1 19.4 17.6 H4.6 A2.1 2.1 0 0 1 2.5 15.5 V8.5 A2.1 2.1 0 0 1 4.6 6.4 Z",
+      "M7 9.9 L7.01 9.9 M9.5 9.9 L9.51 9.9 M12 9.9 L12.01 9.9 M14.5 9.9 L14.51 9.9 M17 9.9 L17.01 9.9",
+      "M8.25 12.4 L8.26 12.4 M10.75 12.4 L10.76 12.4 M13.25 12.4 L13.26 12.4 M15.75 12.4 L15.76 12.4",
+      "M8.6 14.9 H15.4",
+    )
+  }
+
   val Eraser: ImageVector by lazy {
     outline(
       "Eraser",
