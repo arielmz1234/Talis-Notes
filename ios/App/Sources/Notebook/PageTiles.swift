@@ -331,10 +331,16 @@ final class PageTiles {
       let painter = self.painter
       let empty = !area.intersects(CGRect(origin: .zero, size: world))
       nonisolated(unsafe) let tile = t
+      let asked = CACurrentMediaTime()
       DispatchQueue.global(qos: .userInitiated).async {
+        let d0 = CACurrentMediaTime()
         let (image, version) = empty ? (nil, painter.version) : Self.draw(painter, area, scale: scale, points: points)
+        let drew = CACurrentMediaTime() - d0
         nonisolated(unsafe) let done = image
-        DispatchQueue.main.async { [weak self] in self?.finished(k, tile, done, version) }
+        DispatchQueue.main.async { [weak self] in
+          FrameMeter.shared.noteTile(draw: drew, wait: CACurrentMediaTime() - asked)
+          self?.finished(k, tile, done, version)
+        }
       }
     }
   }

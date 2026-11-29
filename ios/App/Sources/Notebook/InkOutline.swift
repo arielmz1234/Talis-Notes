@@ -40,6 +40,37 @@ extension InkStroke {
     }
   }
 
+  /// The stroke as vector pieces for the live ink (OwnInk), drawn by Core Animation on the GPU
+  /// instead of rendering a picture of the whole stroke on every pen move (29 Nov 2026: on an
+  /// iPad Pro 10.5 that dropped 50-100 frames a second while writing). Either one outline to fill
+  /// (strokes with an `InkLook`) or lines with their widths, as [draw] draws them. [drawn]: the
+  /// points to draw instead of `drawnPoints` (with the pen's predicted tail).
+  func livePieces(drawn override: [InkInput]? = nil, dark: Bool) -> (colour: CGColor, fill: CGPath?, lines: [(CGPath, CGFloat)]) {
+    let colour = UIColor(argb: dark ? DarkInk.onDarkPaper(color) : color).cgColor
+    let drawn = override ?? drawnPoints
+    let points = drawn.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) }
+    guard let first = points.first else { return (colour, nil, []) }
+    if let look = InkLook(pen: pen, line: line, square: square) {
+      return (colour, look.outline(size: CGFloat(size), points: points), [])
+    }
+    let widths = pieceWidths(points, drawn)
+    guard !widths.isEmpty else {
+      let dot = CGMutablePath()
+      dot.move(to: first)
+      dot.addLine(to: CGPoint(x: first.x + 0.01, y: first.y))
+      return (colour, nil, [(dot, pointWidth(drawn[0]))])
+    }
+    var out: [(CGPath, CGFloat)] = []
+    var start = 0
+    while start < widths.count {
+      var end = start
+      while end + 1 < widths.count, abs(widths[end + 1] - widths[start]) < 0.05 { end += 1 }
+      out.append((InkLook.centre(Array(points[start...(end + 1)])), widths[start...end].reduce(0, +) / CGFloat(end - start + 1)))
+      start = end + 1
+    }
+    return (colour, nil, out)
+  }
+
   /// The size of point [p] as `pkStroke` builds it.
   private func pointSize(_ p: InkInput) -> CGFloat {
     InkWidth.pointSize(drawing: drawnWidth(CGFloat(p.pressure ?? 0.5)), pen.ink)

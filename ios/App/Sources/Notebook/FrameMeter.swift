@@ -47,7 +47,7 @@ final class FrameMeter: NSObject {
     if let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first {
       window.addGestureRecognizer(TouchSpy())
     }
-    Self.log.notice("FrameMeter on, \(Int(most)) Hz, cameraFix=\(Self.cameraFix ? "on" : "off")")
+    Self.log.notice("FrameMeter on, \(Int(most)) Hz, cameraFix=\(Self.cameraFix ? "on" : "off", privacy: .public)")
   }
 
   /// Something is happening now (the line names what happened most recently, within half a second).
@@ -60,9 +60,36 @@ final class FrameMeter: NSObject {
     rebuilds += 1
   }
 
+  private var work: [String: (total: CFTimeInterval, most: CFTimeInterval)] = [:]
+  private var tiles = 0
+  private var tileDraw: CFTimeInterval = 0
+  private var tileDrawMost: CFTimeInterval = 0
+  private var tileWaitMost: CFTimeInterval = 0
+
+  /// Main-thread work called [label] that began at [since] has just finished.
+  func noteWork(_ label: String, since: CFTimeInterval) {
+    let d = CACurrentMediaTime() - since
+    let w = work[label] ?? (0, 0)
+    work[label] = (w.total + d, max(w.most, d))
+  }
+
+  /// A page tile was drawn in [draw] seconds, [wait] after it was asked for.
+  func noteTile(draw: CFTimeInterval, wait: CFTimeInterval) {
+    tiles += 1
+    tileDraw += draw
+    tileDrawMost = max(tileDrawMost, draw)
+    tileWaitMost = max(tileWaitMost, wait)
+  }
+
+  /// A button's press began or ended, or its action ran.
+  func button(_ what: String) {
+    guard Self.enabled else { return }
+    Self.log.notice("FrameMeter button \(what, privacy: .public)")
+  }
+
   func flipCameraFix() {
     Self.cameraFix.toggle()
-    Self.log.notice("FrameMeter cameraFix=\(Self.cameraFix ? "on" : "off")")
+    Self.log.notice("FrameMeter cameraFix=\(Self.cameraFix ? "on" : "off", privacy: .public)")
   }
 
   @objc private func tick(_ l: CADisplayLink) {
@@ -81,6 +108,16 @@ final class FrameMeter: NSObject {
       let recent = seen.filter { now - $0.value < 0.5 }.max { $0.value < $1.value }?.key ?? .idle
       Self.log.notice(
         "FrameMeter \(recent.rawValue, privacy: .public) frames=\(self.frames) dropped=\(self.dropped) worst=\(Int(self.worst * 1000))ms rebuilds=\(self.bodies) fix=\(Self.cameraFix ? "on" : "off", privacy: .public)")
+      if !work.isEmpty || tiles > 0 {
+        let w = work.map { "\($0.key)=\(Int($0.value.total * 1000))ms(max \(Int($0.value.most * 1000)))" }.joined(separator: " ")
+        let t = tiles > 0 ? "tiles=\(tiles) draw=avg \(Int(tileDraw / Double(tiles) * 1000))ms max \(Int(tileDrawMost * 1000))ms wait-max=\(Int(tileWaitMost * 1000))ms" : ""
+        Self.log.notice("FrameMeter work \(w, privacy: .public) \(t, privacy: .public)")
+      }
+      work = [:]
+      tiles = 0
+      tileDraw = 0
+      tileDrawMost = 0
+      tileWaitMost = 0
       frames = 0
       dropped = 0
       worst = 0

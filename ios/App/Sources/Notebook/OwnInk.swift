@@ -174,31 +174,52 @@ extension NoteCanvas.Coordinator {
         drawn = modelled + tail.filter { $0.t > end.t }.map { InkInput(x: $0.x, y: $0.y, t: $0.t, pressure: end.pressure, tilt: end.tilt, orientation: end.orientation) }
       }
     }
-    let pk = s.pkStroke(mask: mask(for: s), drawn: drawn)
+    // Vector pieces drawn by Core Animation on the GPU, in page units scaled by the zoom: building
+    // their paths is cheap, where rendering a picture of the whole stroke each move dropped 50-100
+    // frames a second on an iPad Pro 10.5 (29 Nov 2026). PencilKit draws the kept stroke on lifting.
+    let t0 = CACurrentMediaTime()
+    let dark = canvas.overrideUserInterfaceStyle == .dark
+    let pieces = s.livePieces(drawn: drawn, dark: dark)
     let z = canvas.zoomScale
-    let scale = canvas.traitCollection.displayScale
-    let seen = CGRect(x: canvas.bounds.minX / z, y: canvas.bounds.minY / z, width: canvas.bounds.width / z, height: canvas.bounds.height / z)
-    var box = pk.renderBounds.intersection(seen)
-    if let m = pk.mask { box = box.intersection(m.bounds.insetBy(dx: -1, dy: -1)) }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    if box.isNull || box.isEmpty {
-      own.live.contents = nil
-    } else {
-      // Whole device pixels of the page, so the picture lies pixel for pixel where the canvas will
-      // draw the kept stroke: placed between pixels it was resampled, a touch softer, and the stroke
-      // seemed to sharpen when the canvas took over.
-      let px = z * scale
-      let onScreen = CGRect(x: floor(box.minX * px), y: floor(box.minY * px), width: 0, height: 0)
-      let far = CGPoint(x: ceil(box.maxX * px), y: ceil(box.maxY * px))
-      let pixels = CGRect(x: onScreen.minX, y: onScreen.minY, width: far.x - onScreen.minX, height: far.y - onScreen.minY)
-      let world = CGRect(x: pixels.minX / px, y: pixels.minY / px, width: pixels.width / px, height: pixels.height / px)
-      var image: UIImage?
-      canvas.traitCollection.performAsCurrent { image = PKDrawing(strokes: [pk]).image(from: world, scale: px) }
-      own.live.frame = CGRect(x: pixels.minX / scale, y: pixels.minY / scale, width: pixels.width / scale, height: pixels.height / scale)
-      own.live.contentsScale = scale
-      own.live.contents = image?.cgImage
+    own.live.contents = nil
+    own.live.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
+    own.live.masksToBounds = false
+    own.live.sublayerTransform = CATransform3DMakeScale(z, z, 1)
+    let wanted = pieces.fill != nil ? 1 : pieces.lines.count
+    var layers = (own.live.sublayers ?? []).compactMap { $0 as? CAShapeLayer }
+    while layers.count < wanted {
+      let l = CAShapeLayer()
+      l.lineCap = .round
+      l.lineJoin = .round
+      own.live.addSublayer(l)
+      layers.append(l)
     }
+    for extra in layers[wanted...] { extra.removeFromSuperlayer() }
+    if let fill = pieces.fill {
+      layers[0].path = fill
+      layers[0].fillColor = pieces.colour
+      layers[0].strokeColor = nil
+      layers[0].lineWidth = 0
+    } else {
+      for (k, (path, width)) in pieces.lines.enumerated() {
+        layers[k].path = path
+        layers[k].fillColor = nil
+        layers[k].strokeColor = pieces.colour
+        layers[k].lineWidth = width
+      }
+    }
+    // Kept to its page, as the kept stroke is (the mask is in page units; the layer's own space isn't scaled).
+    if let m = mask(for: s) {
+      let ml = (own.live.mask as? CAShapeLayer) ?? CAShapeLayer()
+      var k = CGAffineTransform(scaleX: z, y: z)
+      ml.path = m.cgPath.copy(using: &k)
+      own.live.mask = ml
+    } else {
+      own.live.mask = nil
+    }
+    FrameMeter.shared.noteWork("live ink", since: t0)
     CATransaction.commit()
   }
 
@@ -206,6 +227,8 @@ extension NoteCanvas.Coordinator {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     own.live.contents = nil
+    own.live.sublayers?.forEach { $0.removeFromSuperlayer() }
+    own.live.mask = nil
     CATransaction.commit()
   }
 

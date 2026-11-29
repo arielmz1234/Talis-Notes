@@ -776,7 +776,10 @@ struct ToolIcon: View {
   @Environment(\.barTouchRoom) private var room
 
   var body: some View {
-    Button(action: action) {
+    Button(action: {
+      FrameMeter.shared.button("ACTION \(label)")
+      action()
+    }) {
       // A plain rectangle: with a rounded one, taps on the right half of the button before this one
       // came here instead (seen on iOS 27: half of Undo fired Redo).
       Group {
