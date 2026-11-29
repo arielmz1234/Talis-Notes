@@ -392,7 +392,9 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
   }
 
   /// A rectangle round what's picked up, drawn with the pen in use (its colour, thickness and line),
-  /// a little clear of it, in one undo step. It joins the selection, so the two move on together.
+  /// a little clear of it, in one undo step. The rectangle is then what's picked up, on its own (the
+  /// owner, 29 Nov 2026): moving or resizing it right away changes only the rectangle, not what's
+  /// inside. Picked up together with the lasso, they move together like anything else.
   func boxSelection() {
     guard let bounds = lasso.bounds else { return }
     let b = TaliCore.Rect(bounds)
@@ -401,9 +403,8 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
     let box = ShapeGeometry.poly(points: [Pt(b.left - gap, b.top - gap), Pt(b.right + gap, b.top - gap), Pt(b.right + gap, b.bottom + gap), Pt(b.left - gap, b.bottom + gap)], closed: true)
     var frame = ShapeRow(id: newId(), geometry: box, pen: pen.type.rawValue, color: pen.color, size: pen.size, line: pen.lineStyle.rawValue)
     frame.z = topZ + 1
-    let kept = lasso.picked
     commit(remove: [], add: [.shape(frame)])
-    setSelection(kept.union([frame.id]), menu: nil)
+    selectShape(frame)
   }
 
   // MARK: Hold to paste
