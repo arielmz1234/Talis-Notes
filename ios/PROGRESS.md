@@ -42,6 +42,12 @@ Following Android 1.0.38 (`app/src/main/java/com/tali/notes/pptx/`, see `../CLAU
   "floor" shadows (`sx`, `sy`, skews, `algn`) are squashed about their anchor, level on the slide
   unless `rotWithShape` (`shapedShadow`, a blurred mask too: a CG shadow would show the squashed
   shape it's cast from).
+- **Charts, as on Android:** an old numbered chart style (1-48) now sets what the chart leaves out,
+  measured in PowerPoint: line widths by row, row 5 a white framed chart with the colour tinted
+  20% behind the plot, row 6 a black one, grey gridlines, black labels (`styleGrey`, `rowLine`).
+  The chart area's own outline is drawn. Value-axis steps are at least twice the labels' size apart
+  (a hidden axis as if 10 pt); the category axis keeps its own label size; a category label wider
+  than its slot wraps at its spaces.
 - Not tried on an iPad.
 
 ## The owner's list of 29 Nov 2026 (Mac with Xcode; no Android emulator or JDK)

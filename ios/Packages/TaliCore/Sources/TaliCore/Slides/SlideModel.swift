@@ -333,6 +333,10 @@ extension PPT {
     public let numberFormat: String?
     public let markers: Bool
     public let smooth: Bool
+    /// The chart area's outline, if any.
+    public var border: Line? = nil
+    /// The category axis's own label size, when it has one ([textSize] otherwise).
+    public var categorySize: Double? = nil
   }
 
   public struct ChartSeries: Sendable {

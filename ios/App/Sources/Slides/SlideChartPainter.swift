@@ -20,20 +20,43 @@ final class SlideChartPainter {
     lineH = chart.textSize * 1.2
   }
 
-  private func label(_ s: String) -> CTLine {
-    let f = SlideFonts.font(chart.font, size: chart.textSize, bold: false, italic: false)
+  private func label(_ s: String, size: Double? = nil) -> CTLine {
+    let f = SlideFonts.font(chart.font, size: size ?? chart.textSize, bold: false, italic: false)
     return CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): f.font, NSAttributedString.Key(kCTForegroundColorAttributeName as String): SlideColor.cg(chart.textArgb)]))
   }
 
-  private func width(_ s: String) -> Double { CTLineGetTypographicBounds(label(s), nil, nil, nil) }
+  private func width(_ s: String, size: Double? = nil) -> Double { CTLineGetTypographicBounds(label(s, size: size), nil, nil, nil) }
 
-  private func text(_ s: String, _ x: Double, _ y: Double) { SlideTextLayout.drawLine(cg, label(s), x: x, y: y) }
+  private func text(_ s: String, _ x: Double, _ y: Double, size: Double? = nil) { SlideTextLayout.drawLine(cg, label(s, size: size), x: x, y: y) }
+
+  /// The category axis's own label size, and its line height.
+  private var catSize: Double { chart.categorySize ?? chart.textSize }
+  private var catLineH: Double { catSize * 1.2 }
+
+  /// [s] broken at its spaces into lines no wider than [w] (a word wider than that keeps a line of its own).
+  private func wrap(_ s: String, _ w: Double) -> [String] {
+    if width(s, size: catSize) <= w { return [s] }
+    var out: [String] = []
+    var line = ""
+    for word in s.split(separator: " ").map(String.init) {
+      let tried = line.isEmpty ? word : line + " " + word
+      if !line.isEmpty && width(tried, size: catSize) > w { out.append(line); line = word } else { line = tried }
+    }
+    if !line.isEmpty { out.append(line) }
+    return out.isEmpty ? [s] : out
+  }
 
   func draw() {
     cg.saveGState()
     cg.translateBy(x: box.x, y: box.y)
     cg.clip(to: CGRect(x: -2, y: -2, width: box.w + 4, height: box.h + 4))
     fill(chart.background, CGRect(x: 0, y: 0, width: box.w, height: box.h))
+    if let ln = chart.border, let color = ln.fill.color {
+      let h = ln.width / 2
+      cg.setStrokeColor(SlideColor.cg(color))
+      cg.setLineWidth(ln.width)
+      cg.stroke(CGRect(x: h, y: h, width: box.w - ln.width, height: box.h - ln.width))
+    }
     var area = CGRect(x: box.w * 0.02 + 4, y: 6, width: box.w * 0.96 - 8, height: box.h - 12)
     if let t = chart.title {
       let layout = SlideTextLayout(t, width: area.width)
@@ -137,7 +160,8 @@ final class SlideChartPainter {
     let range = hi - lo
     let top = hi + (hi0 > 0 ? range * 0.05 : 0)
     let bottom = lo0 < 0 ? lo - range * 0.05 : lo
-    let most = max(2, Int(length / (chart.textSize * 2.7)))
+    // Measured: 10 pt labels 20 points a step, 12 pt 24-29; a hidden axis as if its labels were 10 pt.
+    let most = max(2, Int(length / (2 * (chart.valueAxis ? chart.textSize : 10))))
     var mag = pow(10, floor(log10(range / Double(most))) - 1)
     while true {
       for m in [1.0, 2.0, 5.0] {
@@ -177,9 +201,12 @@ final class SlideChartPainter {
       t += step
     }
     let valueLabels = ticks.map { format($0, percent: percent) }
-    let valW = chart.valueAxis && !horizontal ? (valueLabels.map(width).max() ?? 0) + 6 : 0
-    let catLabelW = chart.categories.map(width).max() ?? 0
-    let catH = chart.categoryAxis && !horizontal ? lineH + 4 : 0
+    let valW = chart.valueAxis && !horizontal ? (valueLabels.map { width($0) }.max() ?? 0) + 6 : 0
+    let catLabelW = chart.categories.map { width($0, size: catSize) }.max() ?? 0
+    // Under the plot, a label wider than its slot wraps at its spaces, as PowerPoint does.
+    let slotGuess = (area0.width - valW - 4) / Double(n)
+    let catLines = chart.categoryAxis && !horizontal ? chart.categories.map { wrap($0, slotGuess) } : []
+    let catH = chart.categoryAxis && !horizontal ? catLineH * Double(catLines.map(\.count).max() ?? 1) + 4 : 0
     let catW = chart.categoryAxis && horizontal ? catLabelW + 8 : 0
     let valH = chart.valueAxis && horizontal ? lineH + 4 : 0
     let plot = CGRect(x: area0.minX + valW + catW, y: area0.minY + chart.textSize * 0.6, width: area0.width - valW - catW - 4, height: area0.height - chart.textSize * 0.6 - catH - valH)
@@ -205,10 +232,12 @@ final class SlideChartPainter {
       for (i, s) in chart.categories.enumerated() {
         if horizontal {
           // Bars run bottom to top in category order, as Office draws them.
-          text(s, plot.minX - 6 - width(s), plot.maxY - slot * (Double(i) + 0.5) + chart.textSize * 0.35)
+          text(s, plot.minX - 6 - width(s, size: catSize), plot.maxY - slot * (Double(i) + 0.5) + catSize * 0.35, size: catSize)
         } else {
           let cx = chart.kind == .area ? (n > 1 ? plot.minX + plot.width * Double(i) / Double(n - 1) : plot.midX) : plot.minX + slot * (Double(i) + 0.5)
-          text(s, cx - width(s) / 2, plot.maxY + chart.textSize + 3)
+          for (li, part) in (i < catLines.count ? catLines[i] : [s]).enumerated() {
+            text(part, cx - width(part, size: catSize) / 2, plot.maxY + catSize + 3 + Double(li) * catLineH, size: catSize)
+          }
         }
       }
     }

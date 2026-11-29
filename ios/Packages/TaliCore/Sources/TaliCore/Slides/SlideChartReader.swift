@@ -26,7 +26,11 @@ extension PPT {
       // Office's chart style (1-48): 1 grey, 2 every accent, 3-8 one accent each, every 8 styles.
       var styleNo = root.resolvedChildren.first { $0.name == "style" }?.int("val") ?? 2
       if styleNo > 100 { styleNo -= 100 }
+      styleNo = min(max(styleNo, 1), 48)
       let style = (styleNo - 1) % 8 + 1
+      // Its rows (every 8 styles) set what a chart leaves out, measured in PowerPoint: line widths, and
+      // row 5 a white framed chart with the colour tinted 20% behind the plot, row 6 a black one.
+      let row = (styleNo - 1) / 8
       let vary = typeEl.child("varyColors")?.flag("val") ?? (kind == .pie || kind == .doughnut)
       let sers = typeEl.all("ser").sorted { ($0.child("order")?.int("val") ?? 0) < ($1.child("order")?.int("val") ?? 0) }
       var categories: [String] = []
@@ -41,7 +45,7 @@ extension PPT {
         let auto = autoColor(idx, sers.count, style)
         let fill = sp?.children.first { fills.contains($0.name) }.flatMap { reader.fill($0, ctx, nil) } ?? .solid(auto)
         let lineKind = kind == .line || kind == .scatter || kind == .radar
-        let defaultLine = lineKind ? Line(width: 2.25, fill: .solid(auto), cap: 1, join: 0) : nil
+        let defaultLine = lineKind ? Line(width: Self.rowLine[row], fill: .solid(auto), cap: 1, join: 0) : nil
         var line = defaultLine
         if let ln = sp?.child("ln") {
           if let own = reader.line([ln], nil, ctx) {
@@ -76,11 +80,11 @@ extension PPT {
       let axisTx = (valAx ?? catAx)?.child("txPr")
       let defRPr = axisTx?.at("p", "pPr", "defRPr") ?? txPr?.at("p", "pPr", "defRPr")
       let textSize = Double(defRPr?.long("sz") ?? txPr?.at("p", "pPr", "defRPr")?.long("sz") ?? 1000) / 100
-      let textArgb = defRPr?.child("solidFill").flatMap { ctx.scheme.colorIn($0) } ?? 0xFF59_5959
+      let textArgb = defRPr?.child("solidFill").flatMap { ctx.scheme.colorIn($0) } ?? (row == 5 ? 0xFFFF_FFFF : ctx.scheme.scheme("tx1") ?? 0xFF00_0000)
       let font = defRPr?.child("latin")?.attr("typeface").map { reader.resolveFont($0, ctx) } ?? reader.resolveFont("+mn-lt", ctx)
       let grid = valAx?.child("majorGridlines")
-      let gridArgb = grid?.at("spPr", "ln").flatMap { reader.line([$0], nil, ctx)?.fill.color } ?? 0xFFD9_D9D9
-      let axisArgb = catAx?.at("spPr", "ln").flatMap { reader.line([$0], nil, ctx)?.fill.color } ?? 0xFFBF_BFBF
+      let gridArgb = grid?.at("spPr", "ln").flatMap { reader.line([$0], nil, ctx)?.fill.color } ?? Self.styleGrey
+      let axisArgb = catAx?.at("spPr", "ln").flatMap { reader.line([$0], nil, ctx)?.fill.color } ?? Self.styleGrey
       let autoDeleted = chart.child("autoTitleDeleted")?.flag("val") == true
       var title: TextBody?
       if let t = chart.child("title") {
@@ -95,8 +99,12 @@ extension PPT {
       let grouping = typeEl.child("grouping")?.attr("val") ?? "clustered"
       let gap = Double(typeEl.child("gapWidth")?.int("val") ?? 150)
       let overlap = Double(typeEl.child("overlap")?.int("val") ?? (grouping.contains("tacked") ? 100 : 0))
-      let bg = root.child("spPr")?.children.first { fills.contains($0.name) }.flatMap { reader.fill($0, ctx, nil) } ?? .none
-      let plotBg = plot.child("spPr")?.children.first { fills.contains($0.name) }.flatMap { reader.fill($0, ctx, nil) } ?? .none
+      let ownBg = root.child("spPr")?.children.first { fills.contains($0.name) }
+      let bg = ownBg.flatMap { reader.fill($0, ctx, nil) } ?? (row == 4 ? .solid(0xFFFF_FFFF) : row == 5 ? .solid(0xFF00_0000) : .none)
+      let border = root.child("spPr")?.child("ln").flatMap { reader.line([$0], nil, ctx) } ?? (row == 4 && ownBg == nil ? Line(width: 0.75, fill: .solid(Self.styleGrey)) : nil)
+      let tinted = ColorScheme.mixLinear(style <= 2 ? 0xFF00_0000 : (ctx.scheme.scheme("accent\(style - 2)") ?? 0xFF00_0000), 0xFFFF_FFFF, 0.8)
+      let plotBg = plot.child("spPr")?.children.first { fills.contains($0.name) }.flatMap { reader.fill($0, ctx, nil) }
+        ?? (row == 4 ? .solid(tinted) : row == 5 ? .solid(0xFF3F_3F3F) : .none)
       let markers = typeEl.child("marker")?.flag("val") ?? sers.contains { s in (s.at("marker", "symbol")?.attr("val")).map { $0 != "none" } ?? false }
       let n = max(1, series.map(\.values.count).max() ?? 1)
       return Chart(
@@ -107,8 +115,14 @@ extension PPT {
         holeSize: Double(typeEl.child("holeSize")?.int("val") ?? 50) / 100, textArgb: textArgb, textSize: textSize, font: font, gridArgb: gridArgb,
         axisArgb: axisArgb, gapWidth: gap, overlap: overlap, background: bg, plotBackground: plotBg,
         valueAxis: valAx != nil && valAx?.child("delete")?.flag("val") != true, categoryAxis: catAx != nil && catAx?.child("delete")?.flag("val") != true,
-        gridLines: grid != nil, numberFormat: valAx?.child("numFmt")?.attr("formatCode"), markers: markers, smooth: sers.contains { $0.child("smooth")?.flag("val") == true })
+        gridLines: grid != nil, numberFormat: valAx?.child("numFmt")?.attr("formatCode"), markers: markers, smooth: sers.contains { $0.child("smooth")?.flag("val") == true },
+        border: border, categorySize: catAx?.child("txPr")?.at("p", "pPr", "defRPr")?.long("sz").map { Double($0) / 100 })
     }
+
+    /// Gridlines, axes and the row-5 frame, in every style.
+    static let styleGrey: UInt32 = 0xFF86_8686
+    /// Line widths by style row (points).
+    static let rowLine: [Double] = [2.25, 3.5, 3.5, 5.5, 3.5, 3.5]
 
     private func simpleText(_ t: String, _ size: Double, _ argb: UInt32, _ font: String) -> TextBody {
       let run = Run(text: t, size: size, bold: false, italic: false, underline: false, strike: false, argb: argb, font: font, baseline: 0, spacing: 0, highlight: nil, shadow: nil)
