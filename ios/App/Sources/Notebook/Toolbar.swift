@@ -457,7 +457,7 @@ extension View {
       .overlay(TapCatcher(pressed: .constant(false), action: action))
       .accessibilityElement(children: .combine)
       .accessibilityAddTraits(.isButton)
-      .accessibilityAction(action)
+      .accessibilityAction { action() }
   }
 }
 
