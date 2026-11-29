@@ -1,0 +1,4 @@
+presets.xml: the preset shape geometry of ECMA-376 (Office Open XML), Part 1, presetShapeDefinitions.xml,
+reduced to the guides and paths (as distributed with LibreOffice, oox/source/drawingml/customshapes).
+widths.txt: advance widths measured from the named fonts (facts about the fonts, no font data).
+fonts/: see fonts/LICENSES.txt (SIL Open Font License 1.1).

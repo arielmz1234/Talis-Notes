@@ -107,12 +107,15 @@ class SharpPdf(private val imagesDir: File, private val onReady: (Rect) -> Unit)
 
     fun pdfFileFor(imagesDir: File, pdfId: String) = File(imagesDir, "pdf-$pdfId.pdf")
 
+    /** A kept PowerPoint presentation: its slides' pictures are named like a PDF's pages. */
+    fun slidesFileFor(imagesDir: File, pdfId: String) = File(imagesDir, "pdf-$pdfId.pptx")
+
     /** The PDF and page a picture was made from, if it was. */
     fun sourceOf(file: String): Pair<String, Int>? = NAME.find(file)?.let { it.groupValues[1] to it.groupValues[2].toInt() }
 
-    /** The kept PDFs these pictures came from (for backing a notebook up on its own). */
+    /** The kept PDFs and presentations these pictures came from (for backing a notebook up on its own). */
     fun pdfsFor(imagesDir: File, files: Collection<String>): List<File> =
-      files.mapNotNull { sourceOf(it)?.first }.distinct().map { pdfFileFor(imagesDir, it) }.filter { it.isFile }
+      files.mapNotNull { sourceOf(it)?.first }.distinct().flatMap { listOf(pdfFileFor(imagesDir, it), slidesFileFor(imagesDir, it)) }.filter { it.isFile }
 
     private fun intersect(a: Rect, b: Rect): Rect? {
       val l = maxOf(a.left, b.left)
@@ -129,16 +132,19 @@ class SharpPdf(private val imagesDir: File, private val onReady: (Rect) -> Unit)
 }
 
 /**
- * Draws parts of kept PDFs ([SharpPdf.sourceOf] a page picture) at any resolution. Keeps the last PDF
- * open. Not thread-safe: one thread at a time.
+ * Draws parts of kept PDFs and presentations ([SharpPdf.sourceOf] a page picture) at any
+ * resolution: PDFs with Android's renderer, slides with the app's own (vector, so as sharp as
+ * asked). Keeps the last one open. Not thread-safe: one thread at a time.
  */
 class PdfSource(private val imagesDir: File) : java.io.Closeable {
   private var open: Pair<String, PdfRenderer>? = null
   private var openFd: ParcelFileDescriptor? = null
+  private var openSlides: Pair<String, com.tali.notes.pptx.PptxDocument>? = null
 
   /** [part] (world units, inside [item]'s rect) of [item]'s page, at [k] pixels per world unit. */
   fun render(item: ImageItem, part: Rect = item.rect, k: Float): Bitmap? {
     val (pdfId, index) = SharpPdf.sourceOf(item.file) ?: return null
+    if (!SharpPdf.pdfFileFor(imagesDir, pdfId).isFile && SharpPdf.slidesFileFor(imagesDir, pdfId).isFile) return renderSlide(pdfId, index, item, part, k)
     val renderer = rendererFor(pdfId) ?: return null
     if (index !in 0 until renderer.pageCount) return null
     val w = (part.width * k).toInt().coerceIn(1, MAX_SIDE)
@@ -154,6 +160,31 @@ class PdfSource(private val imagesDir: File) : java.io.Closeable {
       m.postTranslate((item.rect.left - part.left) * sx, (item.rect.top - part.top) * sy)
       page.render(bmp, null, m, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
     }
+    return bmp
+  }
+
+  private fun renderSlide(id: String, index: Int, item: ImageItem, part: Rect, k: Float): Bitmap? {
+    val doc =
+      openSlides?.takeIf { it.first == id }?.second
+        ?: runCatching { com.tali.notes.pptx.PptxDocument(SharpPdf.slidesFileFor(imagesDir, id)) }.getOrNull()?.also {
+          close()
+          openSlides = id to it
+        }
+        ?: return null
+    val deck = doc.deck
+    val slide = deck.slides.getOrNull(index) ?: return null
+    val w = (part.width * k).toInt().coerceIn(1, MAX_SIDE)
+    val h = (part.height * k).toInt().coerceIn(1, MAX_SIDE)
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    bmp.eraseColor(android.graphics.Color.WHITE)
+    val c = android.graphics.Canvas(bmp)
+    // Slide points → world (the slide fills its rect) → this bitmap.
+    val sx = w / part.width
+    val sy = h / part.height
+    c.translate((item.rect.left - part.left) * sx, (item.rect.top - part.top) * sy)
+    val ppt = item.rect.width / deck.width * sx
+    c.scale(ppt, item.rect.height / deck.height * sy)
+    com.tali.notes.pptx.SlidePainter(deck, ppt).draw(c, slide)
     return bmp
   }
 
@@ -177,6 +208,8 @@ class PdfSource(private val imagesDir: File) : java.io.Closeable {
     openFd?.close()
     open = null
     openFd = null
+    openSlides?.second?.close()
+    openSlides = null
   }
 
   private companion object {

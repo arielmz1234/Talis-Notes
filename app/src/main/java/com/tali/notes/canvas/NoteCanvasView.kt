@@ -4121,7 +4121,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   private fun tabletClipNewer(): Boolean {
     if (viewOnly) return false
     val desc = runCatching { context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClipDescription }.getOrNull() ?: return false
-    if (listOf("image/*", "application/pdf", "text/plain", "text/html").none { desc.hasMimeType(it) }) return false
+    if ((listOf("image/*", "application/pdf", "text/plain", "text/html") + com.tali.notes.Incoming.SLIDE_TYPES).none { desc.hasMimeType(it) }) return false
     val at = desc.timestamp
     return at > Clipboard.copiedAt && System.currentTimeMillis() - at < TABLET_CLIP_MS
   }
@@ -5257,7 +5257,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   class Dropped(val uris: List<android.net.Uri>, val text: String?, val at: Pt)
 
   private fun droppable(desc: android.content.ClipDescription?): Boolean =
-    !viewOnly && desc != null && listOf("image/*", "application/pdf", "application/zip", "text/plain", "text/html").any { desc.hasMimeType(it) }
+    !viewOnly && desc != null && (listOf("image/*", "application/pdf", "application/zip", "text/plain", "text/html") + com.tali.notes.Incoming.SLIDE_TYPES).any { desc.hasMimeType(it) }
 
   /** Takes a drop from another app side by side (split screen): pictures, PDFs or text. */
   private fun acceptDrop(e: android.view.DragEvent) {
@@ -5842,9 +5842,12 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val viewW = width / camera.scale
     val viewH = height / camera.scale
     val margin = 24f / camera.zoom
+    // Pages sit in the room beside the slide strip (all of it when there's none).
+    val inset = leftInset / camera.scale
+    val roomW = viewW - inset
     val x =
-      if (pageLayout.width + 2 * margin <= viewW) pageLayout.width / 2f - viewW / 2f
-      else camera.x.coerceIn(-margin, pageLayout.width + margin - viewW)
+      if (pageLayout.width + 2 * margin <= roomW) pageLayout.width / 2f - inset - roomW / 2f
+      else camera.x.coerceIn(-margin - inset, pageLayout.width + margin - viewW)
     val minY = -topClearance / camera.zoom
     // A little room under the last page; more while her fingers pull at it (or it springs back).
     val room = if (pulling || cameraAnimator?.isRunning == true) MAX_PULL_DP else REST_DP
@@ -5901,11 +5904,52 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   /** Shows page [index] across the width of the screen, its top just under the toolbars. */
   private fun showPageWidth(index: Int) {
     if (width == 0 || height == 0) return
-    val zoom = (width * 0.94f / (pageLayout.width * density)).coerceIn(Camera.MIN_ZOOM, 1.5f)
-    val scale = zoom * density
-    camera.set(Viewport(pageLayout.width / 2f - width / 2f / scale, pageLayout.rect(index).top - topClearance / zoom, zoom))
+    pageView(pageLayout.rect(index), 0.94f)?.let { camera.set(it) }
     settleCamera()
     afterCameraMove()
+  }
+
+  /**
+   * Room the slide strip takes on the left (px). Pages are placed beside it, not under it. Set by
+   * the viewer; [refit] glides the page in view to fit the new room if it was showing whole.
+   */
+  var leftInset = 0f
+    private set
+
+  fun setLeftInset(px: Float, refit: Boolean) {
+    if (px == leftInset && !refit) return
+    if (width == 0 || height == 0) {
+      leftInset = px
+      if (refit) doOnLayout { goToPage(currentPage()) }
+      return
+    }
+    val page = pages.getOrNull(currentPage())
+    // Showing the page whole (not zoomed in on part of it): it's fitted again to the new room.
+    val wasFitted = page != null && camera.zoom <= (pageView(page, 0.94f, whole = false)?.zoom ?: 0f) * 1.12f
+    leftInset = px
+    if (refit && wasFitted) goToPage(currentPage())
+  }
+
+  /**
+   * Where the camera goes to show page [r]: across the room beside the strip, its top under the
+   * toolbars. Just looking at a wide page (a slide), the whole of it fits, centred in that room.
+   */
+  private fun pageView(r: Rect, share: Float, whole: Boolean = viewOnly): Viewport? {
+    if (width == 0 || height == 0) return null
+    val room = (width - leftInset).coerceAtLeast(width * 0.3f)
+    var zoom = (room * share / (r.width * density)).coerceIn(Camera.MIN_ZOOM, 1.5f)
+    var top = r.top - topClearance / zoom
+    if (whole && r.width > r.height) {
+      // Just looking, the bar along the top is shorter than the toolbars.
+      val topRoom = minOf(topClearance, VIEWER_TOP_DP)
+      val below = (height - topRoom * density - BOTTOM_ROOM_DP * density).coerceAtLeast(height * 0.4f)
+      zoom = minOf(zoom, (below * 0.97f / (r.height * density)).coerceIn(Camera.MIN_ZOOM, 1.5f))
+      val scale0 = zoom * density
+      // Centred in the room under the bar and above the chips.
+      top = r.top - (topRoom * density + (below - r.height * scale0) / 2f) / scale0
+    }
+    val scale = zoom * density
+    return Viewport(r.center.x - (leftInset + room / 2f) / scale, top, zoom)
   }
 
   /** The page under the upper-middle of the screen. */
@@ -6010,13 +6054,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     afterCameraMove()
   }
 
-  /** Glides to a page, fitting its width to the screen with the top just under the toolbar. */
+  /** Glides to a page, fitting its width to the screen (beside the slide strip) with the top just under the toolbar. */
   fun goToPage(index: Int) {
     val r = pages.getOrNull(index) ?: return
-    if (width == 0 || height == 0) return
-    val zoom = (width * 0.9f / (r.width * density)).coerceIn(Camera.MIN_ZOOM, 1.5f)
-    val scale = zoom * density
-    animateCamera(Viewport(r.center.x - width / 2f / scale, r.top - topClearance / zoom, zoom))
+    pageView(r, 0.9f)?.let { animateCamera(it) }
   }
 
   private var cameraAnimator: android.animation.ValueAnimator? = null
@@ -6072,9 +6113,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     // A paged notebook shows the whole of the current page.
     val b = (if (pageCount != null) pageLayout.rect(currentPage()).outset(24f) else doc?.contentBounds()?.outset(40f)) ?: return
     if (width == 0 || height == 0) return
-    val zoom = minOf(width / (b.width * density), height / (b.height * density)).coerceIn(Camera.MIN_ZOOM, 1.5f)
+    val room = (width - leftInset).coerceAtLeast(width * 0.3f)
+    val zoom = minOf(room / (b.width * density), height / (b.height * density)).coerceIn(Camera.MIN_ZOOM, 1.5f)
     val scale = zoom * density
-    camera.set(Viewport(b.center.x - width / 2f / scale, b.center.y - height / 2f / scale, zoom))
+    camera.set(Viewport(b.center.x - (leftInset + room / 2f) / scale, b.center.y - height / 2f / scale, zoom))
     settleCamera()
     afterCameraMove()
   }
@@ -6083,6 +6125,12 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     private val DRAW_MODES =
       setOf(Mode.INK, Mode.LIVE_SHAPE, Mode.ERASE, Mode.LASSO, Mode.MOVE_SELECTION, Mode.SCALE_SELECTION, Mode.ROTATE_SELECTION, Mode.HANDLE_DRAG, Mode.SHAPE_CREATE, Mode.FILL_TAP, Mode.IGNORE, Mode.STRAIGHT, Mode.LASER, Mode.JOINT_SELECTION)
     private const val HOLD_TOLERANCE_DP = 7f
+
+    /** Room kept under a slide shown whole, for the page and zoom chips. */
+    private const val BOTTOM_ROOM_DP = 64f
+
+    /** The viewer's bar along the top, and a little under it. */
+    private const val VIEWER_TOP_DP = 84f
 
     /** Strokes finished this long ago and still not handed over by Ink, while nothing is being written, mean Ink is stuck. */
     private const val INK_STALL_MS = 1500L

@@ -727,7 +727,7 @@
     <string name="follows_the_tablet_n">Idioma de la tableta: %1$s</string>
     <string name="blank_pages_to_write_on">Páginas en blanco para escribir</string>
     <string name="add_file">Archivo</string>
-    <string name="a_pdf_or_pictures_from_your_files">Un PDF o imágenes de tus archivos</string>
+    <string name="a_pdf_or_pictures_from_your_files">Un PDF, diapositivas o imágenes de tus archivos</string>
     <string name="add_scan">Escanear</string>
     <string name="add_photo">Foto</string>
     <string name="from_your_gallery">De tu galería</string>
@@ -736,7 +736,7 @@
     <string name="adding_pictures">Añadiendo las imágenes…</string>
     <string name="added_n">«%1$s» añadido</string>
     <string name="open">Abrir</string>
-    <string name="only_pdfs_and_pictures_can_be_added">Solo se pueden añadir PDF e imágenes.</string>
+    <string name="only_pdfs_and_pictures_can_be_added">Solo se pueden añadir PDF, presentaciones de PowerPoint e imágenes.</string>
     <string name="n_here">%1$s (aquí)</string>
     <string name="write">Escribir</string>
     <string name="add_camera">Cámara</string>
@@ -823,4 +823,15 @@
     <string name="feat_scribble_body">Activa Garabatear para borrar en el panel de la goma. Luego garabatea de un lado a otro sobre lo escrito con el bolígrafo y se borra junto con el garabato. Deshacer lo recupera.</string>
     <string name="auto_arrow">Flecha automática</string>
     <string name="auto_arrow_detail">Dibuja una línea y luego su punta.</string>
+    <string name="slides">Diapositivas</string>
+    <string name="show_pages">Mostrar páginas</string>
+    <string name="hide_pages">Ocultar páginas</string>
+    <string name="opening_presentation">Abriendo presentación…</string>
+    <string name="adding_slides_n_of_n">Añadiendo diapositivas… %1$s de %2$s</string>
+    <string name="adding_n_slide_n_of_n">Añadiendo «%1$s», diapositiva %2$s de %3$s…</string>
+    <string name="that_file_isn_t_a_presentation">Ese archivo no es una presentación de PowerPoint que esta tableta pueda leer.</string>
+    <string name="that_presentation_has_no_slides">Esa presentación no tiene diapositivas</string>
+    <string name="old_or_locked_presentation">No se puede abrir esta presentación: es un archivo .ppt antiguo o tiene contraseña. Guárdala de nuevo como .pptx, sin contraseña.</string>
+    <string name="t_1_slide">1 diapositiva</string>
+    <string name="n_slides">%1$s diapositivas</string>
 </resources>

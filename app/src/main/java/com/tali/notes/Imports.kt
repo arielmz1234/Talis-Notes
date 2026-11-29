@@ -29,6 +29,13 @@ object Imports {
     return build(app, DocKind.PDF, name, folderId, pages, draft)
   }
 
+  /** A PowerPoint presentation: its slides, named after the file. */
+  suspend fun slides(app: TalisApp, uri: Uri, folderId: String?, draft: Boolean = false, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): NotebookMeta {
+    val pages = app.repository.importSlides(uri, onProgress)
+    val name = Incoming.nameOf(app, uri)?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: english(R.string.slides)
+    return build(app, DocKind.SLIDES, name, folderId, pages, draft)
+  }
+
   /** Pictures picked together: one item, a picture on each page. Null if none could be opened. */
   suspend fun pictures(app: TalisApp, uris: List<Uri>, folderId: String?, draft: Boolean = false): NotebookMeta? {
     val pages = stored(app, uris)

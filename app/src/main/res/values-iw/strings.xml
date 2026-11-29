@@ -728,7 +728,7 @@
     <string name="follows_the_tablet_n">שפת הטאבלט: %1$s</string>
     <string name="blank_pages_to_write_on">דפים ריקים לכתיבה</string>
     <string name="add_file">קובץ</string>
-    <string name="a_pdf_or_pictures_from_your_files">PDF או תמונות מהקבצים שלך</string>
+    <string name="a_pdf_or_pictures_from_your_files">PDF, מצגת או תמונות מהקבצים שלך</string>
     <string name="add_scan">סריקה</string>
     <string name="add_photo">תמונה</string>
     <string name="from_your_gallery">מהגלריה</string>
@@ -737,7 +737,7 @@
     <string name="adding_pictures">מוסיפים את התמונות…</string>
     <string name="added_n">\"%1$s\" נוסף</string>
     <string name="open">פתיחה</string>
-    <string name="only_pdfs_and_pictures_can_be_added">אפשר להוסיף רק קובצי PDF ותמונות.</string>
+    <string name="only_pdfs_and_pictures_can_be_added">אפשר להוסיף רק קובצי PDF, מצגות PowerPoint ותמונות.</string>
     <string name="n_here">%1$s (כאן)</string>
     <string name="write">כתיבה</string>
     <string name="add_camera">מצלמה</string>
@@ -824,4 +824,15 @@
     <string name="feat_scribble_body">מפעילים את \"קשקוש למחיקה\" בחלונית המחק. אחר כך מקשקשים עם העט הלוך ושוב על הכתב, והוא נמחק יחד עם הקשקוש. ביטול מחזיר אותו.</string>
     <string name="auto_arrow">חץ אוטומטי</string>
     <string name="auto_arrow_detail">מציירים קו ואז את ראש החץ.</string>
+    <string name="slides">שקופיות</string>
+    <string name="show_pages">הצגת העמודים</string>
+    <string name="hide_pages">הסתרת העמודים</string>
+    <string name="opening_presentation">פותח מצגת…</string>
+    <string name="adding_slides_n_of_n">מוסיף שקופיות… %1$s מתוך %2$s</string>
+    <string name="adding_n_slide_n_of_n">מוסיפים את \"%1$s\", שקופית %2$s מתוך %3$s…</string>
+    <string name="that_file_isn_t_a_presentation">הקובץ הזה הוא לא מצגת PowerPoint שהטאבלט יכול לקרוא.</string>
+    <string name="that_presentation_has_no_slides">אין שקופיות במצגת הזו</string>
+    <string name="old_or_locked_presentation">אי אפשר לפתוח את המצגת: זה קובץ ‎.ppt ישן או שיש לה סיסמה. צריך לשמור אותה שוב כ-‎.pptx, בלי סיסמה.</string>
+    <string name="t_1_slide">שקופית אחת</string>
+    <string name="n_slides">%1$s שקופיות</string>
 </resources>
