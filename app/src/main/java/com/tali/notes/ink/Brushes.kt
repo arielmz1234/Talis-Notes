@@ -153,32 +153,51 @@ object Brushes {
   private val lineFamilies = java.util.concurrent.ConcurrentHashMap<LineStyle, BrushFamily>()
 
   /**
-   * The fountain pen: Ink's pressure pen, except that its width follows the pen over distance, not
-   * time. Ink's swells (downstrokes, sharp turns, pressing hard) each catch up over 25-30 ms, so
-   * where the pen slows and turns back (the top of a "d", the corner into its tail) the whole
-   * change happened in one spot: a flat, slanted tip with a step, or a notch (Tali, 23 Nov 2026).
-   * Caught up over [FOUNTAIN_SETTLE] pen widths of travel, a change always tapers along the line.
-   * Same family id, so strokes written before redraw the same way.
+   * The fountain pen: the fineliner's round, even tip ([StockBrushes.marker]) whose width follows the
+   * pen's pressure, from [FOUNTAIN_LIGHT] to [FOUNTAIN_FIRM] times its size (the owner, 29 Nov 2026,
+   * as the iPad draws it: `InkStroke.drawnWidth`). Nothing else changes its width: Ink's pressure
+   * pen also swelled on downstrokes and turns, which left steps and notches where the pen slowed.
+   * Pressure is already eased over 18 ms before Ink sees it (PenSmoother). A finger has no
+   * pressure and writes at the pen's size.
    */
   @OptIn(ExperimentalInkCustomBrushApi::class)
   internal val fountain: BrushFamily by lazy {
-    val stock = StockBrushes.pressurePen()
-    runCatching { stock.copy(coats = stock.coats.map { c -> c.copy(tip = c.tip.copy(behaviors = c.tip.behaviors.map(::dampedByDistance))) }) }.getOrDefault(stock)
+    runCatching {
+      BrushFamily(
+        coats =
+          listOf(
+            BrushCoat(
+              tip =
+                BrushTip(
+                  scaleX = 1f,
+                  scaleY = 1f,
+                  cornerRounding = 1f,
+                  behaviors =
+                    listOf(
+                      StockBrushes.predictionFadeOutBehavior,
+                      BrushBehavior(
+                        source = BrushBehavior.Source.NORMALIZED_PRESSURE,
+                        target = BrushBehavior.Target.SIZE_MULTIPLIER,
+                        sourceValueRangeStart = 0f,
+                        sourceValueRangeEnd = 1f,
+                        targetModifierRangeStart = FOUNTAIN_LIGHT,
+                        targetModifierRangeEnd = FOUNTAIN_FIRM,
+                        responseTimeMillis = 0L,
+                        enabledToolTypes = setOf(InputToolType.STYLUS),
+                      ),
+                    ),
+                ),
+              paint = BrushPaint(),
+            )
+          ),
+        clientBrushFamilyId = "tali:fountain",
+      )
+    }.getOrElse { StockBrushes.pressurePen() }
   }
 
-  @OptIn(ExperimentalInkCustomBrushApi::class)
-  private fun dampedByDistance(b: BrushBehavior): BrushBehavior =
-    BrushBehavior(
-      b.terminalNodes.map { t ->
-        val target = t as? BrushBehavior.TargetNode
-        val input = target?.input as? BrushBehavior.DampingNode
-        if (input == null || input.dampingSource != BrushBehavior.DampingSource.TIME_IN_SECONDS) t
-        else BrushBehavior.TargetNode(target.target, target.targetModifierRangeStart, target.targetModifierRangeEnd, BrushBehavior.DampingNode(BrushBehavior.DampingSource.DISTANCE_IN_MULTIPLES_OF_BRUSH_SIZE, FOUNTAIN_SETTLE, input.input))
-      }
-    )
-
-  /** How far (in pen widths) the fountain pen's width takes to follow a change. */
-  private const val FOUNTAIN_SETTLE = 0.8f
+  /** The fountain pen's width at the lightest and firmest touch, in multiples of its size. */
+  private const val FOUNTAIN_LIGHT = 0.55f
+  private const val FOUNTAIN_FIRM = 1.45f
 
   /**
    * The highlighter's two tips. Round is built here: a circle, so strokes end in round caps (the

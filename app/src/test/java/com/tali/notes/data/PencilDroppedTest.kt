@@ -29,9 +29,13 @@ class PencilDroppedTest {
   }
 
   @Test
-  fun aPencilSheAddedOrMadeStays() {
+  fun aPencilSheAddedOrMadeBecomesAFountainPen() {
     // Her own pencil (random id), and the third pen after she changed it to another type.
     val pens = five.map { if (it.id == "p3") it.copy(type = PenType.FOUNTAIN) else it } + PenSlot("a1b2c3d4", PenType.PENCIL, 0, 2f)
-    assertEquals(6, AppSettings(pens = pens, activePen = "a1b2c3d4").migrated().pens.size)
+    val s = AppSettings(pens = pens, activePen = "a1b2c3d4").migrated()
+    assertEquals(6, s.pens.size)
+    assertEquals(PenSlot("a1b2c3d4", PenType.FOUNTAIN, 0, 2f), s.pens.last())
+    assertEquals("a1b2c3d4", s.activePen)
+    assertEquals(false, PenType.PENCIL in PenType.offered)
   }
 }
