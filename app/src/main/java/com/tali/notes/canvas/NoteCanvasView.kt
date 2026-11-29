@@ -4192,8 +4192,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
   /**
    * Draws a rectangle round the selection with the pen in use (its colour, thickness and line
-   * style), a little clear of it, in one undo step. The rectangle joins the selection, so the two
-   * move on together.
+   * style), a little clear of it, in one undo step. The rectangle is then what's picked up, on its
+   * own (the owner, 29 Nov 2026): moving or resizing it right away changes only the rectangle, not
+   * what's inside. Picked up together with the lasso, they move together like anything else.
    */
   fun frameSelection() {
     val d = doc ?: return
@@ -4202,9 +4203,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val gap = FRAME_GAP + slot.size / 2f
     val box = PolyShape(listOf(Pt(b.left - gap, b.top - gap), Pt(b.right + gap, b.top - gap), Pt(b.right + gap, b.bottom + gap), Pt(b.left - gap, b.bottom + gap)), true)
     val frame = ShapeItem(d.newId(), d.nextZ(), slot.type, slot.color, slot.size, box, line = slot.lineStyle)
-    val kept = selection.mapNotNull { d[it.id] }
     d.commit(Change(emptyList(), listOf(frame)))
-    setSelection(kept + frame)
+    selectShape(frame)
   }
 
   fun duplicateSelection() {
