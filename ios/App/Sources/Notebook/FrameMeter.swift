@@ -30,6 +30,8 @@ final class FrameMeter: NSObject {
   private var worst: CFTimeInterval = 0
   private var windowStart: CFTimeInterval = 0
   private var bodies = 0
+  /// Every rebuild of the notebook screen since the app started (the touch log compares them).
+  private(set) var rebuilds = 0
   private var seen: [Activity: CFTimeInterval] = [:]
 
   func start() {
@@ -40,6 +42,11 @@ final class FrameMeter: NSObject {
     l.preferredFrameRateRange = CAFrameRateRange(minimum: most, maximum: most, preferred: most)
     l.add(to: .main, forMode: .common)
     link = l
+    // Every touch that reaches the window, and the view it lands on: for taps on the notebook's
+    // buttons that don't seem to register (the owner, 29 Nov 2026).
+    if let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first {
+      window.addGestureRecognizer(TouchSpy())
+    }
     Self.log.notice("FrameMeter on, \(Int(most)) Hz, cameraFix=\(Self.cameraFix ? "on" : "off")")
   }
 
@@ -50,6 +57,7 @@ final class FrameMeter: NSObject {
   func body() {
     if link == nil { start() }
     bodies += 1
+    rebuilds += 1
   }
 
   func flipCameraFix() {
@@ -80,6 +88,54 @@ final class FrameMeter: NSObject {
       windowStart = now
     }
   }
+}
+
+/// Logs each touch down and up in the window (where, finger or pen, which view it hit, and how many
+/// times the notebook screen was rebuilt meanwhile), never taking a touch from anything.
+private final class TouchSpy: UIGestureRecognizer, UIGestureRecognizerDelegate {
+  private static let log = Logger(subsystem: "com.tali.notes", category: "FrameMeter")
+  private var downAt: [ObjectIdentifier: (CFTimeInterval, Int)] = [:]
+
+  init() {
+    super.init(target: nil, action: nil)
+    cancelsTouchesInView = false
+    delaysTouchesBegan = false
+    delaysTouchesEnded = false
+    delegate = self
+  }
+
+  func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+  override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+  override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+
+  private func describe(_ t: UITouch) -> String {
+    let p = t.location(in: view)
+    let hit = view?.hitTest(p, with: nil)
+    let kind = t.type == .pencil ? "pen" : "finger"
+    return "\(kind) at \(Int(p.x)),\(Int(p.y)) on \(hit.map { String(describing: type(of: $0)) } ?? "nothing")"
+  }
+
+  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+    for t in touches {
+      downAt[ObjectIdentifier(t)] = (CACurrentMediaTime(), FrameMeter.shared.rebuilds)
+      Self.log.notice("FrameMeter touch down \(self.describe(t), privacy: .public)")
+    }
+  }
+
+  override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { up(touches, "up") }
+  override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { up(touches, "CANCELLED") }
+
+  private func up(_ touches: Set<UITouch>, _ how: String) {
+    for t in touches {
+      let start = downAt.removeValue(forKey: ObjectIdentifier(t))
+      let held = start.map { Int((CACurrentMediaTime() - $0.0) * 1000) } ?? -1
+      let rebuilt = start.map { FrameMeter.shared.rebuilds - $0.1 } ?? -1
+      Self.log.notice("FrameMeter touch \(how, privacy: .public) \(self.describe(t), privacy: .public) held=\(held)ms rebuilds-while-held=\(rebuilt)")
+    }
+    if downAt.isEmpty { state = .failed }
+  }
+
+  override func reset() { downAt.removeAll() }
 }
 
 /// The page in view and the zoom, which change every frame the page moves: read only by the small
