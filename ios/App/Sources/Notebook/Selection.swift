@@ -33,8 +33,10 @@ struct LassoState {
   /// PencilKit strokes begun after this belong to a touch that was editing the selection: dropped.
   var editSince: Date?
   var chipsBackAt: Date?
-  /// A newer ticket calls off taking the carried items' overlay away (see `dropShapes`).
+  /// A newer ticket calls off taking the carried items' overlay away (see `dropShapes`), or showing
+  /// it (see `revealCarried`).
   var overlayTicket = 0
+  var revealTicket = 0
   /// Where a hold offered Paste (world units).
   var pasteAt: CGPoint?
   /// Where the lasso's touch last was (world units).
@@ -390,7 +392,9 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
   }
 
   /// A rectangle round what's picked up, drawn with the pen in use (its colour, thickness and line),
-  /// a little clear of it, in one undo step. It joins the selection, so the two move on together.
+  /// a little clear of it, in one undo step. The rectangle is then what's picked up, on its own (the
+  /// owner, 29 Nov 2026): moving or resizing it right away changes only the rectangle, not what's
+  /// inside. Picked up together with the lasso, they move together like anything else.
   func boxSelection() {
     guard let bounds = lasso.bounds else { return }
     let b = TaliCore.Rect(bounds)
@@ -399,9 +403,8 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
     let box = ShapeGeometry.poly(points: [Pt(b.left - gap, b.top - gap), Pt(b.right + gap, b.top - gap), Pt(b.right + gap, b.bottom + gap), Pt(b.left - gap, b.bottom + gap)], closed: true)
     var frame = ShapeRow(id: newId(), geometry: box, pen: pen.type.rawValue, color: pen.color, size: pen.size, line: pen.lineStyle.rawValue)
     frame.z = topZ + 1
-    let kept = lasso.picked
     commit(remove: [], add: [.shape(frame)])
-    setSelection(kept.union([frame.id]), menu: nil)
+    selectShape(frame)
   }
 
   // MARK: Hold to paste
@@ -523,73 +526,11 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
       return item.withZ(place.z)
     }
     let moving = items + othersNow.filter { places[$0.id] != nil }
-    // The page changes in one go: what it looked like stays on screen until the new look is drawn
-    // (PencilKit draws all of its writing again when the drawing is set, and the page's tiles take a
-    // moment), then fades over to it.
-    holdTheLook(area: moving.reduce(nil) { joined($0, CGRect($1.bounds)) }) {
-      commit(remove: moving, add: moving.map(placed))
-      select(items.map(placed))
-    }
+    // The page changes in one go (its tiles go up together, see PageTiles).
+    commit(remove: moving, add: moving.map(placed))
+    select(items.map(placed))
     shapeZ = max(shapeZ, topZ)
     parent.onHint(toFront ? L("brought_to_the_front") : L("sent_to_the_back"))
-  }
-
-  /// Does [work] behind a picture of the canvas as it looked just before, taken away once the canvas
-  /// shows the result (PencilKit has drawn it and the page's tiles have had their moment), with a
-  /// quick fade. A change that redraws the whole canvas is then seen as one clean switch, never as
-  /// the writing and the page being drawn again bit by bit.
-  /// [area]: where the page changes (page units): the picture waits for the page's tiles there.
-  func holdTheLook(area: CGRect? = nil, _ work: () -> Void) {
-    // Only over a canvas that's showing and holding still: moving, a picture of it would be left behind.
-    guard let canvas, let host = canvas.superview, canvas.window != nil, canvas.alpha > 0.5,
-      !canvas.isZooming, !canvas.isDragging, !canvas.isDecelerating, !canvas.isZoomBouncing
-    else { return work() }
-    lookTicket += 1
-    let ticket = lookTicket
-    if heldLook == nil, let snap = canvas.snapshotView(afterScreenUpdates: false) {
-      snap.frame = canvas.frame
-      snap.isUserInteractionEnabled = false
-      host.insertSubview(snap, aboveSubview: canvas)
-      heldLook = snap
-    }
-    let before = canvas.drawing
-    work()
-    var rendered = canvas.drawing == before, waited = false
-    let done = { [weak self] in
-      guard let self, rendered, waited, self.lookTicket == ticket, let snap = self.heldLook else { return }
-      self.heldLook = nil
-      UIView.animate(withDuration: 0.1, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]) {
-        snap.alpha = 0
-      } completion: { _ in
-        snap.removeFromSuperview()
-      }
-    }
-    if !rendered {
-      afterRender {
-        rendered = true
-        done()
-      }
-    }
-    if let area {
-      whenTilesDrawn(area) {
-        waited = true
-        done()
-      }
-    } else {
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
-        waited = true
-        done()
-      }
-    }
-  }
-
-  /// A finger or the pen lands while a picture of the canvas is held over it: it goes at once, so
-  /// whatever she does next (writing, carrying, scrolling) is seen as it happens.
-  func letGoOfTheLook() {
-    guard let snap = heldLook else { return }
-    heldLook = nil
-    lookTicket += 1
-    snap.removeFromSuperview()
   }
 
   // MARK: Thickness, shown while the slider moves
@@ -601,6 +542,7 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
     if lasso.before == nil {
       lasso.before = canvas.drawing
       liftShapes()
+      revealCarried()
     }
     guard let before = lasso.before else { return }
     loading = true
@@ -651,7 +593,6 @@ extension NoteCanvas.Coordinator {
 extension NoteCanvas.Coordinator {
   /// Something lands on the canvas (from `NoteCanvasView.hitTest`, before any gesture sees it).
   func touchDown(_ event: UIEvent?) {
-    letGoOfTheLook()
     if event?.allTouches?.contains(where: { $0.type == .pencil && $0.phase == .began }) ?? false { stopScrollForPen() }
   }
 

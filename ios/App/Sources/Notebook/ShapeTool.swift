@@ -100,17 +100,11 @@ extension NoteCanvas.Coordinator {
     if let shape {
       shapeTool.squareHint.path = nil
       let made = addShape(shape)
-      if hold.pageShows {
-        // The page shows it already: left on, a see-through fill was seen twice, darker, for a moment.
-        drawShapePreview()
-      } else {
-        // The live shape stays over the page until the page's tiles have drawn it (taken away at
-        // once, the shape blinked out and back as they redrew).
-        let ticket = shapeTool.ticket
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-          guard let self, self.shapeTool.ticket == ticket, self.shapeTool.preview == nil else { return }
-          self.drawShapePreview()
-        }
+      // The live shape goes in the frame the page shows the kept one.
+      let ticket = shapeTool.ticket
+      afterRender { [weak self] in
+        guard let self, self.shapeTool.ticket == ticket, self.shapeTool.preview == nil else { return }
+        self.drawShapePreview()
       }
       pickUpShape(made, soft: true)
     } else {

@@ -115,7 +115,7 @@ object ShapeRecognizer {
    * stroke so overshooting past the starting point still counts as closed.
    */
   private fun closingIndex(points: List<Pt>, diag: Float, length: Float): Int {
-    if (length < 1.6f * diag) return -1
+    if (length < 1.5f * diag) return -1
     val start = points.first()
     var best = -1
     var bestD = Float.MAX_VALUE
@@ -129,7 +129,7 @@ object ShapeRecognizer {
         best = i
       }
     }
-    return if (best >= 0 && bestD < 0.22f * diag) best else -1
+    return if (best >= 0 && bestD < 0.28f * diag) best else -1
   }
 
   // ---- Open strokes ----
@@ -140,7 +140,7 @@ object ShapeRecognizer {
     val chord = a.dist(b)
     if (chord > 0f) {
       val maxDev = points.maxOf { Geo.distToLine(it, a, b) }
-      if (maxDev < max(0.07f * chord, 3f) && length < 1.3f * chord) return snappedLine(a, b)
+      if (maxDev < max(0.085f * chord, 3f) && length < 1.35f * chord) return snappedLine(a, b)
     }
 
     val simplified = Geo.simplify(points, max(0.08f * diag, 5f))
@@ -216,7 +216,7 @@ object ShapeRecognizer {
     // Nearly straight (a huge circle) is a line's or a curve's business.
     if (radius > 1.5f * diag || radius < 4f) return null
     val off = r.map { abs(it.dist(center) - radius) }
-    if (off.max() > 0.06f * diag || off.average() > 0.02f * diag) return null
+    if (off.max() > 0.07f * diag || off.average() > 0.025f * diag) return null
     // How far round it goes, and that it keeps going one way.
     var sweep = 0f
     var travel = 0f
@@ -339,10 +339,10 @@ object ShapeRecognizer {
     val polygon = fitPolygon(samples, centroid, diag)
     val polyErr = polygon?.let { Geo.meanDistToPolyline(samples, it, closed = true) / meanRadius } ?: Float.MAX_VALUE
 
-    val useEllipse = ellipse != null && ellipse.second < 0.12f && (polygon == null || polygon.size > 6 || ellipse.second < polyErr)
+    val useEllipse = ellipse != null && ellipse.second < 0.14f && (polygon == null || polygon.size > 6 || ellipse.second < polyErr)
     if (useEllipse) return beautifyEllipse(ellipse.first)
-    if (polygon != null && polyErr < 0.09f) beautifyPolygon(polygon)?.let { return it }
-    if (ellipse != null && ellipse.second < 0.16f) return beautifyEllipse(ellipse.first)
+    if (polygon != null && polyErr < 0.11f) beautifyPolygon(polygon)?.let { return it }
+    if (ellipse != null && ellipse.second < 0.19f) return beautifyEllipse(ellipse.first)
     return null
   }
 
@@ -518,7 +518,7 @@ object ShapeRecognizer {
   private fun beautifyQuad(q: List<Pt>): ShapeGeometry {
     val angles = q.indices.map { i -> Geo.interiorAngle(q[(i + 3) % 4], q[i], q[(i + 1) % 4]) }
     val c = Geo.centroid(q)
-    if (angles.all { abs(it - 90f * DEG) < 20f * DEG }) {
+    if (angles.all { abs(it - 90f * DEG) < 24f * DEG }) {
       // Rectangle: orient along the longest edge, snap to the axes when close.
       val edges = q.indices.map { i -> q[(i + 1) % 4] - q[i] }
       val longest = edges.maxBy { it.length() }

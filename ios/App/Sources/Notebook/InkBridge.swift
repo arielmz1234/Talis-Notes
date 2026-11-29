@@ -4,11 +4,12 @@ import UIKit
 
 /// How each Android pen type is drawn here.
 extension PenType {
-  /// The PencilKit ink that draws it live.
+  /// The PencilKit ink that draws it. The fountain pen is the fineliner's round tip whose width
+  /// follows the pressure (the owner, 29 Nov 2026; Android's `Brushes.fountain` is the same).
   var ink: PKInk.InkType {
     switch self {
-    case .FINELINER, .DASHED: .monoline
-    case .FOUNTAIN, .CALLIGRAPHY: .fountainPen
+    case .FINELINER, .DASHED, .FOUNTAIN: .monoline
+    case .CALLIGRAPHY: .fountainPen
     case .PENCIL: .pencil
     case .HIGHLIGHTER: .marker
     }

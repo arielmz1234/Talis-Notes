@@ -234,18 +234,10 @@ extension NoteCanvas.Coordinator {
       self.own.kept.append((s.id, began))
       if self.own.kept.count > 50 { self.own.kept.removeFirst() }
       self.commit(remove: [], add: [.ink(s)])
-      if traced, self.autoArrow(after: s, pen: pen, lifted: lifted) {
-        // The clean arrow is already up, in this same frame: the hand-drawn ink goes as it comes.
-        self.letGo(shown, now: true)
-      } else if Self.drawnByNotebook(s) {
-        // The highlighter is on the page already, drawn by the notebook in this same frame
-        // (HighlightInk.swift): left on, the live copy showed over it, darker, until the canvas drew.
-        if !traced { self.forgetArrowLine() }
-        self.letGo(shown, now: true)
-      } else {
-        if !traced { self.forgetArrowLine() }
-        self.afterRender { self.letGo(shown, now: false) }
-      }
+      if traced { _ = self.autoArrow(after: s, pen: pen, lifted: lifted) } else { self.forgetArrowLine() }
+      // The live picture goes in the frame the page shows the kept stroke (or the clean arrow that
+      // took its place): never both, never neither.
+      self.afterRender { self.letGo(shown, now: false) }
     }
   }
 

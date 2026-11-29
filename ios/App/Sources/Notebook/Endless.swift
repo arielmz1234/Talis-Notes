@@ -71,7 +71,6 @@ extension NoteCanvas.Coordinator {
       canvas.panGestureRecognizer.isEnabled = false
       canvas.panGestureRecognizer.isEnabled = true
       zoomedByHand = true
-      zoomInkBegin()
       let room = (width: Float(canvas.bounds.width - 32), height: Float(canvas.bounds.height - parent.topClearance - 40))
       endlessPinch.free = CGFloat(ZoomResist.freeAt(ZoomResist.free(content: contentBounds, room: room), zoomNow: Float(canvas.zoomScale)))
       anchorPinch(g)
@@ -89,7 +88,6 @@ extension NoteCanvas.Coordinator {
       // Held at the closest zoom (or the floor): carry on from there, so pinching back acts at once.
       if abs(want - asked) > asked * 1e-3 { anchorPinch(g) }
     case .ended, .cancelled, .failed:
-      zoomInkEnd()
       updateContent()
       makeRoom()
     default: break
@@ -164,6 +162,8 @@ extension NoteCanvas.Coordinator {
     write(rows.map { $0.translated(Float(dx), Float(dy)) })
     endlessShift = Pt(endlessShift.x + Float(dx), endlessShift.y + Float(dy))
     let offset = canvas.contentOffset
+    // The page as it was stays up, moved with the writing, until it's drawn afresh.
+    pages?.tiles.reset(shift: CGVector(dx: dx, dy: dy))
     load()
     updateContent()
     canvas.setContentOffset(CGPoint(x: offset.x + dx * z, y: offset.y + dy * z), animated: false)

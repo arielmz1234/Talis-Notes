@@ -12,7 +12,6 @@ import androidx.compose.material.icons.outlined.Fullscreen
 import com.tali.notes.ui.components.TaliIcons
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.FormatColorFill
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -1942,7 +1941,7 @@ private fun MainToolbarPhone(toolbar: @Composable (Modifier, ToolbarPart, (@Comp
         Tool.LASSO -> TaliIcons.LassoDotted
         Tool.FILL -> Icons.Outlined.FormatColorFill
         Tool.LASER -> TaliIcons.Laser
-        Tool.SHAPE -> Icons.Outlined.Category
+        Tool.SHAPE -> TaliIcons.Shapes
         else -> Icons.Outlined.GridView
       }
       Icon(icon, label, tint = if (busy) c.blue else c.ink, modifier = Modifier.size(22.dp))

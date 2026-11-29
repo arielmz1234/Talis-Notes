@@ -175,6 +175,10 @@ data class AppSettings(
       val pens = s.pens.filterNot { it.id == "p3" && it.type == PenType.PENCIL }
       s = s.copy(pens = pens, activePen = if (pens.any { it.id == s.activePen }) s.activePen else pens.first().id)
     }
+    // The pencil isn't offered any more (29 Nov 2026): any other pencil pen is a fountain pen now.
+    if (s.pens.any { it.type == PenType.PENCIL }) {
+      s = s.copy(pens = s.pens.map { if (it.type == PenType.PENCIL) it.copy(type = PenType.FOUNTAIN) else it })
+    }
     // Every pen needs its own id (a change to one pen, like a star, must not reach the others).
     if (s.pens.map { it.id }.toSet().size != s.pens.size) {
       val seen = HashSet<String>()

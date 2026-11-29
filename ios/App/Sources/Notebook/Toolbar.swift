@@ -57,6 +57,21 @@ struct PenGlyph: View {
         cone(9 * u, 1.6 * u)
         ctx.fill(Path(roundedRect: CGRect(x: cx - 1.6 * u, y: 4 * u, width: 3.2 * u, height: 8 * u), cornerRadius: 1.6 * u), with: .color(color))
       case .FOUNTAIN:
+        // A brush pen's round tip, full at its root and running to a point: a fineliner that
+        // writes thicker as it's pressed.
+        cone(11 * u, 3.4 * u)
+        var tip = Path()
+        tip.move(to: CGPoint(x: cx - 3.4 * u, y: 11 * u))
+        tip.addCurve(to: CGPoint(x: cx, y: 2.2 * u), control1: CGPoint(x: cx - 3.9 * u, y: 7 * u), control2: CGPoint(x: cx - 1.2 * u, y: 3.4 * u))
+        tip.addCurve(to: CGPoint(x: cx + 3.4 * u, y: 11 * u), control1: CGPoint(x: cx + 1.2 * u, y: 3.4 * u), control2: CGPoint(x: cx + 3.9 * u, y: 7 * u))
+        tip.closeSubpath()
+        ctx.fill(tip, with: .color(color))
+        var shine = Path()
+        shine.move(to: CGPoint(x: cx - 1.7 * u, y: 9.6 * u))
+        shine.addQuadCurve(to: CGPoint(x: cx - 0.5 * u, y: 4.6 * u), control: CGPoint(x: cx - 1.9 * u, y: 6.4 * u))
+        ctx.stroke(shine, with: .color(bodyFill.opacity(0.7)), style: StrokeStyle(lineWidth: 0.9 * u, lineCap: .round))
+      case .CALLIGRAPHY:
+        // The fountain pen's nib (the calligraphy pen took its picture, 29 Nov 2026).
         var nib = Path()
         nib.move(to: CGPoint(x: cx - half + 1.5 * u, y: bodyTop))
         nib.addQuadCurve(to: CGPoint(x: cx, y: 2 * u), control: CGPoint(x: cx - half * 0.6, y: 9 * u))
@@ -81,15 +96,6 @@ struct PenGlyph: View {
         lead.addLine(to: CGPoint(x: cx + 2.3 * u, y: 10 * u))
         lead.closeSubpath()
         ctx.fill(lead, with: .color(color))
-      case .CALLIGRAPHY:
-        cone(10 * u, 3.5 * u)
-        var tip = Path()
-        tip.move(to: CGPoint(x: cx - 3.5 * u, y: 10 * u))
-        tip.addLine(to: CGPoint(x: cx + 3.5 * u, y: 5 * u))
-        tip.addLine(to: CGPoint(x: cx + 3.5 * u, y: 8 * u))
-        tip.addLine(to: CGPoint(x: cx - 3.5 * u, y: 13 * u))
-        tip.closeSubpath()
-        ctx.fill(tip, with: .color(color))
       case .HIGHLIGHTER:
         cone(11 * u, 5 * u)
         var tip = Path()

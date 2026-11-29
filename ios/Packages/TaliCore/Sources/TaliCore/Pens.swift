@@ -32,8 +32,9 @@ public enum PenType: String, CaseIterable, Codable, Sendable {
   /// Whether it can draw dotted and dashed lines (a highlighter always draws solid).
   public var takesLineStyle: Bool { self != .HIGHLIGHTER && self != .DASHED }
 
-  /// The pens offered in the pen settings.
-  public static let offered: [PenType] = [.FINELINER, .FOUNTAIN, .PENCIL, .CALLIGRAPHY, .HIGHLIGHTER]
+  /// The pens offered in the pen settings. The pencil isn't any more (29 Nov 2026): strokes written
+  /// with it still load and look the same, and a pen set to it becomes a fountain pen.
+  public static let offered: [PenType] = [.FINELINER, .FOUNTAIN, .CALLIGRAPHY, .HIGHLIGHTER]
 }
 
 /// How a line is drawn along its length, for any pen and for shapes (Android's `LineStyle`).
@@ -243,7 +244,8 @@ public struct PenSlot: Codable, Hashable, Identifiable, Sendable {
   public var lineStyle: LineStyle { type.takesLineStyle ? line : .SOLID }
 
   /// Saved pens brought up to date (Android's `AppSettings.migrated`): the old Dashed pen is a
-  /// fineliner drawing short dashes, the built-in pencil has left the toolbar, and every pen has its own id.
+  /// fineliner drawing short dashes, the built-in pencil has left the toolbar, any other pencil is a
+  /// fountain pen now (the pencil isn't offered), and every pen has its own id.
   public static func migrated(_ saved: [PenSlot]) -> [PenSlot] {
     var pens = saved.map { p -> PenSlot in
       guard p.type == .DASHED else { return p }
@@ -253,6 +255,7 @@ public struct PenSlot: Codable, Hashable, Identifiable, Sendable {
       return q
     }
     if pens.count > 1 { pens.removeAll { $0.id == "p3" && $0.type == .PENCIL } }
+    for i in pens.indices where pens[i].type == .PENCIL { pens[i].type = .FOUNTAIN }
     var seen = Set<String>()
     for i in pens.indices where !seen.insert(pens[i].id).inserted {
       pens[i].id += "-\(i)"

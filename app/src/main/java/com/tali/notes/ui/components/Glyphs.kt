@@ -62,16 +62,23 @@ fun PenGlyph(type: PenType, color: Color, modifier: Modifier = Modifier, line: L
         drawRoundRect(color, Offset(cx - 1.6f * u, 4f * u), Size(3.2f * u, 8f * u), CornerRadius(1.6f * u))
       }
       PenType.FOUNTAIN -> {
-        val nib =
+        // A brush pen's round tip, full at its root and running to a point: a fineliner that writes
+        // thicker as it's pressed (29 Nov 2026; the calligraphy pen took the nib).
+        cone(cx, bodyTop, half, 11f * u, 3.4f * u, body, outline)
+        val tip =
           Path().apply {
-            moveTo(cx - half + 1.5f * u, bodyTop)
-            quadraticTo(cx - half * 0.6f, 9f * u, cx, 2f * u)
-            quadraticTo(cx + half * 0.6f, 9f * u, cx + half - 1.5f * u, bodyTop)
+            moveTo(cx - 3.4f * u, 11f * u)
+            cubicTo(cx - 3.9f * u, 7f * u, cx - 1.2f * u, 3.4f * u, cx, 2.2f * u)
+            cubicTo(cx + 1.2f * u, 3.4f * u, cx + 3.9f * u, 7f * u, cx + 3.4f * u, 11f * u)
             close()
           }
-        drawPath(nib, color)
-        drawLine(body, Offset(cx, 6f * u), Offset(cx, 14f * u), 1f * u)
-        drawCircle(body, 1.3f * u, Offset(cx, 14.5f * u))
+        drawPath(tip, color)
+        val shine =
+          Path().apply {
+            moveTo(cx - 1.7f * u, 9.6f * u)
+            quadraticTo(cx - 1.9f * u, 6.4f * u, cx - 0.5f * u, 4.6f * u)
+          }
+        drawPath(shine, body.copy(alpha = 0.7f), style = Stroke(0.9f * u, cap = StrokeCap.Round))
       }
       PenType.PENCIL -> {
         val cone = Path().apply {
@@ -90,15 +97,17 @@ fun PenGlyph(type: PenType, color: Color, modifier: Modifier = Modifier, line: L
         drawPath(lead, color)
       }
       PenType.CALLIGRAPHY -> {
-        cone(cx, bodyTop, half, 10f * u, 3.5f * u, body, outline)
-        val tip = Path().apply {
-          moveTo(cx - 3.5f * u, 10f * u)
-          lineTo(cx + 3.5f * u, 5f * u)
-          lineTo(cx + 3.5f * u, 8f * u)
-          lineTo(cx - 3.5f * u, 13f * u)
-          close()
-        }
-        drawPath(tip, color)
+        // The fountain pen's nib (the calligraphy pen took its picture, 29 Nov 2026).
+        val nib =
+          Path().apply {
+            moveTo(cx - half + 1.5f * u, bodyTop)
+            quadraticTo(cx - half * 0.6f, 9f * u, cx, 2f * u)
+            quadraticTo(cx + half * 0.6f, 9f * u, cx + half - 1.5f * u, bodyTop)
+            close()
+          }
+        drawPath(nib, color)
+        drawLine(body, Offset(cx, 6f * u), Offset(cx, 14f * u), 1f * u)
+        drawCircle(body, 1.3f * u, Offset(cx, 14.5f * u))
       }
       PenType.HIGHLIGHTER -> {
         cone(cx, bodyTop, half, 11f * u, 5f * u, body, outline)

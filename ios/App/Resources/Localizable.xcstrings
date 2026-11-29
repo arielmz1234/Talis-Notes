@@ -9560,37 +9560,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on Scribble to delete in the eraser's panel. Then scribble back and forth over writing with the pen, and it goes with the scribble. Undo brings it back."
+            "value": "Scribble back and forth over writing with a pen and it goes, no eraser needed. Turn it on in the eraser’s settings: tap the eraser, then tap it again."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activa Garabatear para borrar en el panel de la goma. Luego garabatea de un lado a otro sobre lo escrito con el bolígrafo y se borra junto con el garabato. Deshacer lo recupera."
+            "value": "Garabatea de un lado a otro sobre lo escrito con un bolígrafo y desaparece, sin borrador. Actívalo en los ajustes del borrador: toca el borrador y vuelve a tocarlo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activez Gribouiller pour effacer dans le panneau de la gomme. Gribouillez ensuite d'avant en arrière sur l'écriture avec le stylo : elle s'efface avec le gribouillis. Annuler la fait revenir."
+            "value": "Gribouillez d’avant en arrière sur l’écriture avec un stylo et elle disparaît, sans gomme. Activez-le dans les réglages de la gomme : touchez la gomme, puis touchez-la à nouveau."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ative Rabiscar para apagar no painel da borracha. Depois rabisque de um lado para o outro sobre a escrita com a caneta, e ela some junto com o rabisco. Desfazer traz de volta."
+            "value": "Rabisque de um lado para o outro sobre a escrita com uma caneta e ela some, sem borracha. Ative nos ajustes da borracha: toque na borracha e toque de novo."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "فعّل «الخربشة للحذف» في لوحة الممحاة. ثم اخربش ذهابًا وإيابًا فوق الكتابة بالقلم، فتُحذف مع الخربشة. التراجع يعيدها."
+            "value": "اخربش ذهابًا وإيابًا فوق الكتابة بالقلم فتختفي، دون ممحاة. فعّلها من إعدادات الممحاة: انقر على الممحاة ثم انقر عليها مرة أخرى."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "מפעילים את \"קשקוש למחיקה\" בחלונית המחק. אחר כך מקשקשים עם העט הלוך ושוב על הכתב, והוא נמחק יחד עם הקשקוש. ביטול מחזיר אותו."
+            "value": "מקשקשים הלוך ושוב על הכתב עם עט והוא נמחק, בלי מחק. מפעילים את זה בהגדרות המחק: מקישים על המחק ואז מקישים עליו שוב."
           }
         }
       }
@@ -30060,37 +30060,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": " · tap a page to look closer, hold to select it, hold and drag to move it"
+            "value": " · tap a page to look closer, hold and drag to move it"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": " · toca una página para verla de cerca, mantenla pulsada para seleccionarla, o mantenla y arrástrala para moverla"
+            "value": " · toca una página para verla de cerca, mantenla pulsada y arrástrala para moverla"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": " · touchez une page pour la voir de près, maintenez-la pour la sélectionner, ou maintenez-la et faites-la glisser pour la déplacer"
+            "value": " · touchez une page pour la voir de près, maintenez-la et faites-la glisser pour la déplacer"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": " · toque numa página para ver de perto, toque e segure para selecioná-la, ou segure e arraste para movê-la"
+            "value": " · toque numa página para ver de perto, toque e segure e arraste para movê-la"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": " · اضغط على صفحة لتراها عن قرب، واضغط عليها مطولًا لتحديدها، واضغط مطولًا واسحبها لنقلها"
+            "value": " · اضغط على صفحة لتراها عن قرب، واضغط عليها مطولًا واسحبها لنقلها"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": " · הקשה על עמוד מגדילה, לחיצה ארוכה בוחרת אותו, לחיצה ארוכה וגרירה מזיזה אותו"
+            "value": " · הקשה על עמוד מגדילה, לחיצה ארוכה וגרירה מזיזה אותו"
           }
         }
       }
