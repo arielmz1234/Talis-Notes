@@ -61,36 +61,8 @@ extension NoteCanvas.Coordinator {
       undo.beginUndoGrouping()
     }
     commit(remove: drawn, add: [.shape(shape)])
-    // The clean arrow is up in the frame the hand-drawn ink leaves: a picture of the page with the
-    // arrow on it lies over its tiles until they've drawn it, or failing that the arrow itself is
-    // drawn over the page for that moment. Nothing blinks in between.
-    if !coverPage(shape.geometry.bounds(shape.size).map { CGRect($0) }) { showArrow(shape) }
+    // The hand-drawn ink stays until the page shows the arrow, in one frame (see OwnInk's `hand`).
     // Not picked up and no haptic (Android 1.0.34): it's an ordinary arrow, picked up like anything else.
     return true
-  }
-
-  /// The arrow drawn over the page, taken away once the page's tiles have drawn the kept one.
-  private func showArrow(_ shape: ShapeRow) {
-    guard let canvas else { return }
-    let z = canvas.zoomScale
-    let path = shape.outlinePath(scale: z)
-    let dark = pages?.pages.paper.dark ?? false
-    let layer = CAShapeLayer()
-    layer.fillColor = UIColor.clear.cgColor
-    layer.drawsShapes()
-    layer.zPosition = 9
-    layer.path = path
-    layer.strokeColor = UIColor(argb: dark ? DarkInk.onDarkPaper(shape.inkColor) : shape.inkColor).cgColor
-    layer.lineWidth = CGFloat(shape.size) * z
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    canvas.layer.addSublayer(layer)
-    CATransaction.commit()
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      layer.removeFromSuperlayer()
-      CATransaction.commit()
-    }
   }
 }

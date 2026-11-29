@@ -1,0 +1,379 @@
+import UIKit
+
+/// Everything on the page (paper, pictures, fills, shapes, text and all the writing) drawn in one
+/// stack, in square tiles off the main thread, the way Android's `TileCache` draws it.
+///
+/// Nothing is ever seen loading:
+/// - A tile keeps showing what it showed until its new picture is ready, and the new pictures of
+///   one change go up together, in one frame (`Group`). Something picked up leaves the page in the
+///   same frame its carried copy shows; something put down shows on the page in the frame its
+///   carried copy goes.
+/// - Tiles are drawn for the zoom at hand, as sharp as the screen (steps of √2). Zooming, the tiles
+///   already up are magnified or shrunk with the page until a whole screen of sharper ones is ready,
+///   which then replaces them at once, while the fingers are still on the screen.
+/// - A ring round the screen is drawn ahead at the same sharpness, and a wide area round it at a
+///   quarter of it, so scrolling and zooming out find something already there.
+@MainActor
+final class PageTiles {
+  /// Each tile is this many pixels square.
+  nonisolated static let tilePixels = 512
+  /// Levels: pixels per world unit is 2^(level/2).
+  static let mostLevel = 10
+  static let leastLevel = -16
+  /// The wide, coarse level is this many levels under the one shown (a quarter as sharp).
+  static let backstopBelow = 4
+  /// How far round the screen tiles are drawn ahead, in screens on every side.
+  static let ahead: CGFloat = 0.35
+  static let backstopAhead: CGFloat = 1.5
+  /// A group of new pictures waits at most this long for its last one.
+  static let longestWait: TimeInterval = 1.2
+
+  private struct Key: Hashable {
+    var level: Int
+    var x: Int
+    var y: Int
+  }
+
+  private final class Tile {
+    let layer = CALayer()
+    var attached = false
+    /// The version of the page the layer shows (-1: nothing yet).
+    var shown = -1
+    /// The newest picture drawn, not up yet, and the version it was drawn from.
+    var picture: CGImage?
+    var hasPicture = false
+    var finished = -1
+    /// The version it must show at least.
+    var dirty: Int
+    var running = false
+
+    init(dirty: Int) {
+      self.dirty = dirty
+      layer.actions = ["contents": NSNull(), "position": NSNull(), "bounds": NSNull(), "hidden": NSNull(), "onOrderIn": NSNull(), "onOrderOut": NSNull(), "sublayers": NSNull()]
+      layer.edgeAntialiasingMask = []
+      layer.isOpaque = false
+      layer.contentsGravity = .resize
+    }
+  }
+
+  /// New pictures that go up together, and what's run in that same frame.
+  private struct Group {
+    var id: Int
+    var waits: [Key: Int]
+    var then: [() -> Void]
+    var since: CFTimeInterval
+    /// Shown at a new zoom: the tiles of other levels can go once it's up.
+    var reveal: Int?
+  }
+
+  private weak var host: CALayer?
+  private let painter: PagesLayer
+  private var tiles: [Key: Tile] = [:]
+  private var groups: [Group] = []
+  private var groupIds = 0
+  private var queue: [Key] = []
+  private var running = 0
+  private let workers = max(2, min(4, ProcessInfo.processInfo.activeProcessorCount - 1))
+  /// Layers of a page drawn before the notebook was loaded again, kept up until the new ones are.
+  private var doomed: [CALayer] = []
+  /// Run once the page loaded again is up.
+  private var revealThen: [() -> Void] = []
+  private var world = CGSize(width: 1, height: 1)
+  private var visible = CGRect.null
+  private var screen: CGFloat = 2
+  private(set) var target = 0
+  private var keep: Set<Key> = []
+  private var shownTarget: Int?
+
+  init(host: CALayer, painter: PagesLayer) {
+    self.host = host
+    self.painter = painter
+  }
+
+  // MARK: Geometry
+
+  static func scale(_ level: Int) -> CGFloat { pow(2, CGFloat(level) / 2) }
+  static func span(_ level: Int) -> CGFloat { CGFloat(tilePixels) / scale(level) }
+
+  private func rect(_ k: Key) -> CGRect {
+    let s = Self.span(k.level)
+    return CGRect(x: CGFloat(k.x) * s, y: CGFloat(k.y) * s, width: s, height: s)
+  }
+
+  private func keys(_ level: Int, in area: CGRect) -> [Key] {
+    let a = area.intersection(CGRect(origin: .zero, size: world))
+    guard !a.isNull, a.width > 0, a.height > 0 else { return [] }
+    let s = Self.span(level)
+    let x0 = Int(floor(a.minX / s)), x1 = Int(ceil(a.maxX / s)) - 1
+    let y0 = Int(floor(a.minY / s)), y1 = Int(ceil(a.maxY / s)) - 1
+    guard x1 >= x0, y1 >= y0 else { return [] }
+    var out: [Key] = []
+    out.reserveCapacity((x1 - x0 + 1) * (y1 - y0 + 1))
+    for y in y0...y1 {
+      for x in x0...x1 { out.append(Key(level: level, x: x, y: y)) }
+    }
+    return out
+  }
+
+  /// The level for [pixels] per world unit: never softer than the screen, and kept a while as the
+  /// zoom moves back and forth over a step.
+  private func level(for pixels: CGFloat) -> Int {
+    let raw = 2 * log2(max(pixels, 0.0001))
+    if shownTarget != nil, raw <= CGFloat(target) + 0.02, raw > CGFloat(target) - 1.3 { return target }
+    return min(max(Int((raw - 0.02).rounded(.up)), Self.leastLevel), Self.mostLevel)
+  }
+
+  // MARK: What's seen
+
+  /// The page is [world] big, the screen shows [visible] (world units) at [zoom] on a screen of
+  /// [screen] pixels per point.
+  func setView(world: CGSize, visible: CGRect, zoom: CGFloat, screen: CGFloat) {
+    if world != self.world {
+      let grew = world.width >= self.world.width && world.height >= self.world.height
+      let old = self.world
+      self.world = world
+      // Tiles at the old edges were drawn up to it only.
+      if grew {
+        invalidate(CGRect(x: 0, y: old.height - 1, width: world.width, height: world.height))
+        invalidate(CGRect(x: old.width - 1, y: 0, width: world.width, height: world.height))
+      } else {
+        invalidate(nil)
+      }
+    }
+    self.visible = visible
+    self.screen = screen
+    guard !visible.isNull, visible.width > 0, visible.height > 0 else { return }
+    let newTarget = level(for: zoom * screen)
+    let changed = newTarget != target || shownTarget == nil
+    target = newTarget
+    let backstop = target - Self.backstopBelow
+    let seen = keys(target, in: visible)
+    let near = keys(target, in: visible.insetBy(dx: -visible.width * Self.ahead, dy: -visible.height * Self.ahead))
+    let wide = keys(backstop, in: visible.insetBy(dx: -visible.width * Self.backstopAhead, dy: -visible.height * Self.backstopAhead))
+    keep = Set(near).union(wide)
+    let version = painter.version
+    for k in keep where tiles[k] == nil { tiles[k] = Tile(dirty: version) }
+    // Tiles no longer wanted go: those not up at once, those up once they're off screen or a
+    // whole screen at the new zoom is up over them (`reveal`).
+    for (k, t) in tiles where !keep.contains(k) {
+      if t.attached, k.level != target, k.level != backstop, rect(k).intersects(visible) { continue }
+      drop(k)
+    }
+    // What comes on screen goes up together: at a new zoom the whole screen, scrolling whatever is new.
+    let waiting = Set(groups.flatMap(\.waits.keys))
+    var reveal: [Key: Int] = [:]
+    for k in seen {
+      guard let t = tiles[k], t.shown < t.dirty else { continue }
+      if !changed, waiting.contains(k) { continue }
+      reveal[k] = t.dirty
+    }
+    if changed || !reveal.isEmpty {
+      addGroup(reveal, then: [], reveal: target)
+    }
+    schedule()
+  }
+
+  /// What's under [area] (world units; nil: everywhere) is drawn again. It stays as it was on
+  /// screen until the new pictures are all ready.
+  func invalidate(_ area: CGRect?) {
+    let version = painter.version
+    var waits: [Key: Int] = [:]
+    let grown = area?.insetBy(dx: -2, dy: -2)
+    for (k, t) in tiles {
+      guard grown.map({ rect(k).intersects($0) }) ?? true else { continue }
+      t.dirty = version
+      if !keep.contains(k), !t.attached {
+        drop(k)
+        continue
+      }
+      if rect(k).intersects(visible), t.attached || k.level == target { waits[k] = version }
+    }
+    if !waits.isEmpty { addGroup(waits, then: [], reveal: nil) }
+    schedule()
+  }
+
+  /// Runs [f] in the frame the page shows every change asked for so far (now, if it already does).
+  func whenShown(_ f: @escaping () -> Void) {
+    var waits: [Key: Int] = [:]
+    for g in groups {
+      for (k, v) in g.waits { waits[k] = max(waits[k] ?? v, v) }
+    }
+    // Loaded again and the new tiles not up yet: it waits for them.
+    if !doomed.isEmpty, !groups.contains(where: { $0.reveal != nil }) {
+      revealThen.append(f)
+      return
+    }
+    if waits.isEmpty {
+      f()
+      return
+    }
+    addGroup(waits, then: [f], reveal: nil)
+  }
+
+  /// Everything is drawn afresh (the notebook was loaded again). What's up now stays until the new
+  /// tiles are, moved by [shift] (world units) if the writing moved under the view.
+  func reset(shift: CGVector = .zero) {
+    revealThen += groups.flatMap(\.then)
+    groups = []
+    queue = []
+    if shift != .zero {
+      for l in doomed { l.frame = l.frame.offsetBy(dx: shift.dx, dy: shift.dy) }
+    }
+    for (_, t) in tiles where t.attached {
+      if shift != .zero { t.layer.frame = t.layer.frame.offsetBy(dx: shift.dx, dy: shift.dy) }
+      doomed.append(t.layer)
+    }
+    tiles = [:]
+    shownTarget = nil
+  }
+
+  // MARK: Groups
+
+  private func addGroup(_ waits: [Key: Int], then: [() -> Void], reveal: Int?) {
+    groupIds += 1
+    let id = groupIds
+    groups.append(Group(id: id, waits: waits, then: then, since: CACurrentMediaTime(), reveal: reveal))
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.longestWait + 0.05) { [weak self] in self?.settle() }
+    if waits.isEmpty { settle() }
+  }
+
+  private func satisfied(_ g: Group) -> Bool {
+    g.waits.allSatisfy { k, v in (tiles[k]?.finished ?? .max) >= v }
+  }
+
+  /// Puts up every group whose pictures are all ready (or that has waited long enough), each with
+  /// what it runs, in one frame.
+  private func settle() {
+    let now = CACurrentMediaTime()
+    var due: [Group] = []
+    groups.removeAll { g in
+      // A reveal waits for the screen to be covered at the zoom it was made for; a newer zoom's takes over.
+      let ok = satisfied(g) || now - g.since > Self.longestWait
+      if ok { due.append(g) }
+      return ok
+    }
+    guard !due.isEmpty else { return }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    for g in due {
+      for k in g.waits.keys { put(k) }
+    }
+    var then = due.flatMap(\.then)
+    if due.contains(where: { $0.reveal == target }) {
+      shownTarget = target
+      cull()
+      then += revealThen
+      revealThen = []
+    }
+    for f in then { f() }
+    CATransaction.commit()
+  }
+
+  /// Tiles of other zooms go once the screen is covered at this one (the coarse one round it stays).
+  private func cull() {
+    let backstop = target - Self.backstopBelow
+    for (k, t) in tiles where t.attached && k.level != target && k.level != backstop {
+      drop(k)
+    }
+    for l in doomed { l.removeFromSuperlayer() }
+    doomed = []
+  }
+
+  /// Shows tile [k]'s newest picture.
+  private func put(_ k: Key) {
+    guard let t = tiles[k], t.hasPicture else { return }
+    t.layer.contents = t.picture
+    t.shown = t.finished
+    t.picture = nil
+    t.hasPicture = false
+    if !t.attached, let host {
+      t.layer.frame = rect(k)
+      t.layer.zPosition = CGFloat(k.level) - 100
+      host.addSublayer(t.layer)
+      t.attached = true
+    }
+  }
+
+  private func drop(_ k: Key) {
+    guard let t = tiles.removeValue(forKey: k) else { return }
+    if t.attached { t.layer.removeFromSuperlayer() }
+  }
+
+  // MARK: Drawing
+
+  /// Orders what's to be drawn: what's on screen at the zoom shown first, nearest the middle first,
+  /// then the ring round it, then the coarse level.
+  private func schedule() {
+    let mid = CGPoint(x: visible.midX, y: visible.midY)
+    let waiting = Set(groups.flatMap(\.waits.keys))
+    func rank(_ k: Key) -> CGFloat {
+      let r = rect(k)
+      let d = hypot(r.midX - mid.x, r.midY - mid.y) / max(visible.width, 1)
+      var base: CGFloat = 0
+      if k.level != target { base += 100 }
+      if !r.intersects(visible) { base += 10 }
+      if waiting.contains(k) { base -= 50 }
+      return base + d
+    }
+    queue = tiles.compactMap { k, t in !t.running && t.finished < t.dirty ? k : nil }.sorted { rank($0) < rank($1) }
+    pump()
+  }
+
+  private func pump() {
+    while running < workers, !queue.isEmpty {
+      let k = queue.removeFirst()
+      guard let t = tiles[k], !t.running, t.finished < t.dirty else { continue }
+      t.running = true
+      running += 1
+      let area = rect(k)
+      let scale = Self.scale(k.level)
+      let points = scale / max(screen, 1)
+      let painter = self.painter
+      let empty = !area.intersects(CGRect(origin: .zero, size: world))
+      nonisolated(unsafe) let tile = t
+      DispatchQueue.global(qos: .userInitiated).async {
+        let (image, version) = empty ? (nil, painter.version) : Self.draw(painter, area, scale: scale, points: points)
+        nonisolated(unsafe) let done = image
+        DispatchQueue.main.async { [weak self] in self?.finished(k, tile, done, version) }
+      }
+    }
+  }
+
+  private func finished(_ k: Key, _ t: Tile, _ image: CGImage?, _ version: Int) {
+    running -= 1
+    t.running = false
+    guard tiles[k] === t else { return pump() }
+    if version > t.finished {
+      t.finished = version
+      t.picture = image
+      t.hasPicture = true
+    }
+    // Not waited on by anything: up at once (off screen, or drawn ahead).
+    let waited = groups.contains { $0.waits[k] != nil }
+    if !waited {
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      put(k)
+      CATransaction.commit()
+    }
+    settle()
+    if t.finished < t.dirty, !queue.contains(k) { queue.insert(k, at: 0) }
+    pump()
+  }
+
+  /// One tile: [area] (world units) at [scale] pixels a unit.
+  nonisolated private static func draw(_ painter: PagesLayer, _ area: CGRect, scale: CGFloat, points: CGFloat) -> (CGImage?, Int) {
+    let px = tilePixels
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+      let cg = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    else { return (nil, painter.version) }
+    // y down, as UIKit draws.
+    cg.translateBy(x: 0, y: CGFloat(px))
+    cg.scaleBy(x: 1, y: -1)
+    cg.scaleBy(x: scale, y: scale)
+    cg.translateBy(x: -area.minX, y: -area.minY)
+    cg.clip(to: area)
+    let version = painter.paint(in: cg, scale: points, pdf: .picture)
+    return (cg.makeImage(), version)
+  }
+}

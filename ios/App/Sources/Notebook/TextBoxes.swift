@@ -195,8 +195,7 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     textEdit.original = t
     // It's drawn by the editor meanwhile, not by the page.
     pages?.pages.under.texts.removeAll { $0.id == t.id }
-    pages?.layer.setNeedsDisplay()
-    dropPatches()
+    redrawPage(TextLook.frame(t))
     beginEditing(t, typing: false)
   }
 
@@ -309,7 +308,9 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     textEdit.view = nil
     textEdit.editing = nil
     v.resignFirstResponder()
-    v.removeFromSuperview()
+    // The editor stays until the page shows the text in its place (end of this), so it doesn't blink.
+    v.isUserInteractionEnabled = false
+    v.isEditable = false
     removeTextBoxHandles()
     parent.onTextBar(nil)
     (canvas as? NoteCanvasView)?.typing = []
@@ -329,10 +330,10 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     if before != after {
       setTexts(after)
       registerTextsChange(from: before, to: after)
-    } else {
-      pages?.layer.setNeedsDisplay()
-      dropPatches()
+    } else if let original {
+      redrawPage(TextLook.frame(original))
     }
+    afterRender { v.removeFromSuperview() }
   }
 
   /// Makes [new] the notebook's text boxes: what changed is saved, what's gone is removed.
