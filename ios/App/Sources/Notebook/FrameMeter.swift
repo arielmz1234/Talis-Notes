@@ -152,10 +152,27 @@ private final class TouchSpy: UIGestureRecognizer, UIGestureRecognizerDelegate {
     return "\(kind) at \(Int(p.x)),\(Int(p.y)) on \(hit.map { String(describing: type(of: $0)) } ?? "nothing")"
   }
 
+  /// Everything above the touched view that can hold a touch back from it: gesture recognizers that
+  /// delay touches, and scroll views that delay their content's touches. Plus whether the status bar
+  /// is hidden (iOS then holds back touches near the top edge, in case it's a system swipe).
+  private func delayers(_ t: UITouch) -> String {
+    var out: [String] = []
+    var v = view?.hitTest(t.location(in: view), with: nil)
+    while let cur = v {
+      for g in cur.gestureRecognizers ?? [] where g.isEnabled && (g.delaysTouchesBegan || g.delaysTouchesEnded) && !(g is TouchSpy) {
+        out.append("\(type(of: g))[\(g.delaysTouchesBegan ? "began" : "")\(g.delaysTouchesEnded ? "+ended" : "")]@\(type(of: cur))")
+      }
+      if let sv = cur as? UIScrollView, sv.delaysContentTouches { out.append("scroll@\(type(of: cur))") }
+      v = cur.superview
+    }
+    let hidden = (view?.window?.windowScene?.statusBarManager?.isStatusBarHidden ?? false) ? "statusbar-hidden" : "statusbar-shown"
+    return (out.isEmpty ? "none" : out.joined(separator: ",")) + " " + hidden
+  }
+
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
     for t in touches {
       downAt[ObjectIdentifier(t)] = (CACurrentMediaTime(), FrameMeter.shared.rebuilds)
-      Self.log.notice("FrameMeter touch down \(self.describe(t), privacy: .public)")
+      Self.log.notice("FrameMeter touch down \(self.describe(t), privacy: .public) delayers=\(self.delayers(t), privacy: .public)")
     }
   }
 
