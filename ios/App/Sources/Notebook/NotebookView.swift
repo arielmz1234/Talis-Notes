@@ -187,13 +187,13 @@ struct NotebookView: View {
           }
         }
         VStack(spacing: narrow ? 18 : 0) {
-          if viewing && draft {
+          if viewing && draft && !hidden {
             DraftBar(
               title: title, pages: notebook.pages != nil ? pageCount : nil, kind: notebook.kind, dark: $dark,
               onBack: { leavingDraft = true }, onSave: { savingDraft = true },
               onPages: notebook.pages != nil ? { withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true } } : nil,
-              onFit: { command = .fitZoom })
-          } else if viewing {
+              onFit: { command = .fitZoom }, onHide: { setHidden(true) })
+          } else if viewing && !hidden {
             HStack(spacing: 10) {
               leftBars
               Spacer(minLength: 10)
@@ -209,6 +209,8 @@ struct NotebookView: View {
               .buttonStyle(PrimaryButtonStyle())
               .frame(height: 52)
               .accessibilityIdentifier("write")
+              // The eye and ⋯, as when writing: the eye hides everything, Write included.
+              cornerBar
             }
           } else if narrow {
             HStack(spacing: 10) {
@@ -285,7 +287,7 @@ struct NotebookView: View {
           // Over dark paper the mist is the dark theme's pale, see-through one, as on Android.
           BarPuffs(puff: puff).ignoresSafeArea().environment(\.tali, dark ? ColorTheme.current.dark : barColors)
         }
-        if hidden, !viewing {
+        if hidden {
           ShowToolbarsButton { setHidden(false) }
             .padding(.top, 26).padding(.trailing, 22)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)

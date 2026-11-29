@@ -12,6 +12,8 @@ struct DraftBar: View {
   var onSave: () -> Void
   var onPages: (() -> Void)?
   var onFit: () -> Void
+  /// The eye: hides the bar (and everything else) until the corner button brings it back.
+  var onHide: () -> Void = {}
   @Environment(\.tali) private var c
   @State private var shown = false
 
@@ -39,6 +41,7 @@ struct DraftBar: View {
         .accessibilityIdentifier("draft-save")
         .arrive(2, shown)
       FloatingBar(crown: .softEdge) {
+        ToolIcon(system: "eye.slash", label: L("hide_toolbars"), action: onHide).accessibilityIdentifier("hide-toolbars")
         Menu {
           if let onPages { Button(L("all_pages"), systemImage: "square.grid.2x2", action: onPages) }
           Button(L("fit_to_screen"), systemImage: "arrow.up.left.and.arrow.down.right", action: onFit)
