@@ -92,5 +92,8 @@ struct SlideReaderTests {
     #expect(chart.categories == ["Steel", "Concrete", "Timber"])
     #expect(chart.series[1].values.compactMap { $0 } == [7.9, 16.1, 21.4])
     #expect(chart.legend == "b")
+    // Its labels say only "show the value": PowerPoint reads the switches left out as on.
+    #expect(chart.showValues && chart.showSeries && chart.showCategory && chart.labelKey)
+    #expect(!chart.showPercent)
   }
 }

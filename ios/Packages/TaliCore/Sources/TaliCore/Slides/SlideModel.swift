@@ -275,6 +275,12 @@ extension PPT {
     public let legend: String?
     public let showValues: Bool
     public let showPercent: Bool
+    /// Data labels also naming the series or category, with a legend key, parts joined by
+    /// [labelSeparator] (", " if nil).
+    public var showSeries = false
+    public var showCategory = false
+    public var labelKey = false
+    public var labelSeparator: String?
     public let holeSize: Double
     public let textArgb: UInt32
     public let textSize: Double

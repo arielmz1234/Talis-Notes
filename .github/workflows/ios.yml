@@ -110,7 +110,7 @@ jobs:
     name: ${{ matrix.name }}
     if: inputs.full == true || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:

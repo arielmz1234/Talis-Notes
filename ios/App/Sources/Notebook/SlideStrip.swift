@@ -104,7 +104,7 @@ struct SlideStrip: View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 0) {
         VStack(alignment: .leading, spacing: 0) {
-          Text(L(kind == .slides ? "slides" : "pages")).font(TaliType.titleSmall).foregroundStyle(c.ink).lineLimit(1)
+          Text(L(kind == .slides ? "slides" : "pages")).font(TaliType.titleSmall).foregroundStyle(c.ink).lineLimit(1).minimumScaleFactor(0.62)
           Text("\(current + 1) / \(count)").font(TaliType.labelSmall).foregroundStyle(c.inkFaint).lineLimit(1)
         }
         Spacer(minLength: 4)

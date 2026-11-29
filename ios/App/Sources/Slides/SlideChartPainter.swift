@@ -5,11 +5,13 @@ import TaliCore
 
 /// Draws a chart in its box (slide points, y down), laid out as Office lays charts out by default
 /// (Android's `ChartPainter.kt`, the same steps).
-struct SlideChartPainter {
+final class SlideChartPainter {
   let cg: CGContext
   let chart: PPT.Chart
   let box: PPT.Box
   let lineH: Double
+  /// Data labels, drawn after every bar, line and slice so none hides one (as PowerPoint does).
+  private var labels: [() -> Void] = []
 
   init(_ cg: CGContext, _ chart: PPT.Chart, _ box: PPT.Box) {
     self.cg = cg
@@ -43,6 +45,7 @@ struct SlideChartPainter {
     case .pie, .doughnut: pie(area)
     default: axes(area)
     }
+    for l in labels { l() }
     cg.restoreGState()
   }
 
@@ -241,18 +244,19 @@ struct SlideChartPainter {
             r = CGRect(x: x0, y: a, width: barW, height: b - a)
           }
           cg.fill(r)
-          if chart.showValues {
-            let s2 = format(v0)
-            if horizontal { text(s2, r.maxX + 3, r.midY + chart.textSize * 0.35) } else { text(s2, r.midX - width(s2) / 2, stacked ? r.midY + chart.textSize * 0.35 : r.minY - 3) }
-          }
+          let lines = labelLines(s, i, v0, nil)
+          let key = (s.pointFills[i] ?? s.fill).color ?? 0
+          if horizontal { drawLabel(lines, r.maxX + 3, r.midY, above: false, key: key, left: true) } else { drawLabel(lines, r.midX, stacked ? r.midY : r.minY - 3, above: !stacked, key: key) }
         }
       }
     case .line, .area, .radar, .scatter:
       var base = [Double](repeating: 0, count: n)
       for s in chart.series {
         var pts: [CGPoint] = []
+        var at: [Int] = []
         for (i, v0) in s.values.enumerated() where i < n {
           guard var v = v0 else { continue }
+          at.append(i)
           if stacked {
             v += base[i]
             base[i] = v
@@ -294,12 +298,9 @@ struct SlideChartPainter {
             for p in pts { cg.fillEllipse(in: CGRect(x: p.x - 2.5, y: p.y - 2.5, width: 5, height: 5)) }
           }
         }
-        if chart.showValues {
-          for (i, p) in pts.enumerated() {
-            guard let v = s.values.compactMap({ $0 })[safeIndex: i] else { continue }
-            let s2 = format(v)
-            text(s2, p.x - width(s2) / 2, p.y - 5)
-          }
+        for (k, p) in pts.enumerated() {
+          let i = at[k]
+          drawLabel(labelLines(s, i, s.values[i], nil), p.x, p.y - 5, above: true, key: s.line?.fill.color ?? s.fill.color ?? 0)
         }
       }
     default: break
@@ -341,17 +342,66 @@ struct SlideChartPainter {
       cg.setLineWidth(0.75)
       cg.addPath(path)
       cg.strokePath()
-      if chart.showValues || chart.showPercent {
+      let lines = labelLines(s, i, v, v / total)
+      if !lines.isEmpty {
         let mid = (a + sweep / 2) * .pi / 180
         let rr = hole > 0 ? d / 2 * (1 + hole) / 2 : d / 2 * 0.65
-        let label = chart.showPercent ? "\(Int((v / total * 100).rounded()))%" : format(v)
-        text(label, c.x + rr * cos(mid) - width(label) / 2, c.y + rr * sin(mid) + chart.textSize * 0.35)
+        drawLabel(lines, c.x + rr * cos(mid), c.y + rr * sin(mid), above: false, key: (s.pointFills[i] ?? s.fill).color ?? 0)
       }
       a += sweep
     }
   }
 }
 
-extension Array {
-  fileprivate subscript(safeIndex i: Int) -> Element? { i >= 0 && i < count ? self[i] : nil }
+extension SlideChartPainter {
+  /// A data label's lines, as PowerPoint writes them: series name, category name, value and
+  /// percentage (each only if asked for), joined by the chart's separator (", " if none) and
+  /// wrapped at word breaks to a fifth of the chart's width.
+  fileprivate func labelLines(_ s: PPT.ChartSeries, _ i: Int, _ v: Double?, _ share: Double?) -> [String] {
+    var parts: [String] = []
+    if chart.showSeries { parts.append(s.name) }
+    if chart.showCategory, i < chart.categories.count { parts.append(chart.categories[i]) }
+    if chart.showValues, let v { parts.append(format(v)) }
+    if chart.showPercent, let share { parts.append("\(Int((share * 100).rounded()))%") }
+    parts = parts.filter { !$0.isEmpty }
+    if parts.isEmpty { return [] }
+    let most = max(box.w * 0.2, width("00000"))
+    var out: [String] = []
+    for para in parts.joined(separator: chart.labelSeparator ?? ", ").split(separator: "\n", omittingEmptySubsequences: false) {
+      var line = ""
+      for w in para.split(separator: " ", omittingEmptySubsequences: false) {
+        let t = line.isEmpty ? String(w) : line + " " + w
+        if !line.isEmpty && width(t) > most {
+          out.append(line)
+          line = String(w)
+        } else {
+          line = t
+        }
+      }
+      out.append(line)
+    }
+    return out
+  }
+
+  /// Label lines centred on [x] (or starting there, [left]); [y] is the last line's baseline when
+  /// [above], else the block's middle. A legend key (the series' colour) goes before the first line.
+  fileprivate func drawLabel(_ lines: [String], _ x: Double, _ y: Double, above: Bool, key: UInt32, left: Bool = false) {
+    guard !lines.isEmpty else { return }
+    labels.append { [self] in
+      let size = chart.textSize * 0.6
+      let keyW = chart.labelKey ? size + chart.textSize * 0.25 : 0
+      let n = Double(lines.count)
+      for (k, s) in lines.enumerated() {
+        let base = above ? y - lineH * (n - 1 - Double(k)) : y + chart.textSize * 0.35 + lineH * (Double(k) - (n - 1) / 2)
+        let extra = k == 0 ? keyW : 0
+        let x0 = left ? x : x - (width(s) + extra) / 2
+        if extra > 0 {
+          cg.setFillColor(SlideColor.cg(key))
+          let cy = base - chart.textSize * 0.35
+          cg.fill(CGRect(x: x0, y: cy - size / 2, width: size, height: size))
+        }
+        text(s, x0 + extra, base)
+      }
+    }
+  }
 }

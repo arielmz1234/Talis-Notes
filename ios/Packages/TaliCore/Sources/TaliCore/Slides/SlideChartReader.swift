@@ -63,9 +63,13 @@ extension PPT {
       }
       if series.isEmpty { return nil }
       let labels = sers.first?.child("dLbls") ?? typeEl.child("dLbls")
-      let deleted = labels?.child("delete")?.flag("val") == true
-      let showVal = labels?.child("showVal")?.flag("val") == true && !deleted
-      let showPct = labels?.child("showPercent")?.flag("val") == true && !deleted
+      // Labels on: each part PowerPoint shows. A part the file leaves out counts as shown (PowerPoint
+      // reads a missing switch as on; its own files always write every one).
+      let labelsOn = labels != nil && labels?.child("delete")?.flag("val") != true
+      func shows(_ name: String) -> Bool { labelsOn && (labels?.child(name)?.flag("val") ?? true) }
+      let showVal = shows("showVal")
+      let showPct = (kind == .pie || kind == .doughnut) && shows("showPercent")
+      let separator = labels?.child("separator").map(\.text).flatMap { $0.isEmpty ? nil : $0 }
       let valAx = plot.child("valAx")
       let catAx = plot.child("catAx") ?? plot.child("dateAx") ?? plot.all("valAx")[safe: 1]
       let txPr = root.child("txPr")
@@ -99,6 +103,7 @@ extension PPT {
         kind: kind, horizontal: typeEl.child("barDir")?.attr("val") == "bar", grouping: grouping,
         categories: categories.isEmpty ? (1...n).map { String($0) } : categories, series: series, title: title,
         legend: chart.child("legend").map { $0.child("legendPos")?.attr("val") ?? "r" }, showValues: showVal, showPercent: showPct,
+        showSeries: shows("showSerName"), showCategory: shows("showCatName"), labelKey: shows("showLegendKey"), labelSeparator: separator,
         holeSize: Double(typeEl.child("holeSize")?.int("val") ?? 50) / 100, textArgb: textArgb, textSize: textSize, font: font, gridArgb: gridArgb,
         axisArgb: axisArgb, gapWidth: gap, overlap: overlap, background: bg, plotBackground: plotBg,
         valueAxis: valAx != nil && valAx?.child("delete")?.flag("val") != true, categoryAxis: catAx != nil && catAx?.child("delete")?.flag("val") != true,
