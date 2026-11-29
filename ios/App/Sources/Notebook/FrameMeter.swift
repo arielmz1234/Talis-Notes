@@ -96,6 +96,12 @@ final class FrameMeter: NSObject {
     }
   }
 
+  /// Something worth a line of its own (how long a pick-up took, say).
+  func event(_ what: String) {
+    guard Self.enabled else { return }
+    Self.log.notice("FrameMeter event \(what, privacy: .public)")
+  }
+
   /// A button's press began or ended, or its action ran.
   func button(_ what: String) {
     guard Self.enabled else { return }

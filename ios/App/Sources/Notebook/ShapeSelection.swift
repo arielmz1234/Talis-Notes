@@ -124,8 +124,10 @@ extension NoteCanvas.Coordinator {
     CATransaction.setDisableActions(true)
     lasso.shapeLayer.opacity = 0
     CATransaction.commit()
+    let hiddenAt = CACurrentMediaTime()
     afterRender { [weak self] in
       guard let self, self.lasso.revealTicket == ticket else { return }
+      FrameMeter.shared.event("carried copy hidden for \(Int((CACurrentMediaTime() - hiddenAt) * 1000))ms")
       self.lasso.shapeLayer.opacity = 1
     }
   }
