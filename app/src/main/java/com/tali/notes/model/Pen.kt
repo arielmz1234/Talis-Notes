@@ -26,8 +26,11 @@ enum class PenType(val label: String, val defaultSize: Float, val minSize: Float
     get() = this != HIGHLIGHTER && this != DASHED
 
   companion object {
-    /** The pens offered in the pen settings. */
-    val offered = entries.filter { it != DASHED }
+    /**
+     * The pens offered in the pen settings. The pencil isn't any more (29 Nov 2026): strokes written
+     * with it still load and look the same, and a pen set to it becomes a fountain pen.
+     */
+    val offered = entries.filter { it != DASHED && it != PENCIL }
   }
 }
 

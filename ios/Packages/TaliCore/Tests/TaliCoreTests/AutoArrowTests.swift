@@ -151,6 +151,33 @@ struct AutoArrowTests {
     #expect(AutoArrow.oneStroke(stroke([Pt(30, -12), Pt(45, 0), Pt(30, 12)])) == nil)
   }
 
+  /// Zoomed in 4 times, an arrow a quarter the size on the page (as big on screen as one at 100%)
+  /// is an arrow, alone or in two strokes, and its head is a quarter as long; at 100% it isn't.
+  @Test func aSmallArrowDrawnZoomedIn() {
+    let small: (Pt) -> Pt = { $0 * 0.25 }
+    let one = stroke(([Pt(0, 0), Pt(300, 0)] + [v()[0], Pt(300, 0), v()[2]]).map(small), step: 0.5)
+    #expect(AutoArrow.oneStroke(one) == nil)
+    let unit = AutoArrow.unit(zoom: 4)
+    guard let found = AutoArrow.oneStroke(one, unit: unit), case let .line(a, b, false, true, false, head) = AutoArrow.shape(found, last: nil, unit: unit).geometry else {
+      Issue.record("not an arrow zoomed in")
+      return
+    }
+    #expect(near(a, Pt(0, 0)) && near(b, Pt(75, 0)))
+    #expect(head == 7.5)
+    #expect(AutoArrow.pair(stroke(line.map(small), step: 0.5), stroke(v().map(small), step: 0.5), unit: unit) != nil)
+    // Android's case (AutoArrowTest.aSmallArrowDrawnZoomedIn).
+    let android = stroke([Pt(0, 0), Pt(25, 0), Pt(21, -3), Pt(25, 0), Pt(21, 3)], step: 0.5)
+    #expect(AutoArrow.oneStroke(android) == nil)
+    if let f = AutoArrow.oneStroke(android, unit: unit), case let .line(_, _, _, _, _, h) = AutoArrow.shape(f, last: nil, unit: unit).geometry { #expect(h == 5) } else { Issue.record("Android's case") }
+    // Zoomed out, sizes stay as on the page.
+    #expect(AutoArrow.unit(zoom: 0.5) == 1)
+  }
+
+  /// A dash still isn't an arrow's line, zoomed in or not.
+  @Test func aShortDashZoomedIn() {
+    #expect(AutoArrow.straight(stroke([Pt(0, 0), Pt(6, 0)], step: 0.5), unit: AutoArrow.unit(zoom: 4)) == nil)
+  }
+
   @Test func aSeven() {
     #expect(AutoArrow.oneStroke(stroke([Pt(0, 0), Pt(100, 0), Pt(40, 150)])) == nil)
   }

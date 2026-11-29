@@ -10,7 +10,6 @@ import androidx.compose.ui.graphics.Brush
 import android.content.res.Resources
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -83,6 +82,7 @@ import com.tali.notes.theme.Tali
 import com.tali.notes.ui.components.ColorDot
 import com.tali.notes.ui.components.StepSlider
 import com.tali.notes.ui.components.PenGlyph
+import com.tali.notes.ui.components.TaliIcons
 import com.tali.notes.ui.components.GeometryIcon
 import com.tali.notes.ui.components.QuietButton
 import com.tali.notes.ui.components.SectionLabel
@@ -508,7 +508,7 @@ fun ShapesPanel(settings: AppSettings, current: ShapeKind, vm: NotebookViewModel
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.accentSoft.copy(alpha = 0.6f)).clickable { browsing = true }.padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Icon(Icons.Outlined.Category, null, tint = c.accent, modifier = Modifier.size(22.dp))
+        Icon(TaliIcons.Shapes, null, tint = c.accent, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
           Text(stringResource(R.string.more_shapes), style = MaterialTheme.typography.titleSmall, color = c.ink)

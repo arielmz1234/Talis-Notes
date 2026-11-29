@@ -29,13 +29,16 @@ extension NoteCanvas.Coordinator {
     touch()
   }
 
-  /// Only there: redrawing every tile for one shape
-  /// left the page blank for a moment.
+  /// The page is drawn again under [area] (world units; nil: nothing changed). What it showed
+  /// stays up until the new tiles are all ready (see PageTiles).
   func redrawPage(_ area: CGRect?) {
     guard let pages, let area else { return }
-    pages.layer.setNeedsDisplay(area.insetBy(dx: -4, dy: -4))
-    // A picture of how the page was there is out of date now.
-    dropPatches(over: area.insetBy(dx: -4, dy: -4))
+    pages.tiles.invalidate(area.insetBy(dx: -4, dy: -4))
+  }
+
+  /// Everything on the page is drawn again (the paper changed, a picture paper came in).
+  func redrawWholePage() {
+    pages?.tiles.invalidate(nil)
   }
 
   /// Takes what's picked up off the page and into the overlay, ready to be carried.
@@ -47,9 +50,7 @@ extension NoteCanvas.Coordinator {
     let upShapes = under.shapes.filter { picked.contains($0.id) }, upTexts = under.texts.filter { picked.contains($0.id) }
     let upPictures = under.pictures.filter { picked.contains($0.row.id) }, upFills = under.fills.filter { picked.contains($0.row.id) }
     let upInk = under.lockedInk.filter { picked.contains($0.id) }
-    // Covered writing rides with the rest of the writing (see liftInk); only the page's copy goes.
-    let upBuried = under.buried.contains { picked.contains($0.stroke.id) }
-    guard !(upShapes.isEmpty && upTexts.isEmpty && upPictures.isEmpty && upFills.isEmpty && upInk.isEmpty && !upBuried) else { return }
+    guard !(upShapes.isEmpty && upTexts.isEmpty && upPictures.isEmpty && upFills.isEmpty && upInk.isEmpty) else { return }
     lasso.overlayTicket += 1
     let z = canvas.zoomScale
     let scale = canvas.traitCollection.displayScale
@@ -96,20 +97,13 @@ extension NoteCanvas.Coordinator {
       l.contents = pic.image
       return l
     }
-    if !upInk.isEmpty {
-      // Whole while carried, as the rest of the writing (see liftInk).
-      let drawing = PKDrawing(strokes: upInk.map { $0.pkStroke(mask: nil) })
-      let box = drawing.bounds.insetBy(dx: -2, dy: -2)
-      let l = placed(box)
-      canvas.traitCollection.performAsCurrent { l.contents = drawing.image(from: box, scale: z * scale).cgImage }
-      layers.append(l)
-    }
+    // Whole while carried, as the rest of the writing (see liftInk).
+    if let l = carriedInkLayer(upInk) { layers.append(l) }
     var left = under
     left.shapes.removeAll { picked.contains($0.id) }
     left.texts.removeAll { picked.contains($0.id) }
     left.pictures.removeAll { picked.contains($0.row.id) }
     left.fills.removeAll { picked.contains($0.row.id) }
-    left.buried.removeAll { picked.contains($0.stroke.id) }
     left.setLockedInk(under.lockedInk.filter { !picked.contains($0.id) }) { self.mask(for: $0) }
     // Without actions: left to animate, the lifted shapes faded in while the page's had already gone.
     CATransaction.begin()
@@ -119,28 +113,71 @@ extension NoteCanvas.Coordinator {
     CATransaction.commit()
     pages.pages.under = left
     redrawPage(lasso.bounds)
-    // The page without them, at once: its tiles take a moment, and meanwhile showed nothing there.
-    coverPage(lasso.bounds)
+  }
+
+  /// The overlay shows what it carries in the frame the page shows itself without it (see
+  /// `afterRender`): never twice (darker, where it's see-through) or nowhere.
+  func revealCarried() {
+    lasso.revealTicket += 1
+    let ticket = lasso.revealTicket
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    lasso.shapeLayer.opacity = 0
+    CATransaction.commit()
+    afterRender { [weak self] in
+      guard let self, self.lasso.revealTicket == ticket else { return }
+      self.lasso.shapeLayer.opacity = 1
+    }
+  }
+
+  /// Writing carried whole (its page doesn't cut it while it moves), the highlighter under the
+  /// rest, drawn as the page draws it, at this zoom.
+  func carriedInkLayer(_ strokes: [InkStroke]) -> CALayer? {
+    guard let canvas, !strokes.isEmpty else { return nil }
+    let shown = Self.highlighterFirst(strokes) { $0 }.map { PageInk($0, mask: nil) }
+    let box = shown.reduce(CGRect.null) { $0.union($1.box) }.insetBy(dx: -2, dy: -2)
+    guard !box.isNull, box.width > 0, box.height > 0 else { return nil }
+    let z = canvas.zoomScale
+    let scale = canvas.traitCollection.displayScale
+    let dark = parent.settings.dark
+    let l = CALayer()
+    l.name = Self.carriedInk
+    l.frame = CGRect(x: box.minX * z, y: box.minY * z, width: box.width * z, height: box.height * z)
+    l.contentsScale = scale
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = scale
+    format.opaque = false
+    l.contents = UIGraphicsImageRenderer(size: l.frame.size, format: format).image { ctx in
+      let cg = ctx.cgContext
+      cg.scaleBy(x: z, y: z)
+      cg.translateBy(x: -box.minX, y: -box.minY)
+      for m in shown {
+        guard let outline = m.outline else { continue }
+        cg.addPath(outline)
+        cg.setFillColor(HighlightLook.colour(m.stroke, dark: dark))
+        cg.fillPath()
+      }
+      let lines = shown.filter { $0.outline == nil }
+      guard !lines.isEmpty else { return }
+      UITraitCollection(userInterfaceStyle: dark ? .dark : .light).performAsCurrent {
+        PKDrawing(strokes: lines.map(\.pk)).image(from: box, scale: z * scale).draw(in: box)
+      }
+    }.cgImage
+    return l
   }
 
   /// What was carried is put back where it was. With [redraw] off (a change to it follows at once)
-  /// the page and the overlay are left as they are, so nothing shows at the old place in between.
-  /// True when the page already shows it again (a picture of it lies over the tiles being drawn),
-  /// so the overlay's copy can go at once (see `dropShapes`).
-  @discardableResult
-  func restoreLifted(redraw: Bool = true) -> Bool {
-    guard let pages, let lifted = lasso.lifted else { return false }
+  /// the overlay is left as it is, so nothing shows at the old place in between. The writing stays
+  /// as the canvas's drawing has it (see `refreshInk`).
+  func restoreLifted(redraw: Bool = true) {
+    guard let pages, var lifted = lasso.lifted else { return }
     lasso.lifted = nil
+    lifted.ink = pages.pages.under.ink
     pages.pages.under = lifted
-    guard redraw else { return false }
+    guard redraw else { return }
     redrawPage(lasso.bounds)
     carryShapes(.identity)
-    return carriesPageItems && coverPage(lasso.bounds)
   }
-
-  /// Whether the overlay carries anything the page draws (shapes, text, pictures, fills, locked
-  /// writing), not only writing, which PencilKit draws.
-  var carriesPageItems: Bool { lasso.shapeLayer.sublayers?.contains { $0.name != Self.carriedInk && $0.name != Self.carriedMarks } ?? false }
 
   private func trace(_ s: ShapeRow, on l: CAShapeLayer, zoom z: CGFloat) {
     l.path = s.outlinePath(scale: z)
@@ -176,43 +213,16 @@ extension NoteCanvas.Coordinator {
     }
   }
 
-  /// The overlay goes once what it carried is back on the page: a moment later, when the page has
-  /// drawn it and the canvas says it shows it (taken away at once, there was a blink with nothing there).
-  /// [pageShows]: the page already shows what it draws of them (see `coverPage`), so that leaves
-  /// the overlay now; left on for the usual moment, anything see-through was seen twice, darker,
-  /// until the overlay went. Carried writing still waits for the canvas.
-  func dropShapes(pageShows: Bool = false) {
+  /// The overlay goes in the frame the page shows again what it carried (see `afterRender`).
+  func dropShapes() {
     lasso.overlayTicket += 1
     let ticket = lasso.overlayTicket
-    // The carried highlighter is already back on the page, in this frame (HighlightInk.swift).
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    for l in lasso.shapeLayer.sublayers ?? [] where l.name == Self.carriedMarks || (pageShows && l.name != Self.carriedInk) { l.removeFromSuperlayer() }
-    CATransaction.commit()
-    var rendered = false, waited = false
-    let clear = { [weak self] in
-      guard let self, rendered, waited, self.lasso.overlayTicket == ticket else { return }
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
+    afterRender { [weak self] in
+      guard let self, self.lasso.overlayTicket == ticket else { return }
+      self.lasso.revealTicket += 1
       self.lasso.shapeLayer.sublayers = nil
       self.lasso.shapeLayer.setAffineTransform(.identity)
-      CATransaction.commit()
-    }
-    afterRender { [weak self] in
-      rendered = true
-      // The canvas shows the writing where it was put down: the carried copy goes now. Left on until
-      // the page's tiles were ready too, see-through ink showed twice, darker, after every drop.
-      if let self, self.lasso.overlayTicket == ticket {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        for l in self.lasso.shapeLayer.sublayers ?? [] where l.name == Self.carriedInk || l.name == Self.carriedMarks { l.removeFromSuperlayer() }
-        CATransaction.commit()
-      }
-      clear()
-    }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-      waited = true
-      clear()
+      self.lasso.shapeLayer.opacity = 1
     }
   }
 }

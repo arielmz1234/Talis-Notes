@@ -39,6 +39,20 @@ class ShapeRecognizerTest {
       Pt(cx + rx * cos(t) + rnd.nextFloat() * 3f - 1.5f, cy + ry * sin(t) + rnd.nextFloat() * 3f - 1.5f)
     }
 
+  /**
+   * A little more forgiving of how a hand draws (the owner, 29 Nov 2026): a circle whose ends don't
+   * quite meet, a line with a slight bow and a box with a leaning side still count.
+   */
+  @Test
+  fun handDrawnShapesAreForgivenALittle() {
+    val circle = ShapeRecognizer.recognize(wobblyEllipse(100f, 100f, 80f, 76f, turns = 0.9f))
+    assertTrue("got $circle", circle is EllipseShape && circle.rx == circle.ry)
+    val bow = List(101) { i -> val t = i / 100f; Pt(300f * t, 22f * sin(t * PI.toFloat())) }
+    assertTrue(ShapeRecognizer.recognize(bow) is LineShape)
+    val box = ShapeRecognizer.recognize(wobbly(Pt(0f, 0f), Pt(200f, 0f), Pt(240f, 150f), Pt(0f, 150f), Pt(0f, 0f)))
+    assertTrue("got $box", box is PolyShape && box.closed && box.points.size == 4)
+  }
+
   @Test
   fun straightishStrokeBecomesLine() {
     val shape = ShapeRecognizer.recognize(wobbly(Pt(0f, 0f), Pt(300f, 6f)))

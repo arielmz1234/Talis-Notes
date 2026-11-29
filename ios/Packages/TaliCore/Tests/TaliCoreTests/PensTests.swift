@@ -135,11 +135,14 @@ struct PenSlotTests {
     #expect(PenSlot.migrated(five).map(\.id) == ["p1", "p2", "p4", "p5"])
   }
 
-  @Test func aPencilSheAddedOrMadeStays() {
+  @Test func aPencilSheAddedOrMadeBecomesAFountainPen() {
     var pens = five
     pens[2].type = .FOUNTAIN
     pens.append(PenSlot(id: "a1b2c3d4", type: .PENCIL, color: 0, size: 2))
-    #expect(PenSlot.migrated(pens).count == 6)
+    let migrated = PenSlot.migrated(pens)
+    #expect(migrated.count == 6)
+    #expect(migrated[5] == PenSlot(id: "a1b2c3d4", type: .FOUNTAIN, color: 0, size: 2))
+    #expect(!PenType.offered.contains(.PENCIL))
   }
 
   @Test func aNewPenIsAFinelinerInHerFirstColourUpToEightPens() throws {

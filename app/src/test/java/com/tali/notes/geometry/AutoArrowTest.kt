@@ -97,6 +97,21 @@ class AutoArrowTest {
     assertNull(AutoArrow.twoStrokes(a, b, drawn(Pt(225f, -18f), Pt(199f, 0f), Pt(225f, 18f))))
   }
 
+  @Test fun aSmallArrowDrawnZoomedIn() {
+    // Zoomed in 4 times, an arrow a quarter the size on the page (as big on screen as one at 100%)
+    // is an arrow, alone or in two strokes, with a head a quarter as long; at 100% it isn't.
+    val s = drawn(Pt(0f, 0f), Pt(25f, 0f), Pt(21f, -3f), Pt(25f, 0f), Pt(21f, 3f), wobble = 0.15f)
+    assertNull(AutoArrow.oneStroke(s))
+    val unit = AutoArrow.unit(4f)
+    val shape = AutoArrow.oneStroke(s, unit = unit)
+    assertArrow(Pt(0f, 0f), Pt(25f, 0f), shape)
+    assertEquals(5f, shape!!.head, 0.01f)
+    assertNotNull(AutoArrow.pair(drawn(Pt(0f, 0f), Pt(25f, 0f), wobble = 0.15f), drawn(Pt(21f, -3f), Pt(25f, 0f), Pt(21f, 3f), wobble = 0.15f), unit = unit))
+    // A dash is still a dash, and zoomed out sizes stay as on the page.
+    assertNull(AutoArrow.straight(drawn(Pt(0f, 0f), Pt(6f, 0f), wobble = 0.15f), unit))
+    assertEquals(1f, AutoArrow.unit(0.5f), 0f)
+  }
+
   @Test fun aWobblyLineIsNotAShaft() {
     assertNull(AutoArrow.straight(drawn(Pt(0f, 0f), Pt(60f, 30f), Pt(120f, 0f), Pt(200f, 30f))))
   }

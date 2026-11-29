@@ -144,7 +144,7 @@ public enum ShapeRecognizer {
 
   /// Index where the stroke meets its start again, or -1 when it's open.
   private static func closingIndex(_ points: [Pt], _ diag: Float, _ length: Float) -> Int {
-    if length < 1.6 * diag { return -1 }
+    if length < 1.5 * diag { return -1 }
     let start = points[0]
     var best = -1
     var bestD = Float.greatestFiniteMagnitude
@@ -158,7 +158,7 @@ public enum ShapeRecognizer {
         best = i
       }
     }
-    return best >= 0 && bestD < 0.22 * diag ? best : -1
+    return best >= 0 && bestD < 0.28 * diag ? best : -1
   }
 
   // MARK: Open strokes
@@ -168,7 +168,7 @@ public enum ShapeRecognizer {
     let chord = a.dist(b)
     if chord > 0 {
       let maxDev = points.map { Geo.distToLine($0, a, b) }.max() ?? 0
-      if maxDev < max(0.07 * chord, 3) && length < 1.3 * chord { return snappedLine(a, b) }
+      if maxDev < max(0.085 * chord, 3) && length < 1.35 * chord { return snappedLine(a, b) }
     }
     let simplified = Geo.simplify(points, max(0.08 * diag, 5))
     if let arrow = arrow(simplified) { return arrow }
@@ -231,7 +231,7 @@ public enum ShapeRecognizer {
     let radius = Float((uc * uc + vc * vc + (suu + svv) / n).squareRoot())
     if radius > 1.5 * diag || radius < 4 { return nil }
     let off = r.map { abs($0.dist(center) - radius) }
-    if (off.max() ?? 0) > 0.06 * diag || off.reduce(0, +) / Float(off.count) > 0.02 * diag { return nil }
+    if (off.max() ?? 0) > 0.07 * diag || off.reduce(0, +) / Float(off.count) > 0.025 * diag { return nil }
     var sweep: Float = 0, travel: Float = 0
     for i in 1..<r.count {
       var d = (r[i] - center).angle() - (r[i - 1] - center).angle()
@@ -341,9 +341,9 @@ public enum ShapeRecognizer {
     let ellipse = fitEllipse(samples)
     let polygon = fitPolygon(samples, centroid, diag)
     let polyErr = polygon.map { Geo.meanDistToPolyline(samples, $0, closed: true) / meanRadius } ?? .greatestFiniteMagnitude
-    if let e = ellipse, e.1 < 0.12, polygon == nil || polygon!.count > 6 || e.1 < polyErr { return beautifyEllipse(e.0) }
-    if let polygon, polyErr < 0.09, let p = beautifyPolygon(polygon) { return p }
-    if let e = ellipse, e.1 < 0.16 { return beautifyEllipse(e.0) }
+    if let e = ellipse, e.1 < 0.14, polygon == nil || polygon!.count > 6 || e.1 < polyErr { return beautifyEllipse(e.0) }
+    if let polygon, polyErr < 0.11, let p = beautifyPolygon(polygon) { return p }
+    if let e = ellipse, e.1 < 0.19 { return beautifyEllipse(e.0) }
     return nil
   }
 
@@ -490,7 +490,7 @@ public enum ShapeRecognizer {
   private static func beautifyQuad(_ q: [Pt]) -> ShapeGeometry {
     let angles = q.indices.map { i in Geo.interiorAngle(q[(i + 3) % 4], q[i], q[(i + 1) % 4]) }
     let c = Geo.centroid(q)
-    if angles.allSatisfy({ abs($0 - 90 * deg) < 20 * deg }) {
+    if angles.allSatisfy({ abs($0 - 90 * deg) < 24 * deg }) {
       let edges = q.indices.map { q[($0 + 1) % 4] - q[$0] }
       let longest = edges.max { $0.length() < $1.length() }!
       var theta = longest.angle()

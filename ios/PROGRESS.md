@@ -15,6 +15,45 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## The owner's list of 29 Nov 2026 (Mac with Xcode; no Android emulator or JDK)
+
+- **One renderer for the whole page** (PageTiles.swift, replacing the CATiledLayer, PencilKit's own
+  drawing of the writing, HighlightView, ZoomInk, the page patches and `holdTheLook`). Everything
+  on the page (paper, PDF pages, pictures, fills, shapes, text, all the writing and the highlighter)
+  is drawn by `PagesLayer.paint` in one stack, in 512-pixel tiles, off the main thread (up to 4 at
+  once), at levels √2 apart, never softer than the screen. PencilKit keeps every stroke in its
+  drawing (lasso, eraser, undo unchanged) behind the hidden mask, so it draws nothing; the page's
+  ink list is rebuilt from the drawing by `refreshInk` whenever it's set (`InkTable` remembers how
+  each stroke is drawn, keyed by its path and width so an undone thickness change finds the old one).
+  - A tile keeps what it shows until its new picture is ready; the new pictures of one change go up
+    together in one frame (`PageTiles.Group`), and `afterRender` runs its work in that frame. So the
+    live stroke, the carried copy of a selection (`revealCarried`, `dropShapes`), the live shape of
+    hold-to-shape and the Shapes tool, and the text editor leave in the frame the page shows what
+    replaces them: never in two places, never in none.
+  - Zooming, tiles already up scale with the page; a whole screen of tiles at the new level replaces
+    them at once when ready, while the fingers are still down (held zoom sharpens). A ring of a third
+    of a screen is drawn ahead, and a quarter-sharp level 1.5 screens round, so scrolling and
+    zooming out find something there.
+  - Opening a notebook: the canvas stays hidden until the screen's tiles are all drawn (at most
+    1.2 s), then fades in. Loading again (undo across pages, Endless canvas making room) keeps the
+    old tiles up (moved with the writing) until the new ones are.
+- **Pens (both apps)**: the fountain pen is the fineliner's round tip, 0.55 to 1.45 times its size
+  by pressure (iOS: monoline ink with per-point sizes, measured in the simulator; Android: a round
+  tip with a pressure SIZE_MULTIPLIER behaviour). The pencil isn't offered; pencil pens become
+  fountain pens; old pencil strokes look the same. Calligraphy shows the old fountain nib; the
+  fountain pen a new brush-tip glyph.
+- **Auto arrow (both apps)**: sizes are as seen on screen when zoomed in (`AutoArrow.unit`,
+  1 / max(zoom, 1)); shortest shaft 30 (was 40).
+- **Hold-to-shape (both apps)**: a little more forgiving (closing gap 0.28 of the size, was 0.22;
+  line bow 0.085, was 0.07; ellipse error 0.14/0.19, was 0.12/0.16; polygon 0.11, was 0.09;
+  rectangle corners within 24°, was 20°; arcs a little looser).
+- **Box round the selection (both apps)**: the new rectangle is picked up alone.
+- **Android only**: the screenshot lasso, Shapes, insert, mic and keyboard icons as the iPad's
+  (`TaliIcons`, own outline paths on the 24 grid).
+- Checked: core tests; SelectingTests locally; scratch UI tests with synthesized held pinches and
+  drags shot mid-gesture. Not checked: Android (no JDK here; nothing compiled), a real iPad, Pencil
+  pressure on a device.
+
 ## The owner's third list of 28 Nov 2026 (Windows, no Swift: compiled and checked in CI only)
 
 - **Writing blurry while a zoom is held** (sharp only once the fingers lift): the stand-in picture

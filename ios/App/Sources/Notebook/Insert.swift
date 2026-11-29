@@ -35,8 +35,7 @@ extension NoteCanvas.Coordinator {
       if let i = pages.pages.under.pictures.firstIndex(where: { $0.row.id == p.id }), let pic = placed(p) { pages.pages.under.pictures[i] = pic }
       try? parent.db.put(p.itemRow, in: parent.notebook.id)
       touch()
-      pages.layer.setNeedsDisplay()
-      dropPatches()
+      redrawPage(CGRect(old.rect).union(CGRect(p.rect)))
     }
     show(new)
     canvas?.undoManager?.registerUndo(withTarget: self) { c in
@@ -136,8 +135,7 @@ extension NoteCanvas.Coordinator {
     }
     setPageCount(newCount)
     touch()
-    pages.layer.setNeedsDisplay()
-    dropPatches()
+    redrawWholePage()
   }
 
   func hidePictures(_ ids: [String], pageCount newCount: Int) {
@@ -148,8 +146,7 @@ extension NoteCanvas.Coordinator {
     for id in ids { try? parent.db.removeItem(id) }
     setPageCount(newCount)
     touch()
-    pages.layer.setNeedsDisplay()
-    dropPatches()
+    redrawWholePage()
     reportUndo()
   }
 

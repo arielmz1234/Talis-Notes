@@ -34,10 +34,12 @@ extension NoteCanvas.Coordinator {
     let pts = s.inputs.points.map { Pt($0.x, $0.y) }
     guard ShapeSettings.autoArrow, !parent.viewOnly, !pen.type.isHighlighter, pts.count >= 2 else { return false }
     var drawn: [PageItem] = [.ink(s)]
-    var found = AutoArrow.oneStroke(pts)
+    // Zoomed in, an arrow counts by how big it looks (see `AutoArrow.unit`).
+    let unit = AutoArrow.unit(zoom: zoom)
+    var found = AutoArrow.oneStroke(pts, unit: unit)
     if found == nil, let prev = before, prev.pen.id == pen.id, prev.pen.color == pen.color,
       lifted.timeIntervalSince(prev.lifted) < AutoArrow.wait, let first = stored.first(where: { $0.stroke.id == prev.id })?.stroke,
-      let pair = AutoArrow.pair(prev.points, pts)
+      let pair = AutoArrow.pair(prev.points, pts, unit: unit)
     {
       found = pair
       drawn = [.ink(first), .ink(s)]
@@ -46,7 +48,7 @@ extension NoteCanvas.Coordinator {
       if pts.count <= AutoArrow.mostPoints { arrows.last = (s.id, pts, pen, lifted) }
       return false
     }
-    let made = AutoArrow.shape(found, last: AutoArrowMemory.lastHead)
+    let made = AutoArrow.shape(found, last: AutoArrowMemory.lastHead, unit: unit)
     AutoArrowMemory.lastHead = made.head
     // The pen's colour, width and line style, as a stroke held into a shape takes them.
     var shape = ShapeRow(geometry: made.geometry, pen: pen.type.rawValue, color: pen.color, size: pen.size, line: pen.lineStyle.rawValue)
@@ -61,36 +63,8 @@ extension NoteCanvas.Coordinator {
       undo.beginUndoGrouping()
     }
     commit(remove: drawn, add: [.shape(shape)])
-    // The clean arrow is up in the frame the hand-drawn ink leaves: a picture of the page with the
-    // arrow on it lies over its tiles until they've drawn it, or failing that the arrow itself is
-    // drawn over the page for that moment. Nothing blinks in between.
-    if !coverPage(shape.geometry.bounds(shape.size).map { CGRect($0) }) { showArrow(shape) }
+    // The hand-drawn ink stays until the page shows the arrow, in one frame (see OwnInk's `hand`).
     // Not picked up and no haptic (Android 1.0.34): it's an ordinary arrow, picked up like anything else.
     return true
-  }
-
-  /// The arrow drawn over the page, taken away once the page's tiles have drawn the kept one.
-  private func showArrow(_ shape: ShapeRow) {
-    guard let canvas else { return }
-    let z = canvas.zoomScale
-    let path = shape.outlinePath(scale: z)
-    let dark = pages?.pages.paper.dark ?? false
-    let layer = CAShapeLayer()
-    layer.fillColor = UIColor.clear.cgColor
-    layer.drawsShapes()
-    layer.zPosition = 9
-    layer.path = path
-    layer.strokeColor = UIColor(argb: dark ? DarkInk.onDarkPaper(shape.inkColor) : shape.inkColor).cgColor
-    layer.lineWidth = CGFloat(shape.size) * z
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    canvas.layer.addSublayer(layer)
-    CATransaction.commit()
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      layer.removeFromSuperlayer()
-      CATransaction.commit()
-    }
   }
 }
