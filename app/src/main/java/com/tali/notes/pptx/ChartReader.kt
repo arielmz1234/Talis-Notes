@@ -18,6 +18,8 @@ internal class ChartReader(private val reader: PptxReader, private val path: Str
     val styleNo = (root.resolvedKids().firstOrNull { it.local == "style" }?.int("val") ?: 2).let { if (it > 100) it - 100 else it }.coerceIn(1, 48)
     style = (styleNo - 1) % 8 + 1
     val row = (styleNo - 1) / 8
+    // A chart naming no style at all draws its gridlines and axes black (PowerPoint, measured).
+    val lineGrey = if (root.resolvedKids().any { it.local == "style" }) STYLE_GREY else 0xFF000000.toInt()
     val plot = chart.child("plotArea") ?: return null
     val kinds = mapOf(
       "barChart" to ChartKind.BAR, "bar3DChart" to ChartKind.BAR, "lineChart" to ChartKind.LINE, "line3DChart" to ChartKind.LINE,
@@ -74,8 +76,8 @@ internal class ChartReader(private val reader: PptxReader, private val path: Str
     val textArgb = defRPr?.child("solidFill")?.let { ctx.scheme.colorIn(it) } ?: if (row == 5) 0xFFFFFFFF.toInt() else ctx.scheme.scheme("tx1") ?: 0xFF000000.toInt()
     val font = defRPr?.child("latin")?.attr("typeface")?.let { reader.resolveFont(it, ctx) } ?: reader.resolveFont("+mn-lt", ctx)
     val grid = valAx?.child("majorGridlines")
-    val gridArgb = grid?.at("spPr", "ln")?.let { reader.line(listOf(it), null, ctx) }?.fill?.let { (it as? Fill.Solid)?.argb } ?: STYLE_GREY
-    val axisArgb = catAx?.at("spPr", "ln")?.let { reader.line(listOf(it), null, ctx) }?.fill?.let { (it as? Fill.Solid)?.argb } ?: STYLE_GREY
+    val gridArgb = grid?.at("spPr", "ln")?.let { reader.line(listOf(it), null, ctx) }?.fill?.let { (it as? Fill.Solid)?.argb } ?: lineGrey
+    val axisArgb = catAx?.at("spPr", "ln")?.let { reader.line(listOf(it), null, ctx) }?.fill?.let { (it as? Fill.Solid)?.argb } ?: lineGrey
     val autoDeleted = chart.child("autoTitleDeleted")?.flag("val") == true
     val title =
       chart.child("title")?.let { t ->
