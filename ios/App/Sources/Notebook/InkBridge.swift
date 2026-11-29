@@ -155,7 +155,10 @@ struct InkStroke {
   /// How wide the stroke is drawn where the pen's pressure was [pressure]: the pen's size, and for
   /// pens that respond to pressure from 0.55 to 1.45 times it.
   func drawnWidth(_ pressure: CGFloat) -> CGFloat {
-    pen.pressureSensitive ? CGFloat(size) * (0.55 + 0.9 * pressure) : CGFloat(size)
+    // The fountain pen runs 0.35x to 1.45x its size (29 Nov 2026, as Android's
+    // `FOUNTAIN_LIGHT`/`FOUNTAIN_FIRM`); the other pressure pens keep 0.55x to 1.45x.
+    if pen == .FOUNTAIN { return CGFloat(size) * (0.35 + 1.1 * pressure) }
+    return pen.pressureSensitive ? CGFloat(size) * (0.55 + 0.9 * pressure) : CGFloat(size)
   }
 
   /// A stroke PencilKit just drew, in world units (the canvas's drawing is kept at zoom 1).

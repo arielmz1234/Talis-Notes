@@ -25,6 +25,14 @@ targets:
     sources:
       - path: App/Sources
       - path: App/Resources
+      # The slide renderer's shapes, letter widths and fonts, shared with the Android app.
+      - path: ../app/src/main/assets/pptx
+        type: folder
+        buildPhase: resources
+      # A small presentation (both apps' tests), seeded for the screenshots.
+      - path: ../testdata/sample-deck
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: TaliCore
     settings:
@@ -60,6 +68,10 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [public.image]
+          - CFBundleTypeName: Presentation
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [org.openxmlformats.presentationml.presentation, org.openxmlformats.presentationml.slideshow]
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: "The camera is used only while it's open, for a photo of the board or a page. Photos stay on this device."
         NSMicrophoneUsageDescription: "The microphone is used only while you record a voice memo. Recordings stay on this device."

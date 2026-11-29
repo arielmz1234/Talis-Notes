@@ -343,6 +343,12 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
           canvas.runSafely { insertPages(pages) }
           vm.showHint(if (pages.size == 1) tr(R.string.added_1_page_write_right_on) else tr(R.string.added_n_pages_write_right_on, pages.size))
         }
+      com.tali.notes.Incoming.Kind.SLIDES ->
+        for (uri in uris) {
+          val pages = vm.importSlides(uri) ?: continue
+          canvas.runSafely { insertPages(pages) }
+          vm.showHint(if (pages.size == 1) tr(R.string.added_1_page_write_right_on) else tr(R.string.added_n_pages_write_right_on, pages.size))
+        }
       com.tali.notes.Incoming.Kind.IMAGE ->
         uris.forEachIndexed { i, uri ->
           val result = vm.importImage(uri)
@@ -804,7 +810,9 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     // Recording a voice memo: the bar hangs just below the mic button, over everything.
     RecorderPanel(vm, anchor = { micAnchor[0] }, onAdd = vm::keepDraft)
     PdfViewerBar(
-      visible = ready && viewing,
+      // The eye hides it all, as it hides the toolbars when writing.
+      visible = ready && viewing && !vm.focus,
+      onHide = { vm.focus = true },
       title = meta?.title ?: "",
       saved = !unsaved,
       kind = meta?.kind ?: com.tali.notes.data.DocKind.PDF,
@@ -824,6 +832,28 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
         ZoomChip(vm.zoom) { holder.view?.runSafely { setZoom(1f) } }
       }
     }
+    // The strip of pages down the left while just looking at a PDF, slides or pictures.
+    val stripPages = vm.pageCount ?: 0
+    val stripKind = meta?.kind ?: com.tali.notes.data.DocKind.NOTEBOOK
+    val stripShown = ready && viewing && !vm.focus && doc != null && stripPages >= 2 && stripKind != com.tali.notes.data.DocKind.NOTEBOOK
+    // The room it takes (px), given to the canvas once it's there, so pages fit beside the strip.
+    var stripRoom by remember { mutableStateOf(0f) }
+    val roomNow = if (stripShown) stripRoom else 0f
+    LaunchedEffect(roomNow, holder.view, viewing) { holder.view?.setLeftInset(roomNow, refit = true) }
+    if (stripShown && doc != null) {
+      SlideStrip(
+        vm = vm,
+        doc = doc,
+        count = stripPages,
+        current = vm.page.first.coerceIn(0, stripPages - 1),
+        version = edits,
+        kind = stripKind,
+        phone = phone,
+        onGo = { i -> holder.view?.runSafely { goToPage(i) } },
+        onRoom = { px -> stripRoom = px },
+        modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 84.dp, bottom = 12.dp),
+      )
+    }
     // The side scroller: shows while the page moves, drag it to travel through the whole notebook.
     SideScroller(
       tick = vm.cameraTick,
@@ -833,7 +863,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
       modifier = Modifier.align(Alignment.CenterEnd).windowInsetsPadding(WindowInsets.safeDrawing)
         .padding(top = if (viewing) 120.dp else if (narrow) 220.dp else 150.dp, bottom = 84.dp),
     )
-    ShowToolbarsButton(vm.focus && !viewing, Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 26.dp, end = 22.dp)) { vm.focus = false }
+    ShowToolbarsButton(vm.focus, Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 26.dp, end = 22.dp)) { vm.focus = false }
 
     pasteOffer?.let { offer ->
       PasteBubble(offer, onDismiss = { pasteOffer = null }) {
@@ -1053,6 +1083,7 @@ private fun PdfViewerBar(
   onPages: (() -> Unit)?,
   onFit: () -> Unit,
   onDarkPaper: (Boolean) -> Unit,
+  onHide: () -> Unit,
   bottom: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
   val c = Tali.colors
@@ -1091,8 +1122,12 @@ private fun PdfViewerBar(
             Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
               listOfNotNull(
-                if (saved) com.tali.notes.ui.library.kindLabel(kind) else null,
-                pages?.let { if (it == 1) stringResource(R.string.t_1_page) else stringResource(R.string.n_pages, it) },
+                // "Slides · 7 slides" said it twice: the count says it's slides.
+                if (saved && kind != com.tali.notes.data.DocKind.SLIDES) com.tali.notes.ui.library.kindLabel(kind) else null,
+                pages?.let {
+                  if (kind == com.tali.notes.data.DocKind.SLIDES) { if (it == 1) stringResource(R.string.t_1_slide) else stringResource(R.string.n_slides, it) }
+                  else if (it == 1) stringResource(R.string.t_1_page) else stringResource(R.string.n_pages, it)
+                },
                 if (saved) null else stringResource(R.string.not_saved),
               ).joinToString(" · "),
               style = MaterialTheme.typography.bodySmall,
@@ -1110,7 +1145,10 @@ private fun PdfViewerBar(
         Spacer(Modifier.width(10.dp))
         Box(Modifier.arrive(3)) {
           var open by remember { mutableStateOf(false) }
-          FloatingBar(Modifier.height(52.dp), crown = CloudCrown.SOFT_EDGE) { ToolButton(Icons.Outlined.MoreHoriz, stringResource(R.string.more)) { open = true } }
+          FloatingBar(Modifier.height(52.dp), crown = CloudCrown.SOFT_EDGE) {
+            ToolButton(Icons.Outlined.VisibilityOff, stringResource(R.string.hide_toolbars), onClick = onHide)
+            ToolButton(Icons.Outlined.MoreHoriz, stringResource(R.string.more)) { open = true }
+          }
           DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surface, offset = androidx.compose.ui.unit.DpOffset(0.dp, 6.dp)) {
             if (onPages != null) {
               DropdownMenuItem(

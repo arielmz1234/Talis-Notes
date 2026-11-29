@@ -727,7 +727,7 @@
     <string name="follows_the_tablet_n">Follows the tablet: %1$s</string>
     <string name="blank_pages_to_write_on">Blank pages to write on</string>
     <string name="add_file">File</string>
-    <string name="a_pdf_or_pictures_from_your_files">A PDF or pictures from your files</string>
+    <string name="a_pdf_or_pictures_from_your_files">A PDF, slides or pictures from your files</string>
     <string name="add_scan">Scan</string>
     <string name="add_photo">Photo</string>
     <string name="from_your_gallery">From your gallery</string>
@@ -736,7 +736,7 @@
     <string name="adding_pictures">Adding the pictures…</string>
     <string name="added_n">Added “%1$s”</string>
     <string name="open">Open</string>
-    <string name="only_pdfs_and_pictures_can_be_added">Only PDFs and pictures can be added.</string>
+    <string name="only_pdfs_and_pictures_can_be_added">Only PDFs, PowerPoint slides and pictures can be added.</string>
     <string name="n_here">%1$s (here)</string>
     <string name="write">Write</string>
     <string name="add_camera">Camera</string>
@@ -823,4 +823,15 @@
     <string name="feat_scribble_body">Turn on Scribble to delete in the eraser\'s panel. Then scribble back and forth over writing with the pen, and it goes with the scribble. Undo brings it back.</string>
     <string name="auto_arrow">Auto arrow</string>
     <string name="auto_arrow_detail">Draw a line, then its head.</string>
+    <string name="slides">Slides</string>
+    <string name="show_pages">Show pages</string>
+    <string name="hide_pages">Hide pages</string>
+    <string name="opening_presentation">Opening presentation…</string>
+    <string name="adding_slides_n_of_n">Adding slides… %1$s of %2$s</string>
+    <string name="adding_n_slide_n_of_n">Adding “%1$s”, slide %2$s of %3$s…</string>
+    <string name="that_file_isn_t_a_presentation">That file isn\'t a PowerPoint presentation this tablet can read.</string>
+    <string name="that_presentation_has_no_slides">That presentation has no slides</string>
+    <string name="old_or_locked_presentation">This presentation can\'t be opened: it\'s an old .ppt file or it has a password. Save it again as .pptx, without a password.</string>
+    <string name="t_1_slide">1 slide</string>
+    <string name="n_slides">%1$s slides</string>
 </resources>

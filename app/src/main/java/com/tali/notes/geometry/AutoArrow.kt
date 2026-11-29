@@ -20,8 +20,8 @@ import kotlin.math.max
  * AutoArrow.swift): keep the two in step.
  */
 object AutoArrow {
-  /** About 4.5 mm on screen at 100%: shorter is writing (a minus sign, a dash), not an arrow. */
-  const val MIN_SHAFT = 30f
+  /** About 7 mm on screen at 100%: shorter is writing (a minus sign, a dash, a letter's stroke: a Hebrew ת once became one), not an arrow. */
+  const val MIN_SHAFT = 45f
   /** The head's barbs leave the tip between these angles from the shaft. */
   private val BARB_MIN = cos(Math.toRadians(10.0)).toFloat()
   private val BARB_MAX = cos(Math.toRadians(80.0)).toFloat()
@@ -97,7 +97,7 @@ object AutoArrow {
     val width = across(left) - across(right)
     val box = Rect.around(head) ?: return null
     // A head's size: not a speck, and not a second shape as big as the shaft.
-    if (width < max(10f * unit, 0.05f * shaft) || max(box.width, box.height) > 0.9f * shaft) return null
+    if (width < max(10f * unit, 0.05f * shaft) || max(box.width, box.height) > 0.7f * shaft) return null
     // One barb on either side of the shaft, the tip on its line.
     if (across(left) < 0.2f * width || across(right) > -0.2f * width) return null
     if (kotlin.math.abs(across(tip)) > 0.4f * width) return null

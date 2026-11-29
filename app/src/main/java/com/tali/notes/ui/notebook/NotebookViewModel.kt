@@ -714,6 +714,20 @@ class NotebookViewModel(app: Application, val notebookId: String) : AndroidViewM
       null
     }
 
+  /** A presentation's slides, to add as pages (dropped onto the page from an app beside it). */
+  suspend fun importSlides(uri: Uri): List<NotesRepository.ImportedPage>? =
+    try {
+      hint = tr(R.string.opening_presentation)
+      repo.importSlides(uri) { done, total -> hint = tr(R.string.adding_slides_n_of_n, done, total) }.ifEmpty { null }
+    } catch (e: NotesRepository.PdfImportException) {
+      hint = e.message
+      null
+    } catch (t: Throwable) {
+      com.tali.notes.CrashLog.recovered(getApplication(), t)
+      hint = tr(R.string.that_file_isn_t_a_presentation)
+      null
+    }
+
   // ---- Saving and export ----
 
   /** Remembers where she was looking and refreshes the library preview. */

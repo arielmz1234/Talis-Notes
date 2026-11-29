@@ -15,6 +15,43 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## PowerPoint slides and the page strip, 29 Nov 2026 (Windows, no Swift: checked in CI only)
+
+Following Android 1.0.38 (`app/src/main/java/com/tali/notes/pptx/`, see `../CLAUDE.md`).
+
+- **Slides:** a .pptx opens from other apps or + › File as a Slides item (`DocKind.slides`), in view
+  mode with Write. The reader and model are TaliCore's `Slides/` (a line-for-line port of Android's
+  `PptxReader`); drawing is `App/Sources/Slides` (Core Graphics, Core Text; the same layout rules as
+  Android: PowerPoint's 1.2 × size lines, measured baselines, per-letter widths for fonts with no
+  stand-in, smoothstep gradients). `importSlides` draws every slide into a page of a vector PDF and
+  hands it to the PDF import, so sharp zooming, export and backups work as for PDFs. The shapes,
+  letter widths and fonts are Android's `assets/pptx`, bundled from there by `project.yml`. Fonts the
+  device has (Arial, Georgia, Verdana…) are used as they are.
+- **Strip:** `Notebook/SlideStrip.swift`, while just looking at a PDF, slides or pictures with 2+
+  pages; the canvas places pages beside it (`NoteCanvas.leftInset`, `insetChanged`).
+- **Tests:** `SlideReaderTests` reads `../testdata/sample-deck` (Android's tests read the same parts);
+  the seed adds it as "Statics slides", and `ScreenshotTests` shoots it (5e-5h).
+- **Effects** (later the same day, after Android): soft edges, glow and reflections on shapes and
+  pictures (`PPT.Effects`; `withEffects`, `glow` in `SlidePainter`). Soft edges and glow are
+  blurred grey masks (`blurredMask`: the outline drawn off to one side with its shadow thrown
+  back, so only the blur lands), clipped to with `clip(to:mask:)`, which PDF keeps as a soft mask;
+  a reflection is the faded body mirrored under the box through a gradient mask (`fadeMask`).
+  Numbers matched on Android against PowerPoint's own export; the sample deck's second slide has
+  all three (CI shot 5f). A shape's reflection shows its text too (not for mirrored shapes or
+  SmartArt text boxes). Shadows: a framed picture's shadow is cast by the frame too, and
+  "floor" shadows (`sx`, `sy`, skews, `algn`) are squashed about their anchor, level on the slide
+  unless `rotWithShape` (`shapedShadow`, a blurred mask too: a CG shadow would show the squashed
+  shape it's cast from).
+- **Charts, as on Android:** an old numbered chart style (1-48) now sets what the chart leaves out,
+  measured in PowerPoint: line widths by row, row 5 a white framed chart with the colour tinted
+  20% behind the plot, row 6 a black one, grey gridlines, black labels (`styleGrey`, `rowLine`).
+  The chart area's own outline is drawn. Value-axis steps are at least twice the labels' size apart
+  (a hidden axis as if 10 pt); the category axis keeps its own label size; a category label wider
+  than its slot wraps at its spaces. A chart naming no style draws its gridlines and axes black.
+  3D pies (`pie3DChart`) are drawn tilted (`view3D` rotX, rotY, depthPercent) with a darker rim on
+  the front half; data labels take their own colour and boldness.
+- Not tried on an iPad.
+
 ## The owner's list of 29 Nov 2026 (Mac with Xcode; no Android emulator or JDK)
 
 - **One renderer for the whole page** (PageTiles.swift, replacing the CATiledLayer, PencilKit's own

@@ -141,7 +141,8 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     val app = getApplication<Application>().talisApp
     val pdfs = uris.filter { com.tali.notes.Incoming.kindOf(app, it) == com.tali.notes.Incoming.Kind.PDF }
     val pictures = uris.filter { com.tali.notes.Incoming.kindOf(app, it) == com.tali.notes.Incoming.Kind.IMAGE }
-    if (pdfs.isEmpty() && pictures.isEmpty()) {
+    val decks = uris.filter { com.tali.notes.Incoming.kindOf(app, it) == com.tali.notes.Incoming.Kind.SLIDES }
+    if (pdfs.isEmpty() && pictures.isEmpty() && decks.isEmpty()) {
       adding.value = Adding(com.tali.notes.later(R.string.only_pdfs_and_pictures_can_be_added), busy = false, failed = true)
       finishSoon()
       return
@@ -157,6 +158,18 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
           } catch (e: com.tali.notes.data.NotesRepository.PdfImportException) {
             adding.value = Adding(e.message.orEmpty(), busy = false, failed = true)
             if (pdfs.size == 1 && pictures.isEmpty()) return@run null
+            continue
+          }
+      }
+      for (uri in decks) {
+        val name = com.tali.notes.Incoming.nameOf(app, uri)?.substringBeforeLast('.') ?: com.tali.notes.english(R.string.slides)
+        adding.value = Adding(com.tali.notes.later(R.string.adding_n, name), busy = true)
+        last =
+          try {
+            com.tali.notes.Imports.slides(app, uri, folder()) { done, total -> adding.value = Adding(com.tali.notes.later(R.string.adding_n_slide_n_of_n, name, done, total), busy = true) }
+          } catch (e: com.tali.notes.data.NotesRepository.PdfImportException) {
+            adding.value = Adding(e.message.orEmpty(), busy = false, failed = true)
+            if (decks.size == 1 && pdfs.isEmpty() && pictures.isEmpty()) return@run null
             continue
           }
       }

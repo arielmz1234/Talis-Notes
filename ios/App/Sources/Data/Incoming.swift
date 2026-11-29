@@ -15,17 +15,37 @@ final class Incoming {
   /// Settings › PDFs from other apps › Add them to my notebooks (off: they open as drafts).
   static var toLibrary: Bool { UserDefaults.standard.bool(forKey: "pdfsToLibrary") }
 
+  /// PowerPoint's own files: a presentation, a slide show, a template (and the old .ppt, to say it can't).
+  static let slideExtensions: Set<String> = ["pptx", "ppsx", "potx", "ppt", "pps"]
+
+  static func isPresentation(_ url: URL) -> Bool { slideExtensions.contains(url.pathExtension.lowercased()) }
+
+  /// The types + › File offers.
+  static var pickable: [UTType] {
+    [.pdf, .image] + ["org.openxmlformats.presentationml.presentation", "org.openxmlformats.presentationml.slideshow", "com.microsoft.powerpoint.ppt"].compactMap { UTType($0) }
+  }
+
   func open(_ url: URL, into lib: Library, then show: @escaping (NotebookMeta) -> Void) {
     let type = UTType(filenameExtension: url.pathExtension.lowercased())
     let isPDF = type?.conforms(to: .pdf) == true
-    guard isPDF || type?.conforms(to: .image) == true else { return }
+    let isSlides = Self.isPresentation(url)
+    guard isPDF || isSlides || type?.conforms(to: .image) == true else { return }
     let draft = !Self.toLibrary
     Task {
       defer {
         opening = nil
         if url.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: url) }
       }
-      if isPDF {
+      if isSlides {
+        opening = L("opening_presentation")
+        do {
+          show(try await lib.importSlides(url, draft: draft, progress: { done, total in self.opening = L("adding_slides_n_of_n", done, total) }))
+        } catch Library.ImportError.message(let m) {
+          // Shown for a moment in the pill, then it goes.
+          opening = m
+          try? await Task.sleep(for: .seconds(2.6))
+        } catch {}
+      } else if isPDF {
         opening = L("opening_pdf")
         if let n = try? await lib.importPDF(url, draft: draft, progress: { done, total in self.opening = L("adding_pages_n_of_n", done, total) }) { show(n) }
       } else {

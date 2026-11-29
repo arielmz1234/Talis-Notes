@@ -85,7 +85,7 @@ struct LibraryView: View {
     }
     .overlayPreferenceValue(AddButtonBounds.self) { anchor in addLayer(anchor) }
     .puffLayerHost()
-    .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf, .image], allowsMultipleSelection: true) { result in
+    .fileImporter(isPresented: $importing, allowedContentTypes: Incoming.pickable, allowsMultipleSelection: true) { result in
       guard case .success(let urls) = result, !urls.isEmpty else { return }
       adding.addFiles(urls, into: lib)
     }

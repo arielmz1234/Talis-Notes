@@ -70,7 +70,10 @@ enum class DocKind {
   NOTEBOOK,
   PDF,
   PICTURE,
-  SCAN;
+  SCAN,
+
+  /** A PowerPoint presentation (.pptx), each slide a page. */
+  SLIDES;
 
   /** As stored in `notebooks.kind` (NULL for a notebook, so every older one is one). */
   val stored: String?
@@ -480,8 +483,12 @@ class NotesRepository(private val context: Context) {
     db.writableDatabase.delete("notebooks", "id=?", arrayOf(id))
     files.forEach { if (!isImageUsedElsewhere(it)) File(imagesDir, it).delete() }
     // A kept PDF goes once no page picture made from it is left.
+    // A kept PDF or presentation goes once no page picture made from it is left.
     files.mapNotNull { com.tali.notes.canvas.SharpPdf.sourceOf(it)?.first }.distinct().forEach { pdfId ->
-      if (imagesDir.list()?.none { it.startsWith("pdf-$pdfId-p") } == true) com.tali.notes.canvas.SharpPdf.pdfFileFor(imagesDir, pdfId).delete()
+      if (imagesDir.list()?.none { it.startsWith("pdf-$pdfId-p") } == true) {
+        com.tali.notes.canvas.SharpPdf.pdfFileFor(imagesDir, pdfId).delete()
+        com.tali.notes.canvas.SharpPdf.slidesFileFor(imagesDir, pdfId).delete()
+      }
     }
     recordings.forEach { if (!isUsedElsewhere(it, ItemCodec.KIND_AUDIO)) File(audioDir, it).delete() }
     File(thumbsDir, "$id.png").delete()
@@ -635,6 +642,64 @@ class NotesRepository(private val context: Context) {
               ImportedPage(name, page.width.toFloat(), page.height.toFloat())
             }
           }
+        }
+      }
+    }
+
+  /**
+   * A PowerPoint presentation's slides as pictures (made by the app's own slide renderer, see
+   * `pptx/`), the presentation kept beside them as `pdf-<id>.pptx` so slides are drawn again sharp
+   * when zoomed (like a kept PDF; the pictures are named the same way).
+   */
+  suspend fun importSlides(uri: Uri, onProgress: (done: Int, total: Int) -> Unit): List<ImportedPage> =
+    withContext(Dispatchers.IO) {
+      val id = UUID.randomUUID().toString()
+      val kept = com.tali.notes.canvas.SharpPdf.slidesFileFor(imagesDir, id)
+      try {
+        val input = context.contentResolver.openInputStream(uri) ?: throw PdfImportException(tr(R.string.couldn_t_open_that_file))
+        input.use { i -> kept.outputStream().use { i.copyTo(it) } }
+      } catch (e: PdfImportException) {
+        kept.delete()
+        throw e
+      } catch (e: Exception) {
+        kept.delete()
+        throw PdfImportException(tr(R.string.couldn_t_open_that_file))
+      }
+      // An old PowerPoint file (.ppt) or a password-protected one is not a zip at all.
+      val head = kept.inputStream().use { s -> ByteArray(4).also { s.read(it) } }
+      if (head[0] == 0xD0.toByte() && head[1] == 0xCF.toByte()) {
+        kept.delete()
+        throw PdfImportException(tr(R.string.old_or_locked_presentation))
+      }
+      val doc =
+        try {
+          com.tali.notes.pptx.PptxDocument(kept)
+        } catch (e: Exception) {
+          kept.delete()
+          throw PdfImportException(tr(R.string.that_file_isn_t_a_presentation))
+        }
+      doc.use { d ->
+        val deck = d.deck
+        if (deck.slides.isEmpty()) {
+          kept.delete()
+          throw PdfImportException(tr(R.string.that_presentation_has_no_slides))
+        }
+        val count = deck.slides.size.coerceAtMost(MAX_PDF_PAGES)
+        val scale = minOf(PDF_RENDER_WIDTH / deck.width, PDF_RENDER_MAX_SIDE / maxOf(deck.width, deck.height))
+        val w = (deck.width * scale).toInt().coerceAtLeast(1)
+        val h = (deck.height * scale).toInt().coerceAtLeast(1)
+        val painter = com.tali.notes.pptx.SlidePainter(deck, scale)
+        List(count) { i ->
+          val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+          bmp.eraseColor(android.graphics.Color.WHITE)
+          val c = android.graphics.Canvas(bmp)
+          c.scale(scale, scale)
+          painter.draw(c, deck.slides[i])
+          val name = com.tali.notes.canvas.SharpPdf.pageFileName(id, i)
+          File(imagesDir, name).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+          bmp.recycle()
+          onProgress(i + 1, count)
+          ImportedPage(name, deck.width, deck.height)
         }
       }
     }

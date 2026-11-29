@@ -13,10 +13,10 @@ name: iOS
 on:
   push:
     branches: [master]
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', '.github/workflows/ios.yml', 'testdata/**', 'app/src/main/assets/pptx/**']
   pull_request:
     types: [opened, synchronize, reopened, labeled]
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', '.github/workflows/ios.yml', 'testdata/**', 'app/src/main/assets/pptx/**']
   workflow_dispatch:
     inputs:
       full:
@@ -110,7 +110,7 @@ jobs:
     name: ${{ matrix.name }}
     if: inputs.full == true || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:

@@ -21,9 +21,22 @@ final class AddingModel {
   /// Files picked with + › File: each PDF an item of its own, pictures picked together one Picture item.
   func addFiles(_ urls: [URL], into lib: Library) {
     let pdfs = urls.filter { $0.pathExtension.lowercased() == "pdf" }
-    let pictures = urls.filter { $0.pathExtension.lowercased() != "pdf" }
+    let decks = urls.filter(Incoming.isPresentation)
+    let pictures = urls.filter { $0.pathExtension.lowercased() != "pdf" && !Incoming.isPresentation($0) }
     run {
       var last: NotebookMeta?
+      for url in decks {
+        let name = url.deletingPathExtension().lastPathComponent
+        self.state = State(words: L("adding_n", name), busy: true)
+        do {
+          last = try await lib.importSlides(url) { done, total in self.state = State(words: L("adding_n_slide_n_of_n", name, done, total), busy: true) }
+        } catch Library.ImportError.message(let m) {
+          self.state = State(words: m, busy: false, failed: true)
+          if decks.count == 1 && pdfs.isEmpty && pictures.isEmpty { return nil }
+        } catch {
+          self.state = State(words: L("couldn_t_open_that_file"), busy: false, failed: true)
+        }
+      }
       for url in pdfs {
         let name = url.deletingPathExtension().lastPathComponent
         self.state = State(words: L("adding_n", name), busy: true)

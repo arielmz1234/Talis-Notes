@@ -14,7 +14,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * [offer] holds them until the app has opened them (`MainNavigation`) or asked to restore a backup.
  */
 object Incoming {
-  enum class Kind { PDF, IMAGE, BACKUP }
+  enum class Kind { PDF, SLIDES, IMAGE, BACKUP }
+
+  /** PowerPoint's own types: a presentation, a slide show, a template (all the same inside). */
+  val SLIDE_TYPES =
+    arrayOf(
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
+      "application/vnd.openxmlformats-officedocument.presentationml.template",
+      "application/vnd.ms-powerpoint",
+    )
 
   data class Files(val kind: Kind, val uris: List<Uri>, val name: String?)
 
@@ -39,7 +48,7 @@ object Incoming {
   fun classify(context: Context, uris: List<Uri>, fallbackType: String? = null): Files? {
     if (uris.isEmpty()) return null
     val typed = uris.map { it to kindOf(context, it, fallbackType) }
-    val kind = listOf(Kind.PDF, Kind.IMAGE, Kind.BACKUP).firstOrNull { k -> typed.any { it.second == k } } ?: return null
+    val kind = listOf(Kind.PDF, Kind.SLIDES, Kind.IMAGE, Kind.BACKUP).firstOrNull { k -> typed.any { it.second == k } } ?: return null
     val picked = typed.filter { it.second == kind }.map { it.first }.let { if (kind == Kind.BACKUP) it.take(1) else it }
     return Files(kind, picked, nameOf(context, picked.first()))
   }
@@ -49,6 +58,8 @@ object Incoming {
     val name = nameOf(context, uri).orEmpty().lowercase()
     return when {
       type == "application/pdf" || name.endsWith(".pdf") -> Kind.PDF
+      // A presentation is a zip inside, so it's told apart by its type or name before backups.
+      type in SLIDE_TYPES || name.endsWith(".pptx") || name.endsWith(".ppsx") || name.endsWith(".potx") || name.endsWith(".ppt") || name.endsWith(".pps") -> Kind.SLIDES
       type.startsWith("image/") && !type.contains("svg") -> Kind.IMAGE
       type.contains("zip") || name.endsWith(".zip") -> Kind.BACKUP
       else -> null

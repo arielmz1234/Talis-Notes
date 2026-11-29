@@ -69,6 +69,20 @@ fun MainNavigation() {
           offer.uris.map { uri ->
             com.tali.notes.Imports.pdf(app, uri, null, draft = draft && !many) { done, total -> opening = com.tali.notes.tr(R.string.adding_pages_n_of_n, done, total) }.id
           }.first()
+        } else if (offer.kind == Incoming.Kind.SLIDES) {
+          opening = com.tali.notes.tr(R.string.opening_presentation)
+          val many = offer.uris.size > 1
+          val made = offer.uris.mapNotNull { uri ->
+            try {
+              com.tali.notes.Imports.slides(app, uri, null, draft = draft && !many) { done, total -> opening = com.tali.notes.tr(R.string.adding_slides_n_of_n, done, total) }.id
+            } catch (e: com.tali.notes.data.NotesRepository.PdfImportException) {
+              // Shown for a moment in the pill, then it goes.
+              opening = e.message
+              kotlinx.coroutines.delay(2600)
+              null
+            }
+          }
+          made.firstOrNull()
         } else {
           opening = com.tali.notes.tr(R.string.adding_pictures)
           com.tali.notes.Imports.pictures(app, offer.uris, null, draft)?.id

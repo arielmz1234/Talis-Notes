@@ -322,6 +322,26 @@ final class Library {
       }
     }
     try? data.write(to: url)
-    Task { try? await self.importPDF(url) }
+    Task {
+      try? await self.importPDF(url)
+      // And a small PowerPoint presentation (testdata/sample-deck, bundled), for the slide viewer.
+      if let deck = Self.sampleDeck() { try? await self.importSlides(deck) }
+    }
+  }
+
+  /// The bundled sample presentation's parts zipped into a .pptx in the temporary folder.
+  static func sampleDeck() -> URL? {
+    guard let root = Bundle.main.url(forResource: "sample-deck", withExtension: nil),
+      let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey])
+    else { return nil }
+    var zip = Zip.Writer()
+    let base = root.standardizedFileURL.path
+    for case let f as URL in files where (try? f.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true {
+      guard let data = try? Data(contentsOf: f) else { continue }
+      zip.add(String(f.standardizedFileURL.path.dropFirst(base.count + 1)), data)
+    }
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent("Statics slides.pptx")
+    guard (try? zip.finished().write(to: out)) != nil else { return nil }
+    return out
   }
 }

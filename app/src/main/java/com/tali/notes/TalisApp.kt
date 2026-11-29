@@ -28,6 +28,7 @@ class TalisApp : Application() {
     instance = this
     CrashLog.install(this)
     Brushes.init(resources)
+    com.tali.notes.pptx.SlideAssets.init(this)
     repository = NotesRepository(this)
     settings = SettingsStore(this)
     // Every saved edit means the backups have something new to save.

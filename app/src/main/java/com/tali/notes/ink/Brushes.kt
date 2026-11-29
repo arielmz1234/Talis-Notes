@@ -196,7 +196,8 @@ object Brushes {
   }
 
   /** The fountain pen's width at the lightest and firmest touch, in multiples of its size. */
-  private const val FOUNTAIN_LIGHT = 0.55f
+  // Widened 29 Nov 2026 (the owner: a bigger difference from the lightest touch to the firmest).
+  private const val FOUNTAIN_LIGHT = 0.35f
   private const val FOUNTAIN_FIRM = 1.45f
 
   /**

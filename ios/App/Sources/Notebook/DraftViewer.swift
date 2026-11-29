@@ -6,11 +6,14 @@ import TaliCore
 struct DraftBar: View {
   var title: String
   var pages: Int?
+  var kind: DocKind = .pdf
   @Binding var dark: Bool
   var onBack: () -> Void
   var onSave: () -> Void
   var onPages: (() -> Void)?
   var onFit: () -> Void
+  /// The eye: hides the bar (and everything else) until the corner button brings it back.
+  var onHide: () -> Void = {}
   @Environment(\.tali) private var c
   @State private var shown = false
 
@@ -23,7 +26,7 @@ struct DraftBar: View {
       FloatingBar(crown: .none) {
         VStack(alignment: .leading, spacing: 0) {
           Text(title).font(TaliType.titleSmall).foregroundStyle(c.ink).lineLimit(1)
-          Text([pages.map { $0 == 1 ? L("t_1_page") : L("n_pages", $0) }, L("not_saved")].compactMap { $0 }.joined(separator: " · "))
+          Text([pages.map { kind == .slides ? ($0 == 1 ? L("t_1_slide") : L("n_slides", $0)) : ($0 == 1 ? L("t_1_page") : L("n_pages", $0)) }, L("not_saved")].compactMap { $0 }.joined(separator: " · "))
             .font(TaliType.bodySmall).foregroundStyle(c.inkFaint).lineLimit(1)
         }
         .padding(.horizontal, 10)
@@ -38,6 +41,7 @@ struct DraftBar: View {
         .accessibilityIdentifier("draft-save")
         .arrive(2, shown)
       FloatingBar(crown: .softEdge) {
+        ToolIcon(system: "eye.slash", label: L("hide_toolbars"), action: onHide).accessibilityIdentifier("hide-toolbars")
         Menu {
           if let onPages { Button(L("all_pages"), systemImage: "square.grid.2x2", action: onPages) }
           Button(L("fit_to_screen"), systemImage: "arrow.up.left.and.arrow.down.right", action: onFit)

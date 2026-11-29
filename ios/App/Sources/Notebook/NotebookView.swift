@@ -97,6 +97,11 @@ struct NotebookView: View {
   @AppStorage("inkBetweenPages") private var between = false
   @AppStorage("hideNavBar") private var fullScreen = false
 
+  /// The room the slide strip takes on the left (points), given to the canvas so pages fit beside it.
+  @State private var stripRoom: CGFloat = 0
+  /// The strip of pages down the left while just looking at a PDF, slides or pictures.
+  private var stripShown: Bool { viewing && !hidden && notebook.kind != .notebook && notebook.pages != nil && pageCount >= 2 }
+
   /// How wide the top row's parts are, to tell whether they fit on one line (see `oneRow`).
   @State private var rowWidths = RowWidths()
 
@@ -112,6 +117,7 @@ struct NotebookView: View {
         NoteCanvas(
           notebook: canvasNotebook, db: lib.db, tool: tool, pens: pens, viewOnly: viewing,
           topClearance: (narrow ? 164 : 104) * k,
+          leftInset: stripShown ? stripRoom : 0,
           settings: CanvasSettings(
             paper: paperSpec, fingerDraws: fingerDraws, smartUndo: smartUndo, between: between, pageGuides: PaperSettings.shared.pageGuides),
           bridge: bridge,
@@ -161,6 +167,15 @@ struct NotebookView: View {
         .modifier(DropOnPage(enabled: !viewing, bridge: bridge, hint: show))
         .overlay { MemoLayer(memos: memos, hint: show) }
         .overlay { CropLayer(crop: crop) }
+        if stripShown {
+          SlideStrip(
+            count: pageCount, current: page, kind: notebook.kind, aspect: CGFloat(notebook.pageLayout.width / notebook.pageLayout.height),
+            phone: PhoneWriting.onPhone, bridge: bridge, version: pageCount, onGo: { command = .goToPage($0) }, room: $stripRoom
+          )
+          .padding(.top, (20 + 52 + 12) * k)
+          .padding(.bottom, 12)
+          .transition(.opacity.combined(with: .offset(x: -24)))
+        }
         // Under the bars and their panels, as on Android, where it belongs to the page.
         if let sel = selection, !hidden, !viewing {
           GeometryReader { safe in
@@ -172,13 +187,13 @@ struct NotebookView: View {
           }
         }
         VStack(spacing: narrow ? 18 : 0) {
-          if viewing && draft {
+          if viewing && draft && !hidden {
             DraftBar(
-              title: title, pages: notebook.pages != nil ? pageCount : nil, dark: $dark,
+              title: title, pages: notebook.pages != nil ? pageCount : nil, kind: notebook.kind, dark: $dark,
               onBack: { leavingDraft = true }, onSave: { savingDraft = true },
               onPages: notebook.pages != nil ? { withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true } } : nil,
-              onFit: { command = .fitZoom })
-          } else if viewing {
+              onFit: { command = .fitZoom }, onHide: { setHidden(true) })
+          } else if viewing && !hidden {
             HStack(spacing: 10) {
               leftBars
               Spacer(minLength: 10)
@@ -194,6 +209,8 @@ struct NotebookView: View {
               .buttonStyle(PrimaryButtonStyle())
               .frame(height: 52)
               .accessibilityIdentifier("write")
+              // The eye and ⋯, as when writing: the eye hides everything, Write included.
+              cornerBar
             }
           } else if narrow {
             HStack(spacing: 10) {
@@ -270,7 +287,7 @@ struct NotebookView: View {
           // Over dark paper the mist is the dark theme's pale, see-through one, as on Android.
           BarPuffs(puff: puff).ignoresSafeArea().environment(\.tali, dark ? ColorTheme.current.dark : barColors)
         }
-        if hidden, !viewing {
+        if hidden {
           ShowToolbarsButton { setHidden(false) }
             .padding(.top, 26).padding(.trailing, 22)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)

@@ -97,6 +97,17 @@ class AutoArrowTest {
     assertNull(AutoArrow.twoStrokes(a, b, drawn(Pt(225f, -18f), Pt(199f, 0f), Pt(225f, 18f))))
   }
 
+  @Test fun aHebrewTavStaysWriting() {
+    // Tali's ת (Nov 2026): the top bar and right leg in one stroke, then the left leg. The leg read
+    // as a shaft and the corner as its head. At letter size, and a size larger, it stays writing.
+    for (k in listOf(1f, 1.6f)) {
+      val bar = drawn(Pt(0f, 0f), Pt(30f * k, 0f), Pt(30f * k, 36f * k))
+      val leg = drawn(Pt(4f * k, 6f * k), Pt(4f * k, 36f * k))
+      assertNull(AutoArrow.pair(bar, leg))
+      assertNull(AutoArrow.pair(leg, bar))
+    }
+  }
+
   @Test fun aSmallArrowDrawnZoomedIn() {
     // Zoomed in 4 times, an arrow a quarter the size on the page (as big on screen as one at 100%)
     // is an arrow, alone or in two strokes, with a head a quarter as long; at 100% it isn't.

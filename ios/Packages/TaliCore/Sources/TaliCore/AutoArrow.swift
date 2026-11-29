@@ -11,9 +11,9 @@ import Foundation
 public enum AutoArrow {
   /// A point closer than this to the one before it is dropped first.
   static let minStep: Float = 0.5
-  /// The line must be at least this long (about 4.5 mm on screen at 100%): shorter is writing (a
-  /// minus sign, a dash).
-  public static let minShaft: Float = 30
+  /// The line must be at least this long (about 7 mm on screen at 100%): shorter is writing (a
+  /// minus sign, a dash, a letter's stroke: a Hebrew ת once became one).
+  public static let minShaft: Float = 45
   /// The second stroke counts when the pen lifts from it less than this long (seconds) after it
   /// lifted from the first (Android's `AUTO_ARROW_GAP_MS`, both times taken as the pen lifts).
   public static let wait: Double = 3
@@ -104,7 +104,7 @@ public enum AutoArrow {
       let right = head.filter({ across($0) < 0 }).max(by: { $0.dist(tip) < $1.dist(tip) })
     else { return nil }
     let width = across(left) - across(right)
-    guard width >= max(10 * k, 0.05 * shaft), max(box.width, box.height) <= 0.9 * shaft else { return nil }
+    guard width >= max(10 * k, 0.05 * shaft), max(box.width, box.height) <= 0.7 * shaft else { return nil }
     guard across(left) >= 0.2 * width, across(right) <= -0.2 * width, abs(across(tip)) <= 0.4 * width else { return nil }
     // Each side opens back from the tip, neither along the line nor square to it.
     for side in [left, right] {

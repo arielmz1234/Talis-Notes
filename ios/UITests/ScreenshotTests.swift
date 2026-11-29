@@ -387,6 +387,38 @@ final class ScreenshotTests: ShotCase {
       app.buttons["back"].firstMatch.tap()
       settle()
     }
+    // The seeded PowerPoint presentation: its slides drawn by the app, with the strip of pages.
+    let deck = app.descendants(matching: .any)["notebook-Statics slides"].firstMatch
+    if deck.waitForExistence(timeout: 8) {
+      deck.tap()
+      settle()
+      shot("5e-slides")
+      let second = app.buttons["strip-page-1"].firstMatch
+      if second.exists {
+        second.tap()
+        settle()
+        shot("5f-slides-page-2")
+      }
+      let third = app.buttons["strip-page-2"].firstMatch
+      if third.exists {
+        third.tap()
+        settle()
+        shot("5g-slides-page-3")
+      }
+      let hide = app.descendants(matching: .any)["strip-hide"].firstMatch
+      if hide.waitForExistence(timeout: 4) {
+        hide.tap()
+        settle()
+        shot("5h-slides-strip-closed")
+        let tab = app.descendants(matching: .any)["strip-tab"].firstMatch
+        if tab.waitForExistence(timeout: 4) {
+          tab.tap()
+          settle()
+        }
+      }
+      app.buttons["back"].firstMatch.tap()
+      settle()
+    }
     if isPad {
       app.buttons["backups"].firstMatch.tap()
       settle()

@@ -727,7 +727,7 @@
     <string name="follows_the_tablet_n">Idioma do tablet: %1$s</string>
     <string name="blank_pages_to_write_on">Páginas em branco para escrever</string>
     <string name="add_file">Arquivo</string>
-    <string name="a_pdf_or_pictures_from_your_files">Um PDF ou imagens dos seus arquivos</string>
+    <string name="a_pdf_or_pictures_from_your_files">Um PDF, slides ou imagens dos seus arquivos</string>
     <string name="add_scan">Digitalizar</string>
     <string name="add_photo">Foto</string>
     <string name="from_your_gallery">Da sua galeria</string>
@@ -736,7 +736,7 @@
     <string name="adding_pictures">Adicionando as imagens…</string>
     <string name="added_n">“%1$s” adicionado</string>
     <string name="open">Abrir</string>
-    <string name="only_pdfs_and_pictures_can_be_added">Só é possível adicionar PDFs e imagens.</string>
+    <string name="only_pdfs_and_pictures_can_be_added">Só é possível adicionar PDFs, apresentações do PowerPoint e imagens.</string>
     <string name="n_here">%1$s (aqui)</string>
     <string name="write">Escrever</string>
     <string name="add_camera">Câmera</string>
@@ -823,4 +823,15 @@
     <string name="feat_scribble_body">Ative Rabiscar para apagar no painel da borracha. Depois rabisque de um lado para o outro sobre a escrita com a caneta, e ela some junto com o rabisco. Desfazer traz de volta.</string>
     <string name="auto_arrow">Seta automática</string>
     <string name="auto_arrow_detail">Desenhe uma linha e depois a ponta.</string>
+    <string name="slides">Slides</string>
+    <string name="show_pages">Mostrar páginas</string>
+    <string name="hide_pages">Ocultar páginas</string>
+    <string name="opening_presentation">Abrindo apresentação…</string>
+    <string name="adding_slides_n_of_n">Adicionando slides… %1$s de %2$s</string>
+    <string name="adding_n_slide_n_of_n">Adicionando “%1$s”, slide %2$s de %3$s…</string>
+    <string name="that_file_isn_t_a_presentation">Esse arquivo não é uma apresentação do PowerPoint que este tablet consiga ler.</string>
+    <string name="that_presentation_has_no_slides">Essa apresentação não tem slides</string>
+    <string name="old_or_locked_presentation">Não é possível abrir esta apresentação: é um arquivo .ppt antigo ou tem senha. Salve-a de novo como .pptx, sem senha.</string>
+    <string name="t_1_slide">1 slide</string>
+    <string name="n_slides">%1$s slides</string>
 </resources>

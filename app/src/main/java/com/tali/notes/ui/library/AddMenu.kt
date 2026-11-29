@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.DocumentScanner
+import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PictureAsPdf
@@ -121,7 +122,7 @@ fun AddButton(
         open = false
         when (choice) {
           Choice.NOTEBOOK -> onNotebook()
-          Choice.FILE -> files.launch(arrayOf("application/pdf", "image/*"))
+          Choice.FILE -> files.launch(arrayOf("application/pdf", "image/*", *com.tali.notes.Incoming.SLIDE_TYPES))
           Choice.CAMERA -> camera = true
           Choice.PHOTO -> photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
@@ -215,6 +216,7 @@ fun kindTint(kind: DocKind): Color {
     DocKind.PDF -> if (dark) Color(0xFFFF8E8A) else Color(0xFFD9443F)
     DocKind.PICTURE -> if (dark) Color(0xFFF2A0C4) else Color(0xFFC93B7A)
     DocKind.SCAN -> if (dark) Color(0xFF6FD3B5) else Color(0xFF1C8466)
+    DocKind.SLIDES -> if (dark) Color(0xFFFFAA7F) else Color(0xFFC4501C)
   }
 }
 
@@ -224,6 +226,7 @@ fun kindIcon(kind: DocKind): ImageVector =
     DocKind.PDF -> Icons.Outlined.PictureAsPdf
     DocKind.PICTURE -> Icons.Outlined.Image
     DocKind.SCAN -> Icons.Outlined.DocumentScanner
+    DocKind.SLIDES -> Icons.Outlined.Slideshow
   }
 
 @Composable
@@ -233,6 +236,7 @@ fun kindLabel(kind: DocKind): String =
     DocKind.PDF -> "PDF"
     DocKind.PICTURE -> stringResource(R.string.picture)
     DocKind.SCAN -> stringResource(R.string.add_scan)
+    DocKind.SLIDES -> stringResource(R.string.slides)
   }
 
 private const val MAX_PHOTOS = 30

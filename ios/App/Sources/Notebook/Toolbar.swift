@@ -57,19 +57,19 @@ struct PenGlyph: View {
         cone(9 * u, 1.6 * u)
         ctx.fill(Path(roundedRect: CGRect(x: cx - 1.6 * u, y: 4 * u, width: 3.2 * u, height: 8 * u), cornerRadius: 1.6 * u), with: .color(color))
       case .FOUNTAIN:
-        // A brush pen's round tip, full at its root and running to a point: a fineliner that
-        // writes thicker as it's pressed.
-        cone(11 * u, 3.4 * u)
+        // A metal ring, then a full, round brush head swelling past it and running to a point
+        // (fuller than the fineliner's thin tip, so the two read apart; 29 Nov 2026, as Android).
+        ctx.fill(Path(roundedRect: CGRect(x: cx - half + 1 * u, y: bodyTop - 3.5 * u, width: (half - 1 * u) * 2, height: 4.5 * u), cornerRadius: 1.2 * u), with: .color(outline))
         var tip = Path()
-        tip.move(to: CGPoint(x: cx - 3.4 * u, y: 11 * u))
-        tip.addCurve(to: CGPoint(x: cx, y: 2.2 * u), control1: CGPoint(x: cx - 3.9 * u, y: 7 * u), control2: CGPoint(x: cx - 1.2 * u, y: 3.4 * u))
-        tip.addCurve(to: CGPoint(x: cx + 3.4 * u, y: 11 * u), control1: CGPoint(x: cx + 1.2 * u, y: 3.4 * u), control2: CGPoint(x: cx + 3.9 * u, y: 7 * u))
+        tip.move(to: CGPoint(x: cx - 4.2 * u, y: bodyTop - 3 * u))
+        tip.addCurve(to: CGPoint(x: cx, y: 1.6 * u), control1: CGPoint(x: cx - 6.2 * u, y: 11 * u), control2: CGPoint(x: cx - 3.4 * u, y: 4.6 * u))
+        tip.addCurve(to: CGPoint(x: cx + 4.2 * u, y: bodyTop - 3 * u), control1: CGPoint(x: cx + 3.4 * u, y: 4.6 * u), control2: CGPoint(x: cx + 6.2 * u, y: 11 * u))
         tip.closeSubpath()
         ctx.fill(tip, with: .color(color))
         var shine = Path()
-        shine.move(to: CGPoint(x: cx - 1.7 * u, y: 9.6 * u))
-        shine.addQuadCurve(to: CGPoint(x: cx - 0.5 * u, y: 4.6 * u), control: CGPoint(x: cx - 1.9 * u, y: 6.4 * u))
-        ctx.stroke(shine, with: .color(bodyFill.opacity(0.7)), style: StrokeStyle(lineWidth: 0.9 * u, lineCap: .round))
+        shine.move(to: CGPoint(x: cx - 3 * u, y: 13.5 * u))
+        shine.addQuadCurve(to: CGPoint(x: cx - 1 * u, y: 5 * u), control: CGPoint(x: cx - 3.4 * u, y: 8.5 * u))
+        ctx.stroke(shine, with: .color(.white.opacity(0.45)), style: StrokeStyle(lineWidth: 1.1 * u, lineCap: .round))
       case .CALLIGRAPHY:
         // The fountain pen's nib (the calligraphy pen took its picture, 29 Nov 2026).
         var nib = Path()

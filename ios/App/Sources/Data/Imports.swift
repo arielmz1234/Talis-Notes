@@ -66,6 +66,40 @@ extension Library {
     return pages
   }
 
+  /// A PowerPoint presentation (Android's `Imports.slides`): each slide drawn by the app's own slide
+  /// renderer (Slides/, the same rules as Android) into a page of a PDF, as vectors, then made into
+  /// an item like an imported PDF (pictures of its pages, the PDF kept beside them for sharp zooming).
+  @discardableResult
+  func importSlides(_ url: URL, draft: Bool = false, progress: @escaping (Int, Int) -> Void = { _, _ in }) async throws -> NotebookMeta {
+    let scoped = url.startAccessingSecurityScopedResource()
+    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+    guard let data = try? Data(contentsOf: url) else { throw ImportError.message(L("couldn_t_open_that_file")) }
+    // An old PowerPoint file (.ppt) or a password-protected one is not a zip at all.
+    if data.count >= 2 && data[data.startIndex] == 0xD0 && data[data.startIndex + 1] == 0xCF { throw ImportError.message(L("old_or_locked_presentation")) }
+    let pdf = FileManager.default.temporaryDirectory.appendingPathComponent("slides-\(newId()).pdf")
+    defer { try? FileManager.default.removeItem(at: pdf) }
+    let limit = Self.maxPdfPages
+    let made: Int = try await Task.detached(priority: .userInitiated) {
+      let deck: PPT.Deck
+      do { deck = try PPT.read(data) } catch { return -1 }
+      let slides = Array(deck.slides.prefix(limit))
+      if slides.isEmpty { return 0 }
+      let painter = SlidePainter(deck, pixelsPerPoint: 2.5)
+      try UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: deck.width, height: deck.height)).writePDF(to: pdf) { ctx in
+        for slide in slides {
+          ctx.beginPage()
+          painter.draw(ctx.cgContext, slide)
+        }
+      }
+      return slides.count
+    }.value
+    if made < 0 { throw ImportError.message(L("that_file_isn_t_a_presentation")) }
+    if made == 0 { throw ImportError.message(L("that_presentation_has_no_slides")) }
+    let pages = try await renderPDF(pdf, progress: progress)
+    let title = url.deletingPathExtension().lastPathComponent
+    return build(kind: .slides, title: title.isEmpty ? English.slides : title, pages: pages, draft: draft)
+  }
+
   /// Pictures picked together: one item, a picture on each page (Android's `Imports.pictures`).
   @discardableResult
   func importPictures(_ urls: [URL], draft: Bool = false) async -> NotebookMeta? {
