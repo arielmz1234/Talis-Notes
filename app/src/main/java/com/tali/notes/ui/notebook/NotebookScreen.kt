@@ -1119,7 +1119,8 @@ private fun PdfViewerBar(
             Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
               listOfNotNull(
-                if (saved) com.tali.notes.ui.library.kindLabel(kind) else null,
+                // "Slides · 7 slides" said it twice: the count says it's slides.
+                if (saved && kind != com.tali.notes.data.DocKind.SLIDES) com.tali.notes.ui.library.kindLabel(kind) else null,
                 pages?.let {
                   if (kind == com.tali.notes.data.DocKind.SLIDES) { if (it == 1) stringResource(R.string.t_1_slide) else stringResource(R.string.n_slides, it) }
                   else if (it == 1) stringResource(R.string.t_1_page) else stringResource(R.string.n_pages, it)
