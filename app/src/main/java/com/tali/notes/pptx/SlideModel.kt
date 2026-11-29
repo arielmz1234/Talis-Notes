@@ -212,6 +212,13 @@ class Chart(
   val border: Line? = null,
   /** The category axis's own label size, when it has one ([textSize] otherwise). */
   val categorySize: Float? = null,
+  /** A 3D pie's view from above (degrees, rotX), its turn (rotY) and depth (share of the diameter); null for a flat chart. */
+  val tilt: Float? = null,
+  val turn: Float = 0f,
+  val depth: Float = 0f,
+  /** The data labels' own colour and boldness, when their text properties give them. */
+  val labelArgb: Int? = null,
+  val labelBold: Boolean = false,
 )
 
 enum class ChartKind { BAR, LINE, PIE, DOUGHNUT, AREA, SCATTER, RADAR }

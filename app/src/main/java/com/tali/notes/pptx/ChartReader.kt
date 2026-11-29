@@ -131,6 +131,11 @@ internal class ChartReader(private val reader: PptxReader, private val path: Str
       smooth = sers.any { it.child("smooth")?.flag("val") == true },
       border = border,
       categorySize = catAx?.child("txPr")?.at("p", "pPr", "defRPr")?.long("sz")?.let { it / 100f },
+      tilt = if (typeEl.local == "pie3DChart") (chart.at("view3D", "rotX")?.int("val") ?: 30).toFloat().coerceIn(1f, 90f) else null,
+      turn = (chart.at("view3D", "rotY")?.int("val") ?: 0).toFloat(),
+      depth = (chart.at("view3D", "depthPercent")?.int("val") ?: 100) / 100f * PIE_DEPTH,
+      labelArgb = labels?.at("txPr", "p", "pPr", "defRPr")?.child("solidFill")?.let { ctx.scheme.colorIn(it) },
+      labelBold = labels?.at("txPr", "p", "pPr", "defRPr")?.flag("b") == true,
     )
   }
 
@@ -142,6 +147,8 @@ internal class ChartReader(private val reader: PptxReader, private val path: Str
   private companion object {
     /** Gridlines, axes and the row-5 frame, in every style. */
     val STYLE_GREY = 0xFF868686.toInt()
+    /** A 3D pie's thickness at depthPercent 100, as a share of its diameter (measured). */
+    const val PIE_DEPTH = 0.1f
     /** Line widths by style row (points). */
     val ROW_LINE = floatArrayOf(2.25f, 3.5f, 3.5f, 5.5f, 3.5f, 3.5f)
   }

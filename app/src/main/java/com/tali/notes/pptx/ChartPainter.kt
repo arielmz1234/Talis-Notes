@@ -14,6 +14,9 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 
+/** How much darker a 3D pie's rim is than its top (in linear light, toward black). */
+private const val PIE_RIM_SHADE = 0.35f
+
 /** How far apart a value axis's steps are at the least, against its labels' size (PowerPoint, measured). */
 private const val AXIS_STEP = 2f
 /** The label size a hidden value axis is spaced for. */
@@ -23,6 +26,7 @@ private const val HIDDEN_AXIS_PT = 10f
 class ChartPainter(private val c: Canvas, private val chart: Chart, private val box: Box) {
   private val label = FontBook.paint(chart.font, chart.textSize, false, false, chart.textArgb)
   private val lineH = chart.textSize * 1.2f
+  private val dataLabel = if (chart.labelArgb == null && !chart.labelBold) null else FontBook.paint(chart.font, chart.textSize, chart.labelBold, false, chart.labelArgb ?: chart.textArgb)
   private val catSize = chart.categorySize ?: chart.textSize
   private val catLabel = FontBook.paint(chart.font, catSize, false, false, chart.textArgb)
   private val catLineH = catSize * 1.2f
@@ -360,12 +364,36 @@ class ChartPainter(private val c: Canvas, private val chart: Chart, private val 
     val s = chart.series.firstOrNull() ?: return
     val vals = s.values.map { max(0.0, it ?: 0.0) }
     val total = vals.sum().takeIf { it > 0 } ?: return
-    val d = min(area.width(), area.height()) * 0.92f
-    val oval = RectF(area.centerX() - d / 2, area.centerY() - d / 2, area.centerX() + d / 2, area.centerY() + d / 2)
-    var a = -90f
+    // A 3D pie is seen from [tilt] degrees above: its top squashed to sin(tilt), its rim [depth] thick.
+    val k = chart.tilt?.let { sin(Math.toRadians(it.toDouble())).toFloat() } ?: 1f
+    val wall = chart.tilt?.let { chart.depth * cos(Math.toRadians(it.toDouble())).toFloat() } ?: 0f
+    val d = min(area.width(), area.height() / (k + wall)) * 0.92f
+    val h = d * wall
+    val cy = area.centerY() - h / 2
+    val oval = RectF(area.centerX() - d / 2, cy - d * k / 2, area.centerX() + d / 2, cy + d * k / 2)
+    val start = -90f + chart.turn
+    var a = start
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
     val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFFFFFFFF.toInt(); strokeWidth = 0.75f }
     val hole = if (chart.kind == ChartKind.DOUGHNUT) chart.holeSize.coerceIn(0.1f, 0.9f) else 0f
+    if (h > 0.1f) {
+      // The rim first: each slice's part of the front half (0..180 degrees, below the middle), darker.
+      val low = RectF(oval).apply { offset(0f, h) }
+      var b = start
+      vals.forEachIndexed { i, v ->
+        val sweep = (v / total * 360).toFloat()
+        for (turn in floatArrayOf(-360f, 0f, 360f)) {
+          val s0 = max(b + turn, 0f)
+          val s1 = min(b + turn + sweep, 180f)
+          if (s1 > s0) {
+            val rim = Path().apply { arcTo(oval, s0, s1 - s0); arcTo(low, s1, s0 - s1); close() }
+            p.color = ColorScheme.mixLinear(colorOf(s.pointFills[i] ?: s.fill), 0xFF000000.toInt(), PIE_RIM_SHADE)
+            c.drawPath(rim, p)
+          }
+        }
+        b += sweep
+      }
+    }
     vals.forEachIndexed { i, v ->
       val sweep = (v / total * 360).toFloat()
       p.color = colorOf(s.pointFills[i] ?: s.fill)
@@ -387,7 +415,7 @@ class ChartPainter(private val c: Canvas, private val chart: Chart, private val 
         val mid = Math.toRadians((a + sweep / 2).toDouble())
         val rr = if (hole > 0f) d / 2 * (1 + hole) / 2 else d / 2 * 0.65f
         val tx = oval.centerX() + (rr * cos(mid)).toFloat()
-        val ty = oval.centerY() + (rr * sin(mid)).toFloat()
+        val ty = oval.centerY() + (rr * k * sin(mid)).toFloat()
         drawLabel(lines, tx, ty, above = false, key = colorOf(s.pointFills[i] ?: s.fill))
       }
       a += sweep
@@ -436,6 +464,7 @@ class ChartPainter(private val c: Canvas, private val chart: Chart, private val 
     val size = chart.textSize * 0.6f
     val keyW = if (chart.labelKey) size + chart.textSize * 0.25f else 0f
     val n = lines.size
+    val label = dataLabel ?: label
     lines.forEachIndexed { k, s ->
       val base = if (above) y - lineH * (n - 1 - k) else y + chart.textSize * 0.35f + lineH * (k - (n - 1) / 2f)
       val extra = if (k == 0) keyW else 0f
