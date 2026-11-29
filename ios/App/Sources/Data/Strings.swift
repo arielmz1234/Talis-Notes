@@ -17,6 +17,7 @@ enum English {
   static let untitled = "Untitled"
   static let picture = "Picture"
   static func nPictures(_ n: Int) -> String { "\(n) pictures" }
+  static let slides = "Slides"
 }
 
 func nowMillis() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }

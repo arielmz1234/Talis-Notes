@@ -458,6 +458,7 @@ struct KindBadge: View {
     case .pdf: Color(argb: dark ? 0xFFFF_8E8A : 0xFFD9_443F)
     case .picture: Color(argb: dark ? 0xFFF2_A0C4 : 0xFFC9_3B7A)
     case .scan: Color(argb: dark ? 0xFF6F_D3B5 : 0xFF1C_8466)
+    case .slides: Color(argb: dark ? 0xFFFF_AA7F : 0xFFC4_501C)
     }
   }
 
@@ -467,6 +468,7 @@ struct KindBadge: View {
     case .pdf: "PDF"
     case .picture: L("picture")
     case .scan: L("add_scan")
+    case .slides: L("slides")
     }
   }
 
@@ -476,6 +478,7 @@ struct KindBadge: View {
     case .pdf: "doc.richtext"
     case .picture: "photo"
     case .scan: "doc.viewfinder"
+    case .slides: "rectangle.on.rectangle.angled"
     }
   }
 

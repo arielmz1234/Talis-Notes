@@ -13,10 +13,10 @@ name: iOS
 on:
   push:
     branches: [master]
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', '.github/workflows/ios.yml', 'testdata/**', 'app/src/main/assets/pptx/**']
   pull_request:
     types: [opened, synchronize, reopened, labeled]
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', '.github/workflows/ios.yml', 'testdata/**', 'app/src/main/assets/pptx/**']
   workflow_dispatch:
     inputs:
       full:

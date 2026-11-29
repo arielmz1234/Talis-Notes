@@ -14,7 +14,8 @@ public struct Viewport: Hashable, Codable, Sendable {
 
 /// What an item in the library is: a notebook, or a PDF, picture or scan added on its own.
 public enum DocKind: String, CaseIterable, Sendable {
-  case notebook, pdf, picture, scan
+  /// slides: a PowerPoint presentation, each slide a page.
+  case notebook, pdf, picture, scan, slides
 
   /// As stored in `notebooks.kind` (NULL for a notebook).
   public var stored: String? { self == .notebook ? nil : rawValue }

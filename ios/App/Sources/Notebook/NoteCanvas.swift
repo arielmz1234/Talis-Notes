@@ -422,6 +422,8 @@ struct NoteCanvas: UIViewRepresentable {
   var viewOnly = false
   /// How far down the toolbars reach over the canvas (Android's `topClearance`: two rows when narrow).
   var topClearance: CGFloat = 104
+  /// Room the slide strip takes on the left (points): pages are placed beside it (Android's `leftInset`).
+  var leftInset: CGFloat = 0
   var settings: CanvasSettings
   /// Lets the notebook screen ask for page pictures.
   var bridge: CanvasBridge? = nil
@@ -509,6 +511,10 @@ struct NoteCanvas: UIViewRepresentable {
     c.parent = self
     c.applySettings()
     c.applyTool()
+    if c.appliedInset != leftInset {
+      c.appliedInset = leftInset
+      DispatchQueue.main.async { c.insetChanged() }
+    }
     if let cmd = command {
       DispatchQueue.main.async {
         // Once only: the view can be updated again before this runs (two undos came of one tap), so
@@ -887,8 +893,7 @@ struct NoteCanvas: UIViewRepresentable {
           break
         }
         guard let pages else { break }
-        let fit = min((canvas.bounds.width - 48) / pages.worldSize.width, 1.2)
-        canvas.setZoomScale(fit, animated: true)
+        canvas.setZoomScale(pageFit(pages.worldSize.width), animated: true)
       }
       reportUndo()
     }
@@ -946,6 +951,38 @@ struct NoteCanvas: UIViewRepresentable {
       centre()
     }
 
+    /// The slide strip's room last laid out for.
+    var appliedInset: CGFloat = 0
+
+    /// The width there is for pages: the canvas less the slide strip.
+    private var room: CGFloat { max((canvas?.bounds.width ?? 0) - parent.leftInset, (canvas?.bounds.width ?? 0) * 0.3) }
+
+    /// The zoom that shows a page across the room, or (just looking at a wide page, a slide) whole.
+    private func pageFit(_ worldWidth: CGFloat) -> CGFloat {
+      guard let canvas else { return 1 }
+      var fit = min((room - 48) / worldWidth, 1.2)
+      let r = layout.rect(0)
+      if parent.viewOnly && paged && r.width > r.height {
+        fit = min(fit, (canvas.bounds.height - parent.topClearance - 72) / CGFloat(r.height))
+      }
+      return max(fit, canvas.minimumZoomScale)
+    }
+
+    /// The strip opened or closed: pages centre in the new room, and fit it again unless she zoomed by hand.
+    func insetChanged() {
+      guard let canvas, pages != nil else { return }
+      updateContent()
+      guard paged, !zoomedByHand else { return }
+      let z = max(canvas.zoomScale, 0.01)
+      let target = min(max(layout.indexAt(Float((canvas.contentOffset.y + canvas.bounds.height / 2) / z)), 0), max(pageCount - 1, 0))
+      UIView.animate(withDuration: 0.28, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+        canvas.setZoomScale(self.pageFit(self.pages?.worldSize.width ?? 1), animated: false)
+        self.updateContent()
+        let r = self.layout.rect(target)
+        canvas.setContentOffset(CGPoint(x: -canvas.contentInset.left, y: CGFloat(r.top) * canvas.zoomScale - canvas.contentInset.top), animated: false)
+      }
+    }
+
     /// She pinched: the first fit doesn't come back over it.
     var zoomedByHand = false
     var fittedSize: CGSize = .zero
@@ -961,7 +998,7 @@ struct NoteCanvas: UIViewRepresentable {
       guard let canvas, let pages else { return }
       // It opens where she left off (Android keeps the view per notebook); the first time, the page's width.
       let saved = parent.notebook.viewport.flatMap { v -> Viewport? in v.zoom > 0.05 ? v : nil }
-      let fit = min((canvas.bounds.width - 48) / (paged ? pages.worldSize.width : CGFloat(layout.width)), 1.2)
+      let fit = pageFit(paged ? pages.worldSize.width : CGFloat(layout.width))
       let zoom = saved.map { min(max(CGFloat($0.zoom), canvas.minimumZoomScale), canvas.maximumZoomScale) } ?? fit
       func place() {
         guard let canvas = self.canvas else { return }
@@ -989,12 +1026,13 @@ struct NoteCanvas: UIViewRepresentable {
     private func centre() {
       guard let canvas, let pages else { return }
       let w = pages.worldSize.width * canvas.zoomScale
-      let side = max((canvas.bounds.width - w) / 2, 16)
+      // Centred in the room beside the slide strip (all of it when there's none).
+      let side = max((room - w) / 2, 16)
       // A little room is always left under the last page (Android's `REST_DP`); pulling opens more.
       // While a text box is typed in, as much again as the keyboard covers, so a box at the very
       // end of the notebook can still be scrolled up clear of it.
       let typing = textEdit.view != nil && textEdit.typing ? keyboardOverlap : 0
-      let insets = UIEdgeInsets(top: parent.topClearance, left: side, bottom: CGFloat(PagePull.rest) + typing, right: side)
+      let insets = UIEdgeInsets(top: parent.topClearance, left: side + parent.leftInset, bottom: CGFloat(PagePull.rest) + typing, right: side)
       if canvas.contentInset != insets { canvas.contentInset = insets }
     }
 

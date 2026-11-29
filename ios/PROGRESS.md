@@ -15,6 +15,24 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## PowerPoint slides and the page strip, 29 Nov 2026 (Windows, no Swift: checked in CI only)
+
+Following Android 1.0.38 (`app/src/main/java/com/tali/notes/pptx/`, see `../CLAUDE.md`).
+
+- **Slides:** a .pptx opens from other apps or + › File as a Slides item (`DocKind.slides`), in view
+  mode with Write. The reader and model are TaliCore's `Slides/` (a line-for-line port of Android's
+  `PptxReader`); drawing is `App/Sources/Slides` (Core Graphics, Core Text; the same layout rules as
+  Android: PowerPoint's 1.2 × size lines, measured baselines, per-letter widths for fonts with no
+  stand-in, smoothstep gradients). `importSlides` draws every slide into a page of a vector PDF and
+  hands it to the PDF import, so sharp zooming, export and backups work as for PDFs. The shapes,
+  letter widths and fonts are Android's `assets/pptx`, bundled from there by `project.yml`. Fonts the
+  device has (Arial, Georgia, Verdana…) are used as they are.
+- **Strip:** `Notebook/SlideStrip.swift`, while just looking at a PDF, slides or pictures with 2+
+  pages; the canvas places pages beside it (`NoteCanvas.leftInset`, `insetChanged`).
+- **Tests:** `SlideReaderTests` reads `../testdata/sample-deck` (Android's tests read the same parts);
+  the seed adds it as "Statics slides", and `ScreenshotTests` shoots it (5e-5h).
+- Not tried on an iPad.
+
 ## The owner's list of 29 Nov 2026 (Mac with Xcode; no Android emulator or JDK)
 
 - **One renderer for the whole page** (PageTiles.swift, replacing the CATiledLayer, PencilKit's own

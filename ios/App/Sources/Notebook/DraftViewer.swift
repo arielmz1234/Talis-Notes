@@ -6,6 +6,7 @@ import TaliCore
 struct DraftBar: View {
   var title: String
   var pages: Int?
+  var kind: DocKind = .pdf
   @Binding var dark: Bool
   var onBack: () -> Void
   var onSave: () -> Void
@@ -23,7 +24,7 @@ struct DraftBar: View {
       FloatingBar(crown: .none) {
         VStack(alignment: .leading, spacing: 0) {
           Text(title).font(TaliType.titleSmall).foregroundStyle(c.ink).lineLimit(1)
-          Text([pages.map { $0 == 1 ? L("t_1_page") : L("n_pages", $0) }, L("not_saved")].compactMap { $0 }.joined(separator: " · "))
+          Text([pages.map { kind == .slides ? ($0 == 1 ? L("t_1_slide") : L("n_slides", $0)) : ($0 == 1 ? L("t_1_page") : L("n_pages", $0)) }, L("not_saved")].compactMap { $0 }.joined(separator: " · "))
             .font(TaliType.bodySmall).foregroundStyle(c.inkFaint).lineLimit(1)
         }
         .padding(.horizontal, 10)

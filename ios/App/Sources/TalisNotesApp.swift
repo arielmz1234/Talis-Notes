@@ -8,6 +8,7 @@ struct TalisNotesApp: App {
 
   init() {
     CrashLog.shared.install()
+    SlideFonts.setUp()
   }
 
   var body: some Scene {
