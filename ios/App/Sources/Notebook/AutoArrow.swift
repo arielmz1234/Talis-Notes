@@ -34,10 +34,12 @@ extension NoteCanvas.Coordinator {
     let pts = s.inputs.points.map { Pt($0.x, $0.y) }
     guard ShapeSettings.autoArrow, !parent.viewOnly, !pen.type.isHighlighter, pts.count >= 2 else { return false }
     var drawn: [PageItem] = [.ink(s)]
-    var found = AutoArrow.oneStroke(pts)
+    // Zoomed in, an arrow counts by how big it looks (see `AutoArrow.unit`).
+    let unit = AutoArrow.unit(zoom: zoom)
+    var found = AutoArrow.oneStroke(pts, unit: unit)
     if found == nil, let prev = before, prev.pen.id == pen.id, prev.pen.color == pen.color,
       lifted.timeIntervalSince(prev.lifted) < AutoArrow.wait, let first = stored.first(where: { $0.stroke.id == prev.id })?.stroke,
-      let pair = AutoArrow.pair(prev.points, pts)
+      let pair = AutoArrow.pair(prev.points, pts, unit: unit)
     {
       found = pair
       drawn = [.ink(first), .ink(s)]
@@ -46,7 +48,7 @@ extension NoteCanvas.Coordinator {
       if pts.count <= AutoArrow.mostPoints { arrows.last = (s.id, pts, pen, lifted) }
       return false
     }
-    let made = AutoArrow.shape(found, last: AutoArrowMemory.lastHead)
+    let made = AutoArrow.shape(found, last: AutoArrowMemory.lastHead, unit: unit)
     AutoArrowMemory.lastHead = made.head
     // The pen's colour, width and line style, as a stroke held into a shape takes them.
     var shape = ShapeRow(geometry: made.geometry, pen: pen.type.rawValue, color: pen.color, size: pen.size, line: pen.lineStyle.rawValue)
