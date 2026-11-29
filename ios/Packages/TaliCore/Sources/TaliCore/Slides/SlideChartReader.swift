@@ -118,13 +118,20 @@ extension PPT {
         axisArgb: axisArgb, gapWidth: gap, overlap: overlap, background: bg, plotBackground: plotBg,
         valueAxis: valAx != nil && valAx?.child("delete")?.flag("val") != true, categoryAxis: catAx != nil && catAx?.child("delete")?.flag("val") != true,
         gridLines: grid != nil, numberFormat: valAx?.child("numFmt")?.attr("formatCode"), markers: markers, smooth: sers.contains { $0.child("smooth")?.flag("val") == true },
-        border: border, categorySize: catAx?.child("txPr")?.at("p", "pPr", "defRPr")?.long("sz").map { Double($0) / 100 })
+        border: border, categorySize: catAx?.child("txPr")?.at("p", "pPr", "defRPr")?.long("sz").map { Double($0) / 100 },
+        tilt: typeEl.name == "pie3DChart" ? min(max(Double(chart.at("view3D", "rotX")?.int("val") ?? 30), 1), 90) : nil,
+        turn: Double(chart.at("view3D", "rotY")?.int("val") ?? 0),
+        depth: Double(chart.at("view3D", "depthPercent")?.int("val") ?? 100) / 100 * Self.pieDepth,
+        labelArgb: labels?.at("txPr", "p", "pPr", "defRPr")?.child("solidFill").flatMap { ctx.scheme.colorIn($0) },
+        labelBold: labels?.at("txPr", "p", "pPr", "defRPr")?.flag("b") == true)
     }
 
     /// Gridlines, axes and the row-5 frame, in every style.
     static let styleGrey: UInt32 = 0xFF86_8686
     /// Line widths by style row (points).
     static let rowLine: [Double] = [2.25, 3.5, 3.5, 5.5, 3.5, 3.5]
+    /// A 3D pie's thickness at depthPercent 100, as a share of its diameter (measured).
+    static let pieDepth = 0.1
 
     private func simpleText(_ t: String, _ size: Double, _ argb: UInt32, _ font: String) -> TextBody {
       let run = Run(text: t, size: size, bold: false, italic: false, underline: false, strike: false, argb: argb, font: font, baseline: 0, spacing: 0, highlight: nil, shadow: nil)

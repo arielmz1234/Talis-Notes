@@ -337,6 +337,13 @@ extension PPT {
     public var border: Line? = nil
     /// The category axis's own label size, when it has one ([textSize] otherwise).
     public var categorySize: Double? = nil
+    /// A 3D pie's view from above (degrees, rotX), its turn (rotY) and depth (share of the diameter); nil for a flat chart.
+    public var tilt: Double? = nil
+    public var turn = 0.0
+    public var depth = 0.0
+    /// The data labels' own colour and boldness, when their text properties give them.
+    public var labelArgb: UInt32? = nil
+    public var labelBold = false
   }
 
   public struct ChartSeries: Sendable {

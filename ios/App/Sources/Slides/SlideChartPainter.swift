@@ -20,14 +20,16 @@ final class SlideChartPainter {
     lineH = chart.textSize * 1.2
   }
 
-  private func label(_ s: String, size: Double? = nil) -> CTLine {
-    let f = SlideFonts.font(chart.font, size: size ?? chart.textSize, bold: false, italic: false)
-    return CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): f.font, NSAttributedString.Key(kCTForegroundColorAttributeName as String): SlideColor.cg(chart.textArgb)]))
+  /// [data]: a data label, in the labels' own colour and boldness.
+  private func label(_ s: String, size: Double? = nil, data: Bool = false) -> CTLine {
+    let f = SlideFonts.font(chart.font, size: size ?? chart.textSize, bold: data && chart.labelBold, italic: false)
+    let argb = data ? (chart.labelArgb ?? chart.textArgb) : chart.textArgb
+    return CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): f.font, NSAttributedString.Key(kCTForegroundColorAttributeName as String): SlideColor.cg(argb)]))
   }
 
-  private func width(_ s: String, size: Double? = nil) -> Double { CTLineGetTypographicBounds(label(s, size: size), nil, nil, nil) }
+  private func width(_ s: String, size: Double? = nil, data: Bool = false) -> Double { CTLineGetTypographicBounds(label(s, size: size, data: data), nil, nil, nil) }
 
-  private func text(_ s: String, _ x: Double, _ y: Double, size: Double? = nil) { SlideTextLayout.drawLine(cg, label(s, size: size), x: x, y: y) }
+  private func text(_ s: String, _ x: Double, _ y: Double, size: Double? = nil, data: Bool = false) { SlideTextLayout.drawLine(cg, label(s, size: size, data: data), x: x, y: y) }
 
   /// The category axis's own label size, and its line height.
   private var catSize: Double { chart.categorySize ?? chart.textSize }
@@ -348,10 +350,37 @@ final class SlideChartPainter {
     let vals = s.values.map { max(0, $0 ?? 0) }
     let total = vals.reduce(0, +)
     guard total > 0 else { return }
-    let d = min(area.width, area.height) * 0.92
-    let c = CGPoint(x: area.midX, y: area.midY)
-    var a = -90.0
+    // A 3D pie is seen from [tilt] degrees above: its top squashed to sin(tilt), its rim [depth] thick.
+    let k = chart.tilt.map { sin($0 * .pi / 180) } ?? 1
+    let wall = chart.tilt.map { chart.depth * cos($0 * .pi / 180) } ?? 0
+    let d = min(area.width, area.height / (k + wall)) * 0.92
+    let h = d * wall
+    let c = CGPoint(x: area.midX, y: area.midY - h / 2)
+    let start = -90 + chart.turn
+    var a = start
     let hole = chart.kind == .doughnut ? min(max(chart.holeSize, 0.1), 0.9) : 0
+    // The top ellipse: a circle squashed by k about the centre.
+    let squash = CGAffineTransform(translationX: c.x, y: c.y).scaledBy(x: 1, y: k).translatedBy(x: -c.x, y: -c.y)
+    if h > 0.1 {
+      // The rim first: each slice's part of the front half (0...180 degrees, below the middle), darker.
+      var b = start
+      for (i, v) in vals.enumerated() {
+        let sweep = v / total * 360
+        for turn in [-360.0, 0, 360] {
+          let s0 = max(b + turn, 0), s1 = min(b + turn + sweep, 180)
+          guard s1 > s0 else { continue }
+          let rim = CGMutablePath()
+          rim.addArc(center: c, radius: d / 2, startAngle: s0 * .pi / 180, endAngle: s1 * .pi / 180, clockwise: false, transform: squash)
+          let low = squash.concatenating(CGAffineTransform(translationX: 0, y: h))
+          rim.addArc(center: c, radius: d / 2, startAngle: s1 * .pi / 180, endAngle: s0 * .pi / 180, clockwise: true, transform: low)
+          rim.closeSubpath()
+          cg.setFillColor(SlideColor.cg(PPT.ColorScheme.mixLinear((s.pointFills[i] ?? s.fill).color ?? 0, 0xFF00_0000, 0.35)))
+          cg.addPath(rim)
+          cg.fillPath()
+        }
+        b += sweep
+      }
+    }
     for (i, v) in vals.enumerated() {
       let sweep = v / total * 360
       let path = CGMutablePath()
@@ -361,7 +390,7 @@ final class SlideChartPainter {
         path.addArc(center: c, radius: d * hole / 2, startAngle: a1, endAngle: a0, clockwise: true)
       } else {
         path.move(to: c)
-        path.addArc(center: c, radius: d / 2, startAngle: a0, endAngle: a1, clockwise: false)
+        path.addArc(center: c, radius: d / 2, startAngle: a0, endAngle: a1, clockwise: false, transform: squash)
       }
       path.closeSubpath()
       cg.setFillColor(SlideColor.cg((s.pointFills[i] ?? s.fill).color ?? 0))
@@ -375,7 +404,7 @@ final class SlideChartPainter {
       if !lines.isEmpty {
         let mid = (a + sweep / 2) * .pi / 180
         let rr = hole > 0 ? d / 2 * (1 + hole) / 2 : d / 2 * 0.65
-        drawLabel(lines, c.x + rr * cos(mid), c.y + rr * sin(mid), above: false, key: (s.pointFills[i] ?? s.fill).color ?? 0)
+        drawLabel(lines, c.x + rr * cos(mid), c.y + rr * k * sin(mid), above: false, key: (s.pointFills[i] ?? s.fill).color ?? 0)
       }
       a += sweep
     }
@@ -423,13 +452,13 @@ extension SlideChartPainter {
       for (k, s) in lines.enumerated() {
         let base = above ? y - lineH * (n - 1 - Double(k)) : y + chart.textSize * 0.35 + lineH * (Double(k) - (n - 1) / 2)
         let extra = k == 0 ? keyW : 0
-        let x0 = left ? x : x - (width(s) + extra) / 2
+        let x0 = left ? x : x - (width(s, data: true) + extra) / 2
         if extra > 0 {
           cg.setFillColor(SlideColor.cg(key))
           let cy = base - chart.textSize * 0.35
           cg.fill(CGRect(x: x0, y: cy - size / 2, width: size, height: size))
         }
-        text(s, x0 + extra, base)
+        text(s, x0 + extra, base, data: true)
       }
     }
   }

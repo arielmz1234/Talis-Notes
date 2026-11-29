@@ -47,7 +47,9 @@ Following Android 1.0.38 (`app/src/main/java/com/tali/notes/pptx/`, see `../CLAU
   20% behind the plot, row 6 a black one, grey gridlines, black labels (`styleGrey`, `rowLine`).
   The chart area's own outline is drawn. Value-axis steps are at least twice the labels' size apart
   (a hidden axis as if 10 pt); the category axis keeps its own label size; a category label wider
-  than its slot wraps at its spaces.
+  than its slot wraps at its spaces. A chart naming no style draws its gridlines and axes black.
+  3D pies (`pie3DChart`) are drawn tilted (`view3D` rotX, rotY, depthPercent) with a darker rim on
+  the front half; data labels take their own colour and boldness.
 - Not tried on an iPad.
 
 ## The owner's list of 29 Nov 2026 (Mac with Xcode; no Android emulator or JDK)
