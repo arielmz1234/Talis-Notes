@@ -89,7 +89,16 @@ data class Line(
 /** [kind]: triangle, stealth, arrow, diamond, oval; sizes 0 small, 1 medium, 2 large. */
 data class ArrowEnd(val kind: String, val w: Int, val len: Int)
 
-data class Shadow(val argb: Int, val blur: Float, val dx: Float, val dy: Float)
+/**
+ * An outer shadow. [sx], [sy] (negative mirrors) and the skews [kx], [ky] (degrees) shape it about its
+ * anchor [align] (tl, t, tr, l, ctr, r, bl, b, br): PowerPoint's flattened "floor" shadows. [turns]: shaped
+ * in the shape's own frame (rotWithShape), else level on the slide.
+ */
+data class Shadow(val argb: Int, val blur: Float, val dx: Float, val dy: Float, val sx: Float = 1f, val sy: Float = 1f, val kx: Float = 0f, val ky: Float = 0f, val align: String = "b", val turns: Boolean = true) {
+  val shaped get() = sx != 1f || sy != 1f || kx != 0f || ky != 0f
+  /** How much the shaping shrinks a blur drawn inside it (Android scales a blur with the canvas), so it can be undone. */
+  val blurShrink get() = kotlin.math.sqrt(kotlin.math.abs(sx * sy)).coerceAtLeast(0.05f)
+}
 
 /**
  * PowerPoint's other effects on a shape or picture: [softEdge] fades its edges out over that many points;

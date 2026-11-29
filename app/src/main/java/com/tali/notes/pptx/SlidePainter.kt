@@ -97,9 +97,10 @@ class SlidePainter(private val deck: Deck, private val pixelsPerPoint: Float) {
           if (box.flipH) dx = -dx
           if (box.flipV) dy = -dy
           c.translate(dx, dy)
+          shapeShadow(c, sh, box)
           val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = sh.argb
-            if (sh.blur > 0.5f) maskFilter = BlurMaskFilter(sh.blur / 2, BlurMaskFilter.Blur.NORMAL)
+            if (sh.blur > 0.5f) maskFilter = BlurMaskFilter(sh.blur / 2 / sh.blurShrink, BlurMaskFilter.Blur.NORMAL)
           }
           for ((g, path) in paths) if (g.filled && s.fill !is Fill.None) c.drawPath(path, p)
           c.restore()
@@ -416,9 +417,16 @@ class SlidePainter(private val deck: Deck, private val pixelsPerPoint: Float) {
       pic.shadow?.let { sh ->
         c.save()
         c.translate(sh.dx, sh.dy)
+        shapeShadow(c, sh, box)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
           color = sh.argb
-          if (sh.blur > 0.5f) maskFilter = BlurMaskFilter(sh.blur / 2, BlurMaskFilter.Blur.NORMAL)
+          if (sh.blur > 0.5f) maskFilter = BlurMaskFilter(sh.blur / 2 / sh.blurShrink, BlurMaskFilter.Blur.NORMAL)
+        }
+        // The shadow is of the whole picture, its frame included (PowerPoint's framed picture styles).
+        (pic.line?.takeIf { it.fill is Fill.Solid })?.let { ln ->
+          p.style = Paint.Style.FILL_AND_STROKE
+          p.strokeWidth = ln.width
+          p.strokeJoin = Paint.Join.MITER
         }
         if (clip != null) clip.forEach { c.drawPath(it, p) } else c.drawRect(bounds, p)
         c.restore()
@@ -443,6 +451,30 @@ class SlidePainter(private val deck: Deck, private val pixelsPerPoint: Float) {
   }
 
   // ---- effects ----
+
+  /** Scales and skews a shadow about its anchor in the box (a flattened "floor" shadow). */
+  private fun shapeShadow(c: Canvas, sh: Shadow, box: Box) {
+    if (!sh.shaped) return
+    // The box's own frame on the slide (turn and mirroring), so a level shadow can be shaped on the slide.
+    val frame = Matrix()
+    if (!sh.turns) {
+      frame.setRotate(box.rot, box.w / 2, box.h / 2)
+      if (box.flipH) frame.preScale(-1f, 1f, box.w / 2, box.h / 2)
+      if (box.flipV) frame.preScale(1f, -1f, box.w / 2, box.h / 2)
+    }
+    // Anchored on the box as it is before turning (as PowerPoint does).
+    val r = RectF(0f, 0f, box.w, box.h)
+    val ax = when (sh.align) { "tl", "l", "bl" -> r.left; "tr", "r", "br" -> r.right; else -> r.centerX() }
+    val ay = when (sh.align) { "tl", "t", "tr" -> r.top; "bl", "b", "br" -> r.bottom; else -> r.centerY() }
+    val m = Matrix(frame)
+    m.postTranslate(-ax, -ay)
+    m.postScale(sh.sx, sh.sy)
+    m.postSkew(kotlin.math.tan(Math.toRadians(sh.kx.toDouble())).toFloat(), kotlin.math.tan(Math.toRadians(sh.ky.toDouble())).toFloat())
+    m.postTranslate(ax, ay)
+    val back = Matrix().also { frame.invert(it) }
+    m.postConcat(back)
+    c.concat(m)
+  }
 
   /** A soft colour round [outline], reaching about [Glow.radius] out from it, under the shape. */
   private fun glow(c: Canvas, g: Glow, outline: Path) {

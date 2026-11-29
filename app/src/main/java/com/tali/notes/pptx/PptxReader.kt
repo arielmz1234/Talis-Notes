@@ -517,13 +517,20 @@ internal class PptxReader(val pkg: OfficePackage) {
     return ArrowEnd(type, size(e.attr("w")), size(e.attr("len")))
   }
 
+  private fun shadowFrom(sh: Element, color: Int, dist: Float, dir: Double) =
+    Shadow(
+      color, (sh.long("blurRad") ?: 0) / EMU, (dist * cos(dir)).toFloat(), (dist * sin(dir)).toFloat(),
+      sx = (sh.long("sx") ?: 100000) / 100000f, sy = (sh.long("sy") ?: 100000) / 100000f,
+      kx = (sh.long("kx") ?: 0) / 60000f, ky = (sh.long("ky") ?: 0) / 60000f, align = sh.attr("algn") ?: "b", turns = sh.flag("rotWithShape") ?: true,
+    )
+
   /** An effect list's outer shadow, if it has one. */
   private fun shadowOf(effects: Element, ctx: Ctx): Shadow? {
     val sh = effects.child("outerShdw") ?: return null
     val color = ctx.scheme.colorIn(sh) ?: return null
     val dist = (sh.long("dist") ?: 0) / EMU
     val dir = Math.toRadians((sh.long("dir") ?: 0) / 60000.0)
-    return Shadow(color, (sh.long("blurRad") ?: 0) / EMU, (dist * cos(dir)).toFloat(), (dist * sin(dir)).toFloat())
+    return shadowFrom(sh, color, dist, dir)
   }
 
   private fun shadow(effects: Element?, style: Element?, ctx: Ctx): Shadow? {
@@ -537,7 +544,7 @@ internal class PptxReader(val pkg: OfficePackage) {
     val color = ctx.scheme.colorIn(sh, style?.child("effectRef")?.let { ctx.scheme.colorIn(it) }) ?: return null
     val dist = (sh.long("dist") ?: 0) / EMU
     val dir = Math.toRadians((sh.long("dir") ?: 0) / 60000.0)
-    return Shadow(color, (sh.long("blurRad") ?: 0) / EMU, (dist * cos(dir)).toFloat(), (dist * sin(dir)).toFloat())
+    return shadowFrom(sh, color, dist, dir)
   }
 
   /** Soft edges, glow and reflection from an effect list (the shape's own, else its style's). */
