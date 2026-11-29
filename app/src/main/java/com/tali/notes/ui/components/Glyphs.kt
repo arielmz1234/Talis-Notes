@@ -64,21 +64,23 @@ fun PenGlyph(type: PenType, color: Color, modifier: Modifier = Modifier, line: L
       PenType.FOUNTAIN -> {
         // A brush pen's round tip, full at its root and running to a point: a fineliner that writes
         // thicker as it's pressed (29 Nov 2026; the calligraphy pen took the nib).
-        cone(cx, bodyTop, half, 11f * u, 3.4f * u, body, outline)
+        // A metal ring, then a full, round brush head swelling past it and running to a point
+        // (fuller than the fineliner's thin tip, so the two read apart; 29 Nov 2026).
+        drawRoundRect(outline, Offset(cx - half + 1f * u, bodyTop - 3.5f * u), Size((half - 1f * u) * 2, 4.5f * u), CornerRadius(1.2f * u))
         val tip =
           Path().apply {
-            moveTo(cx - 3.4f * u, 11f * u)
-            cubicTo(cx - 3.9f * u, 7f * u, cx - 1.2f * u, 3.4f * u, cx, 2.2f * u)
-            cubicTo(cx + 1.2f * u, 3.4f * u, cx + 3.9f * u, 7f * u, cx + 3.4f * u, 11f * u)
+            moveTo(cx - 4.2f * u, bodyTop - 3f * u)
+            cubicTo(cx - 6.2f * u, 11f * u, cx - 3.4f * u, 4.6f * u, cx, 1.6f * u)
+            cubicTo(cx + 3.4f * u, 4.6f * u, cx + 6.2f * u, 11f * u, cx + 4.2f * u, bodyTop - 3f * u)
             close()
           }
         drawPath(tip, color)
         val shine =
           Path().apply {
-            moveTo(cx - 1.7f * u, 9.6f * u)
-            quadraticTo(cx - 1.9f * u, 6.4f * u, cx - 0.5f * u, 4.6f * u)
+            moveTo(cx - 3f * u, 13.5f * u)
+            quadraticTo(cx - 3.4f * u, 8.5f * u, cx - 1f * u, 5f * u)
           }
-        drawPath(shine, body.copy(alpha = 0.7f), style = Stroke(0.9f * u, cap = StrokeCap.Round))
+        drawPath(shine, Color.White.copy(alpha = 0.45f), style = Stroke(1.1f * u, cap = StrokeCap.Round))
       }
       PenType.PENCIL -> {
         val cone = Path().apply {
