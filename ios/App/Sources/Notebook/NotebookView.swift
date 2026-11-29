@@ -462,6 +462,11 @@ struct NotebookView: View {
     .onChange(of: eraserAffects) { _, new in PenFilters.save(new, "eraserAffects") }
     .onChange(of: dark) { _, d in try? lib.db.run("UPDATE notebooks SET dark=? WHERE id=?", [.int(d ? 1 : 0), .text(notebook.id)]) }
     .statusBarHidden(fullScreen)
+    // The bars sit just under the top edge, where iOS held touches back to see whether they were a
+    // pull-down (Notification or Control Centre): buttons took 2-3 taps (measured on an iPad Pro
+    // 10.5, 29 Nov 2026: `_UISystemGestureGateGestureRecognizer` delaying every touch there). The
+    // notebook gets them first; a pull-down from the top takes a second swipe, as in drawing apps.
+    .defersSystemGestures(on: .top)
     .persistentSystemOverlays(fullScreen ? .hidden : .automatic)
   }
 
