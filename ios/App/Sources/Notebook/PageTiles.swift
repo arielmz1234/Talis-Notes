@@ -295,6 +295,28 @@ final class PageTiles {
     }
   }
 
+  /// Draws now, on the main thread, the on-screen tiles of the zoom shown over [area] (world units)
+  /// and puts them up. For a pick-up: the carried copy can show in the same frame, the page no longer
+  /// showing what it carries. Waiting for them in the queue hid the copy for 170-190 ms on an iPad
+  /// Pro 10.5 (30 Nov 2026), half of a quick move. A few tiles, a few milliseconds each.
+  func drawNow(_ area: CGRect) {
+    let grown = area.insetBy(dx: -2, dy: -2)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    for (k, t) in tiles where k.level == target && t.attached && rect(k).intersects(grown) && rect(k).intersects(visible) {
+      let scale = Self.scale(k.level)
+      let (image, version) = Self.draw(painter, rect(k), scale: scale, points: scale / max(screen, 1))
+      if version > t.finished {
+        t.finished = version
+        t.picture = image
+        t.hasPicture = true
+      }
+      put(k)
+    }
+    CATransaction.commit()
+    settle()
+  }
+
   private func drop(_ k: Key) {
     guard let t = tiles.removeValue(forKey: k) else { return }
     if t.attached { t.layer.removeFromSuperlayer() }

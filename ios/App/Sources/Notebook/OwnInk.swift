@@ -187,19 +187,26 @@ extension NoteCanvas.Coordinator {
     // Scaled about the page's corner: about its own middle (the default), the live stroke sat a few
     // points off the kept one when zoomed in, and jumped as the pen lifted (the owner, 30 Nov 2026).
     own.live.anchorPoint = .zero
-    own.live.frame = .zero
+    // As big as the page column, and its pieces too: with no size, at the page's corner, Core
+    // Animation could take them for off screen when that corner was, and the live stroke didn't
+    // show on the page's right side until the pen lifted (the owner, 30 Nov 2026).
+    let content = canvas.contentSize
+    own.live.frame = CGRect(origin: .zero, size: content)
+    let world = CGRect(x: 0, y: 0, width: content.width / max(z, 0.0001), height: content.height / max(z, 0.0001))
     own.live.masksToBounds = false
     own.live.sublayerTransform = CATransform3DMakeScale(z, z, 1)
     let wanted = pieces.fill != nil ? 1 : pieces.lines.count
     var layers = (own.live.sublayers ?? []).compactMap { $0 as? CAShapeLayer }
     while layers.count < wanted {
       let l = CAShapeLayer()
+      l.anchorPoint = .zero
       l.lineCap = .round
       l.lineJoin = .round
       own.live.addSublayer(l)
       layers.append(l)
     }
     for extra in layers[wanted...] { extra.removeFromSuperlayer() }
+    for l in layers.prefix(wanted) { l.frame = world }
     if let fill = pieces.fill {
       layers[0].path = fill
       layers[0].fillColor = pieces.colour
@@ -216,6 +223,7 @@ extension NoteCanvas.Coordinator {
     // Kept to its page, as the kept stroke is (the mask is in page units; the layer's own space isn't scaled).
     if let m = mask(for: s) {
       let ml = (own.live.mask as? CAShapeLayer) ?? CAShapeLayer()
+      ml.frame = own.live.bounds
       var k = CGAffineTransform(scaleX: z, y: z)
       ml.path = m.cgPath.copy(using: &k)
       own.live.mask = ml

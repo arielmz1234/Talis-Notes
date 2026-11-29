@@ -125,6 +125,17 @@ extension NoteCanvas.Coordinator {
     lasso.shapeLayer.opacity = 0
     CATransaction.commit()
     let hiddenAt = CACurrentMediaTime()
+    // The tiles under it drawn now: the page shows itself without it in this frame, so the copy
+    // shows at once (it was hidden 170-190 ms, half of a quick move: the owner's video, 30 Nov 2026).
+    if let b = lasso.bounds, let pages {
+      pages.tiles.drawNow(b)
+      FrameMeter.shared.event("tiles under the pick-up drawn in \(Int((CACurrentMediaTime() - hiddenAt) * 1000))ms")
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      lasso.shapeLayer.opacity = 1
+      CATransaction.commit()
+      return
+    }
     afterRender { [weak self] in
       guard let self, self.lasso.revealTicket == ticket else { return }
       FrameMeter.shared.event("carried copy hidden for \(Int((CACurrentMediaTime() - hiddenAt) * 1000))ms")
