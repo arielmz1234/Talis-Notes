@@ -46,8 +46,11 @@ struct NotebookView: View {
   @State private var canUndo = false
   @State private var canRedo = false
   @State private var pageCount = 1
-  @State private var page = 0
-  @State private var zoom: CGFloat = 1
+  /// The page in view and the zoom: read only by the chips, the strip and the pages overview, so
+  /// the screen isn't rebuilt every frame the page moves (`FrameMeter.cameraFix`).
+  @State private var camera = CameraState()
+  /// With the fix off (to measure against): bumped every frame the page moves, rebuilding the screen as before.
+  @State private var cameraTick = 0
   @State private var command: CanvasCommand?
   /// On a phone a notebook opens just for looking until Write is tapped (remembered per notebook, on this phone only).
   @State private var viewing: Bool
@@ -107,6 +110,8 @@ struct NotebookView: View {
   @State private var rowWidths = RowWidths()
 
   var body: some View {
+    let _ = FrameMeter.shared.body()
+    let _ = cameraTick
     GeometryReader { geo in
       // The bars are laid out at the notebook's own scale (NotebookScale): w × h of its units.
       let k = NotebookScale.factor
@@ -150,8 +155,11 @@ struct NotebookView: View {
           onScreenshot: { url in withAnimation(Ease.outStrong(duration: 0.24)) { screenshot = url } },
           onView: { p, z in
             // Only what changed: this comes every frame the page scrolls.
-            if page != p { page = p }
-            if zoom != z { zoom = z }
+            if camera.page != p { camera.page = p }
+            if camera.zoom != z {
+              camera.zoom = z
+              if !FrameMeter.cameraFix { cameraTick &+= 1 }
+            }
             memos.cameraMoved()
             crop.cameraMoved()
           },
@@ -169,10 +177,12 @@ struct NotebookView: View {
         .overlay { MemoLayer(memos: memos, hint: show) }
         .overlay { CropLayer(crop: crop) }
         if stripShown {
-          SlideStrip(
-            count: pageCount, current: page, kind: notebook.kind, aspect: CGFloat(notebook.pageLayout.width / notebook.pageLayout.height),
-            phone: PhoneWriting.onPhone, bridge: bridge, version: pageCount, onGo: { command = .goToPage($0) }, room: $stripRoom
-          )
+          CameraReader(camera: camera) { page, _ in
+            SlideStrip(
+              count: pageCount, current: page, kind: notebook.kind, aspect: CGFloat(notebook.pageLayout.width / notebook.pageLayout.height),
+              phone: PhoneWriting.onPhone, bridge: bridge, version: pageCount, onGo: { command = .goToPage($0) }, room: $stripRoom
+            )
+          }
           // Writing, it starts under the toolbars (two lines of them on a narrow screen).
           .padding(.top, (viewing ? 20 + 52 + 12 : narrow ? 20 + 52 + 18 + 60 + 12 : 20 + 60 + 12) * k)
           .padding(.bottom, 12)
@@ -304,12 +314,16 @@ struct NotebookView: View {
             Spacer()
             HStack(spacing: 8) {
               Spacer()
-              if !endless {
-                PageChip(page: page, count: pageCount, onGo: { command = .goToPage($0) }) {
-                  withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true }
+              CameraReader(camera: camera) { page, zoom in
+                if !endless {
+                  PageChip(page: page, count: pageCount, onGo: { command = .goToPage($0) }) {
+                    withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true }
+                  }
                 }
+                ZoomChip(zoom: zoom) { command = .fitZoom }
+                  // Held for a second: the frame meter's zoom-and-page fix flips (test builds).
+                  .onLongPressGesture(minimumDuration: 1) { if FrameMeter.enabled { FrameMeter.shared.flipCameraFix(); show(FrameMeter.cameraFix ? "Fix on" : "Fix off") } }
               }
-              ZoomChip(zoom: zoom) { command = .fitZoom }
             }
           }
           .padding(.horizontal, 16)
@@ -326,7 +340,7 @@ struct NotebookView: View {
           ZStack {
             c.scrim.ignoresSafeArea().onTapGesture { withAnimation(.easeOut(duration: 0.16)) { showPages = false } }
             PagesOverview(
-              count: pageCount, current: page, aspect: CGFloat(notebook.pageLayout.width / notebook.pageLayout.height), bridge: bridge,
+              count: pageCount, current: camera.page, aspect: CGFloat(notebook.pageLayout.width / notebook.pageLayout.height), bridge: bridge,
               onGo: { command = .goToPage($0) },
               onAdd: { command = .addPage },
               onRearrange: { order, message in

@@ -22,7 +22,10 @@ final class StrokeWatcher: UIGestureRecognizer {
   }
 
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-    if touches.contains(where: { $0.type == .pencil }) { PencilSeen.note() }
+    if touches.contains(where: { $0.type == .pencil }) {
+      PencilSeen.note()
+      FrameMeter.shared.note(.pen)
+    }
     if tracked == nil, let t = touches.first, (event.allTouches?.count ?? 1) == 1 {
       guard accepts(t) else {
         state = .failed
@@ -39,6 +42,7 @@ final class StrokeWatcher: UIGestureRecognizer {
   }
 
   override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+    if touches.contains(where: { $0.type == .pencil }) { FrameMeter.shared.note(.pen) }
     if let t = tracked, touches.contains(t) { moved(t, event) }
   }
 
