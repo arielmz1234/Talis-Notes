@@ -48,6 +48,22 @@ struct ShapeRecognizerTests {
     }
   }
 
+  /// A little more forgiving of how a hand draws (the owner, 29 Nov 2026): a circle whose ends
+  /// don't quite meet, a line with a slight bow and a box with a leaning side still count.
+  @Test func handDrawnShapesAreForgivenALittle() {
+    guard case let .ellipse(_, rx, ry, _, _)? = ShapeRecognizer.recognize(wobblyEllipse(100, 100, 80, 76, turns: 0.9)) else {
+      Issue.record("a circle left a little open")
+      return
+    }
+    #expect(rx == ry)
+    let bow = (0...100).map { i -> Pt in
+      let t = Float(i) / 100
+      return Pt(300 * t, 22 * sinf(t * .pi))
+    }
+    guard case .line? = ShapeRecognizer.recognize(bow) else { Issue.record("a slightly bowed line"); return }
+    #expect(polyPoints(ShapeRecognizer.recognize(wobbly(Pt(0, 0), Pt(200, 0), Pt(240, 150), Pt(0, 150), Pt(0, 0))))?.count == 4)
+  }
+
   @Test func straightishStrokeBecomesLine() throws {
     guard case let .line(a, b, _, _, _, _)? = ShapeRecognizer.recognize(wobbly(Pt(0, 0), Pt(300, 6))) else { Issue.record("not a line"); return }
     #expect(abs(a.y - b.y) < 0.01)
