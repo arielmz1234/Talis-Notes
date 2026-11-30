@@ -29,6 +29,8 @@ struct OwnInkState {
   var handedIn: [CALayer] = []
   /// Strokes kept from here and when they began, so a scribble or a caught loop can take them back.
   var kept: [(id: String, began: Date)] = []
+  /// Test builds: what's over the live stroke on the page's right side was logged for this stroke.
+  var probed = false
 }
 
 extension NoteCanvas.Coordinator {
@@ -84,6 +86,7 @@ extension NoteCanvas.Coordinator {
       own.end = StraightLine.end(from: own.start, to: own.start)
       showLive(pen, StraightLine.inputs(own.start, own.end))
     case .trace(let pen):
+      own.probed = false
       own.startTime = t.timestamp
       own.began = Date()
       own.samples = [sample(t)]
@@ -116,6 +119,10 @@ extension NoteCanvas.Coordinator {
       let tail = ahead.isEmpty ? [] : PredictionGuard.tame(
         Array(smoothed(pen, own.samples + ahead).suffix(ahead.count)), after: real, raw: own.samples, zoom: Float(canvas?.zoomScale ?? 1))
       showLive(pen, InkInputs(points: real, tool: .stylus), tail: tail)
+      if FrameMeter.enabled, !own.probed, let canvas, t.location(in: canvas).x - canvas.bounds.minX > canvas.bounds.width * 0.55 {
+        own.probed = true
+        probeAbove(t)
+      }
     case nil: break
     }
   }
@@ -248,6 +255,33 @@ extension NoteCanvas.Coordinator {
     }
     FrameMeter.shared.noteWork("live ink", since: t0)
     CATransaction.commit()
+  }
+
+  /// Test builds: logs what could hide the live stroke where the pen is (the owner, 30 Nov 2026:
+  /// on the page's right side it showed cut, then whole once the page drew the kept stroke).
+  private func probeAbove(_ t: UITouch) {
+    guard let canvas, let window = canvas.window else { return }
+    let wp = t.location(in: window)
+    var notes: [String] = []
+    var v: UIView = canvas
+    while let sup = v.superview {
+      if let i = sup.subviews.firstIndex(of: v), i + 1 < sup.subviews.count {
+        for s in sup.subviews[(i + 1)...] where !s.isHidden && s.alpha > 0.01 && s.bounds.contains(s.convert(wp, from: window)) {
+          notes.append("view \(type(of: s)) \(Int(s.frame.minX)),\(Int(s.frame.minY)) \(Int(s.frame.width))x\(Int(s.frame.height)) bg=\(s.backgroundColor == nil ? "-" : "set")")
+        }
+      }
+      v = sup
+    }
+    let cp = t.location(in: canvas)
+    for l in canvas.layer.sublayers ?? [] where l !== own.live && l.zPosition >= own.live.zPosition && !l.isHidden && l.frame.contains(cp) {
+      notes.append("layer \(type(of: l)) z=\(l.zPosition)")
+    }
+    let lf = own.live.frame
+    let local = CGPoint(x: cp.x - lf.minX, y: cp.y - lf.minY)
+    let maskPath = (own.live.mask as? CAShapeLayer)?.path
+    notes.append("live \(Int(lf.minX)),\(Int(lf.minY)) \(Int(lf.width))x\(Int(lf.height)) pen \(Int(cp.x)),\(Int(cp.y)) canvas \(Int(canvas.bounds.minX)),\(Int(canvas.bounds.minY)) \(Int(canvas.bounds.width))x\(Int(canvas.bounds.height)) content \(Int(canvas.contentSize.width))x\(Int(canvas.contentSize.height)) zoom \(canvas.zoomScale)")
+    notes.append("mask \(maskPath.map { "\($0.boundingBox.integral) has-pen=\($0.contains(local))" } ?? "none") pieces \(own.live.sublayers?.count ?? 0) attached \(own.live.superlayer === canvas.layer) clips \(canvas.clipsToBounds)")
+    FrameMeter.shared.event("probe right: " + notes.joined(separator: " | "))
   }
 
   func clearLive() {

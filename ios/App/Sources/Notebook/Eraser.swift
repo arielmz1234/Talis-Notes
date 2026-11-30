@@ -101,10 +101,20 @@ extension NoteCanvas.Coordinator {
     loading = true
     let area = setDrawing(PKDrawing(strokes: sweep.ink.map(\.pk)))
     loading = false
-    // The tiles under what was rubbed out are drawn now, in this frame: left to the tile queue, the
-    // writing went a beat after the eraser passed (the owner, 30 Nov 2026: "laggy, needs to be snappier").
-    if let area, let pages { pages.tiles.drawNow(area.insetBy(dx: -4, dy: -4)) }
-    FrameMeter.shared.noteWork("erase", since: t0)
+    FrameMeter.shared.noteWork("erase set", since: t0)
+    // Only the tiles right under the eraser are drawn now, in this frame (where she's looking); the
+    // rest of what went comes from the tile queue. Drawing every tile a removed stroke crossed froze
+    // the app for 150-300 ms an erase on an iPad Pro 10.5 (30 Nov 2026).
+    if let area, let pages, let canvas {
+      let reach = CGFloat(parent.eraser.size) / canvas.zoomScale
+      let here = CGRect(x: CGFloat(sweep.last.x) - reach, y: CGFloat(sweep.last.y) - reach, width: reach * 2, height: reach * 2)
+      let spot = area.insetBy(dx: -4, dy: -4).intersection(here)
+      if !spot.isNull {
+        let t1 = CACurrentMediaTime()
+        pages.tiles.drawNow(spot)
+        FrameMeter.shared.noteWork("erase tiles", since: t1)
+      }
+    }
     erasing.sweep = sweep
     erasing.renders += 1
     let ticket = erasing.renders
