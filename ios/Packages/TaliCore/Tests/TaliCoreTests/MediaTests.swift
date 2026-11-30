@@ -104,6 +104,14 @@ struct MediaTests {
     #expect(c.y == 25)
   }
 
+  @Test func aMemoFollowsThePageOffScreenWhenZoomedIn() {
+    let place = MemoPlacement(zoom: 3, origin: Pt(-200, 0), screen: Pt(1000, 800), pages: .portrait, pageCount: 1, topClearance: 104)
+    let m = MemoRow(id: "m", z: 1, file: "m.m4a", at: Pt(1400, 50), durationMs: 5, wave: [], created: 0)
+    let c = place.centre(m, radius: 24, gap: 12)
+    #expect(abs(c.x - (-200 + Pages.portrait.width * 3 + MemoRow.edge)) < 0.01)
+    #expect(c.x > 1000)
+  }
+
   @Test func newMemosGoBelowTheOnesThere() {
     let place = MemoPlacement(zoom: 1, origin: Pt(0, 0), screen: Pt(1400, 900), pages: .portrait, pageCount: 1, topClearance: 104)
     let first = place.newSpot([], spacing: 70)

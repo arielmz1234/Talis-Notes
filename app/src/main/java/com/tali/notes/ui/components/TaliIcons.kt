@@ -123,12 +123,23 @@ object TaliIcons {
     )
   }
 
+  /** The iPad app's eraser (SF Symbols' `eraser`): a rounded block tilted up to the right, its rubber end set off by a line, on a short baseline. */
   val Eraser: ImageVector by lazy {
     outline(
       "Eraser",
-      "M13.4 4.2 L20.3 11.1 L11.6 19.8 L7.2 19.8 L3.6 16.2 Z",
-      "M8.6 9 L15.6 16",
-      "M14.5 19.8 L20.5 19.8",
+      "M4.18 12.65 L13.65 3.18 Q14.92 1.90 16.20 3.18 L19.02 6.00 Q20.30 7.28 19.02 8.55 L9.55 18.02 Q8.28 19.30 7.00 18.02 L4.18 15.20 Q2.90 13.92 4.18 12.65 Z",
+      "M7.07 9.75 L12.45 15.13",
+      "M12.6 21 H20.6",
+    )
+  }
+
+  /** The iPad app's bin (SF Symbols' `trash`): a lid with its handle over a can narrowing a touch to rounded feet. */
+  val Trash: ImageVector by lazy {
+    outline(
+      "Trash",
+      "M4 6.5 H20",
+      "M9 6.5 V4.9 Q9 3.5 10.4 3.5 H13.6 Q15 3.5 15 4.9 V6.5",
+      "M6 6.5 L6.9 18.9 Q7.05 20.5 8.6 20.5 H15.4 Q16.95 20.5 17.1 18.9 L18 6.5",
     )
   }
 

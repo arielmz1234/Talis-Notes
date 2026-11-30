@@ -15,6 +15,45 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## The owner's list of 30 Nov 2026 (Mac with Xcode: built for the simulator and core tests run; not tried on an iPad)
+
+Shared with Android (its item 104 in `../CLAUDE.md`):
+- **Hold to unlock** is 1.2 s (`unlockHold`, was 1.5), as on Android.
+- **Theme colours on the page**: `SelectionChromeView.accent` is now the colour family's accent
+  (light or dark with the screen), so the lasso and its fill, the selection's dashed frame, the
+  padlock, the eraser circle, the square hint, snapping guides and circle select follow Settings ›
+  Colours; the padlock's chip and the text box handles' chip take the family's dark surface.
+- **The eraser leaves a stroke's hidden part alone** (Write between pages off): `Eraser.hit(shown:)`
+  only counts the part of the stroke on its own page (`hiddenPast`, `StrokeCut.touches(within:)`).
+  Ink only: shapes aren't clipped to pages on iOS. How strokes are drawn or stored is unchanged.
+- **The eye's puff** plays only over what's on screen: the viewer's bar pieces while just looking
+  (`viewerBars`; the draft bar as one), the toolbars while writing, plus the page strip.
+- **Free form takes a quick circle**: `Lasso.freeLoop` (TaliCore, as Android): 60% of the way round
+  counts as a loop, completed along its fitted circle; the trail closes once it counts.
+- **Keyboard**: a new text box goes into the part of the page on screen, above where the keyboard
+  comes (`expectedKeyboard`: the real one, or 45% of the screen before it's up); `showForTyping`
+  only scrolls just enough to lift the line over the keyboard or bring the box out from the toolbars.
+- **Lasso takes text by its words** (`TextLook.textFrame`), not the whole box.
+- **Voice memos stay fixed to the page** when zoomed in (`MemoPlacement.centre` no longer clamps to
+  the screen); holding one to move it takes 0.28 s (was 0.4).
+- **The library doesn't move for the keyboard** (`.ignoresSafeArea(.keyboard)`).
+
+iPad only:
+- **Page strip scrolls smoothly**: thumbnails are cached (`StripPage.cache`), drawn only for rows
+  still on screen after 90 ms (a fling no longer draws every page it passes on the main thread),
+  and only the page in view casts a shadow.
+- **Toolbar**: choosing a pen or a tool animates the bar calmly (springs 0.94 / 0.88 damping, was
+  0.82 / 0.6), and coming back to a pen from another tool animates too (it jumped).
+- **Library pick bar** stays on one line beside the heading (`layoutPriority`); Move to folder and
+  Duplicate use Android's icons (`MaterialIcon.moveToFolder`, `.duplicate`).
+- **Colour picker**: the pen takes the colour when the drag ends; every move used to update and
+  save the pens and rebuild the notebook screen, dropping most frames.
+- **A text box of several lines opens whole**: the editor was measured before its text was put in,
+  so it opened one line tall.
+- **Whole page** (⋯ and the zoom chip): one glide of zoom and scroll together to the page in the
+  middle, top to bottom, centred under the toolbars (`fitWholePage`); it used to zoom to the width
+  and then jump.
+
 ## Smoothness and taps, measured on a real iPad, 29-30 Nov 2026 (Windows + USB, no Mac)
 
 How: `FrameMeter.swift` (test builds, `FrameMeter.enabled`): one log line a second (frames shown and

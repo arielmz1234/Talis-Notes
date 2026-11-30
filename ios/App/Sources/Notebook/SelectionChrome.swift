@@ -62,7 +62,11 @@ struct SelectionChrome {
 }
 
 final class SelectionChromeView: UIView {
-  static let accent = UIColor(argb: Int32(bitPattern: 0xFF7A_4ED6))
+  /// The colour family's accent (Settings › Colours), light or dark with the screen: the lasso, the
+  /// selection's frame, the padlock and other marks on the page follow it (Android's `accentColor`).
+  static var accent: UIColor {
+    UIColor { t in UIColor(t.userInterfaceStyle == .dark ? ColorTheme.current.dark.accent : ColorTheme.current.light.accent) }
+  }
   /// Blue, to stand apart from the lilac lasso (Android's `handleColor`).
   static let handle = UIColor(argb: Int32(bitPattern: 0xFF4F_7BE8))
   private static let badgeFont = UIFont.systemFont(ofSize: 12.5)

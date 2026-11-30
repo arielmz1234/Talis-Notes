@@ -154,6 +154,16 @@ private struct StripPage: View {
   @State private var picture: UIImage?
   @Environment(\.tali) private var c
 
+  /// Pages already drawn, so a row scrolled back into view shows at once instead of being drawn
+  /// again (each was drawn on the main thread, which made a fast scroll stutter).
+  @MainActor private static let cache: NSCache<NSString, UIImage> = {
+    let c = NSCache<NSString, UIImage>()
+    c.countLimit = 160
+    return c
+  }()
+
+  private var key: NSString { "\(ObjectIdentifier(bridge).hashValue)-\(index)-\(version)" as NSString }
+
   var body: some View {
     Button(action: action) {
       HStack(alignment: .top, spacing: 0) {
@@ -164,14 +174,29 @@ private struct StripPage: View {
           .overlay { if let picture { Image(uiImage: picture).resizable().scaledToFill() } }
           .clipShape(RoundedRectangle(cornerRadius: 8))
           .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? c.accent : c.line, lineWidth: selected ? 2.5 : 1))
-          .shadow(color: c.accent.opacity(0.18), radius: selected ? 6 : 2, y: 1)
+          // Only the page in view casts a soft shadow: one on every row was drawn off screen for each
+          // as the strip scrolled.
+          .shadow(color: c.accent.opacity(selected ? 0.18 : 0), radius: selected ? 6 : 0, y: 1)
           .animation(Ease.outStrong(duration: 0.18), value: selected)
       }
     }
     .buttonStyle(StripPress())
     .accessibilityLabel(L("look_at_page_n", index + 1))
     .accessibilityIdentifier("strip-page-\(index)")
-    .task(id: version) { if let made = bridge.pageImage(index, width: 360) { picture = made } }
+    .onAppear { if picture == nil { picture = Self.cache.object(forKey: key) } }
+    .task(id: version) {
+      if let kept = Self.cache.object(forKey: key) {
+        picture = kept
+        return
+      }
+      // Rows flying past in a fast scroll are gone before this: only the ones she stops on are drawn.
+      try? await Task.sleep(for: .milliseconds(90))
+      if Task.isCancelled { return }
+      if let made = bridge.pageImage(index, width: 240) {
+        Self.cache.setObject(made, forKey: key)
+        picture = made
+      }
+    }
   }
 }
 

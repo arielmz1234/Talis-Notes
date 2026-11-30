@@ -80,11 +80,17 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     }
   }
 
-  /// Keeps the box being typed in where she can see it: comfortably below the toolbars and above
-  /// the keyboard (Android's `showForTyping`). [opening] (the box just opened for typing, or the
-  /// keyboard just came): when its top isn't in view, or the line she's on is under the keyboard,
-  /// the page scrolls so the box starts just under the toolbars. While typing, only the line with
-  /// the cursor is kept in view, so a box she scrolled within stays where she put it.
+  /// How much of the canvas the keyboard covers: its real height once it's up, otherwise a docked
+  /// keyboard's usual share of the screen (as on Android, `KEYBOARD_SHARE`).
+  var expectedKeyboard: CGFloat {
+    guard let canvas else { return 0 }
+    return textEdit.keyboard == nil ? canvas.bounds.height * 0.45 : keyboardOverlap
+  }
+
+  /// Keeps the box being typed in where she can see it (Android's `showForTyping`): the keyboard
+  /// opens where she is, and the page only moves when the line she's on would be under the keyboard
+  /// (just enough to lift it above) or the box's top is under the toolbars (just enough to bring it
+  /// down). While typing, only the line with the cursor is kept in view.
   func showForTyping(opening: Bool) {
     guard let canvas, let v = textEdit.view, textEdit.typing else { return }
     let clearance = parent.topClearance
@@ -99,13 +105,14 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     }
     var y = at
     if opening {
-      // Without a keyboard on screen yet, a box in the lower part of the screen counts as hidden: it's about to be.
-      let low = overlap == 0 && v.frame.minY > at + canvas.bounds.height * 0.4
-      if v.frame.minY < top || line.maxY > bottom || low {
-        y = v.frame.minY - (clearance + 56)
-        // A tall box: the line she's on still above the keyboard.
-        let lowest = y + canvas.bounds.height - overlap - 24
-        if line.maxY > lowest { y += line.maxY - lowest }
+      // Without a keyboard on screen yet, it's taken to cover its usual share: the line must clear that.
+      let clear = at + canvas.bounds.height - (overlap > 0 ? overlap : expectedKeyboard) - 24
+      // Two lines' room, so the next line typed is seen too.
+      let want = line.maxY + line.height
+      if want > clear {
+        y = at + want - clear
+      } else if v.frame.minY < top - 20 {
+        y = at - (top - 20 - v.frame.minY)
       }
     } else if line.maxY > bottom {
       y = at + line.maxY - bottom
@@ -166,19 +173,28 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     if paged {
       let midY = Float((canvas.contentOffset.y + canvas.bounds.height / 2) / CGFloat(z))
       let r = layout.rect(min(max(layout.indexAt(midY), 0), pageCount - 1))
+      // Where she is now: nothing scrolls. Below what's written in the part of the page on screen,
+      // or at the top of that part (under the toolbars), and always above where the keyboard comes.
+      let viewTop = Float(canvas.contentOffset.y / CGFloat(z)), viewBottom = Float((canvas.contentOffset.y + canvas.bounds.height) / CGFloat(z))
+      let seenTop = max(r.top + 22 * mm, Float((canvas.contentOffset.y + parent.topClearance + 40) / CGFloat(z)))
+      let keyboardTop = Float((canvas.contentOffset.y + canvas.bounds.height - expectedKeyboard) / CGFloat(z))
+      let seenBottom = min(r.bottom - 30 * mm, keyboardTop - TextRow.defaultSize * TextRow.line * 2)
+      let shownTop = max(r.top, viewTop), shownBottom = min(r.bottom, viewBottom)
+      func onScreen(_ y: Float) -> Bool { y > shownTop && y < shownBottom }
       var bottoms = stored.compactMap { s -> Float? in
         let b = s.stroke.bounds
-        return b.center.y > r.top && b.center.y < r.bottom ? b.bottom : nil
+        return onScreen(b.center.y) ? b.bottom : nil
       }
       bottoms += shapes.compactMap { s -> Float? in
-        guard let b = s.geometry.bounds(s.size), b.center.y > r.top, b.center.y < r.bottom else { return nil }
+        guard let b = s.geometry.bounds(s.size), onScreen(b.center.y) else { return nil }
         return b.bottom
       }
       bottoms += texts.compactMap { t -> Float? in
         let b = TextLook.frame(t)
-        return Float(b.midY) > r.top && Float(b.midY) < r.bottom ? Float(b.maxY) : nil
+        return onScreen(Float(b.midY)) ? Float(b.maxY) : nil
       }
-      let top = min(bottoms.max().map { $0 + 6 * mm } ?? (r.top + 22 * mm), r.bottom - 30 * mm)
+      let below = bottoms.max().map { $0 + 6 * mm }
+      let top = below.flatMap { $0 >= seenTop && $0 <= seenBottom ? $0 : nil } ?? min(seenTop, max(seenBottom, r.top))
       t = TextRow(text: "", x: r.left + 20 * mm, y: top, width: r.width - 40 * mm, fontSize: TextRow.defaultSize, color: color)
     } else {
       let left = Float((canvas.contentOffset.x + 48) / CGFloat(z))
@@ -214,9 +230,11 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     textEdit.view = v
     installTextBoxHandles(on: canvas, around: v)
     (canvas as? NoteCanvasView)?.typing = textEdit.ownViews
-    layoutTextEditor()
     v.attributedText = NSAttributedString(string: t.text, attributes: editorAttributes(t))
     TextLook.setDirections(v.textStorage)
+    // Measured with its text in: laid out before, a box of several lines opened one line tall,
+    // showing only its first line.
+    layoutTextEditor()
     guard typing else {
       // Picked up, not yet typing: the whole box moves when dragged, and a tap starts typing.
       v.isEditable = false

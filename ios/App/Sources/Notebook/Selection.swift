@@ -213,11 +213,15 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
     guard let area = Rect.around(path) else { return }
     let free = LassoSettings.free, pickLocked = LassoSettings.pickLocked
     let reach = Lasso.freeReach / zoom
-    let loop = !free || Lasso.loopCloses(path, zoom: zoom)
-    let near = area.outset(reach)
+    // Free form: what the path passes over, plus what's inside when it goes round (about 60% of a
+    // circle is enough; the rest is filled in along its circle).
+    let poly = free ? Lasso.freeLoop(path, zoom: zoom) : path
+    let loopArea = poly.flatMap { Rect.around($0) } ?? area
+    let near = Rect(min(area.left, loopArea.left), min(area.top, loopArea.top), max(area.right, loopArea.right), max(area.bottom, loopArea.bottom)).outset(reach)
     let touched = pageItems.filter { item in
       guard !item.locked || pickLocked, LassoSettings.hits(item.pen), item.bounds.intersects(near) else { return false }
-      return (loop && item.bounds.intersects(area) && Self.lassoTouches(item, path)) || (free && Self.touchedBy(item, path, reach))
+      if let poly, item.bounds.intersects(loopArea), Self.lassoTouches(item, poly) { return true }
+      return free && Self.touchedBy(item, path, reach)
     }
     let picked = withFills(touched.map(\.id))
     if !picked.isEmpty { UISelectionFeedbackGenerator().selectionChanged() }
@@ -231,7 +235,7 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
     case .ink(let s): Lasso.touchesPath(s.inputs.points.map { Pt($0.x, $0.y) }, poly)
     case .shape(let s): s.geometry.paths(s.size).contains { Lasso.touchesPath($0, poly) }
     case .picture(let p): !p.pdfPage && Lasso.touchesRect(p.rect, poly)
-    case .text: Lasso.touchesRect(item.bounds, poly)
+    case .text(let t): Lasso.touchesRect(TaliCore.Rect(TextLook.textFrame(t)), poly)
     }
   }
 
@@ -241,7 +245,7 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
     case .ink(let s): Lasso.nearPath(s.inputs.points.map { Pt($0.x, $0.y) }, path, r)
     case .shape(let s): s.geometry.paths(s.size).contains { Lasso.nearPath($0, path, r) }
     case .picture(let p): !p.pdfPage && Lasso.nearRect(p.rect, path, r)
-    case .text: Lasso.nearRect(item.bounds, path, r)
+    case .text(let t): Lasso.nearRect(TaliCore.Rect(TextLook.textFrame(t)), path, r)
     }
   }
 
@@ -276,12 +280,15 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
   /// The lasso is its closed, softly filled loop; free form a dotted trail of where she traced
   /// (closing up only once it comes round); the screenshot lasso shows the rectangle it will take.
   private func drawLoop() {
-    guard let canvas, let first = lasso.loop.first else { return }
+    guard let canvas, !lasso.loop.isEmpty else { return }
     let z = canvas.zoomScale
+    // Free form closes up (round the rest of its circle) once it goes far enough round.
+    let freeShape = LassoSettings.free ? Lasso.freeLoop(lasso.loop, zoom: Float(z)) : nil
+    let points = freeShape ?? lasso.loop
     let path = CGMutablePath()
-    path.move(to: CGPoint(x: CGFloat(first.x) * z, y: CGFloat(first.y) * z))
-    for p in lasso.loop.dropFirst() { path.addLine(to: CGPoint(x: CGFloat(p.x) * z, y: CGFloat(p.y) * z)) }
-    let open = LassoSettings.free && !Lasso.loopCloses(lasso.loop, zoom: Float(z))
+    path.move(to: CGPoint(x: CGFloat(points[0].x) * z, y: CGFloat(points[0].y) * z))
+    for p in points.dropFirst() { path.addLine(to: CGPoint(x: CGFloat(p.x) * z, y: CGFloat(p.y) * z)) }
+    let open = LassoSettings.free && freeShape == nil
     if !open { path.closeSubpath() }
     if LassoSettings.shot, let area = Rect.around(lasso.loop) {
       path.addRect(CGRect(x: CGFloat(area.left) * z, y: CGFloat(area.top) * z, width: CGFloat(area.width) * z, height: CGFloat(area.height) * z))

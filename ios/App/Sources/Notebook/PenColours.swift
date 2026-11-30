@@ -174,7 +174,7 @@ struct ColorDotFace: View {
 }
 
 /// Android's `ColorPicker`: a saturation and brightness square plus a hue strip. [onChange] fires
-/// as she drags; [onSave] adds the colour to her palette.
+/// when she lets go of either; [onSave] adds the colour to her palette.
 struct ColourPicker: View {
   var onChange: (UInt32) -> Void
   var onSave: (UInt32) -> Void
@@ -216,11 +216,14 @@ struct ColourPicker: View {
         .accessibilityLabel(L("colour"))
         .accessibilityIdentifier("colour-square")
         .gesture(
+          // Only the picker redraws while she drags; the pen takes the colour when she lets go.
+          // Handing every move to the pen rebuilt and saved the whole notebook screen each frame
+          // and dropped most of them (the owner, 30 Nov 2026).
           DragGesture(minimumDistance: 0).onChanged { v in
             saturation = min(max(v.location.x / g.size.width, 0), 1)
             brightness = 1 - min(max(v.location.y / g.size.height, 0), 1)
-            onChange(current)
-          })
+          }
+          .onEnded { _ in onChange(current) })
       }
       .frame(height: 150)
       Spacer().frame(height: 12)
@@ -236,8 +239,8 @@ struct ColourPicker: View {
           .gesture(
             DragGesture(minimumDistance: 0).onChanged { v in
               hue = min(max(v.location.x / g.size.width, 0), 1)
-              onChange(current)
-            })
+            }
+            .onEnded { _ in onChange(current) })
       }
       .frame(height: 22)
       Spacer().frame(height: 14)

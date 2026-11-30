@@ -69,7 +69,7 @@ final class TextBoxHandle: UIView, UIGestureRecognizerDelegate {
     case .resize, .move:
       cg.saveGState()
       cg.setShadow(offset: CGSize(width: 0, height: 1.5), blur: 3, color: UIColor.black.withAlphaComponent(0.2).cgColor)
-      cg.setFillColor((traitCollection.userInterfaceStyle == .dark ? UIColor(argb: Int32(bitPattern: 0xFF2E_2848)) : .white).cgColor)
+      cg.setFillColor((traitCollection.userInterfaceStyle == .dark ? UIColor(ColorTheme.current.dark.surface) : .white).cgColor)
       cg.fillEllipse(in: bounds.insetBy(dx: 2, dy: 2))
       cg.restoreGState()
       cg.setStrokeColor(accent.cgColor)

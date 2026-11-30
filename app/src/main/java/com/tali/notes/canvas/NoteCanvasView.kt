@@ -318,6 +318,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       selectionPaint.color = value
       lassoPaint.color = value
       lassoFill.color = (value and 0x00FFFFFF) or 0x1C000000
+      eraserPaint.color = (value and 0x00FFFFFF) or 0xAA000000.toInt()
+      eraserFill.color = (value and 0x00FFFFFF) or 0x22000000
       invalidate()
     }
 
@@ -1571,14 +1573,15 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       canvas.drawRect(r, lassoFill)
       canvas.drawRect(r, selectionPaint)
     }
+    // Free form is a dotted trail of where she traced, closing up (round the rest of its circle)
+    // once it goes far enough round; the lasso is its closed, softly filled loop.
+    val freeShape = if (settings.lassoFree) freeLoop(lassoPoints) else null
     lassoPath.reset()
-    lassoPoints.forEachIndexed { i, p ->
+    (freeShape ?: lassoPoints).forEachIndexed { i, p ->
       val s = camera.toScreen(p)
       if (i == 0) lassoPath.moveTo(s.x, s.y) else lassoPath.lineTo(s.x, s.y)
     }
-    // Free form is a dotted trail of where she traced (closing up only once it comes round);
-    // the lasso is its closed, softly filled loop.
-    if (settings.lassoFree && !loopCloses(lassoPoints)) {
+    if (settings.lassoFree && freeShape == null) {
       canvas.drawPath(lassoPath, lassoPaint)
       return
     }
@@ -3573,6 +3576,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         continue
       }
       if (!strokesOf(item).any { para.intersects(it.shape, AffineTransform.IDENTITY) }) continue
+      // Only where it shows: a stroke that ran off its page (Write between pages off) is hidden
+      // there, so the eraser passing over that hidden part leaves it alone.
+      val shown = shownArea(item)
+      if (shown != null && !touchesShown(item, a, b, radius, shown)) continue
       val isPiece = erasePieces.containsKey(item.id)
       if (settings.eraserMode == EraserMode.STROKE) {
         if (isPiece) erasePieces.remove(item.id) else erasedOriginals[item.id] = item
@@ -3586,7 +3593,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       // Split each part; untouched parts of a shape carry over as plain ink.
       val splits = inks.map { ink ->
         val reach = radius + ink.stroke.brush.size * 0.5f
-        ink to StrokeFactory.split(ink.stroke, max(0.5f, radius / 2f)) { x, y -> Geo.distToSegment(Pt(x, y), a, b) <= reach }
+        ink to StrokeFactory.split(ink.stroke, max(0.5f, radius / 2f)) { x, y -> Geo.distToSegment(Pt(x, y), a, b) <= reach && (shown == null || shown.contains(Pt(x, y))) }
       }
       if (splits.all { it.second == null }) continue
       if (isPiece) erasePieces.remove(item.id) else erasedOriginals[item.id] = item
@@ -3697,6 +3704,37 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     tiles.hidden = emptySet()
   }
 
+  /**
+   * The part of the notebook [item] is drawn in (its page, see [Pages.clipFor]), or null when all of
+   * it shows. Erase pieces carry the clip of the stroke they came from.
+   */
+  private fun shownArea(item: CanvasItem): Rect? {
+    val n = pageCount ?: return null
+    val source = pieceRoot[item.id]?.let { erasedOriginals[it] ?: doc?.get(it) } ?: item
+    val clip = pageLayout.clipFor(source, n, settings.inkBetweenPages) ?: return null
+    return if (clip.contains(Pt(item.bounds.left, item.bounds.top)) && clip.contains(Pt(item.bounds.right, item.bounds.bottom))) null else clip
+  }
+
+  /** Whether the eraser's sweep from [a] to [b] touches the part of [item]'s writing inside [shown]. */
+  private fun touchesShown(item: CanvasItem, a: Pt, b: Pt, radius: Float, shown: Rect): Boolean {
+    for (stroke in strokesOf(item)) {
+      val reach = radius + stroke.brush.size * 0.5f
+      val pts = StrokeFactory.points(stroke)
+      val step = max(0.5f, reach / 2f)
+      for (i in pts.indices) {
+        val p = pts[i]
+        val q = if (i + 1 < pts.size) pts[i + 1] else p
+        val n = (p.dist(q) / step).toInt() + 1
+        for (k in 0..n) {
+          val t = k.toFloat() / n
+          val c = Pt(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t)
+          if (shown.contains(c) && Geo.distToSegment(c, a, b) <= reach) return true
+        }
+      }
+    }
+    return false
+  }
+
   private fun strokesOf(item: CanvasItem): List<Stroke> =
     when (item) {
       is InkItem -> listOf(item.stroke)
@@ -3737,11 +3775,12 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val free = settings.lassoFree
     // Free form: whatever the path passes over or touches, plus everything in a loop if it closes.
     val reach = FREE_SELECT_DP * density / camera.scale
-    val loop = !free || loopCloses(pts)
-    val near = Rect(area.left - reach, area.top - reach, area.right + reach, area.bottom + reach)
+    val poly = if (free) freeLoop(pts) else pts
+    val loopArea = poly?.let { Rect.around(it) } ?: area
+    val near = Rect(minOf(area.left, loopArea.left) - reach, minOf(area.top, loopArea.top) - reach, maxOf(area.right, loopArea.right) + reach, maxOf(area.bottom, loopArea.bottom) + reach)
     val picked = withFills(d.all.filter { item ->
       (!item.locked || settings.lassoLocked) && settings.lassoHits(item.pen) && item.bounds.intersects(near) &&
-        ((loop && item.bounds.intersects(area) && lassoTouches(item, pts)) || (free && touchedBy(item, pts, reach)))
+        ((poly != null && item.bounds.intersects(loopArea) && lassoTouches(item, poly)) || (free && touchedBy(item, pts, reach)))
     })
     setSelection(picked, menu = true)
     if (picked.isNotEmpty()) host.onTip("lasso", if (canRotateSelection()) tr(R.string.drag_to_move_corner_dot_to) else tr(R.string.drag_to_move_corner_dot_to_2))
@@ -3835,11 +3874,13 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     postInvalidateOnAnimation()
   }
 
-  /** Whether a free-form path comes back round near where it started (it then picks up what's inside too). */
-  private fun loopCloses(pts: List<Pt>): Boolean {
-    if (pts.size < 8) return false
-    val gap = camera.toScreen(pts.first()).dist(camera.toScreen(pts.last()))
-    return gap < LOOP_CLOSE_DP * density && Geo.pathLength(pts) * camera.scale > 3 * LOOP_CLOSE_DP * density
+  /**
+   * The loop a free-form path makes ([Lasso.freeLoop]): closed, or going about 60% of the way round
+   * something (then completed along its circle), long enough not to be a flick.
+   */
+  private fun freeLoop(pts: List<Pt>): List<Pt>? {
+    if (pts.size < 8 || Geo.pathLength(pts) * camera.scale <= 3 * LOOP_CLOSE_DP * density) return null
+    return Lasso.freeLoop(pts, LOOP_CLOSE_DP * density / camera.scale)
   }
 
   /** Free form: whether the traced [path] passes over or within [r] of [item]. A slide (PDF page) isn't picked by tracing over it. */
@@ -3848,7 +3889,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       is InkItem -> Lasso.nearPath(StrokeFactory.points(item.stroke), path, r)
       is ShapeItem -> item.geometry.paths(item.size).any { Lasso.nearPath(it, path, r) }
       is ImageItem -> !item.pdfPage && Lasso.nearRect(item.rect, path, r)
-      is TextItem -> Lasso.nearRect(item.bounds, path, r)
+      is TextItem -> Lasso.nearRect(item.textBounds, path, r)
       is AudioItem -> false
     }
 
@@ -3862,7 +3903,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       is InkItem -> Lasso.touchesPath(StrokeFactory.points(item.stroke), poly)
       is ShapeItem -> item.geometry.paths(item.size).any { Lasso.touchesPath(it, poly) }
       is ImageItem -> !item.pdfPage && Lasso.touchesRect(item.rect, poly)
-      is TextItem -> Lasso.touchesRect(item.bounds, poly)
+      is TextItem -> Lasso.touchesRect(item.textBounds, poly)
       is AudioItem -> false
     }
 
@@ -5165,7 +5206,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val x =
       if (memo.side == AudioItem.LEFT) camera.toScreen(Pt(0f, memo.at.y)).x - out
       else camera.toScreen(Pt(pageLayout.width, memo.at.y)).x + out
-    return Pt(x.coerceIn(gap + radius, maxOf(gap + radius, width - gap - radius)), p.y)
+    // Fixed to the page as it zooms and scrolls, off screen with it when zoomed in (not held at the
+    // screen's edge).
+    return Pt(x, p.y)
   }
 
   /**
@@ -5231,15 +5274,21 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val n = pageCount
     val edit =
       if (n != null) {
+        // Where she is now: nothing scrolls. Below what's written in the part of the page on screen,
+        // or at the top of that part (under the toolbars), and always above where the keyboard comes.
         val r = pageLayout.rect(currentPage().coerceIn(0, n - 1))
-        val lowest = d.intersecting(r).filter { it.bounds.center.y < r.bottom }.maxOfOrNull { it.bounds.bottom }
-        val top = (lowest?.plus(6 * mm) ?: (r.top + 22 * mm)).coerceAtMost(r.bottom - 30 * mm)
+        val seenTop = maxOf(r.top + 22 * mm, view.top + (topClearance + 40f) / camera.zoom)
+        val seenBottom = minOf(r.bottom - 30 * mm, keyboardTopWorld() - fontSize * TextItem.LINE * 2f)
+        val seen = Rect(r.left, maxOf(r.top, view.top), r.right, minOf(r.bottom, view.bottom))
+        val lowest = d.intersecting(seen).filter { it.bounds.center.y < seen.bottom }.maxOfOrNull { it.bounds.bottom }
+        val below = lowest?.plus(6 * mm)
+        val top = if (below != null && below >= seenTop && below <= seenBottom) below else seenTop.coerceAtMost(maxOf(seenBottom, r.top))
         TextEdit(null, Pt(r.left + 20 * mm, top), r.width - 40 * mm, fontSize, color, "")
       } else {
         val left = view.left + 48f / camera.zoom
         TextEdit(null, Pt(left, view.top + (topClearance + 32f) / camera.zoom), minOf(view.width * 0.7f, 1100f), fontSize, color, "")
       }
-    showForTyping(edit.origin.y)
+    showForTyping(edit.origin.y, fontSize * TextItem.LINE)
     host.onEditText(edit)
   }
 
@@ -5299,12 +5348,35 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     invalidate()
   }
 
-  /** Scrolls so the line being typed sits comfortably below the toolbars, above the keyboard. */
-  fun showForTyping(top: Float) {
+  /**
+   * Where the keyboard's top edge will be on the page (world units): the keyboard's real height when
+   * it's already up, otherwise a tablet keyboard's usual share of the screen.
+   */
+  private fun keyboardTopWorld(): Float {
+    val ime = androidx.core.view.ViewCompat.getRootWindowInsets(this)?.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())?.bottom ?: 0
+    val loc = IntArray(2).also { getLocationInWindow(it) }
+    val windowBottom = rootView.height
+    val keyboardTop = if (ime > 0) windowBottom - ime - loc[1] else (windowBottom * (1f - KEYBOARD_SHARE)).toInt() - loc[1]
+    return camera.toWorld(0f, keyboardTop.coerceIn(0, height).toFloat()).y
+  }
+
+  /**
+   * Typing in a box: the page only moves if the box's first lines would be under the keyboard (just
+   * enough to lift them above it) or under the toolbars (just enough to bring them down). Otherwise
+   * nothing scrolls: the keyboard opens where she is.
+   */
+  fun showForTyping(top: Float, lineHeight: Float = TEXT_SIZE * TextItem.LINE) {
     if (width == 0 || height == 0) return
     val view = camera.visibleWorld(width, height)
-    val wantTop = view.top + (topClearance + 40f) / camera.zoom
-    if (top < wantTop || top > view.top + height * 0.4f / camera.scale) animateCamera(Viewport(camera.x, top - (topClearance + 60f) / camera.zoom, camera.zoom))
+    val minTop = view.top + (topClearance + 16f) / camera.zoom
+    val maxBottom = keyboardTopWorld() - 16f / camera.zoom
+    val bottom = top + lineHeight * 2f
+    val dy = when {
+      bottom > maxBottom -> bottom - maxBottom
+      top < minTop -> top - minTop
+      else -> return
+    }
+    animateCamera(Viewport(camera.x, camera.y + dy, camera.zoom))
   }
 
   // ---- Fingers: pan, pinch, tap to select, two-finger tap to undo ----
@@ -5561,7 +5633,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
   private fun drawLockCues(canvas: Canvas) {
     val now = SystemClock.uptimeMillis()
-    var animating = false
+    // Held on a locked item: keep drawing every frame from the touch on, so the padlock comes in and
+    // its ring fills smoothly (before, nothing asked for frames until the padlock showed, so it only
+    // appeared when the unlock itself redrew, already open).
+    var animating = holdTarget != null
     // Holding: the closed padlock over the item, with a ring round its chip filling as she holds.
     holdProgress()?.let { (alpha, t) ->
       val sp = camera.toScreen(holdAt)
@@ -5599,7 +5674,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   }
 
   private fun drawPadlock(canvas: Canvas, cx: Float, cy: Float, alpha: Float, scale: Float, open: Float, progress: Float = -1f) =
-    LockGlyph.draw(canvas, density, darkPaper || deskIsDark(), cx, cy, alpha, scale, open, progress)
+    LockGlyph.draw(canvas, density, darkPaper || deskIsDark(), cx, cy, alpha, scale, open, progress, accentColor)
 
   private fun startPinch(e: MotionEvent) {
     mode = Mode.PINCH
@@ -6269,7 +6344,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     /** How long a pen or finger stays still on the page before Paste is offered (after hold-to-shape's 450 ms, which needs a stroke). */
     private const val PASTE_HOLD_MS = 600L
     /** How long a finger is held on a locked item to unlock it. */
-    private const val LONG_PRESS_MS = 1500L
+    private const val LONG_PRESS_MS = 1200L
+    /** Before the keyboard is up, how much of the screen it's taken to cover (a tablet's, landscape). */
+    private const val KEYBOARD_SHARE = 0.45f
     /** The S Pen's side button, as different pens report it. */
     private const val PEN_BUTTONS = MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_SECONDARY
     /** A press of the S Pen button no longer than this counts towards a double or triple press. */

@@ -266,6 +266,25 @@ class TextItem(
 
   override val bounds: Rect = Rect(origin.x, origin.y, origin.x + width, origin.y + maxOf(layout.height.toFloat(), fontSize * LINE, height))
 
+  /**
+   * Just the text, with a small margin round it: the lasso picks a text box up by its words, not by
+   * the box around them (which can be much wider or taller than what's written).
+   */
+  val textBounds: Rect by lazy {
+    val l = layout
+    if (text.isBlank() || l.lineCount == 0) return@lazy bounds
+    var left = Float.MAX_VALUE
+    var right = -Float.MAX_VALUE
+    for (i in 0 until l.lineCount) {
+      if (l.getLineEnd(i) - l.getLineStart(i) == 0) continue
+      left = minOf(left, l.getLineLeft(i))
+      right = maxOf(right, l.getLineRight(i))
+    }
+    if (left > right) return@lazy bounds
+    val m = fontSize * 0.25f
+    Rect(origin.x + left - m, origin.y - m, origin.x + right + m, origin.y + l.height + m)
+  }
+
   fun layoutFor(color: Int): android.text.StaticLayout {
     val paint =
       android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {

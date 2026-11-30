@@ -83,6 +83,8 @@ struct LibraryView: View {
         if phone { drawerLayer }
       }
     }
+    // The keyboard (search, a name being typed) moves nothing in the library: it covers what's below.
+    .ignoresSafeArea(.keyboard, edges: .bottom)
     .overlayPreferenceValue(AddButtonBounds.self) { anchor in addLayer(anchor) }
     .puffLayerHost()
     .fileImporter(isPresented: $importing, allowedContentTypes: Incoming.pickable, allowsMultipleSelection: true) { result in
@@ -330,7 +332,9 @@ struct LibraryView: View {
         } else {
           HStack(alignment: .bottom, spacing: 0) {
             heading.frame(maxWidth: .infinity, alignment: .leading)
-            actions(searchWidth: 240)
+            // Offered its room first: picking, the count, Select all, the actions and Done stay on
+            // one line beside the heading instead of dropping the count onto a line above.
+            actions(searchWidth: 240).layoutPriority(1)
           }
         }
         if let report = crashReport {
@@ -670,11 +674,11 @@ struct PickBar: View {
         Menu {
           MoveTargets(folders: folders, here: nil, onMove: onMove)
         } label: {
-          Image(systemName: "folder").font(.system(size: 19)).foregroundStyle(count > 0 ? c.ink : c.inkFaint.opacity(0.5)).frame(width: 44, height: 44)
+          MaterialIconView(icon: .moveToFolder, color: count > 0 ? c.ink : c.inkFaint.opacity(0.5), size: 22).frame(width: 44, height: 44)
         }
         .disabled(count == 0)
         .accessibilityLabel(L("move_to_folder"))
-        ToolIcon(system: "doc.on.doc", label: L("duplicate"), enabled: count > 0, action: onDuplicate)
+        ToolIcon(material: .duplicate, label: L("duplicate"), enabled: count > 0, action: onDuplicate)
         ToolIcon(system: "trash", label: L("delete"), enabled: count > 0, action: onDelete).accessibilityIdentifier("pick-delete")
       }
       .padding(.horizontal, 4)

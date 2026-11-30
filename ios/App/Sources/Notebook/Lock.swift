@@ -23,7 +23,7 @@ struct LockState {
 /// drawing (the page draws it), so nothing of PencilKit's can change it.
 extension NoteCanvas.Coordinator {
   /// A finger held still this long on a locked item unlocks it (Android's `LONG_PRESS_MS`).
-  static let unlockHold: TimeInterval = 1.5
+  static let unlockHold: TimeInterval = 1.2
   /// A hand that just put the pencil down isn't unlocking anything (`PEN_NEARBY_MS`).
   static let pencilNearby: TimeInterval = 1.5
   /// A contact with a bigger radius than this (points) is a palm, not a fingertip. Android's
@@ -294,14 +294,15 @@ final class LockCueView: UIView {
     if alpha <= 0.01 { return }
     // A little larger than a toolbar icon, so the lock is easy to see happen.
     let d: CGFloat = 1.3
-    let chip = dark ? UIColor(argb: Int32(bitPattern: 0xFF2E_2848)) : .white
-    let ink = dark ? UIColor(argb: Int32(bitPattern: 0xFFC8_B4FF)) : UIColor(argb: Int32(bitPattern: 0xFF7A_4FD8))
+    let chip = dark ? UIColor(ColorTheme.current.dark.surface) : .white
+    // The colour family's accent, as the lasso and the selection's frame.
+    let ink = SelectionChromeView.accent.resolvedColor(with: traitCollection)
     cg.saveGState()
     cg.translateBy(x: at.x, y: at.y)
     cg.scaleBy(x: scale, y: scale)
     cg.setAlpha(alpha)
     cg.saveGState()
-    cg.setShadow(offset: CGSize(width: 0, height: 2 * d), blur: 8 * d, color: (dark ? UIColor.black.withAlphaComponent(0.33) : UIColor(argb: Int32(bitPattern: 0x333B_2A7A))).cgColor)
+    cg.setShadow(offset: CGSize(width: 0, height: 2 * d), blur: 8 * d, color: (dark ? UIColor.black.withAlphaComponent(0.33) : UIColor(ColorTheme.current.light.glow).withAlphaComponent(0.2)).cgColor)
     cg.setFillColor(chip.withAlphaComponent(235 / 255).cgColor)
     cg.fillEllipse(in: CGRect(x: -21 * d, y: -21 * d, width: 42 * d, height: 42 * d))
     cg.restoreGState()

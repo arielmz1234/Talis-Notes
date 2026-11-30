@@ -365,7 +365,7 @@ private struct MemoBubble: View {
   /// Held, it lifts; carried, it keeps its margin beside the paper and glides across when the
   /// finger crosses the page's middle; let go, it lands there (Android's `memoDrop`).
   private var carryGesture: some Gesture {
-    LongPressGesture(minimumDuration: 0.4)
+    LongPressGesture(minimumDuration: 0.28)
       .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
       .onChanged { value in
         guard case .second(true, let d) = value else { return }

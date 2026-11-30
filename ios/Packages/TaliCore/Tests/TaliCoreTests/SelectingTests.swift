@@ -194,8 +194,21 @@ struct FreeFormLoopTests {
   @Test func itIsMeasuredOnScreen() {
     // The same small circle zoomed in is long enough to be a loop; a wide gap zoomed in is no longer closed.
     #expect(Lasso.loopCloses(circle(10), zoom: 4))
-    let nearly = circle(100, upTo: 2 * .pi - 0.2)
-    #expect(Lasso.loopCloses(nearly, zoom: 1) && !Lasso.loopCloses(nearly, zoom: 4))
+    let half = circle(100, upTo: .pi)
+    #expect(!Lasso.loopCloses(half, zoom: 4))
+  }
+
+  @Test func aQuickSixtyPercentCircleIsALoop() {
+    let arc = circle(100, upTo: 2 * .pi * 0.62)
+    guard let loop = Lasso.freeLoop(arc, zoom: 1) else { Issue.record("no loop"); return }
+    // What's inside, even in the part she didn't go round, is picked; outside isn't.
+    #expect(Lasso.touchesPath([Pt(10, 0), Pt(12, 4)], loop))
+    #expect(Lasso.touchesPath([Pt(40, -60), Pt(42, -58)], loop))
+    #expect(!Lasso.touchesPath([Pt(160, -60), Pt(162, -58)], loop))
+  }
+
+  @Test func aZigzagIsNotALoop() {
+    #expect(Lasso.freeLoop((0...20).map { Pt(Float($0) * 10, $0 % 2 == 0 ? 0 : 30) }, zoom: 1) == nil)
   }
 }
 
