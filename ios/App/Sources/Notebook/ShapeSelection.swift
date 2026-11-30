@@ -150,7 +150,9 @@ extension NoteCanvas.Coordinator {
   func carriedInkLayer(_ strokes: [InkStroke]) -> CALayer? {
     guard let canvas, !strokes.isEmpty else { return nil }
     let shown = Self.highlighterFirst(strokes) { $0 }.map { PageInk($0, mask: nil) }
-    let box = shown.reduce(CGRect.null) { $0.union($1.box) }.insetBy(dx: -2, dy: -2)
+    // With room round it: the writing is drawn as the page draws it, a little past PencilKit's own
+    // bounds, and a tight picture cut the carried copy's ends (30 Nov 2026).
+    let box = shown.reduce(CGRect.null) { $0.union($1.box) }.insetBy(dx: -12, dy: -12)
     guard !box.isNull, box.width > 0, box.height > 0 else { return nil }
     let z = canvas.zoomScale
     let scale = canvas.traitCollection.displayScale
