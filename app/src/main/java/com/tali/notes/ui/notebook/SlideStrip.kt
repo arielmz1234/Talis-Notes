@@ -95,7 +95,7 @@ fun SlideStrip(
   kind: DocKind,
   phone: Boolean,
   onGo: (Int) -> Unit,
-  onRoom: (Float) -> Unit,
+  onRoom: (px: Float, glide: Boolean) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val c = Tali.colors
@@ -103,7 +103,7 @@ fun SlideStrip(
   val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
   val density = LocalDensity.current
   val screen = LocalConfiguration.current.screenWidthDp
-  val stripW: Dp = if (phone) (screen * 0.34f).coerceIn(104f, 150f).dp else (screen * 0.15f).coerceIn(132f, 212f).dp
+  val stripW: Dp = stripWidth(screen, phone)
   val stripPx = with(density) { stripW.toPx() }
   val edgePx = with(density) { EDGE.toPx() }
   // 1 = open, 0 = tucked away. Follows the finger while dragged.
@@ -112,11 +112,12 @@ fun SlideStrip(
   fun settle(open: Boolean) {
     if (!phone) prefs.edit().putBoolean(KEY_OPEN, open).apply()
     // The pages make room (or take it back) as the strip moves.
-    onRoom(if (open && !phone) stripPx + edgePx + with(density) { GAP.toPx() } else 0f)
+    onRoom(if (open && !phone) stripPx + edgePx + with(density) { GAP.toPx() } else 0f, true)
     scope.launch { shown.animateTo(if (open) 1f else 0f, tween(if (open) 260 else 200, easing = EaseOutStrong)) }
   }
-  LaunchedEffect(Unit) { onRoom(if (shown.value == 1f && !phone) stripPx + edgePx + with(density) { GAP.toPx() } else 0f) }
-  DisposableEffect(Unit) { onDispose { onRoom(0f) } }
+  // Its room on arriving is taken at once (the page opens in place); moving it glides the pages.
+  LaunchedEffect(Unit) { onRoom(if (shown.value == 1f && !phone) stripPx + edgePx + with(density) { GAP.toPx() } else 0f, false) }
+  DisposableEffect(Unit) { onDispose { onRoom(0f, true) } }
   val tracker = remember { VelocityTracker() }
   // A horizontal drag on the strip or the tab moves it; let go and it settles by where and how fast.
   val drag =
@@ -264,6 +265,24 @@ private fun StripPage(vm: NotebookViewModel, items: List<CanvasItem>, index: Int
     ) {
       image?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
     }
+  }
+}
+
+private fun stripWidth(screenDp: Int, phone: Boolean): Dp =
+  if (phone) (screenDp * 0.34f).coerceIn(104f, 150f).dp else (screenDp * 0.15f).coerceIn(132f, 212f).dp
+
+/**
+ * The room (px) the strip will take when it arrives, so a PDF or slides open already fitted beside
+ * it instead of fitting the whole width first and then jumping (or gliding) over.
+ */
+@Composable
+fun expectedStripRoom(phone: Boolean): Float {
+  val context = LocalContext.current
+  val density = LocalDensity.current
+  val screen = LocalConfiguration.current.screenWidthDp
+  return remember(phone, screen) {
+    val open = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_OPEN, true)
+    if (phone || !open) 0f else with(density) { stripWidth(screen, false).toPx() + EDGE.toPx() + GAP.toPx() }
   }
 }
 

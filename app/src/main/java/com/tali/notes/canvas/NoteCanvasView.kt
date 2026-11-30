@@ -5913,23 +5913,24 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
   /**
    * Room the slide strip takes on the left (px). Pages are placed beside it, not under it. Set by
-   * the viewer; [refit] glides the page in view to fit the new room if it was showing whole.
+   * the viewer; [refit] fits the page in view to the new room if it was showing whole, gliding
+   * there when [glide] (she moved the strip or tapped Write), at once otherwise (opening).
    */
   var leftInset = 0f
     private set
 
-  fun setLeftInset(px: Float, refit: Boolean) {
+  fun setLeftInset(px: Float, refit: Boolean, glide: Boolean = true) {
     if (px == leftInset && !refit) return
     if (width == 0 || height == 0) {
       leftInset = px
-      if (refit) doOnLayout { goToPage(currentPage()) }
+      if (refit) doOnLayout { goToPage(currentPage(), glide) }
       return
     }
     val page = pages.getOrNull(currentPage())
     // Showing the page whole (not zoomed in on part of it): it's fitted again to the new room.
     val wasFitted = page != null && camera.zoom <= (pageView(page, 0.94f, whole = false)?.zoom ?: 0f) * 1.12f
     leftInset = px
-    if (refit && wasFitted) goToPage(currentPage())
+    if (refit && wasFitted) goToPage(currentPage(), glide)
   }
 
   /**
@@ -6057,9 +6058,18 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   }
 
   /** Glides to a page, fitting its width to the screen (beside the slide strip) with the top just under the toolbar. */
-  fun goToPage(index: Int) {
+  fun goToPage(index: Int, glide: Boolean = true) {
     val r = pages.getOrNull(index) ?: return
-    pageView(r, 0.9f)?.let { animateCamera(it) }
+    val v = pageView(r, 0.9f) ?: return
+    if (glide) {
+      animateCamera(v)
+      return
+    }
+    stopFling()
+    cameraAnimator?.cancel()
+    camera.set(v)
+    settleCamera()
+    afterCameraMove()
   }
 
   private var cameraAnimator: android.animation.ValueAnimator? = null
