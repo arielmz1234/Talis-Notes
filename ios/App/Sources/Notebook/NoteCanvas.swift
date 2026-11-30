@@ -31,10 +31,16 @@ struct PageInk: @unchecked Sendable {
   init(_ stroke: InkStroke, pk: PKStroke, mask: UIBezierPath?) {
     self.stroke = stroke
     self.pk = pk
+    let outline = HighlightLook.drawnByNotebook(stroke) ? HighlightLook.outline(stroke, mask: mask) : nil
+    // What it covers as drawn: a highlight the notebook draws itself reaches past PencilKit's own
+    // bounds, and a tile repainting just the box left the rest behind where it was (copies of a
+    // marker stroke wherever it was moved, 30 Nov 2026).
     var box = pk.renderBounds
+    if let outline { box = box.union(outline.boundingBoxOfPath) }
+    box = box.insetBy(dx: -2, dy: -2)
     if let mask { box = box.intersection(mask.bounds.insetBy(dx: -1, dy: -1)) }
     self.box = box.isNull ? .zero : box
-    outline = HighlightLook.drawnByNotebook(stroke) ? HighlightLook.outline(stroke, mask: mask) : nil
+    self.outline = outline
   }
 }
 

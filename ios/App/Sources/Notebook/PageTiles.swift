@@ -190,7 +190,9 @@ final class PageTiles {
     FrameMeter.shared.noteCaller("invalidate")
     let version = painter.version
     var waits: [Key: Int] = [:]
-    let grown = area?.insetBy(dx: -2, dy: -2)
+    // With room round it: a tile repaints only this part, and anything drawn a little past what it
+    // reported (a wide pen, an outline) would stay behind.
+    let grown = area?.insetBy(dx: -12, dy: -12)
     for (k, t) in tiles {
       guard grown.map({ rect(k).intersects($0) }) ?? true else { continue }
       t.dirty = version
@@ -316,7 +318,7 @@ final class PageTiles {
   /// showing what it carries. Waiting for them in the queue hid the copy for 170-190 ms on an iPad
   /// Pro 10.5 (30 Nov 2026), half of a quick move. A few tiles, a few milliseconds each.
   func drawNow(_ area: CGRect) {
-    let grown = area.insetBy(dx: -2, dy: -2)
+    let grown = area.insetBy(dx: -12, dy: -12)
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     for (k, t) in tiles where k.level == target && t.attached && rect(k).intersects(grown) && rect(k).intersects(visible) {
