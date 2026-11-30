@@ -321,7 +321,10 @@ final class PageTiles {
     CATransaction.setDisableActions(true)
     for (k, t) in tiles where k.level == target && t.attached && rect(k).intersects(grown) && rect(k).intersects(visible) {
       let scale = Self.scale(k.level)
-      let (image, version) = Self.draw(painter, rect(k), scale: scale, points: scale / max(screen, 1), base: t.part == nil ? nil : t.newest, part: t.part)
+      // Being drawn in the background too: drawn whole here, as that picture's part isn't in the
+      // newest one yet (a partial repaint over it left bits of erased writing on the page).
+      let partial = !t.running && t.part != nil
+      let (image, version) = Self.draw(painter, rect(k), scale: scale, points: scale / max(screen, 1), base: partial ? t.newest : nil, part: partial ? t.part : nil)
       t.part = .null
       if version > t.finished {
         t.finished = version
@@ -374,11 +377,15 @@ final class PageTiles {
       nonisolated(unsafe) let base = t.part == nil ? nil : t.newest
       let part = t.part
       t.part = .null
+      // The version this picture stands for is the page's now: anything changed while it's drawn
+      // marks the tile again (its part kept), so no change is lost under a partial repaint.
+      let asOf = painter.version
       nonisolated(unsafe) let tile = t
       let asked = CACurrentMediaTime()
       DispatchQueue.global(qos: .userInitiated).async {
         let d0 = CACurrentMediaTime()
-        let (image, version) = empty ? (nil, painter.version) : Self.draw(painter, area, scale: scale, points: points, base: base, part: part)
+        let (image, _) = empty ? (nil, asOf) : Self.draw(painter, area, scale: scale, points: points, base: base, part: part)
+        let version = asOf
         let drew = CACurrentMediaTime() - d0
         nonisolated(unsafe) let done = image
         DispatchQueue.main.async { [weak self] in
