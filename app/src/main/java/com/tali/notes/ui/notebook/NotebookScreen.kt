@@ -841,9 +841,24 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     // While looking and while writing alike (the owner, 29 Nov 2026), unless the eye has hidden everything.
     val stripShown = ready && !vm.focus && doc != null && stripPages >= 2 && stripKind != com.tali.notes.data.DocKind.NOTEBOOK
     // The room it takes (px), given to the canvas once it's there, so pages fit beside the strip.
-    var stripRoom by remember { mutableStateOf(0f) }
-    val roomNow = if (stripShown) stripRoom else 0f
-    LaunchedEffect(roomNow, holder.view, viewing) { holder.view?.setLeftInset(roomNow, refit = true) }
+    // Known before the strip arrives, so the page opens already fitted beside it.
+    val expectedRoom = expectedStripRoom(phone)
+    var stripRoom by remember { mutableStateOf(expectedRoom) }
+    // Whether the next refit glides: only when she moves the strip or taps Write, never on opening.
+    var stripGlide by remember { mutableStateOf(false) }
+    var fitViewing by remember { mutableStateOf<Boolean?>(null) }
+    // The strip's first arrival is part of opening; coming back (the eye) is hers and glides.
+    var stripArrived by remember { mutableStateOf(false) }
+    // While opening (before the pages are counted) a PDF, slides or pictures keep the strip's room.
+    val stripComing = !vm.focus && stripKind != com.tali.notes.data.DocKind.NOTEBOOK && (vm.pageCount ?: 2) >= 2
+    val roomNow = if (stripShown || (stripComing && !stripArrived)) stripRoom else 0f
+    LaunchedEffect(roomNow, holder.view, viewing) {
+      val view = holder.view ?: return@LaunchedEffect
+      val glide = stripGlide || (fitViewing != null && fitViewing != viewing)
+      fitViewing = viewing
+      stripGlide = false
+      view.setLeftInset(roomNow, refit = true, glide = glide)
+    }
     if (stripShown && doc != null) {
       SlideStrip(
         vm = vm,
@@ -854,7 +869,11 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
         kind = stripKind,
         phone = phone,
         onGo = { i -> holder.view?.runSafely { goToPage(i) } },
-        onRoom = { px -> stripRoom = px },
+        onRoom = { px, glide ->
+          if (px != stripRoom) stripGlide = glide || stripArrived
+          stripArrived = true
+          stripRoom = px
+        },
         // Writing, it starts under the toolbars (two lines of them on a narrow screen).
         modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing)
           .padding(top = if (viewing) 84.dp else if (narrow) 160.dp else 96.dp, bottom = 12.dp),

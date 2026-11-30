@@ -164,13 +164,16 @@ struct MainToolbar: View {
           let on = pen.id == activeId
           // A button rather than a tap: a tap is lost if the finger moves a little while it's down,
           // a button only if it slides off (the owner, 28 Nov 2026: pens took two or three tries).
-          Button { tapPen(pen) } label: {
-            PenGlyph(type: pen.type, color: Color(uiColor: UIColor(argb: shown(pen.color))), line: pen.lineStyle)
-              .offset(y: on ? 2 : 16)
-              .frame(width: 32, height: 56, alignment: .top)
-              .contentShape(Rectangle())
-          }
-            .buttonStyle(StillPress())
+          // Caught by a UIKit control (TapCatcher, as the bar's buttons): SwiftUI's button lost quick
+          // taps that iOS holds back at the top of the screen (the owner's iPad, 30 Nov 2026).
+          PenGlyph(type: pen.type, color: Color(uiColor: UIColor(argb: shown(pen.color))), line: pen.lineStyle)
+            .offset(y: on ? 2 : 16)
+            .frame(width: 32, height: 56, alignment: .top)
+            .contentShape(Rectangle())
+            .overlay(TapCatcher(pressed: .constant(false)) { tapPen(pen) })
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { tapPen(pen) }
             .accessibilityLabel(penName(pen.type))
             .accessibilityAddTraits(on ? .isSelected : [])
             .accessibilityIdentifier("pen-\(pen.id)")
@@ -191,11 +194,12 @@ struct MainToolbar: View {
           .background(RoundedRectangle(cornerRadius: 10).fill(panel == .pen ? c.accentSoft : .clear))
           // A bigger target than the arrow: the touch area takes the bar's whole height and the empty
           // padding beside it (never a pen's or colour's own area), the arrow and the layout unchanged.
-          .padding(.leading, 4).padding(.trailing, 2).padding(.vertical, 8)
+          // Nothing to its right: it took taps meant for the first quick colour (the owner, 29 Nov 2026).
+          .padding(.leading, 4).padding(.vertical, 8)
           .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .padding(.leading, -4).padding(.trailing, -2).padding(.vertical, -8)
+      .padding(.leading, -4).padding(.vertical, -8)
       .accessibilityLabel(L("pen_settings"))
       .accessibilityIdentifier("toolbar-pen-settings")
       if showColors, let i = activeIndex {
@@ -449,7 +453,11 @@ struct StillPress: ButtonStyle {
 extension View {
   /// This view as the label of a button doing [action], drawn as it is.
   func wrappedInButton(_ action: @escaping () -> Void) -> some View {
-    Button(action: action) { self }.buttonStyle(StillPress())
+    contentShape(Rectangle())
+      .overlay(TapCatcher(pressed: .constant(false), action: action))
+      .accessibilityElement(children: .combine)
+      .accessibilityAddTraits(.isButton)
+      .accessibilityAction { action() }
   }
 }
 

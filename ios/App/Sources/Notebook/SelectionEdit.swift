@@ -242,8 +242,11 @@ extension NoteCanvas.Coordinator {
     lasso.shapeLayer.sublayers = nil
     lasso.shapeLayer.setAffineTransform(.identity)
     CATransaction.commit()
+    let t0 = CACurrentMediaTime()
     liftShapes()
+    let t1 = CACurrentMediaTime()
     liftInk()
+    FrameMeter.shared.event("lift: shapes \(Int((t1 - t0) * 1000))ms, writing \(Int((CACurrentMediaTime() - t1) * 1000))ms")
     // Seen in the frame the page shows itself without it.
     revealCarried()
     drawChrome()
@@ -317,6 +320,8 @@ extension NoteCanvas.Coordinator {
   }
 
   func endDrag(cancelled: Bool) {
+    let t0 = CACurrentMediaTime()
+    defer { FrameMeter.shared.event("put down \(Int((CACurrentMediaTime() - t0) * 1000))ms") }
     guard let canvas, let drag = lasso.drag else { return }
     let t = lasso.transform
     let items = pickedItems

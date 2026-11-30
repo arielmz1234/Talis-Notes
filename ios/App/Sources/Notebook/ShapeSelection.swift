@@ -124,8 +124,21 @@ extension NoteCanvas.Coordinator {
     CATransaction.setDisableActions(true)
     lasso.shapeLayer.opacity = 0
     CATransaction.commit()
+    let hiddenAt = CACurrentMediaTime()
+    // The tiles under it drawn now: the page shows itself without it in this frame, so the copy
+    // shows at once (it was hidden 170-190 ms, half of a quick move: the owner's video, 30 Nov 2026).
+    if let b = lasso.bounds, let pages {
+      pages.tiles.drawNow(b)
+      FrameMeter.shared.event("tiles under the pick-up drawn in \(Int((CACurrentMediaTime() - hiddenAt) * 1000))ms")
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      lasso.shapeLayer.opacity = 1
+      CATransaction.commit()
+      return
+    }
     afterRender { [weak self] in
       guard let self, self.lasso.revealTicket == ticket else { return }
+      FrameMeter.shared.event("carried copy hidden for \(Int((CACurrentMediaTime() - hiddenAt) * 1000))ms")
       self.lasso.shapeLayer.opacity = 1
     }
   }
@@ -157,11 +170,8 @@ extension NoteCanvas.Coordinator {
         cg.setFillColor(HighlightLook.colour(m.stroke, dark: dark))
         cg.fillPath()
       }
-      let lines = shown.filter { $0.outline == nil }
-      guard !lines.isEmpty else { return }
-      UITraitCollection(userInterfaceStyle: dark ? .dark : .light).performAsCurrent {
-        PKDrawing(strokes: lines.map(\.pk)).image(from: box, scale: z * scale).draw(in: box)
-      }
+      // Drawn as the page draws writing (vector lines), so it looks the same carried as put down.
+      for l in shown where l.outline == nil { l.stroke.draw(in: cg, dark: dark) }
     }.cgImage
     return l
   }

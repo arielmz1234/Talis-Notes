@@ -176,6 +176,7 @@ final class PageTiles {
   /// What's under [area] (world units; nil: everywhere) is drawn again. It stays as it was on
   /// screen until the new pictures are all ready.
   func invalidate(_ area: CGRect?) {
+    FrameMeter.shared.noteCaller("invalidate")
     let version = painter.version
     var waits: [Key: Int] = [:]
     let grown = area?.insetBy(dx: -2, dy: -2)
@@ -294,6 +295,28 @@ final class PageTiles {
     }
   }
 
+  /// Draws now, on the main thread, the on-screen tiles of the zoom shown over [area] (world units)
+  /// and puts them up. For a pick-up: the carried copy can show in the same frame, the page no longer
+  /// showing what it carries. Waiting for them in the queue hid the copy for 170-190 ms on an iPad
+  /// Pro 10.5 (30 Nov 2026), half of a quick move. A few tiles, a few milliseconds each.
+  func drawNow(_ area: CGRect) {
+    let grown = area.insetBy(dx: -2, dy: -2)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    for (k, t) in tiles where k.level == target && t.attached && rect(k).intersects(grown) && rect(k).intersects(visible) {
+      let scale = Self.scale(k.level)
+      let (image, version) = Self.draw(painter, rect(k), scale: scale, points: scale / max(screen, 1))
+      if version > t.finished {
+        t.finished = version
+        t.picture = image
+        t.hasPicture = true
+      }
+      put(k)
+    }
+    CATransaction.commit()
+    settle()
+  }
+
   private func drop(_ k: Key) {
     guard let t = tiles.removeValue(forKey: k) else { return }
     if t.attached { t.layer.removeFromSuperlayer() }
@@ -331,10 +354,16 @@ final class PageTiles {
       let painter = self.painter
       let empty = !area.intersects(CGRect(origin: .zero, size: world))
       nonisolated(unsafe) let tile = t
+      let asked = CACurrentMediaTime()
       DispatchQueue.global(qos: .userInitiated).async {
+        let d0 = CACurrentMediaTime()
         let (image, version) = empty ? (nil, painter.version) : Self.draw(painter, area, scale: scale, points: points)
+        let drew = CACurrentMediaTime() - d0
         nonisolated(unsafe) let done = image
-        DispatchQueue.main.async { [weak self] in self?.finished(k, tile, done, version) }
+        DispatchQueue.main.async { [weak self] in
+          FrameMeter.shared.noteTile(draw: drew, wait: CACurrentMediaTime() - asked)
+          self?.finished(k, tile, done, version)
+        }
       }
     }
   }

@@ -408,6 +408,8 @@ struct PressStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label.scaleEffect(configuration.isPressed ? scale : 1)
       .animation(.easeOut(duration: configuration.isPressed ? 0.09 : 0.16), value: configuration.isPressed)
+      // The frame meter: did the press begin and end (test builds; for taps that seemed lost).
+      .onChange(of: configuration.isPressed) { _, now in FrameMeter.shared.button(now ? "pressed" : "released") }
       // Touched over its whole size even while it's pressed in: shaped before the scale, the touch
       // area shrank with it, and a finger landing near the edge was outside it by the time it lifted,
       // so the tap was lost (the owner, 28 Nov 2026: buttons hard to press with a finger).
