@@ -31,6 +31,10 @@ struct OwnInkState {
   var kept: [(id: String, began: Date)] = []
   /// Test builds: what's over the live stroke on the page's right side was logged for this stroke.
   var probed = false
+  /// Test builds: where the live picture's stroke last ended, and when the pen last moved.
+  var liveEnd: Pt?
+  var movedAt: CFTimeInterval = 0
+  var edgeLogged = false
 }
 
 extension NoteCanvas.Coordinator {
@@ -87,6 +91,9 @@ extension NoteCanvas.Coordinator {
       showLive(pen, StraightLine.inputs(own.start, own.end))
     case .trace(let pen):
       own.probed = false
+      own.edgeLogged = false
+      own.liveEnd = nil
+      own.movedAt = CACurrentMediaTime()
       own.startTime = t.timestamp
       own.began = Date()
       own.samples = [sample(t)]
@@ -119,6 +126,15 @@ extension NoteCanvas.Coordinator {
       let tail = ahead.isEmpty ? [] : PredictionGuard.tame(
         Array(smoothed(pen, own.samples + ahead).suffix(ahead.count)), after: real, raw: own.samples, zoom: Float(canvas?.zoomScale ?? 1))
       showLive(pen, InkInputs(points: real, tool: .stylus), tail: tail)
+      if FrameMeter.enabled, let canvas, let window = canvas.window {
+        let now = CACurrentMediaTime()
+        let w = t.location(in: window)
+        if !own.edgeLogged, w.x > window.bounds.width - 70 || w.y > window.bounds.height - 70 {
+          own.edgeLogged = true
+          FrameMeter.shared.event("pen near screen edge at \(Int(w.x)),\(Int(w.y)): \(Int((now - own.movedAt) * 1000))ms since last move, \(touches.count) samples")
+        }
+        own.movedAt = now
+      }
       if FrameMeter.enabled, !own.probed, let canvas, t.location(in: canvas).x - canvas.bounds.minX > canvas.bounds.width * 0.55 {
         own.probed = true
         probeAbove(t)
@@ -138,6 +154,14 @@ extension NoteCanvas.Coordinator {
     case .trace(let pen):
       let inputs = InkInputs(points: smoothed(pen, own.samples), tool: .stylus)
       let began = own.began
+      if FrameMeter.enabled, !cancelled, let end = inputs.points.last, let live = own.liveEnd {
+        let gap = hypot(end.x - live.x, end.y - live.y)
+        if gap > 4 {
+          let m = mask(for: stroke(pen, inputs))
+          let page = m?.bounds ?? .zero
+          FrameMeter.shared.event("live ended \(Int(gap)) short at \(Int(end.x)),\(Int(end.y)) (live \(Int(live.x)),\(Int(live.y))); page right \(Int(page.maxX - CGFloat(end.x))) bottom \(Int(page.maxY - CGFloat(end.y))) mask-has-end \(m?.contains(CGPoint(x: CGFloat(end.x), y: CGFloat(end.y))) ?? true) samples \(own.samples.count)")
+        }
+      }
       own.samples = []
       if cancelled || hold.live != nil {
         forgetArrowLine()
@@ -187,6 +211,7 @@ extension NoteCanvas.Coordinator {
     let t0 = CACurrentMediaTime()
     let dark = canvas.overrideUserInterfaceStyle == .dark
     let pieces = s.livePieces(drawn: drawn, dark: dark)
+    if let e = (drawn ?? s.drawnPoints).last { own.liveEnd = Pt(e.x, e.y) }
     let z = canvas.zoomScale
     CATransaction.begin()
     CATransaction.setDisableActions(true)

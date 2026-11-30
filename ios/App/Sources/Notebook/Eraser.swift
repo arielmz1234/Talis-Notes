@@ -50,6 +50,8 @@ struct EraserSweep {
 /// drawing at all (the page draws it).
 extension NoteCanvas.Coordinator {
   private static let cursorFill = UIColor(argb: Int32(bitPattern: 0x22D1_AEFF))
+  /// Changes up to this many screen points square are drawn in the same frame.
+  private static let eraseNowArea: CGFloat = 260 * 260
   private static let cursorEdge = UIColor(argb: Int32(bitPattern: 0xAA5E_4B8B))
 
   func installEraser(on v: PKCanvasView) {
@@ -102,16 +104,15 @@ extension NoteCanvas.Coordinator {
     let area = setDrawing(PKDrawing(strokes: sweep.ink.map(\.pk)))
     loading = false
     FrameMeter.shared.noteWork("erase set", since: t0)
-    // Only the tiles right under the eraser are drawn now, in this frame (where she's looking); the
-    // rest of what went comes from the tile queue. Drawing every tile a removed stroke crossed froze
-    // the app for 150-300 ms an erase on an iPad Pro 10.5 (30 Nov 2026).
+    // What was rubbed out goes in this frame, all of it at once: tiles now repaint only the part that
+    // changed, so a letter's worth is a few milliseconds. A long stroke taken whole is left to the
+    // tile queue (still all at once, a moment later): drawing every tile it crossed here froze the
+    // app for 150-300 ms an erase on an iPad Pro 10.5 (30 Nov 2026).
     if let area, let pages, let canvas {
-      let reach = CGFloat(parent.eraser.size) / canvas.zoomScale
-      let here = CGRect(x: CGFloat(sweep.last.x) - reach, y: CGFloat(sweep.last.y) - reach, width: reach * 2, height: reach * 2)
-      let spot = area.insetBy(dx: -4, dy: -4).intersection(here)
-      if !spot.isNull {
+      let z = canvas.zoomScale
+      if area.width * z * area.height * z <= Self.eraseNowArea {
         let t1 = CACurrentMediaTime()
-        pages.tiles.drawNow(spot)
+        pages.tiles.drawNow(area.insetBy(dx: -4, dy: -4))
         FrameMeter.shared.noteWork("erase tiles", since: t1)
       }
     }

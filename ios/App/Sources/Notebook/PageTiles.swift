@@ -46,6 +46,17 @@ final class PageTiles {
     /// The version it must show at least.
     var dirty: Int
     var running = false
+    /// What changed (world units) since its newest picture: only that is painted again, over a copy
+    /// of it. Nil: everything (no picture yet, or the whole page changed).
+    var part: CGRect?
+
+    /// Its newest picture, when it shows everything up to `finished`.
+    var newest: CGImage? {
+      guard finished >= 0 else { return nil }
+      if hasPicture { return picture }
+      guard shown == finished, let c = layer.contents else { return nil }
+      return (c as! CGImage)
+    }
 
     init(dirty: Int) {
       self.dirty = dirty
@@ -183,6 +194,11 @@ final class PageTiles {
     for (k, t) in tiles {
       guard grown.map({ rect(k).intersects($0) }) ?? true else { continue }
       t.dirty = version
+      if let grown, t.part != nil {
+        t.part = t.part!.union(rect(k).intersection(grown))
+      } else {
+        t.part = nil
+      }
       if !keep.contains(k), !t.attached {
         drop(k)
         continue
@@ -305,7 +321,8 @@ final class PageTiles {
     CATransaction.setDisableActions(true)
     for (k, t) in tiles where k.level == target && t.attached && rect(k).intersects(grown) && rect(k).intersects(visible) {
       let scale = Self.scale(k.level)
-      let (image, version) = Self.draw(painter, rect(k), scale: scale, points: scale / max(screen, 1))
+      let (image, version) = Self.draw(painter, rect(k), scale: scale, points: scale / max(screen, 1), base: t.part == nil ? nil : t.newest, part: t.part)
+      t.part = .null
       if version > t.finished {
         t.finished = version
         t.picture = image
@@ -353,11 +370,15 @@ final class PageTiles {
       let points = scale / max(screen, 1)
       let painter = self.painter
       let empty = !area.intersects(CGRect(origin: .zero, size: world))
+      // Only the part that changed, over its newest picture, when there's one.
+      nonisolated(unsafe) let base = t.part == nil ? nil : t.newest
+      let part = t.part
+      t.part = .null
       nonisolated(unsafe) let tile = t
       let asked = CACurrentMediaTime()
       DispatchQueue.global(qos: .userInitiated).async {
         let d0 = CACurrentMediaTime()
-        let (image, version) = empty ? (nil, painter.version) : Self.draw(painter, area, scale: scale, points: points)
+        let (image, version) = empty ? (nil, painter.version) : Self.draw(painter, area, scale: scale, points: points, base: base, part: part)
         let drew = CACurrentMediaTime() - d0
         nonisolated(unsafe) let done = image
         DispatchQueue.main.async { [weak self] in
@@ -391,17 +412,31 @@ final class PageTiles {
   }
 
   /// One tile: [area] (world units) at [scale] pixels a unit.
-  nonisolated private static func draw(_ painter: PagesLayer, _ area: CGRect, scale: CGFloat, points: CGFloat) -> (CGImage?, Int) {
+  /// [base], [part]: only [part] (world units) is painted again, over a copy of [base] (the tile's
+  /// newest picture). Erasing a letter repaints a letter's worth, not 512 pixels square of everything.
+  nonisolated private static func draw(_ painter: PagesLayer, _ area: CGRect, scale: CGFloat, points: CGFloat, base: CGImage? = nil, part: CGRect? = nil) -> (CGImage?, Int) {
     let px = tilePixels
     guard let space = CGColorSpace(name: CGColorSpace.sRGB),
       let cg = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
     else { return (nil, painter.version) }
+    var clip = area
+    if let base, let part {
+      // Nothing changed: the picture as it is (a newer version number all the same).
+      if part.isNull { return (base, painter.version) }
+      cg.draw(base, in: CGRect(x: 0, y: 0, width: px, height: px))
+      // Out to whole pixels, so no half-cleared pixel is left at its edge.
+      let x0 = floor((part.minX - area.minX) * scale) - 1, y0 = floor((part.minY - area.minY) * scale) - 1
+      let x1 = ceil((part.maxX - area.minX) * scale) + 1, y1 = ceil((part.maxY - area.minY) * scale) + 1
+      clip = area.intersection(CGRect(x: area.minX + x0 / scale, y: area.minY + y0 / scale, width: (x1 - x0) / scale, height: (y1 - y0) / scale))
+      if clip.isNull { return (base, painter.version) }
+    }
     // y down, as UIKit draws.
     cg.translateBy(x: 0, y: CGFloat(px))
     cg.scaleBy(x: 1, y: -1)
     cg.scaleBy(x: scale, y: scale)
     cg.translateBy(x: -area.minX, y: -area.minY)
-    cg.clip(to: area)
+    cg.clip(to: clip)
+    if base != nil { cg.clear(clip) }
     let version = painter.paint(in: cg, scale: points, pdf: .picture)
     return (cg.makeImage(), version)
   }
