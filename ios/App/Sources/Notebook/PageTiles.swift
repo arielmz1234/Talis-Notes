@@ -323,8 +323,12 @@ final class PageTiles {
       let scale = Self.scale(k.level)
       // Being drawn in the background too: drawn whole here, as that picture's part isn't in the
       // newest one yet (a partial repaint over it left bits of erased writing on the page).
+      // The area asked for is always painted again, whatever the tile has been told so far (a pick-up
+      // asks before the page has said what left it: painting only what it knew left the picked-up
+      // writing on the page while it was carried, 30 Nov 2026).
       let partial = !t.running && t.part != nil
-      let (image, version) = Self.draw(painter, rect(k), scale: scale, points: scale / max(screen, 1), base: partial ? t.newest : nil, part: partial ? t.part : nil)
+      let part = partial ? t.part!.union(rect(k).intersection(grown)) : nil
+      let (image, version) = Self.draw(painter, rect(k), scale: scale, points: scale / max(screen, 1), base: partial ? t.newest : nil, part: part)
       t.part = .null
       if version > t.finished {
         t.finished = version
