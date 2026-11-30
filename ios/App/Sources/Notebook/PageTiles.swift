@@ -89,6 +89,12 @@ final class PageTiles {
   private var doomed: [CALayer] = []
   /// Run once the page loaded again is up.
   private var revealThen: [() -> Void] = []
+  /// While erasing: only the tiles on screen are drawn again, so the ones under the eraser don't wait
+  /// behind the ring round the screen and the coarse level (60-150 of them an erase, 30 Nov 2026).
+  /// The rest are drawn once it's over.
+  var onScreenOnly = false {
+    didSet { if oldValue, !onScreenOnly { schedule() } }
+  }
   private var world = CGSize(width: 1, height: 1)
   private var visible = CGRect.null
   private var screen: CGFloat = 2
@@ -364,7 +370,11 @@ final class PageTiles {
       if waiting.contains(k) { base -= 50 }
       return base + d
     }
-    queue = tiles.compactMap { k, t in !t.running && t.finished < t.dirty ? k : nil }.sorted { rank($0) < rank($1) }
+    queue = tiles.compactMap { k, t in
+      guard !t.running, t.finished < t.dirty else { return nil }
+      if onScreenOnly, k.level != target || !rect(k).intersects(visible) { return nil }
+      return k
+    }.sorted { rank($0) < rank($1) }
     pump()
   }
 

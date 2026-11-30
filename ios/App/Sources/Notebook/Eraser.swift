@@ -41,6 +41,8 @@ struct EraserSweep {
   var inkDirty = false
   /// PencilKit is drawing what it was last given: it isn't given more until it has shown that.
   var rendering = false
+  /// The page has been given the writing left, PencilKit not yet (it is when the sweep ends).
+  var pkBehind = false
   /// What was rubbed out (world units) since the page last drew it.
   var gone: CGRect?
 }
@@ -53,7 +55,7 @@ struct EraserSweep {
 extension NoteCanvas.Coordinator {
   private static let cursorFill = UIColor(argb: Int32(bitPattern: 0x22D1_AEFF))
   /// Changes up to this many screen points square are drawn in the same frame.
-  private static let eraseNowArea: CGFloat = 560 * 560
+  private static let eraseNowArea: CGFloat = 320 * 320
   private static let cursorEdge = UIColor(argb: Int32(bitPattern: 0xAA5E_4B8B))
 
   func installEraser(on v: PKCanvasView) {
@@ -78,6 +80,7 @@ extension NoteCanvas.Coordinator {
     guard let canvas else { return }
     if canvas.drawing.strokes.count != stored.count { sync(canvas.drawing) }
     let p = worldPoint(of: t)
+    pages?.tiles.onScreenOnly = true
     erasing.sweep = EraserSweep(
       before: pageState, last: p,
       ink: zip(canvas.drawing.strokes, stored).map { EraserSweep.Ink(pk: $0, stroke: $1.stroke, box: $1.stroke.bounds) })
@@ -98,12 +101,21 @@ extension NoteCanvas.Coordinator {
   /// starting over, and a quick sweep through many strokes took them away late and one by one.
   /// [now]: the sweep is over, so PencilKit gets the last of it straight away.
   private func showErased(now: Bool = false) {
-    guard var sweep = erasing.sweep, sweep.inkDirty, now || !sweep.rendering else { return }
+    guard var sweep = erasing.sweep, sweep.inkDirty || (now && sweep.pkBehind), now || !sweep.rendering else { return }
     sweep.inkDirty = false
     sweep.rendering = true
     let t0 = CACurrentMediaTime()
     loading = true
-    setDrawing(PKDrawing(strokes: sweep.ink.map(\.pk)))
+    let left = PKDrawing(strokes: sweep.ink.map(\.pk))
+    if now {
+      setDrawing(left)
+      sweep.pkBehind = false
+    } else {
+      // Mid-sweep only the page is told (PencilKit's own copy is hidden): handing PencilKit the whole
+      // drawing each time cost about 9 ms an erase. It gets it once, as the eraser lifts.
+      refreshInk(left)
+      sweep.pkBehind = true
+    }
     // Asked of the eraser itself: setting the drawing has already brought the page up to date
     // through PencilKit's change call, so it reports nothing changed.
     let area = sweep.gone
@@ -232,6 +244,7 @@ extension NoteCanvas.Coordinator {
 
   private func eraseEnded(_ cancelled: Bool) {
     erasing.cursor.isHidden = true
+    defer { pages?.tiles.onScreenOnly = false }
     guard let canvas, erasing.sweep != nil else { return }
     showErased(now: true)
     guard let sweep = erasing.sweep else { return }
