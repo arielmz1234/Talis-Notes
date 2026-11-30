@@ -73,6 +73,10 @@ struct UnderItems: @unchecked Sendable {
 /// thread so they stay sharp at any zoom. Everything it reads is set from the main thread before it's
 /// asked to draw.
 final class PagesLayer: CALayer, @unchecked Sendable {
+  /// The page is drawn in two sets of tiles (see `TileStack`): what's behind the writing, and the
+  /// writing, shapes, text and pictures brought to the front, over it.
+  enum Part: Sendable { case all, backdrop, content }
+
   /// Everything a tile is drawn from. Tiles are drawn on background threads while the main thread
   /// changes these, so they're only ever read or written under the lock, and a tile draws from its
   /// own copy: read bare, a tile could take hold of the old lists just as the main thread let them go
@@ -151,23 +155,42 @@ final class PagesLayer: CALayer, @unchecked Sendable {
   /// paper as printed paper (the PDF). [pdf]: how an imported PDF's pages are drawn (see
   /// `SharpPage.Way`). Returns the version of the page it drew.
   @discardableResult
-  func paint(in cg: CGContext, scale given: CGFloat? = nil, print: Bool = false, pdf: SharpPage.Way = .lines) -> Int {
+  /// Whether anything over the paper (writing, shapes, text, pictures brought to the front) reaches
+  /// [rect]: the writing's tiles where there's none hold no picture at all.
+  func hasContent(in rect: CGRect) -> Bool {
+    let under = read(\.under)
+    if under.ink.contains(where: { $0.box.intersects(rect) }) || under.lockedDrawn.contains(where: { $0.box.intersects(rect) }) { return true }
+    if under.texts.contains(where: { TextLook.frame($0).intersects(rect) }) { return true }
+    if under.pictures.contains(where: { $0.row.front && $0.rect.intersects(rect) }) { return true }
+    return under.shapes.contains { s in
+      guard let b = s.geometry.bounds(s.size) else { return true }
+      let reach = CGFloat(ShapeOutline.cornerReach(size: s.size)) + CGFloat(s.size) * 2
+      return CGRect(b).insetBy(dx: -reach, dy: -reach).intersects(rect)
+    }
+  }
+
+  /// [part]: only what's behind the writing (paper, PDF pages, pictures at the back, fills), or only
+  /// what's over it (see `TileStack`); everything by default (PDF export, thumbnails).
+  func paint(in cg: CGContext, scale given: CGFloat? = nil, print: Bool = false, pdf: SharpPage.Way = .lines, part: Part = .all) -> Int {
     // One copy of everything, taken at once (see `State`).
     let s = read { $0 }
     let layout = s.layout, count = s.count, paper = s.paper, picture = s.picture, under = s.under, drawsPaper = s.drawsPaper, endless = s.endless
     let rect = cg.boundingBoxOfClipPath
     let scale = given ?? max(cg.ctm.a / max(contentsScale, 1), 0.01)
-    if drawsPaper, let endless {
+    let behind = part != .content
+    if behind, drawsPaper, let endless {
       let area = rect.intersection(CGRect(origin: .zero, size: endless))
       if !area.isNull { PaperPainter.draw(paper, area: area, endless: true, in: cg, scale: scale, print: print, picture: picture) }
-    } else if drawsPaper {
+    } else if behind, drawsPaper {
       for i in 0..<max(count, 1) {
         let page = CGRect(layout.rect(i))
         guard page.intersects(rect) else { continue }
         PaperPainter.draw(paper, area: page, in: cg, scale: scale, print: print, picture: picture)
       }
     }
-    for p in under.pdfPages where p.rect.intersects(rect) { p.page.draw(in: p.rect, cg, pdf) }
+    if behind {
+      for p in under.pdfPages where p.rect.intersects(rect) { p.page.draw(in: p.rect, cg, pdf) }
+    }
     func draw(_ pic: PlacedPicture) {
       guard pic.rect.intersects(rect) else { return }
       cg.saveGState()
@@ -180,8 +203,11 @@ final class PagesLayer: CALayer, @unchecked Sendable {
     // Pictures sit behind everything like paper until they're brought to the front; then they're
     // drawn among the shapes and text by their place in the stack (Android's `drawAll`).
     // In their own order in the stack, so Send to back puts one behind another picture too.
-    for pic in under.pictures.filter({ !$0.row.front }).sorted(by: { $0.row.z < $1.row.z }) { draw(pic) }
-    for f in under.fills where CGRect(f.row.rect).intersects(rect) { f.draw(in: cg) }
+    if behind {
+      for pic in under.pictures.filter({ !$0.row.front }).sorted(by: { $0.row.z < $1.row.z }) { draw(pic) }
+      for f in under.fills where CGRect(f.row.rect).intersects(rect) { f.draw(in: cg) }
+    }
+    if part == .backdrop { return s.version }
     // Shapes have sharp corners, as drawn with a ruler (round ends on open lines).
     cg.setLineCap(.round)
     cg.setLineJoin(.miter)
@@ -403,7 +429,7 @@ final class NoteCanvasView: PKCanvasView {
 final class PagesView: UIView {
   override class var layerClass: AnyClass { PagesLayer.self }
   var pages: PagesLayer { layer as! PagesLayer }
-  private(set) lazy var tiles = PageTiles(host: layer, painter: pages)
+  private(set) lazy var tiles = TileStack(host: layer, painter: pages)
 
   override init(frame: CGRect) {
     super.init(frame: frame)

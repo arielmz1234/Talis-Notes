@@ -25,15 +25,17 @@ extension NoteCanvas.Coordinator {
     }
     pages.pages.under.shapes = new
     let after = Dictionary(new.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-    redrawPage(unionOf(old.filter { after[$0.id] != $0 } + new.filter { before[$0.id] != $0 }))
+    redrawPage(unionOf(old.filter { after[$0.id] != $0 } + new.filter { before[$0.id] != $0 }), writingOnly: true)
     touch()
   }
 
   /// The page is drawn again under [area] (world units; nil: nothing changed). What it showed
   /// stays up until the new tiles are all ready (see PageTiles).
-  func redrawPage(_ area: CGRect?) {
+  /// [writingOnly]: only writing, shapes or text changed, so only the tiles over the paper are
+  /// drawn again (see TileStack).
+  func redrawPage(_ area: CGRect?, writingOnly: Bool = false) {
     guard let pages, let area else { return }
-    pages.tiles.invalidate(area.insetBy(dx: -4, dy: -4))
+    pages.tiles.invalidate(area.insetBy(dx: -4, dy: -4), writingOnly: writingOnly)
   }
 
   /// Everything on the page is drawn again (the paper changed, a picture paper came in).
@@ -46,11 +48,13 @@ extension NoteCanvas.Coordinator {
     guard let canvas, let pages else { return }
     let under = pages.pages.under
     lasso.lifted = under
+    lasso.liftedBack = false
     let picked = lasso.picked
     let upShapes = under.shapes.filter { picked.contains($0.id) }, upTexts = under.texts.filter { picked.contains($0.id) }
     let upPictures = under.pictures.filter { picked.contains($0.row.id) }, upFills = under.fills.filter { picked.contains($0.row.id) }
     let upInk = under.lockedInk.filter { picked.contains($0.id) }
     guard !(upShapes.isEmpty && upTexts.isEmpty && upPictures.isEmpty && upFills.isEmpty && upInk.isEmpty) else { return }
+    lasso.liftedBack = upPictures.contains { !$0.row.front } || !upFills.isEmpty
     lasso.overlayTicket += 1
     let z = canvas.zoomScale
     let scale = canvas.traitCollection.displayScale
@@ -112,7 +116,7 @@ extension NoteCanvas.Coordinator {
     lasso.shapeLayer.setAffineTransform(.identity)
     CATransaction.commit()
     pages.pages.under = left
-    redrawPage(lasso.bounds)
+    redrawPage(lasso.bounds, writingOnly: !lasso.liftedBack)
   }
 
   /// The overlay shows what it carries in the frame the page shows itself without it (see
@@ -126,7 +130,9 @@ extension NoteCanvas.Coordinator {
     // Not hidden first: an explicit transaction goes to the screen at once, so the copy blinked out
     // while the tiles were drawn (a flicker on a quick move, 30 Nov 2026).
     if let b = lasso.bounds, let pages {
-      pages.tiles.drawNow(b)
+      // Only the tiles over the paper, unless pictures at the back or fills were picked up: the
+      // paper and PDF under writing didn't change.
+      pages.tiles.drawNow(b, writingOnly: !lasso.liftedBack)
       FrameMeter.shared.event("tiles under the pick-up drawn in \(Int((CACurrentMediaTime() - hiddenAt) * 1000))ms")
       CATransaction.begin()
       CATransaction.setDisableActions(true)

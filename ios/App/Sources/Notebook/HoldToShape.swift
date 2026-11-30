@@ -348,7 +348,7 @@ extension NoteCanvas.Coordinator {
     }
     touch()
     // Only where it is: redrawing every tile blanked the page around it for a moment.
-    redrawPage(unionOf([s]))
+    redrawPage(unionOf([s]), writingOnly: true)
     reportUndo()
   }
 
@@ -358,7 +358,7 @@ extension NoteCanvas.Coordinator {
     pages.pages.under.shapes.removeAll { $0.id == id }
     do { try parent.db.removeItem(id) } catch { CrashNote.log("removing a shape: \(error)") }
     touch()
-    redrawPage(unionOf(gone))
+    redrawPage(unionOf(gone), writingOnly: true)
     reportUndo()
   }
 

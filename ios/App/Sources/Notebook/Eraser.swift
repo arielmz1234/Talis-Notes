@@ -54,8 +54,6 @@ struct EraserSweep {
 /// drawing at all (the page draws it).
 extension NoteCanvas.Coordinator {
   private static let cursorFill = UIColor(argb: Int32(bitPattern: 0x22D1_AEFF))
-  /// Changes up to this many screen points square are drawn in the same frame.
-  private static let eraseNowArea: CGFloat = 320 * 320
   private static let cursorEdge = UIColor(argb: Int32(bitPattern: 0xAA5E_4B8B))
 
   func installEraser(on v: PKCanvasView) {
@@ -116,24 +114,12 @@ extension NoteCanvas.Coordinator {
       refreshInk(left)
       sweep.pkBehind = true
     }
-    // Asked of the eraser itself: setting the drawing has already brought the page up to date
-    // through PencilKit's change call, so it reports nothing changed.
-    let area = sweep.gone
     sweep.gone = nil
     loading = false
     FrameMeter.shared.noteWork("erase set", since: t0)
-    // What was rubbed out goes in this frame, all of it at once: tiles now repaint only the part that
-    // changed, so a letter's worth is a few milliseconds. A long stroke taken whole is left to the
-    // tile queue (still all at once, a moment later): drawing every tile it crossed here froze the
-    // app for 150-300 ms an erase on an iPad Pro 10.5 (30 Nov 2026).
-    if let area, let pages, let canvas {
-      let z = canvas.zoomScale
-      if area.width * z * area.height * z <= Self.eraseNowArea {
-        let t1 = CACurrentMediaTime()
-        pages.tiles.drawNow(area.insetBy(dx: -4, dy: -4))
-        FrameMeter.shared.noteWork("erase tiles", since: t1)
-      }
-    }
+    // What went was let through to the paper at once (`hide`); that goes in the frame the writing's
+    // own tiles, painted again in the background meanwhile, show it gone.
+    pages?.tiles.unhideWhenShown()
     erasing.sweep = sweep
     erasing.renders += 1
     let ticket = erasing.renders
@@ -169,6 +155,7 @@ extension NoteCanvas.Coordinator {
     guard let path = TaliCore.Rect.around([a, p]) else { return }
 
     var inkChanged = false
+    var gone: [InkStroke] = [], goneShapes: [ShapeRow] = [], left: [InkStroke] = []
     var ink: [EraserSweep.Ink] = []
     ink.reserveCapacity(sweep.ink.count)
     func cut(_ stroke: InkStroke, from root: String, into pieces: [InkInputs]) {
@@ -176,6 +163,7 @@ extension NoteCanvas.Coordinator {
       for inputs in pieces {
         for kept in onItsPage(inputs, of: stroke) {
           let piece = InkStroke(id: newId(), z: stroke.z, pen: stroke.pen, tags: stroke.tags, color: stroke.color, size: stroke.size, inputs: kept)
+          left.append(piece)
           ink.append(EraserSweep.Ink(pk: canvasStroke(piece), stroke: piece, box: piece.bounds, cutFrom: root))
         }
       }
@@ -190,9 +178,11 @@ extension NoteCanvas.Coordinator {
       case .missed: ink.append(item)
       case .whole:
         inkChanged = true
+        gone.append(s)
         sweep.gone = (sweep.gone ?? .null).union(CGRect(item.box))
-      case .pieces(let left):
-        cut(s, from: item.cutFrom ?? s.id, into: left)
+      case .pieces(let pieces):
+        gone.append(s)
+        cut(s, from: item.cutFrom ?? s.id, into: pieces)
         sweep.gone = (sweep.gone ?? .null).union(CGRect(item.box))
       }
     }
@@ -212,6 +202,7 @@ extension NoteCanvas.Coordinator {
         continue
       }
       shapesChanged = true
+      goneShapes.append(shape)
       guard mode == .AREA else { continue }
       // What the precise eraser leaves of a shape carries on as plain ink (Android's `toInk`).
       let asInk = InkStroke(id: "", z: shape.z, pen: pen, color: shape.inkColor, size: shape.size, inputs: InkInputs(points: []))
@@ -225,6 +216,10 @@ extension NoteCanvas.Coordinator {
     }
 
     let fillsChanged = eraseFills(from: a, to: p, reach: radius, rubbed: &sweep.rubbed)
+    // Gone from the screen in this frame, whatever its size (see TileStack).
+    if let pages, !(gone.isEmpty && goneShapes.isEmpty) {
+      pages.tiles.hide(Self.outlines(gone, goneShapes, dark: parent.settings.dark), keep: Self.drawn(left, dark: parent.settings.dark), in: pages.layer)
+    }
 
     if shapesChanged { setShapes(keptShapes) }
     if inkChanged {
@@ -254,6 +249,7 @@ extension NoteCanvas.Coordinator {
       // A second finger made it a pinch or a scroll: nothing is erased.
       showFills(sweep.before.fills)
       restore(sweep.before)
+      pages?.tiles.unhideWhenShown()
       return
     }
     finishFillErase(sweep.rubbed, from: sweep.before.fills)
@@ -262,6 +258,56 @@ extension NoteCanvas.Coordinator {
     record(sweep.before)
     sync(canvas.drawing)
     reportUndo()
+    pages?.tiles.unhideWhenShown()
+  }
+
+  /// The outlines of what went (page units), a touch wider so no edge pixel of it is left.
+  static func outlines(_ ink: [InkStroke], _ shapes: [ShapeRow], dark: Bool) -> [CAShapeLayer] {
+    func outline(_ path: CGPath, width: CGFloat, fill: Bool) -> CAShapeLayer {
+      let l = CAShapeLayer()
+      l.path = path
+      l.fillColor = fill ? UIColor.black.cgColor : nil
+      l.strokeColor = UIColor.black.cgColor
+      l.lineWidth = width + 2
+      l.lineCap = .round
+      l.lineJoin = .round
+      return l
+    }
+    var out: [CAShapeLayer] = []
+    for s in ink {
+      let p = s.livePieces(dark: dark)
+      if let fill = p.fill { out.append(outline(fill, width: 0, fill: true)) }
+      for (path, width) in p.lines { out.append(outline(path, width: width, fill: false)) }
+    }
+    for shape in shapes {
+      out.append(outline(shape.outlinePath(), width: CGFloat(shape.size) * 2, fill: shape.fill != nil && shape.geometry.closed))
+    }
+    return out
+  }
+
+  /// [ink] drawn as the page draws it, as shape layers in page units.
+  static func drawn(_ ink: [InkStroke], dark: Bool) -> [CAShapeLayer] {
+    var out: [CAShapeLayer] = []
+    for s in ink {
+      let p = s.livePieces(dark: dark)
+      if let fill = p.fill {
+        let l = CAShapeLayer()
+        l.path = fill
+        l.fillColor = p.colour
+        out.append(l)
+      }
+      for (path, width) in p.lines {
+        let l = CAShapeLayer()
+        l.path = path
+        l.fillColor = nil
+        l.strokeColor = p.colour
+        l.lineWidth = width
+        l.lineCap = .round
+        l.lineJoin = .round
+        out.append(l)
+      }
+    }
+    return out
   }
 
   /// A fill whose outline was cut keeps outlining the pieces that are left, so they still travel with it.

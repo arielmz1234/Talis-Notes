@@ -102,9 +102,22 @@ final class PageTiles {
   private var keep: Set<Key> = []
   private var shownTarget: Int?
 
-  init(host: CALayer, painter: PagesLayer) {
+  /// Which part of the page these tiles draw (see `TileStack`).
+  let layer: PagesLayer.Part
+
+  init(host: CALayer, painter: PagesLayer, layer: PagesLayer.Part = .all) {
     self.host = host
     self.painter = painter
+    self.layer = layer
+  }
+
+  /// The pictures up at the zoom shown over [area] (world units), with where each sits: what's on
+  /// screen there right now.
+  func shown(over area: CGRect) -> [(rect: CGRect, image: Any)] {
+    tiles.compactMap { k, t in
+      guard k.level == target, t.attached, let c = t.layer.contents, rect(k).intersects(area) else { return nil }
+      return (rect(k), c)
+    }
   }
 
   // MARK: Geometry
@@ -313,7 +326,8 @@ final class PageTiles {
     t.hasPicture = false
     if !t.attached, let host {
       t.layer.frame = rect(k)
-      t.layer.zPosition = CGFloat(k.level) - 100
+      // The writing's tiles over the paper's, each set finest on top.
+      t.layer.zPosition = CGFloat(k.level) - (layer == .backdrop ? 200 : 100)
       host.addSublayer(t.layer)
       t.attached = true
     }
@@ -336,7 +350,7 @@ final class PageTiles {
       // writing on the page while it was carried, 30 Nov 2026).
       let partial = !t.running && t.part != nil
       let part = partial ? t.part!.union(rect(k).intersection(grown)) : nil
-      let (image, version) = Self.draw(painter, rect(k), scale: scale, points: scale / max(screen, 1), base: partial ? t.newest : nil, part: part)
+      let (image, version) = Self.draw(painter, rect(k), scale: scale, points: scale / max(screen, 1), base: partial ? t.newest : nil, part: part, layer: layer)
       t.part = .null
       if version > t.finished {
         t.finished = version
@@ -388,6 +402,7 @@ final class PageTiles {
       let scale = Self.scale(k.level)
       let points = scale / max(screen, 1)
       let painter = self.painter
+      let which = layer
       let empty = !area.intersects(CGRect(origin: .zero, size: world))
       // Only the part that changed, over its newest picture, when there's one.
       nonisolated(unsafe) let base = t.part == nil ? nil : t.newest
@@ -400,7 +415,7 @@ final class PageTiles {
       let asked = CACurrentMediaTime()
       DispatchQueue.global(qos: .userInitiated).async {
         let d0 = CACurrentMediaTime()
-        let (image, _) = empty ? (nil, asOf) : Self.draw(painter, area, scale: scale, points: points, base: base, part: part)
+        let (image, _) = empty ? (nil, asOf) : Self.draw(painter, area, scale: scale, points: points, base: base, part: part, layer: which)
         let version = asOf
         let drew = CACurrentMediaTime() - d0
         nonisolated(unsafe) let done = image
@@ -437,8 +452,10 @@ final class PageTiles {
   /// One tile: [area] (world units) at [scale] pixels a unit.
   /// [base], [part]: only [part] (world units) is painted again, over a copy of [base] (the tile's
   /// newest picture). Erasing a letter repaints a letter's worth, not 512 pixels square of everything.
-  nonisolated private static func draw(_ painter: PagesLayer, _ area: CGRect, scale: CGFloat, points: CGFloat, base: CGImage? = nil, part: CGRect? = nil) -> (CGImage?, Int) {
+  nonisolated private static func draw(_ painter: PagesLayer, _ area: CGRect, scale: CGFloat, points: CGFloat, base: CGImage? = nil, part: CGRect? = nil, layer: PagesLayer.Part = .all) -> (CGImage?, Int) {
     let px = tilePixels
+    // Nothing over the paper here: no picture (most of the writing's tiles), saving its memory.
+    if layer == .content, !painter.hasContent(in: area.insetBy(dx: -2, dy: -2)) { return (nil, painter.version) }
     guard let space = CGColorSpace(name: CGColorSpace.sRGB),
       let cg = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
     else { return (nil, painter.version) }
@@ -460,7 +477,7 @@ final class PageTiles {
     cg.translateBy(x: -area.minX, y: -area.minY)
     cg.clip(to: clip)
     if base != nil { cg.clear(clip) }
-    let version = painter.paint(in: cg, scale: points, pdf: .picture)
+    let version = painter.paint(in: cg, scale: points, pdf: .picture, part: layer)
     return (cg.makeImage(), version)
   }
 }

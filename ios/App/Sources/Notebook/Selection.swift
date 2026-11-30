@@ -16,6 +16,8 @@ struct LassoState {
   var bounds: CGRect?
   /// The page's items as they were before what's picked up was lifted off it to be carried.
   var lifted: UnderItems?
+  /// What's picked up includes pictures at the back or fills: the page's back tiles change too.
+  var liftedBack = false
   let shapeLayer = CALayer()
   /// The touch moving, resizing, turning or reshaping what's picked up, how far it has taken it, and
   /// the drawing before it began.

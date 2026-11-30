@@ -195,7 +195,7 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     textEdit.original = t
     // It's drawn by the editor meanwhile, not by the page.
     pages?.pages.under.texts.removeAll { $0.id == t.id }
-    redrawPage(TextLook.frame(t))
+    redrawPage(TextLook.frame(t), writingOnly: true)
     beginEditing(t, typing: false)
   }
 
@@ -331,7 +331,7 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
       setTexts(after)
       registerTextsChange(from: before, to: after)
     } else if let original {
-      redrawPage(TextLook.frame(original))
+      redrawPage(TextLook.frame(original), writingOnly: true)
     }
     afterRender { v.removeFromSuperview() }
   }
@@ -353,7 +353,7 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     let after = Dictionary(new.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     var area: CGRect?
     for t in old.filter({ after[$0.id] != $0 }) + new.filter({ before[$0.id] != $0 }) { area = joined(area, TextLook.frame(t)) }
-    redrawPage(area)
+    redrawPage(area, writingOnly: true)
     touch()
   }
 

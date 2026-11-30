@@ -115,7 +115,7 @@ extension NoteCanvas.Coordinator {
     for o in was.values { area = joined(area, o.box) }
     if same, area == nil { return nil }
     pages.pages.under.ink = next
-    redrawPage(area)
+    redrawPage(area, writingOnly: true)
     return area
   }
 }
