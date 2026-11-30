@@ -378,6 +378,23 @@ public enum StrokeCut {
     return false
   }
 
+  /// Like [touches], counting only the part of the line inside [shown] (the page a stroke is drawn on:
+  /// what ran off it is hidden, and the eraser leaves that hidden part alone).
+  public static func touches(_ points: [Pt], _ a: Pt, _ b: Pt, reach: Float, within shown: Rect) -> Bool {
+    guard !points.isEmpty else { return false }
+    let step = max(0.5, reach / 2)
+    for i in points.indices {
+      let p = points[i]
+      let q = i + 1 < points.count ? points[i + 1] : p
+      let n = Int(p.dist(q) / step) + 1
+      for k in 0...n {
+        let c = p + (q - p) * (Float(k) / Float(n))
+        if shown.contains(c) && Geo.distToSegment(c, a, b) <= reach { return true }
+      }
+    }
+    return false
+  }
+
   static func segmentDistance(_ p1: Pt, _ p2: Pt, _ q1: Pt, _ q2: Pt) -> Float {
     func side(_ a: Pt, _ b: Pt, _ c: Pt) -> Float { (b - a).cross(c - a) }
     let d1 = side(q1, q2, p1), d2 = side(q1, q2, p2), d3 = side(p1, p2, q1), d4 = side(p1, p2, q2)

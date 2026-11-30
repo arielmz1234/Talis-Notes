@@ -225,12 +225,13 @@ public struct MemoPlacement: Sendable {
   public func toScreen(_ p: Pt) -> Pt { origin + p * zoom }
   public func toWorld(_ p: Pt) -> Pt { (p - origin) / zoom }
 
-  /// A memo's button centre on screen: always [MemoRow.edge] out from the paper on its side, kept on screen.
+  /// A memo's button centre on screen: always [MemoRow.edge] out from the paper on its side, fixed to
+  /// the page as it zooms and scrolls (off screen with it when zoomed in, not held at the screen's edge).
   public func centre(_ m: MemoRow, radius: Float, gap: Float) -> Pt {
     let p = toScreen(m.at)
     guard let pages else { return p }
     let x = m.side == MemoRow.left ? toScreen(Pt(0, m.at.y)).x - MemoRow.edge : toScreen(Pt(pages.width, m.at.y)).x + MemoRow.edge
-    return Pt(min(max(x, gap + radius), max(gap + radius, screen.x - gap - radius)), p.y)
+    return Pt(x, p.y)
   }
 
   /// Where a memo dropped at screen point [s] goes: beside the nearer side of the page at that height

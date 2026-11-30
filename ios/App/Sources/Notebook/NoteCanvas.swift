@@ -320,6 +320,26 @@ enum TextLook {
     Float(ceil(attributed(t).boundingRect(with: CGSize(width: CGFloat(t.width), height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin, context: nil).height))
   }
 
+  /// Just the text, with a small margin round it (Android's `TextItem.textBounds`): the lasso picks a
+  /// text box up by its words, not by the box around them, which can be much wider or taller.
+  static func textFrame(_ t: TextRow) -> CGRect {
+    guard !t.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return frame(t) }
+    let storage = NSTextStorage(attributedString: attributed(t))
+    let layout = NSLayoutManager()
+    let container = NSTextContainer(size: CGSize(width: CGFloat(t.width), height: .greatestFiniteMagnitude))
+    container.lineFragmentPadding = 0
+    layout.addTextContainer(container)
+    storage.addLayoutManager(layout)
+    layout.ensureLayout(for: container)
+    var used = CGRect.null
+    layout.enumerateLineFragments(forGlyphRange: layout.glyphRange(for: container)) { _, usedRect, _, _, _ in
+      if usedRect.width > 0.5 { used = used.union(usedRect) }
+    }
+    guard !used.isNull else { return frame(t) }
+    let m = CGFloat(t.fontSize) * 0.25
+    return used.offsetBy(dx: CGFloat(t.x), dy: CGFloat(t.y)).insetBy(dx: -m, dy: -m)
+  }
+
   /// The box it fills: its width, and the taller of the text, a line and its own height.
   static func frame(_ t: TextRow) -> CGRect {
     let h = max(textHeight(t), t.fontSize * TextRow.line, t.height)
@@ -892,8 +912,7 @@ struct NoteCanvas: UIViewRepresentable {
           fitEverything()
           break
         }
-        guard let pages else { break }
-        canvas.setZoomScale(pageFit(pages.worldSize.width), animated: true)
+        fitWholePage()
       }
       reportUndo()
     }
@@ -966,6 +985,26 @@ struct NoteCanvas: UIViewRepresentable {
         fit = min(fit, (canvas.bounds.height - parent.topClearance - 72) / CGFloat(r.height))
       }
       return max(fit, canvas.minimumZoomScale)
+    }
+
+    /// Whole page: the page in the middle of the screen, top to bottom, centred in the room under the
+    /// toolbars, in one smooth glide of zoom and scroll together. (Zooming first and scrolling after,
+    /// as before, made it jump and settle in two steps.)
+    func fitWholePage() {
+      guard let canvas, pages != nil, pageCount > 0 else { return }
+      let z0 = max(canvas.zoomScale, 0.01)
+      let target = min(max(layout.indexAt(Float((canvas.contentOffset.y + canvas.bounds.height / 2) / z0)), 0), pageCount - 1)
+      let r = CGRect(layout.rect(target))
+      let tall = canvas.bounds.height - parent.topClearance - 24
+      let z = min(max(min((room - 48) / r.width, tall / r.height), canvas.minimumZoomScale), canvas.maximumZoomScale)
+      UIView.animate(withDuration: 0.34, delay: 0, options: [.curveEaseInOut, .allowUserInteraction, .beginFromCurrentState]) {
+        canvas.setZoomScale(z, animated: false)
+        self.updateContent()
+        let top = -canvas.contentInset.top
+        let bottom = max(top, canvas.contentSize.height + canvas.contentInset.bottom - canvas.bounds.height)
+        let y = r.minY * z - self.parent.topClearance - max(0, (tall - r.height * z) / 2)
+        canvas.setContentOffset(CGPoint(x: -canvas.contentInset.left, y: min(max(y, top), bottom)), animated: false)
+      }
     }
 
     /// The strip opened or closed: pages centre in the new room, and fit it again unless she zoomed by hand.
