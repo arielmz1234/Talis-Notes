@@ -243,6 +243,10 @@ extension NoteCanvas.Coordinator {
     // The pen doesn't write while it edits; should PencilKit hand a stroke in anyway, `sync` drops it.
     lasso.editSince = Date().addingTimeInterval(-0.2)
     canvas.drawingGestureRecognizer.isEnabled = false
+    // Nor does the page scroll under it: with a finger, the scroll view took the touch partway
+    // through the move (cancelling it) and scrolled the page (the owner, 30 Nov 2026). On again
+    // when it's put down; two fingers still pinch.
+    canvas.panGestureRecognizer.isEnabled = false
     lasso.menuTicket += 1
     parent.onSelection(nil)
     lasso.transform = .identity
@@ -337,6 +341,7 @@ extension NoteCanvas.Coordinator {
   func endDrag(cancelled: Bool) {
     let t0 = CACurrentMediaTime()
     defer { FrameMeter.shared.event("put down \(Int((CACurrentMediaTime() - t0) * 1000))ms") }
+    canvas?.panGestureRecognizer.isEnabled = true
     guard let canvas, let drag = lasso.drag else { return }
     let t = lasso.transform
     let items = pickedItems

@@ -174,6 +174,8 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
       }
     case .ended, .cancelled, .failed:
       lasso.edge?.carry(nil)
+      // Scrolling is off while something's carried (beginDrag): always on again once the touch is over.
+      canvas?.panGestureRecognizer.isEnabled = true
       if lasso.drag != nil {
         endDrag(cancelled: phase != .ended)
       } else if phase == .cancelled {
