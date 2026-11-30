@@ -201,6 +201,10 @@ final class PageTiles {
       addGroup(reveal, then: [], reveal: target)
     }
     schedule()
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    hideCovered()
+    CATransaction.commit()
   }
 
   /// What's under [area] (world units; nil: everywhere) is drawn again. It stays as it was on
@@ -304,7 +308,25 @@ final class PageTiles {
       revealThen = []
     }
     for f in then { f() }
+    hideCovered()
     CATransaction.commit()
+  }
+
+  /// See-through tiles (the writing's, over the paper): a tile of another zoom is hidden wherever the
+  /// tiles of the zoom shown cover it on screen. Opaque tiles hid the coarse ones behind them; the
+  /// writing's let them show through, so a blurry, older copy of the writing showed under the sharp
+  /// one (strokes looking worse once kept, moved writing still at its old place, erased lines back
+  /// until the sweep ended: 30 Nov 2026). Shown again while the sharp ones aren't up (a quick scroll).
+  private func hideCovered() {
+    guard layer == .content else { return }
+    for (k, t) in tiles where t.attached && k.level != target {
+      let onScreen = rect(k).intersection(visible)
+      let covered = onScreen.isNull || keys(target, in: onScreen).allSatisfy { key in
+        guard let s = tiles[key] else { return false }
+        return s.attached && s.shown >= 0
+      }
+      if t.layer.isHidden != covered { t.layer.isHidden = covered }
+    }
   }
 
   /// Tiles of other zooms go once the screen is covered at this one (the coarse one round it stays).
@@ -359,6 +381,7 @@ final class PageTiles {
       }
       put(k)
     }
+    hideCovered()
     CATransaction.commit()
     settle()
   }
@@ -442,6 +465,7 @@ final class PageTiles {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       put(k)
+      hideCovered()
       CATransaction.commit()
     }
     settle()
