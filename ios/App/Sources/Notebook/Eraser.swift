@@ -41,6 +41,8 @@ struct EraserSweep {
   var inkDirty = false
   /// PencilKit is drawing what it was last given: it isn't given more until it has shown that.
   var rendering = false
+  /// What was rubbed out (world units) since the page last drew it.
+  var gone: CGRect?
 }
 
 /// The eraser (Android's `startErase`, `eraseSegment`, `finishErase`). PencilKit's own knows neither
@@ -101,7 +103,11 @@ extension NoteCanvas.Coordinator {
     sweep.rendering = true
     let t0 = CACurrentMediaTime()
     loading = true
-    let area = setDrawing(PKDrawing(strokes: sweep.ink.map(\.pk)))
+    setDrawing(PKDrawing(strokes: sweep.ink.map(\.pk)))
+    // Asked of the eraser itself: setting the drawing has already brought the page up to date
+    // through PencilKit's change call, so it reports nothing changed.
+    let area = sweep.gone
+    sweep.gone = nil
     loading = false
     FrameMeter.shared.noteWork("erase set", since: t0)
     // What was rubbed out goes in this frame, all of it at once: tiles now repaint only the part that
@@ -170,8 +176,12 @@ extension NoteCanvas.Coordinator {
       }
       switch Eraser.hit(s.inputs, size: s.size, mode: mode, from: a, to: p, radius: radius) {
       case .missed: ink.append(item)
-      case .whole: inkChanged = true
-      case .pieces(let left): cut(s, from: item.cutFrom ?? s.id, into: left)
+      case .whole:
+        inkChanged = true
+        sweep.gone = (sweep.gone ?? .null).union(CGRect(item.box))
+      case .pieces(let left):
+        cut(s, from: item.cutFrom ?? s.id, into: left)
+        sweep.gone = (sweep.gone ?? .null).union(CGRect(item.box))
       }
     }
 

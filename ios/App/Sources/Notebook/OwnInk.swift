@@ -236,7 +236,12 @@ extension NoteCanvas.Coordinator {
     own.live.anchorPoint = .zero
     own.live.frame = CGRect(x: box.minX * z, y: box.minY * z, width: box.width * z, height: box.height * z)
     own.live.masksToBounds = false
-    own.live.sublayerTransform = CATransform3DMakeScale(z, z, 1)
+    // Each piece is scaled by the zoom itself, not through the live layer's sublayerTransform: Core
+    // Animation applies that to the mask as well, so the page's edge was scaled twice (inside the
+    // page zoomed out, past it zoomed in), and the live stroke was cut near the page's right and
+    // bottom edges, or ran past them (the owner, 29-30 Nov 2026).
+    own.live.sublayerTransform = CATransform3DIdentity
+    let scaled = CATransform3DMakeScale(z, z, 1)
     let wanted = pieces.fill != nil ? 1 : pieces.lines.count
     var layers = (own.live.sublayers ?? []).compactMap { $0 as? CAShapeLayer }
     while layers.count < wanted {
@@ -253,6 +258,7 @@ extension NoteCanvas.Coordinator {
     for l in layers.prefix(wanted) {
       l.bounds = box
       l.position = .zero
+      l.transform = scaled
     }
     if let fill = pieces.fill {
       layers[0].path = fill
