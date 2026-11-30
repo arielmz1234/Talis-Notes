@@ -38,6 +38,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -71,7 +73,6 @@ import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -253,7 +254,8 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   Row(Modifier.fillMaxSize()) {
     if (!phone) sidebar()
     Box(Modifier.weight(1f).fillMaxHeight()) {
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = if (phone) 16.dp else 36.dp, end = if (phone) 16.dp else 36.dp)) {
+    // The keyboard (search, a name being typed) moves nothing in the library: it covers what's below.
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime)).padding(start = if (phone) 16.dp else 36.dp, end = if (phone) 16.dp else 36.dp)) {
       if (phone) {
         // Room for the sky, with the way to the folders at the top.
         Spacer(Modifier.height(if (minimal) 8.dp else 64.dp))
@@ -702,7 +704,8 @@ private fun Sidebar(
   Column(
     Modifier.fillMaxSize()
       .slidingHighlight(nav, selected ?: ALL_NOTEBOOKS, c.washBrush, 14.dp)
-      .windowInsetsPadding(WindowInsets.safeDrawing)
+      // Not the keyboard's: Settings and Recently deleted stay where they are while she types.
+      .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))
       .padding(horizontal = 18.dp)
   ) {
     Spacer(Modifier.height(if (com.tali.notes.theme.LocalMinimal.current) 44.dp else 120.dp))
@@ -806,7 +809,7 @@ private fun Sidebar(
     }
     if (trashCount > 0) {
       NavRow(
-        icon = { Icon(Icons.Outlined.DeleteOutline, null, tint = if (selected == LibraryViewModel.TRASH) c.blue else c.inkMuted, modifier = Modifier.size(20.dp)) },
+        icon = { Icon(com.tali.notes.ui.components.TaliIcons.Trash, null, tint = if (selected == LibraryViewModel.TRASH) c.blue else c.inkMuted, modifier = Modifier.size(20.dp)) },
         label = stringResource(R.string.recently_deleted),
         count = trashCount,
         selected = selected == LibraryViewModel.TRASH,
@@ -1170,7 +1173,7 @@ private fun NotebookCard(
             }
           }
           HorizontalDivider(color = c.line)
-          DropdownMenuItem(text = { Text(stringResource(R.string.delete), color = c.danger) }, leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = c.danger) }, onClick = { menu = false; onDelete() })
+          DropdownMenuItem(text = { Text(stringResource(R.string.delete), color = c.danger) }, leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.Trash, null, tint = c.danger) }, onClick = { menu = false; onDelete() })
         } else {
           Text(stringResource(R.string.move_to), style = MaterialTheme.typography.labelSmall, color = c.inkFaint, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
           DropdownMenuItem(
@@ -1315,7 +1318,7 @@ private fun FolderMenu(
       onDismiss()
     }
     HorizontalDivider(color = c.line)
-    DropdownMenuItem(text = { Text(stringResource(R.string.delete_folder), color = c.danger) }, leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = c.danger) }, onClick = {
+    DropdownMenuItem(text = { Text(stringResource(R.string.delete_folder), color = c.danger) }, leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.Trash, null, tint = c.danger) }, onClick = {
       onDismiss()
       onDelete()
     })
@@ -1487,7 +1490,7 @@ private fun PickBar(
       }
     }
     com.tali.notes.ui.components.ToolButton(Icons.Outlined.ContentCopy, stringResource(R.string.duplicate), enabled = count > 0, onClick = onDuplicate)
-    com.tali.notes.ui.components.ToolButton(Icons.Outlined.DeleteOutline, stringResource(R.string.delete), enabled = count > 0, onClick = onDelete)
+    com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete), enabled = count > 0, onClick = onDelete)
     }
     Spacer(Modifier.width(10.dp))
     PrimaryButton(stringResource(R.string.done), onClick = onDone)

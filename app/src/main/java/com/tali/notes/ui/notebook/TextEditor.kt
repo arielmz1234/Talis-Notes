@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -102,7 +101,7 @@ fun TextEditorOverlay(
   LaunchedEffect(edit.id, typing) {
     if (typing) {
       // Picked up first and moved, it may now be where the keyboard comes: bring it into view.
-      if (edit.id != null) canvas.runSafely { showForTyping(edit.origin.y) }
+      if (edit.id != null) canvas.runSafely { showForTyping(edit.origin.y, edit.fontSize * TextItem.LINE) }
       focus.requestFocus()
       keyboard?.show()
     }
@@ -247,7 +246,7 @@ fun TextEditorOverlay(
           colors.take(6).forEach { col -> ColorDot(Color(col), selected = col == edit.color, size = 24.dp, selection = ring) { onChange(edit.copy(color = col)) } }
         }
         Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(24.dp).background(c.line))
-        ToolButton(Icons.Outlined.DeleteOutline, stringResource(R.string.delete_text)) {
+        ToolButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete_text)) {
           keyboard?.hide()
           onDone("")
         }

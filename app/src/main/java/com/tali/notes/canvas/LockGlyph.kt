@@ -20,7 +20,7 @@ object LockGlyph {
   private val ringOval = android.graphics.RectF()
 
   /** [progress] 0..1 draws a ring round the chip filling clockwise (a hold to unlock); below 0, none. */
-  fun draw(canvas: Canvas, density: Float, dark: Boolean, cx: Float, cy: Float, alpha: Float, scale: Float, open: Float, progress: Float = -1f) {
+  fun draw(canvas: Canvas, density: Float, dark: Boolean, cx: Float, cy: Float, alpha: Float, scale: Float, open: Float, progress: Float = -1f, accent: Int = if (dark) 0xFFC8B4FF.toInt() else 0xFF7A4FD8.toInt()) {
     if (alpha <= 0.01f) return
     // A little larger than a toolbar icon, so the lock is easy to see happen.
     val d = density * 1.3f
@@ -29,19 +29,20 @@ object LockGlyph {
     canvas.scale(scale, scale)
     lockChip.color = if (dark) 0xFF2E2848.toInt() else 0xFFFFFFFF.toInt()
     lockChip.alpha = (235 * alpha).toInt()
-    lockChip.setShadowLayer(8f * d, 0f, 2f * d, if (dark) 0x55000000 else 0x333B2A7A)
+    lockChip.setShadowLayer(8f * d, 0f, 2f * d, if (dark) 0x55000000 else (accent and 0x00FFFFFF) or 0x33000000)
     canvas.drawCircle(0f, 0f, 21f * d, lockChip)
     if (progress >= 0f) {
       val r = 21f * d + 3f * density
       ringOval.set(-r, -r, r, r)
       ring.strokeWidth = 2.6f * density
-      ring.color = if (dark) 0xFFC8B4FF.toInt() else 0xFF7A4FD8.toInt()
+      ring.color = accent
       ring.alpha = (50 * alpha).toInt()
       canvas.drawOval(ringOval, ring)
       ring.alpha = (255 * alpha).toInt()
       canvas.drawArc(ringOval, -90f, 360f * progress.coerceIn(0f, 1f), false, ring)
     }
-    val ink = if (dark) 0xFFC8B4FF.toInt() else 0xFF7A4FD8.toInt()
+    // The colour family's accent, like the lasso and the selection's frame.
+    val ink = accent
     // The body.
     lockInk.style = Paint.Style.FILL
     lockInk.color = ink

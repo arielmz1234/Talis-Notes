@@ -48,6 +48,89 @@ object Lasso {
   }
 
   /**
+   * Free form: the loop a traced [path] makes, or null when it doesn't go round anything. It counts
+   * when its ends meet (within [closeGap]) or, drawn quickly and left open, when it goes at least
+   * [MIN_SWEEP] of the way round (about 60%): the rest of the circle is then filled in along the
+   * circle it was following, so what's inside is picked as if she'd closed it. A path that wanders
+   * without turning round a middle (a line, a zigzag, an S) makes no loop.
+   */
+  fun freeLoop(path: List<Pt>, closeGap: Float): List<Pt>? {
+    if (path.size < 8) return null
+    if (path.first().dist(path.last()) < closeGap) return path
+    val (c, radius) = fitCircle(path) ?: return null
+    if (!radius.isFinite() || radius <= 0f) return null
+    // How far round the middle it goes, and that it keeps going one way.
+    var sweep = 0.0
+    var back = 0.0
+    var prev = kotlin.math.atan2((path[0].y - c.y).toDouble(), (path[0].x - c.x).toDouble())
+    for (i in 1 until path.size) {
+      val a = kotlin.math.atan2((path[i].y - c.y).toDouble(), (path[i].x - c.x).toDouble())
+      var d = a - prev
+      while (d > Math.PI) d -= 2 * Math.PI
+      while (d < -Math.PI) d += 2 * Math.PI
+      sweep += d
+      prev = a
+    }
+    val dir = if (sweep >= 0) 1.0 else -1.0
+    prev = kotlin.math.atan2((path[0].y - c.y).toDouble(), (path[0].x - c.x).toDouble())
+    for (i in 1 until path.size) {
+      val a = kotlin.math.atan2((path[i].y - c.y).toDouble(), (path[i].x - c.x).toDouble())
+      var d = a - prev
+      while (d > Math.PI) d -= 2 * Math.PI
+      while (d < -Math.PI) d += 2 * Math.PI
+      if (d * dir < 0) back -= d * dir
+      prev = a
+    }
+    val turned = kotlin.math.abs(sweep)
+    if (turned < MIN_SWEEP * 2 * Math.PI || back > turned * 0.35) return null
+    // Round the middle, not a squiggle beside it: the points keep roughly to the circle.
+    val off = path.sumOf { kotlin.math.abs(it.dist(c) - radius).toDouble() } / path.size
+    if (off > radius * 0.45) return null
+    if (turned >= 2 * Math.PI) return path
+    // Fill in the rest of the way round, from the last point back to the first, easing from the
+    // last point's distance to the first's.
+    val missing = 2 * Math.PI - turned
+    val from = kotlin.math.atan2((path.last().y - c.y).toDouble(), (path.last().x - c.x).toDouble())
+    val r0 = path.last().dist(c)
+    val r1 = path.first().dist(c)
+    val steps = maxOf(4, (missing / (Math.PI / 24)).toInt())
+    val out = ArrayList<Pt>(path.size + steps)
+    out.addAll(path)
+    for (k in 1 until steps) {
+      val t = k.toDouble() / steps
+      val a = from + dir * missing * t
+      val r = r0 + (r1 - r0) * t.toFloat()
+      out.add(Pt(c.x + r * kotlin.math.cos(a).toFloat(), c.y + r * kotlin.math.sin(a).toFloat()))
+    }
+    return out
+  }
+
+  /** How far round a quick, open free-form loop must go to count as circling (60%). */
+  const val MIN_SWEEP = 0.6
+
+  /** The circle that best follows [pts] (least squares, Kåsa's method): its centre and radius. */
+  private fun fitCircle(pts: List<Pt>): Pair<Pt, Float>? {
+    // Centred on the points' mean, so the sums stay well-conditioned.
+    val mx = pts.sumOf { it.x.toDouble() } / pts.size
+    val my = pts.sumOf { it.y.toDouble() } / pts.size
+    var suu = 0.0; var svv = 0.0; var suv = 0.0; var suuu = 0.0; var svvv = 0.0; var suvv = 0.0; var svuu = 0.0
+    for (p in pts) {
+      val u = p.x - mx
+      val v = p.y - my
+      suu += u * u; svv += v * v; suv += u * v
+      suuu += u * u * u; svvv += v * v * v; suvv += u * v * v; svuu += v * u * u
+    }
+    val det = suu * svv - suv * suv
+    if (kotlin.math.abs(det) < 1e-9) return null
+    val b1 = 0.5 * (suuu + suvv)
+    val b2 = 0.5 * (svvv + svuu)
+    val uc = (b1 * svv - b2 * suv) / det
+    val vc = (suu * b2 - suv * b1) / det
+    val r = kotlin.math.sqrt(uc * uc + vc * vc + (suu + svv) / pts.size)
+    return Pt((uc + mx).toFloat(), (vc + my).toFloat()) to r.toFloat()
+  }
+
+  /**
    * Free-form selecting: whether a pen [path] passes within [r] of the drawing [points] (a stroke
    * or a shape's outline), so tracing over or touching something picks it up.
    */

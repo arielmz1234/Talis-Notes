@@ -67,7 +67,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -541,7 +540,14 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
       if (shownFocus != null && shownFocus != vm.focus) puffs++
       shownFocus = vm.focus
     }
-    ToolbarPuffs(puffs, showing = !vm.focus, bars = bars)
+    // Only what's on screen puffs: the viewer's bar while just looking (a notebook in view only too),
+    // the toolbars while writing, and the page strip in both when it's there.
+    val viewerBars = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
+    val stripBar = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
+    val stripWanted = (meta?.kind ?: com.tali.notes.data.DocKind.NOTEBOOK) != com.tali.notes.data.DocKind.NOTEBOOK && (vm.pageCount ?: 0) >= 2
+    ToolbarPuffs(puffs, showing = !vm.focus) {
+      (if (viewing) viewerBars.values.toList() else bars.values.toList()) + (if (stripWanted) stripBar.values.toList() else emptyList())
+    }
     AnimatedVisibility(
       visibleState = chrome,
       // Over the page strip, so a panel opening near it is never covered.
@@ -815,6 +821,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     PdfViewerBar(
       // The eye hides it all, as it hides the toolbars when writing.
       visible = ready && viewing && !vm.focus,
+      onBar = { key, at -> if (ready && viewing && !vm.focus) viewerBars[key] = at.boundsInRoot() },
       onHide = { vm.focus = true },
       title = meta?.title ?: "",
       saved = !unsaved,
@@ -876,7 +883,8 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
         },
         // Writing, it starts under the toolbars (two lines of them on a narrow screen).
         modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing)
-          .padding(top = if (viewing) 84.dp else if (narrow) 160.dp else 96.dp, bottom = 12.dp),
+          .padding(top = if (viewing) 84.dp else if (narrow) 160.dp else 96.dp, bottom = 12.dp)
+          .onGloballyPositioned { if (!vm.focus) stripBar["strip"] = it.boundsInRoot() },
       )
     }
     // The side scroller: shows while the page moves, drag it to travel through the whole notebook.
@@ -1109,13 +1117,15 @@ private fun PdfViewerBar(
   onFit: () -> Unit,
   onDarkPaper: (Boolean) -> Unit,
   onHide: () -> Unit,
+  /** Where each of its pieces sits, for the eye's puff. */
+  onBar: (String, androidx.compose.ui.layout.LayoutCoordinates) -> Unit,
   bottom: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
   val c = Tali.colors
   val lift = with(LocalDensity.current) { 10.dp.toPx() }
   AnimatedVisibility(visible, enter = androidx.compose.animation.EnterTransition.None, exit = androidx.compose.animation.ExitTransition.None) {
     @Composable
-    fun Modifier.arrive(order: Int, fromBelow: Boolean = false): Modifier {
+    fun Modifier.arrive(order: Int, fromBelow: Boolean = false, key: String? = "viewer$order"): Modifier {
       val shown by transition.animateFloat(
         transitionSpec = {
           if (targetState == androidx.compose.animation.EnterExitState.Visible) tween(260, delayMillis = 40 * order, easing = com.tali.notes.ui.components.EaseOutStrong)
@@ -1131,7 +1141,7 @@ private fun PdfViewerBar(
         scaleX = sc
         scaleY = sc
         transformOrigin = TransformOrigin(0.5f, if (fromBelow) 1f else 0f)
-      }
+      }.then(if (key == null) Modifier else Modifier.onGloballyPositioned { onBar(key, it) })
     }
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp)) {
       Row(Modifier.fillMaxWidth().align(Alignment.TopStart), verticalAlignment = Alignment.CenterVertically) {
@@ -1214,7 +1224,7 @@ private fun PdfViewerBar(
           }
         }
       }
-      Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter).arrive(4, fromBelow = true)) { bottom() }
+      Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter).arrive(4, fromBelow = true, key = null)) { bottom() }
     }
   }
 }
@@ -1703,7 +1713,7 @@ internal fun SelectionMenu(sel: SelectionInfo, narrow: Boolean, colors: List<Int
           ToolButton(Icons.Outlined.LibraryAdd, stringResource(R.string.duplicate), onClick = onDuplicate)
           // A rectangle round it, drawn with the pen in use.
           ToolButton(Icons.Outlined.CropSquare, stringResource(R.string.draw_a_box_around_it), onClick = onFrame)
-          ToolButton(Icons.Outlined.DeleteOutline, stringResource(R.string.delete), onClick = onDelete)
+          ToolButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete), onClick = onDelete)
           Box(Modifier.padding(horizontal = 2.dp).width(1.dp).height(24.dp).background(c.line))
           // Like the toolbar's chevron: > opens the rest to its right, and turns round into < to fold them away.
           val turn by androidx.compose.animation.core.animateFloatAsState(if (more) 180f else 0f, androidx.compose.animation.core.tween(220, easing = com.tali.notes.ui.components.EaseOutStrong), label = "moreArrow")
@@ -1922,13 +1932,13 @@ private fun ShowToolbarsButton(visible: Boolean, modifier: Modifier = Modifier, 
  * never recomposes the screen while it plays.
  */
 @Composable
-private fun ToolbarPuffs(tick: Int, showing: Boolean, bars: Map<String, androidx.compose.ui.geometry.Rect>) {
+private fun ToolbarPuffs(tick: Int, showing: Boolean, bars: () -> List<androidx.compose.ui.geometry.Rect>) {
   val p = remember { androidx.compose.animation.core.Animatable(1f) }
   var playing by remember { mutableStateOf(false) }
   var spots by remember { mutableStateOf(emptyList<androidx.compose.ui.geometry.Rect>()) }
   LaunchedEffect(tick) {
     if (tick == 0) return@LaunchedEffect
-    spots = bars.values.toList()
+    spots = bars()
     playing = true
     p.snapTo(0f)
     p.animateTo(1f, tween(com.tali.notes.ui.components.SUBTLE_PUFF_MS, easing = androidx.compose.animation.core.LinearEasing))

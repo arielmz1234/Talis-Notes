@@ -46,7 +46,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowOutward
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -267,7 +266,7 @@ fun PagesOverview(
                     onRearrange(com.tali.notes.canvas.Pages.withCopies(count, chosen), if (chosen.size == 1) tr(R.string.page_duplicated) else tr(R.string.n_pages_duplicated, chosen.size))
                     picked = null
                   }
-                  com.tali.notes.ui.components.ToolButton(Icons.Outlined.DeleteOutline, stringResource(R.string.delete), enabled = chosen.isNotEmpty()) { deletingPicked = true }
+                  com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete), enabled = chosen.isNotEmpty()) { deletingPicked = true }
                 }
                 Spacer(Modifier.width(10.dp))
                 PrimaryButton(stringResource(R.string.done)) { picked = null }
@@ -513,7 +512,7 @@ private fun PagePeek(
     Column(Modifier.width(pageWidth)) {
       Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
         Text(stringResource(R.string.page_n, index + 1), style = MaterialTheme.typography.titleMedium, color = c.inkFaint, modifier = Modifier.weight(1f).padding(start = 2.dp))
-        PeekButton(Icons.Outlined.DeleteOutline, if (single) stringResource(R.string.clear_page) else stringResource(R.string.delete_page), c.danger, onDelete)
+        PeekButton(com.tali.notes.ui.components.TaliIcons.Trash, if (single) stringResource(R.string.clear_page) else stringResource(R.string.delete_page), c.danger, onDelete)
         Spacer(Modifier.width(10.dp))
         PeekButton(Icons.Outlined.ArrowOutward, stringResource(R.string.go_to_page), c.accent, onGo)
       }
