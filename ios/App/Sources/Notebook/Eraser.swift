@@ -97,9 +97,14 @@ extension NoteCanvas.Coordinator {
     guard var sweep = erasing.sweep, sweep.inkDirty, now || !sweep.rendering else { return }
     sweep.inkDirty = false
     sweep.rendering = true
+    let t0 = CACurrentMediaTime()
     loading = true
-    setDrawing(PKDrawing(strokes: sweep.ink.map(\.pk)))
+    let area = setDrawing(PKDrawing(strokes: sweep.ink.map(\.pk)))
     loading = false
+    // The tiles under what was rubbed out are drawn now, in this frame: left to the tile queue, the
+    // writing went a beat after the eraser passed (the owner, 30 Nov 2026: "laggy, needs to be snappier").
+    if let area, let pages { pages.tiles.drawNow(area.insetBy(dx: -4, dy: -4)) }
+    FrameMeter.shared.noteWork("erase", since: t0)
     erasing.sweep = sweep
     erasing.renders += 1
     let ticket = erasing.renders

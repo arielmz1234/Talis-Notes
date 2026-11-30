@@ -558,11 +558,13 @@ struct NoteCanvas: UIViewRepresentable {
 
     /// Sets the canvas's drawing from here (inside `loading`), remembering it so PencilKit's report
     /// of it, however late, isn't taken for her writing.
-    func setDrawing(_ d: PKDrawing) {
-      guard let canvas else { return }
+    /// Returns the area (world units) whose writing changed, if any.
+    @discardableResult
+    func setDrawing(_ d: PKDrawing) -> CGRect? {
+      guard let canvas else { return nil }
       canvas.drawing = d
       ownDrawing = canvas.drawing
-      refreshInk(d)
+      return refreshInk(d)
     }
     /// The window's undo manager outlives this screen, so its steps are dropped on leaving: kept,
     /// Undo stayed lit after reopening with nothing real behind it (Android starts each visit fresh).

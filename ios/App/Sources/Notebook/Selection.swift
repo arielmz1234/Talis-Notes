@@ -30,6 +30,8 @@ struct LassoState {
   /// Ink and arcs have no direction of their own: how far each was turned, so the next turn's badge carries on.
   var turnedBy: [String: Float] = [:]
   var claim: (touch: ObjectIdentifier, began: TimeInterval, grab: SelectionGrab?)?
+  /// A touch that landed away from what's picked up and only put it down (it writes nothing).
+  var dismissing: (touch: ObjectIdentifier, began: TimeInterval)?
   /// PencilKit strokes begun after this belong to a touch that was editing the selection: dropped.
   var editSince: Date?
   var chipsBackAt: Date?

@@ -86,8 +86,10 @@ extension NoteCanvas.Coordinator {
 
   /// The page draws the writing in [d] (the canvas's drawing when not given): only where it changed
   /// is drawn again.
-  func refreshInk(_ d: PKDrawing? = nil) {
-    guard let canvas, let pages else { return }
+  /// Returns the area (world units) whose writing changed, if any.
+  @discardableResult
+  func refreshInk(_ d: PKDrawing? = nil) -> CGRect? {
+    guard let canvas, let pages else { return nil }
     let strokes = (d ?? canvas.drawing).strokes
     var next: [PageInk] = []
     next.reserveCapacity(strokes.count)
@@ -111,8 +113,9 @@ extension NoteCanvas.Coordinator {
       }
     }
     for o in was.values { area = joined(area, o.box) }
-    if same, area == nil { return }
+    if same, area == nil { return nil }
     pages.pages.under.ink = next
     redrawPage(area)
+    return area
   }
 }

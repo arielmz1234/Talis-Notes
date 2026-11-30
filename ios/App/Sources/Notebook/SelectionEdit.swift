@@ -203,8 +203,23 @@ extension NoteCanvas.Coordinator {
     if claim(t) != nil { return true }
     lasso.editSince = nil
     if parent.tool == .lasso, draws(t) { return true }
+    if dismisses(t) { return false }
     if draws(t), lasso.bounds != nil { clearSelection() }
     return false
+  }
+
+  /// A pen (or a finger that draws) landing away from what's picked up only puts it down and writes
+  /// nothing, as a tap away does in other notes apps (the owner, 30 Nov 2026: after hold-to-shape,
+  /// tapping away also left a dot). Landing inside a just-drawn shape still writes there.
+  /// Asked by both the lasso's watcher and the pen's, so the answer is kept for the touch.
+  func dismisses(_ t: UITouch) -> Bool {
+    let id = ObjectIdentifier(t)
+    if let d = lasso.dismissing, d.touch == id, d.began == t.timestamp { return true }
+    guard let canvas, draws(t), parent.tool != .lasso, textEdit.view == nil, let b = lasso.bounds, claim(t) == nil else { return false }
+    if screenFrame(b).contains(Pt(t.location(in: canvas))) { return false }
+    clearSelection()
+    lasso.dismissing = (id, t.timestamp)
+    return true
   }
 
   // MARK: Dragging

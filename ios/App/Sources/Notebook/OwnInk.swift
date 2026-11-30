@@ -52,7 +52,7 @@ extension NoteCanvas.Coordinator {
   func installOwnInk(on v: PKCanvasView) {
     let w = StrokeWatcher(target: nil, action: nil)
     w.delegate = self
-    w.accepts = { [weak self] t in self.map { $0.ownInk != nil && $0.draws(t) && $0.claim(t) == nil } ?? false }
+    w.accepts = { [weak self] t in self.map { $0.ownInk != nil && $0.draws(t) && $0.claim(t) == nil && !$0.dismisses(t) } ?? false }
     w.began = { [weak self] t, _ in self?.ownBegan(t) }
     w.moved = { [weak self] t, e in self?.ownMoved(t, e) }
     w.ended = { [weak self] cancelled in self?.ownEnded(cancelled) }
@@ -184,15 +184,25 @@ extension NoteCanvas.Coordinator {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     own.live.contents = nil
-    // Scaled about the page's corner: about its own middle (the default), the live stroke sat a few
-    // points off the kept one when zoomed in, and jumped as the pen lifted (the owner, 30 Nov 2026).
+    // Just the stroke's own box (page units, a pen's width round it), not the page column: a layer
+    // and mask as big as the whole notebook, zoomed in, ran past what Core Animation draws, and the
+    // live stroke was cut on the page's right side until the kept one showed (the owner, 30 Nov 2026).
+    var box = CGRect.null
+    if let fill = pieces.fill { box = fill.boundingBoxOfPath }
+    var widest: CGFloat = 0
+    for (path, width) in pieces.lines {
+      box = box.union(path.boundingBoxOfPath)
+      widest = max(widest, width)
+    }
+    guard !box.isNull, box.width.isFinite, box.height.isFinite else {
+      CATransaction.commit()
+      return clearLive()
+    }
+    box = box.insetBy(dx: -(widest + 2), dy: -(widest + 2)).integral
+    // Scaled about its own corner, which sits at the box's corner on the page (about its middle,
+    // the live stroke sat a few points off the kept one when zoomed in).
     own.live.anchorPoint = .zero
-    // As big as the page column, and its pieces too: with no size, at the page's corner, Core
-    // Animation could take them for off screen when that corner was, and the live stroke didn't
-    // show on the page's right side until the pen lifted (the owner, 30 Nov 2026).
-    let content = canvas.contentSize
-    own.live.frame = CGRect(origin: .zero, size: content)
-    let world = CGRect(x: 0, y: 0, width: content.width / max(z, 0.0001), height: content.height / max(z, 0.0001))
+    own.live.frame = CGRect(x: box.minX * z, y: box.minY * z, width: box.width * z, height: box.height * z)
     own.live.masksToBounds = false
     own.live.sublayerTransform = CATransform3DMakeScale(z, z, 1)
     let wanted = pieces.fill != nil ? 1 : pieces.lines.count
@@ -206,7 +216,12 @@ extension NoteCanvas.Coordinator {
       layers.append(l)
     }
     for extra in layers[wanted...] { extra.removeFromSuperlayer() }
-    for l in layers.prefix(wanted) { l.frame = world }
+    // Each piece's own space is page units (its bounds start at the box's corner), placed at the
+    // live layer's corner.
+    for l in layers.prefix(wanted) {
+      l.bounds = box
+      l.position = .zero
+    }
     if let fill = pieces.fill {
       layers[0].path = fill
       layers[0].fillColor = pieces.colour
@@ -220,11 +235,12 @@ extension NoteCanvas.Coordinator {
         layers[k].lineWidth = width
       }
     }
-    // Kept to its page, as the kept stroke is (the mask is in page units; the layer's own space isn't scaled).
+    // Kept to its page, as the kept stroke is (the mask is in page units; the layer's own space
+    // isn't scaled, and starts at the box's corner).
     if let m = mask(for: s) {
       let ml = (own.live.mask as? CAShapeLayer) ?? CAShapeLayer()
       ml.frame = own.live.bounds
-      var k = CGAffineTransform(scaleX: z, y: z)
+      var k = CGAffineTransform(translationX: -box.minX * z, y: -box.minY * z).scaledBy(x: z, y: z)
       ml.path = m.cgPath.copy(using: &k)
       own.live.mask = ml
     } else {
