@@ -267,14 +267,21 @@ extension NoteCanvas.Coordinator {
         layers[k].lineWidth = width
       }
     }
-    // Kept to its page, as the kept stroke is (the mask is in page units; the layer's own space
-    // isn't scaled, and starts at the box's corner).
-    if let m = mask(for: s) {
-      let ml = (own.live.mask as? CAShapeLayer) ?? CAShapeLayer()
-      ml.frame = own.live.bounds
-      var k = CGAffineTransform(translationX: -box.minX * z, y: -box.minY * z).scaledBy(x: z, y: z)
-      ml.path = m.cgPath.copy(using: &k)
-      own.live.mask = ml
+    // Kept to its page, as the kept stroke is: the page's edge, cut to the stroke's own box. The
+    // whole page as the mask (mostly far up and left of a stroke near its right or bottom edge) was
+    // drawn by Core Animation only so far, and the live stroke was cut near those two edges until the
+    // kept one showed (the owner, 30 Nov 2026); near the top and left edges it was fine.
+    if let page = mask(for: s)?.bounds {
+      let inside = page.intersection(box)
+      if inside == box {
+        own.live.mask = nil
+      } else {
+        let ml = (own.live.mask as? CAShapeLayer) ?? CAShapeLayer()
+        ml.frame = own.live.bounds
+        let r = inside.isNull ? CGRect.zero : inside.offsetBy(dx: -box.minX, dy: -box.minY)
+        ml.path = CGPath(rect: CGRect(x: r.minX * z, y: r.minY * z, width: r.width * z, height: r.height * z), transform: nil)
+        own.live.mask = ml
+      }
     } else {
       own.live.mask = nil
     }

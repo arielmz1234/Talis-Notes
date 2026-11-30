@@ -51,7 +51,7 @@ struct EraserSweep {
 extension NoteCanvas.Coordinator {
   private static let cursorFill = UIColor(argb: Int32(bitPattern: 0x22D1_AEFF))
   /// Changes up to this many screen points square are drawn in the same frame.
-  private static let eraseNowArea: CGFloat = 260 * 260
+  private static let eraseNowArea: CGFloat = 560 * 560
   private static let cursorEdge = UIColor(argb: Int32(bitPattern: 0xAA5E_4B8B))
 
   func installEraser(on v: PKCanvasView) {
