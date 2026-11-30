@@ -54,7 +54,7 @@ extension NoteCanvas.Coordinator {
     let upPictures = under.pictures.filter { picked.contains($0.row.id) }, upFills = under.fills.filter { picked.contains($0.row.id) }
     let upInk = under.lockedInk.filter { picked.contains($0.id) }
     guard !(upShapes.isEmpty && upTexts.isEmpty && upPictures.isEmpty && upFills.isEmpty && upInk.isEmpty) else { return }
-    lasso.liftedBack = upPictures.contains { !$0.row.front } || !upFills.isEmpty
+    lasso.liftedBack = upPictures.contains { !$0.row.front }
     lasso.overlayTicket += 1
     let z = canvas.zoomScale
     let scale = canvas.traitCollection.displayScale

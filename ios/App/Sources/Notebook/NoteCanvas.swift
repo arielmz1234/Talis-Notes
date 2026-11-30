@@ -161,6 +161,7 @@ final class PagesLayer: CALayer, @unchecked Sendable {
     let under = read(\.under)
     if under.ink.contains(where: { $0.box.intersects(rect) }) || under.lockedDrawn.contains(where: { $0.box.intersects(rect) }) { return true }
     if under.texts.contains(where: { TextLook.frame($0).intersects(rect) }) { return true }
+    if under.fills.contains(where: { CGRect($0.row.rect).intersects(rect) }) { return true }
     if under.pictures.contains(where: { $0.row.front && $0.rect.intersects(rect) }) { return true }
     return under.shapes.contains { s in
       guard let b = s.geometry.bounds(s.size) else { return true }
@@ -169,7 +170,7 @@ final class PagesLayer: CALayer, @unchecked Sendable {
     }
   }
 
-  /// [part]: only what's behind the writing (paper, PDF pages, pictures at the back, fills), or only
+  /// [part]: only what's behind the writing (paper, PDF pages, pictures at the back), or only
   /// what's over it (see `TileStack`); everything by default (PDF export, thumbnails).
   func paint(in cg: CGContext, scale given: CGFloat? = nil, print: Bool = false, pdf: SharpPage.Way = .lines, part: Part = .all) -> Int {
     // One copy of everything, taken at once (see `State`).
@@ -205,9 +206,10 @@ final class PagesLayer: CALayer, @unchecked Sendable {
     // In their own order in the stack, so Send to back puts one behind another picture too.
     if behind {
       for pic in under.pictures.filter({ !$0.row.front }).sorted(by: { $0.row.z < $1.row.z }) { draw(pic) }
-      for f in under.fills where CGRect(f.row.rect).intersects(rect) { f.draw(in: cg) }
     }
     if part == .backdrop { return s.version }
+    // Fills are with the writing, under it: deleting one lets the paper through at once, as a stroke does.
+    for f in under.fills where CGRect(f.row.rect).intersects(rect) { f.draw(in: cg) }
     // Shapes have sharp corners, as drawn with a ruler (round ends on open lines).
     cg.setLineCap(.round)
     cg.setLineJoin(.miter)

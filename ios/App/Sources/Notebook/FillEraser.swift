@@ -12,7 +12,15 @@ extension NoteCanvas.Coordinator {
     var hit = false
     for fill in fills where !fill.picture.locked && Self.passesOver(fill, a, b, reach) {
       hit = true
-      if parent.eraser.precise { rub(fill, a, b, reach, &rubbed) } else { showFills(fills.filter { $0.row.id != fill.row.id }) }
+      if parent.eraser.precise {
+        rub(fill, a, b, reach, &rubbed)
+      } else {
+        // Gone from the screen in this frame, as a stroke the eraser takes (see TileStack).
+        if let pages {
+          pages.tiles.hide([], pictures: [(CGRect(fill.row.rect), fill.image, fill.row.flipX, fill.row.flipY)], in: pages.layer)
+        }
+        showFills(fills.filter { $0.row.id != fill.row.id })
+      }
     }
     return hit
   }

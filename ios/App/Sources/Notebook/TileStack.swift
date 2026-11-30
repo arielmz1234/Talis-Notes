@@ -1,10 +1,10 @@
 import UIKit
 
 /// The page in two sets of tiles, the way pro notes apps layer it (30 Nov 2026):
-/// - `back`: what's behind the writing (paper, PDF pages, pictures at the back, fills), which hardly
-///   ever changes;
-/// - `front`: the writing, shapes, text and pictures brought to the front, see-through between them,
-///   put together over the back by the GPU.
+/// - `back`: what's behind the writing (paper, PDF pages, pictures at the back), which hardly ever
+///   changes;
+/// - `front`: fills, the writing, shapes, text and pictures brought to the front, see-through
+///   between them, put together over the back by the GPU.
 ///
 /// With one set, taking a stroke away meant painting the paper and PDF under it again, on the
 /// processor, so the eraser's delay grew with what it took (a big shape, a sweep through many
@@ -68,11 +68,13 @@ final class TileStack {
   /// this frame: the back's pictures are put over the front's there, cut to those outlines, and
   /// [kept] (what stays of it, the precise eraser's pieces) drawn back over them. Returns a number
   /// for `unhide`, once the front's own pictures show the change.
+  /// [pictures]: fills that went, as their pictures (page units), whose own coloured part is let through.
   @discardableResult
-  func hide(_ outlines: [CAShapeLayer], keep kept: [CAShapeLayer] = [], in host: CALayer) -> Int {
+  func hide(_ outlines: [CAShapeLayer], pictures: [(rect: CGRect, image: CGImage, flipX: Bool, flipY: Bool)] = [], keep kept: [CAShapeLayer] = [], in host: CALayer) -> Int {
     holeCount += 1
-    guard !outlines.isEmpty else { return holeCount }
-    let box = outlines.reduce(CGRect.null) { $0.union($1.path?.boundingBoxOfPath.insetBy(dx: -$1.lineWidth, dy: -$1.lineWidth) ?? .null) }
+    guard !(outlines.isEmpty && pictures.isEmpty) else { return holeCount }
+    var box = outlines.reduce(CGRect.null) { $0.union($1.path?.boundingBoxOfPath.insetBy(dx: -$1.lineWidth, dy: -$1.lineWidth) ?? .null) }
+    for p in pictures { box = box.union(p.rect) }
     guard !box.isNull else { return holeCount }
     var made: [CALayer] = []
     CATransaction.begin()
@@ -98,6 +100,19 @@ final class TileStack {
         let l = Self.copy(o)
         place(l)
         mask.addSublayer(l)
+      }
+      if !pictures.isEmpty {
+        let holder = CALayer()
+        place(holder)
+        for p in pictures {
+          let l = CALayer()
+          l.frame = p.rect
+          l.contents = p.image
+          l.contentsGravity = .resize
+          l.setAffineTransform(CGAffineTransform(scaleX: p.flipX ? -1 : 1, y: p.flipY ? -1 : 1))
+          holder.addSublayer(l)
+        }
+        mask.addSublayer(holder)
       }
       patch.mask = mask
       for k in kept {

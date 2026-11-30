@@ -270,7 +270,8 @@ extension NoteCanvas.Coordinator {
     let now = Dictionary(after.map { ($0.row.id, $0) }, uniquingKeysWith: { a, _ in a })
     func same(_ a: FillPicture?, _ b: FillPicture) -> Bool { a.map { $0 == b && $0.image === b.image } ?? false }
     let changed = before.filter { !same(now[$0.row.id], $0) } + after.filter { !same(was[$0.row.id], $0) }
-    redrawPage(changed.map { CGRect($0.row.rect) }.reduce(nil) { joined($0, $1) })
+    // Fills are drawn with the writing (see TileStack).
+    redrawPage(changed.map { CGRect($0.row.rect) }.reduce(nil) { joined($0, $1) }, writingOnly: true)
   }
 
   /// One change by the fill tool (shapes' own fills and fill pictures together), as one undo step.
