@@ -216,10 +216,9 @@ extension NoteCanvas.Coordinator {
     }
 
     let fillsChanged = eraseFills(from: a, to: p, reach: radius, rubbed: &sweep.rubbed)
-    // Gone from the screen in this frame, whatever its size (see TileStack).
-    if let pages, !(gone.isEmpty && goneShapes.isEmpty) {
-      pages.tiles.hide(Self.outlines(gone, goneShapes, dark: parent.settings.dark), keep: Self.drawn(left, dark: parent.settings.dark), in: pages.layer)
-    }
+    // Gone from the screen in this frame, whatever its size (see TileStack); what's left of it and
+    // what crosses it stay.
+    letThrough(ink: gone, shapes: goneShapes, crossingInk: ink.map(\.stroke), crossingShapes: keptShapes)
 
     if shapesChanged { setShapes(keptShapes) }
     if inkChanged {
@@ -267,6 +266,56 @@ extension NoteCanvas.Coordinator {
     sync(canvas.drawing)
     reportUndo()
     pages?.tiles.unhideWhenShown()
+  }
+
+  /// Takes what went off the screen in this frame, whatever its size: the paper is let through over
+  /// it (see TileStack), the desk's colour past the page's edge, and the writing and shapes crossing
+  /// it ([crossingInk], [crossingShapes]: what's left, the ones near it are picked) drawn back over,
+  /// so no stroke under or over it shows a gap (the owner, 1 Dec 2026: erasing one of two crossing
+  /// strokes took the crossing out of the other until the eraser lifted). The writing's own tiles
+  /// follow in the background; `unhideWhenShown` then takes this away.
+  func letThrough(ink gone: [InkStroke], shapes goneShapes: [ShapeRow], fills goneFills: [FillPicture] = [], crossingInk: [InkStroke], crossingShapes: [ShapeRow]) {
+    guard let pages, let canvas, !(gone.isEmpty && goneShapes.isEmpty && goneFills.isEmpty) else { return }
+    let dark = parent.settings.dark
+    var box = CGRect.null
+    for s in gone { box = box.union(CGRect(s.bounds)) }
+    for s in goneShapes { if let b = s.geometry.bounds(s.size) { box = box.union(CGRect(b)) } }
+    for f in goneFills { box = box.union(CGRect(f.row.rect)) }
+    box = box.insetBy(dx: -24, dy: -24)
+    let ink = Self.highlighterFirst(crossingInk.filter { CGRect($0.bounds).intersects(box) }) { $0 }
+    let shapes = crossingShapes.filter { s in s.geometry.bounds(s.size).map { CGRect($0).insetBy(dx: -CGFloat(s.size), dy: -CGFloat(s.size)).intersects(box) } ?? false }
+    let theme = ColorTheme.current
+    let desk = dark ? UIColor(argb: Int32(bitPattern: 0xFF0E_0C13)) : UIColor(canvas.traitCollection.userInterfaceStyle == .dark ? theme.dark.desk : theme.light.desk)
+    pages.tiles.hide(
+      Self.outlines(gone, goneShapes, dark: dark),
+      pictures: goneFills.map { (CGRect($0.row.rect), $0.image, $0.row.flipX, $0.row.flipY) },
+      keep: Self.drawnShapes(shapes, dark: dark) + Self.drawn(ink, dark: dark), behind: desk.cgColor, in: pages.layer)
+  }
+
+  /// [shapes] drawn as the page draws them (fill, then outline), as shape layers in page units.
+  static func drawnShapes(_ shapes: [ShapeRow], dark: Bool) -> [CAShapeLayer] {
+    var out: [CAShapeLayer] = []
+    for s in shapes {
+      if let fill = s.fill, s.geometry.closed, let outline = s.geometry.paths(s.size).first, outline.count > 2 {
+        let f = CGMutablePath()
+        f.addLines(between: outline.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) })
+        f.closeSubpath()
+        let l = CAShapeLayer()
+        l.path = f
+        l.fillColor = UIColor(argb: fill).cgColor
+        out.append(l)
+      }
+      let l = CAShapeLayer()
+      l.path = s.outlinePath()
+      l.fillColor = nil
+      l.strokeColor = UIColor(argb: dark ? DarkInk.onDarkPaper(s.inkColor) : s.inkColor).cgColor
+      l.lineWidth = CGFloat(s.size)
+      l.lineCap = .round
+      l.lineJoin = .miter
+      l.miterLimit = CGFloat(ShapeOutline.miterLimit)
+      out.append(l)
+    }
+    return out
   }
 
   /// The outlines of what went (page units), a touch wider so no edge pixel of it is left.

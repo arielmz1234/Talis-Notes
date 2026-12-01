@@ -66,7 +66,7 @@ struct MoreMenu<Papers: View>: View {
       } else {
         row("doc", L("a4_page_guides"), checked: pageGuides) { pageGuides.toggle() }
       }
-      row("arrow.up.left.and.arrow.down.right.rectangle", L("full_screen"), checked: fullScreen) { fullScreen.toggle() }
+      row("viewfinder", L("full_screen"), checked: fullScreen) { fullScreen.toggle() }
       row("eye", L("view_only"), checked: false, action: onViewOnly)
     }
     .padding(.horizontal, 10).padding(.vertical, 8)

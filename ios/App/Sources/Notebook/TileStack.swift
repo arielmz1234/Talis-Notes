@@ -70,7 +70,9 @@ final class TileStack {
   /// for `unhide`, once the front's own pictures show the change.
   /// [pictures]: fills that went, as their pictures (page units), whose own coloured part is let through.
   @discardableResult
-  func hide(_ outlines: [CAShapeLayer], pictures: [(rect: CGRect, image: CGImage, flipX: Bool, flipY: Bool)] = [], keep kept: [CAShapeLayer] = [], in host: CALayer) -> Int {
+  /// [behind]: the desk's colour, under the paper's pictures where they're see-through (past the
+  /// page's edge), so nothing of what went shows there either.
+  func hide(_ outlines: [CAShapeLayer], pictures: [(rect: CGRect, image: CGImage, flipX: Bool, flipY: Bool)] = [], keep kept: [CAShapeLayer] = [], behind: CGColor? = nil, in host: CALayer) -> Int {
     holeCount += 1
     guard !(outlines.isEmpty && pictures.isEmpty) else { return holeCount }
     var box = outlines.reduce(CGRect.null) { $0.union($1.path?.boundingBoxOfPath.insetBy(dx: -$1.lineWidth, dy: -$1.lineWidth) ?? .null) }
@@ -93,6 +95,7 @@ final class TileStack {
       patch.zPosition = 1
       patch.contents = image
       patch.contentsGravity = .resize
+      patch.backgroundColor = behind
       let mask = CALayer()
       mask.anchorPoint = .zero
       mask.frame = CGRect(origin: .zero, size: rect.size)
@@ -153,6 +156,7 @@ final class TileStack {
     l.lineWidth = s.lineWidth
     l.lineCap = s.lineCap
     l.lineJoin = s.lineJoin
+    l.miterLimit = s.miterLimit
     return l
   }
 }

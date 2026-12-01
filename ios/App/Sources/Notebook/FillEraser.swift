@@ -16,9 +16,7 @@ extension NoteCanvas.Coordinator {
         rub(fill, a, b, reach, &rubbed)
       } else {
         // Gone from the screen in this frame, as a stroke the eraser takes (see TileStack).
-        if let pages {
-          pages.tiles.hide([], pictures: [(CGRect(fill.row.rect), fill.image, fill.row.flipX, fill.row.flipY)], in: pages.layer)
-        }
+        letThrough(ink: [], shapes: [], fills: [fill], crossingInk: erasing.sweep?.ink.map(\.stroke) ?? stored.map(\.stroke), crossingShapes: shapes)
         showFills(fills.filter { $0.row.id != fill.row.id })
       }
     }

@@ -124,7 +124,8 @@ struct CloudPuffCanvas: View {
       let top: Color = dark ? mix(mix(c.cloudTop, c.dusk, 0.4), .white, 0.45) : (vivid ? mix(.white, c.cloudBelly, 0.28) : .white)
       let low: Color = dark ? top : mix(.white, c.cloudBelly, vivid ? 0.85 : 0.7)
       let belly = mix(c.cloudBelly, c.accent, vivid ? 0.38 : 0.22)
-      let peak = (dark ? (vivid ? 0.38 : 0.26) : (vivid ? 1 : 0.95)) * strength
+      // Dark mode's mist 20% fainter (the owner, 1 Dec 2026: it stood out too much on the dark).
+      let peak = (dark ? (vivid ? 0.304 : 0.208) : (vivid ? 1 : 0.95)) * strength
       let hold = vivid ? 0.18 : 0
       let underside = vivid ? 0.7 : 0.4
       let tints = (0..<tones).map { mix(top, low, CGFloat($0) / CGFloat(tones - 1)) }
