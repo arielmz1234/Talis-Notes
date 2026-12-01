@@ -31,6 +31,12 @@ struct SlideStrip: View {
   @State private var stripW: CGFloat = 160
   @Environment(\.tali) private var c
 
+  /// Where the eye's mist plays over the open strip: its top (the title and the first pages), not the
+  /// whole height of the screen, which made a mist far bigger than the bar's (the owner, 1 Dec 2026).
+  static func mistSpot(_ panel: CGRect) -> CGRect {
+    CGRect(x: panel.minX, y: panel.minY, width: panel.width, height: min(panel.height, panel.width * 1.4))
+  }
+
   static let edge: CGFloat = 12
   static let gap: CGFloat = 8
 
@@ -53,8 +59,8 @@ struct SlideStrip: View {
           .allowsHitTesting(p < 0.5)
         panel(width: w)
           .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-            panelRect = $0
-            if p > 0.5 { onFrame?($0) }
+            panelRect = Self.mistSpot($0)
+            if p > 0.5 { onFrame?(panelRect) }
           }
           .padding(.leading, Self.edge)
           .offset(x: -(1 - p) * full)
