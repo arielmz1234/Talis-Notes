@@ -162,19 +162,19 @@ object TaliIcons {
           strokeLineCap = StrokeCap.Round,
           strokeLineJoin = StrokeJoin.Round,
         )
-        line("M4.4 4.9 Q4.4 3.4 5.89 3.22 L15.41 2.08 Q16.9 1.9 16.9 3.4 L16.9 18.2 Q16.9 19.7 15.41 19.86 L5.89 20.84 Q4.4 21 4.4 19.5 Z")
-        line("M6.4 7.2 L14.4 6.24")
-        line("M6.4 10.2 L14.4 9.24")
-        line("M6.4 13.2 L14.4 12.24")
-        line("M6.4 16.2 L10.6 15.7")
+        line("M4.38 5.1 Q4.38 3.55 5.9 3.45 C10 3.35 12.4 2.4 15 2.3 Q16.52 2.25 16.52 3.8 L16.52 17.9 Q16.52 19.4 15 19.5 L5.9 20.3 Q4.38 20.43 4.38 18.9 Z")
+        line("M7.6 6.95 Q11 6.95 14.1 6.35")
+        line("M7.3 9.92 Q11 9.92 14 9.3")
+        line("M7.2 12.9 Q10.8 12.85 13.8 12.18")
+        line("M7.2 15.87 Q8.8 15.85 10.2 15.63")
         // The page behind: its right edge, then its bottom running left and fading away.
-        line("M19.6 3.7 V19.5 Q19.6 20.95 18.1 21.1 L16.5 21.27")
+        line("M19.5 4.4 V19.2 Q19.5 20.7 18 20.82 L16.5 20.95")
         line(
-          "M16.5 21.27 L7.6 22.2",
+          "M16.5 20.95 L7.8 21.7",
           androidx.compose.ui.graphics.Brush.linearGradient(
             listOf(Color.Black, Color.Transparent),
-            start = androidx.compose.ui.geometry.Offset(16.5f, 21.27f),
-            end = androidx.compose.ui.geometry.Offset(7.6f, 22.2f),
+            start = androidx.compose.ui.geometry.Offset(16.5f, 20.95f),
+            end = androidx.compose.ui.geometry.Offset(7.8f, 21.7f),
           ),
         )
       }
