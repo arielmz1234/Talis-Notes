@@ -184,12 +184,13 @@ object TaliIcons {
   /** [outline], plus inner detail lines a touch thinner so they stay apart at 20 dp. */
   /**
    * The iPad app's Whole page (SF Symbols' `arrow.up.left.and.arrow.down.right`, traced from its
-   * screenshot): one diagonal line from corner to corner with a square head at each end.
+   * screenshot): two arrows on one diagonal, a small gap between them in the middle, each with a
+   * square head at its corner.
    */
   val WholePage: ImageVector by lazy {
     outlineWithDetail(
       "WholePage",
-      listOf("M5.2 10.6 V5.2 H10.6", "M18.8 13.4 V18.8 H13.4", "M5.6 5.6 L18.4 18.4"),
+      listOf("M5.2 10.6 V5.2 H10.6", "M18.8 13.4 V18.8 H13.4", "M5.6 5.6 L10.8 10.8", "M13.2 13.2 L18.4 18.4"),
       emptyList(),
     )
   }
