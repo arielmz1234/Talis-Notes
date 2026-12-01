@@ -146,17 +146,17 @@ object TaliIcons {
     )
   }
 
-  /** The iPad app's All notebooks (SF Symbols' `book.pages`): a page with four lines of writing, the edge of another page behind it to the right and below; thinner lines, as the symbol has. */
+  /** The iPad app's All notebooks (SF Symbols' `book.pages`): a page tilted as if about to turn (its top and bottom rise to the right), four lines of writing following the tilt, the edge of another page behind it to the right and below. */
   val AllNotebooks: ImageVector by lazy {
     outlineWithDetail(
       "AllNotebooks",
       listOf(
-        "M5.9 2.4 H15.7 Q17.3 2.4 17.3 4 V19 Q17.3 20.6 15.7 20.6 H5.9 Q4.3 20.6 4.3 19 V4 Q4.3 2.4 5.9 2.4 Z",
-        "M19.7 3.6 V20 Q19.7 21.7 18 21.7 H5.6",
+        "M4.65 5.18 Q4.65 3.58 6.24 3.42 L15.15 2.56 Q16.74 2.4 16.74 4 L16.74 16.82 Q16.74 18.42 15.15 18.56 L6.24 19.32 Q4.65 19.46 4.65 17.86 Z",
+        "M19.35 4.3 V19.7 Q19.35 21.27 17.8 21.35 L13.66 21.55",
       ),
-      listOf("M6.8 6.6 H14.3", "M6.8 9.3 H14.3", "M6.8 12.5 H14.3", "M6.8 15.7 H10.2"),
-      width = 1.3f,
-      detailWidth = 1.3f,
+      listOf("M7.26 7.05 L14.37 6.29", "M7.26 9.65 L14.37 8.94", "M7.26 12.5 L14.37 11.8", "M7.26 15.77 L10.34 15.48"),
+      width = 1.35f,
+      detailWidth = 1.35f,
     )
   }
 
