@@ -146,20 +146,22 @@ object TaliIcons {
     )
   }
 
-  /** The iPad app's All notebooks (SF Symbols' `book.pages`): a page with lines of writing, another page behind it. */
+  /** The iPad app's All notebooks (SF Symbols' `book.pages`): a page with four lines of writing, the edge of another page behind it to the right and below; thinner lines, as the symbol has. */
   val AllNotebooks: ImageVector by lazy {
     outlineWithDetail(
       "AllNotebooks",
       listOf(
-        "M6.8 2.6 H13.6 Q15.8 2.6 15.8 4.8 V17.4 Q15.8 19.6 13.6 19.6 H6.8 Q4.6 19.6 4.6 17.4 V4.8 Q4.6 2.6 6.8 2.6 Z",
-        "M15.8 4.4 H16.4 Q18.6 4.4 18.6 6.6 V19.2 Q18.6 21.4 16.4 21.4 H8.4 Q6.8 21.4 6.4 19.6",
+        "M5.9 2.4 H15.7 Q17.3 2.4 17.3 4 V19 Q17.3 20.6 15.7 20.6 H5.9 Q4.3 20.6 4.3 19 V4 Q4.3 2.4 5.9 2.4 Z",
+        "M19.7 3.6 V20 Q19.7 21.7 18 21.7 H5.6",
       ),
-      listOf("M7.6 7 H12.8", "M7.6 9.6 H12.8", "M7.6 12.2 H12.8", "M7.6 14.8 H10.2"),
+      listOf("M6.8 6.6 H14.3", "M6.8 9.3 H14.3", "M6.8 12.5 H14.3", "M6.8 15.7 H10.2"),
+      width = 1.3f,
+      detailWidth = 1.3f,
     )
   }
 
   /** [outline], plus inner detail lines a touch thinner so they stay apart at 20 dp. */
-  private fun outlineWithDetail(name: String, paths: List<String>, detail: List<String>): ImageVector =
+  private fun outlineWithDetail(name: String, paths: List<String>, detail: List<String>, width: Float = 1.8f, detailWidth: Float = 1.4f): ImageVector =
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
       .apply {
         fun line(d: String, width: Float) = addPath(
@@ -170,8 +172,8 @@ object TaliIcons {
           strokeLineCap = StrokeCap.Round,
           strokeLineJoin = StrokeJoin.Round,
         )
-        paths.forEach { line(it, 1.8f) }
-        detail.forEach { line(it, 1.4f) }
+        paths.forEach { line(it, width) }
+        detail.forEach { line(it, detailWidth) }
       }
       .build()
 
