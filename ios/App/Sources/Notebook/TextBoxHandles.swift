@@ -128,10 +128,15 @@ extension NoteCanvas.Coordinator {
       let handle = TextBoxHandle(kind)
       var start: TextRow?
       var content: Float = 0
+      var shownWidth: Float = 0
+      var wrapAt: Float = 0
       handle.dragged = { [weak self] state, by in
         guard let self, let canvas = self.canvas else { return }
         if state == .began {
-          if case .move = kind {} else if self.textEdit.hugs, var t = self.textEdit.editing {
+          let z0 = Float(max(canvas.zoomScale, 0.01))
+          shownWidth = Float(self.textEdit.view?.frame.width ?? 0) / z0
+          wrapAt = self.textEdit.wrapAt
+          if case .move = kind {} else if case .resize = kind {} else if self.textEdit.hugs, var t = self.textEdit.editing {
             // Sized by hand: it keeps the size she gives it from here on, starting from the size it shows.
             t.width = Float(self.textEdit.view.map { $0.frame.width / max(canvas.zoomScale, 0.01) } ?? CGFloat(t.width))
             t.height = 0
@@ -146,7 +151,18 @@ extension NoteCanvas.Coordinator {
         let d = Pt(Float(by.x) / z, Float(by.y) / z)
         switch kind {
         case .side(let i): self.textEdit.editing = from.withSide(i, draggedBy: d, content: content, text: self.textBoxTextHeight())
-        case .resize: self.textEdit.editing = from.withCorner(draggedBy: d, content: content)
+        case .resize:
+          // The corner chip scales the whole box, text and all (the owner, 1 Dec 2026), along its
+          // diagonal; a box that hugs its text goes on hugging it.
+          let w = max(shownWidth, 1), h = max(content, 1)
+          var s = (w * (w + d.x) + h * (h + d.y)) / (w * w + h * h)
+          s = min(max(s, 10 / from.fontSize), 160 / from.fontSize)
+          var t = from
+          t.fontSize = from.fontSize * s
+          t.width = min(max(from.width * s, 1), TextRow.maxWidth)
+          t.height = min(from.height * s, TextRow.maxHeight)
+          if self.textEdit.hugs { self.textEdit.wrapAt = wrapAt * s }
+          self.textEdit.editing = t
         case .move:
           var moved = from
           moved.x += d.x

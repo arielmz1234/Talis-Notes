@@ -19,6 +19,8 @@ struct EraserState {
   let cursor = CAShapeLayer()
   /// Counts what PencilKit is given while erasing, so only the latest wait counts.
   var renders = 0
+  /// What went under a highlight, to be drawn on the page at once (see `letThrough`).
+  var underMarks: CGRect?
 }
 
 /// One pass of the eraser, from landing to lifting: a single undo step.
@@ -116,6 +118,7 @@ extension NoteCanvas.Coordinator {
     }
     sweep.gone = nil
     loading = false
+    drawUnderMarks()
     FrameMeter.shared.noteWork("erase set", since: t0)
     // What went was let through to the paper at once (`hide`); that goes in the frame the writing's
     // own tiles, painted again in the background meanwhile, show it gone.
@@ -297,6 +300,13 @@ extension NoteCanvas.Coordinator {
     }
     let marks = ink.filter { HighlightLook.drawnByNotebook($0) }.compactMap { HighlightLook.outline($0, mask: mask(for: $0)) }
     if !marks.isEmpty {
+      // Nothing covers it there, so the page draws that spot again now rather than in the background.
+      let under = marks.reduce(CGRect.null) { $0.union($1.boundingBoxOfPath) }.intersection(box)
+      if !under.isNull {
+        erasing.underMarks = (erasing.underMarks ?? .null).union(under)
+        // Scribbles and fills taken whole don't go through a sweep: drawn once what went is gone.
+        DispatchQueue.main.async { [weak self] in if self?.erasing.sweep == nil { self?.drawUnderMarks() } }
+      }
       let covered = CGMutablePath()
       for m in marks { covered.addPath(m) }
       let base = allowed ?? CGPath(rect: box.insetBy(dx: -200, dy: -200), transform: nil)
@@ -306,6 +316,13 @@ extension NoteCanvas.Coordinator {
       Self.outlines(gone, goneShapes, dark: dark),
       pictures: goneFills.map { (CGRect($0.row.rect), $0.image, $0.row.flipX, $0.row.flipY) },
       keep: Self.drawnShapes(shapes, dark: dark).map { ($0, nil) } + drawn(ink.filter { !HighlightLook.drawnByNotebook($0) }, dark: dark), only: allowed, in: pages.layer)
+  }
+
+  /// Draws now what went under a highlight (the writing's tiles there, on the main thread).
+  func drawUnderMarks() {
+    guard let area = erasing.underMarks else { return }
+    erasing.underMarks = nil
+    pages?.tiles.drawNow(area, writingOnly: true)
   }
 
   /// [shapes] drawn as the page draws them (fill, then outline), as shape layers in page units.
