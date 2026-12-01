@@ -183,28 +183,48 @@ object TaliIcons {
 
   /** [outline], plus inner detail lines a touch thinner so they stay apart at 20 dp. */
   /**
-   * The iPad app's Whole page (SF Symbols' `arrow.up.left.and.arrow.down.right`): two arrows leaving
-   * the middle for the top-left and bottom-right corners, their heads square to the corners.
+   * The iPad app's Whole page (SF Symbols' `arrow.up.left.and.arrow.down.right`, traced from its
+   * screenshot): one diagonal line from corner to corner with a square head at each end.
    */
   val WholePage: ImageVector by lazy {
     outlineWithDetail(
       "WholePage",
-      listOf("M4.5 11 V4.5 H11", "M19.5 13 V19.5 H13"),
-      listOf("M4.9 4.9 L10.3 10.3", "M19.1 19.1 L13.7 13.7"),
-      detailWidth = 1.8f,
+      listOf("M5.2 10.6 V5.2 H10.6", "M18.8 13.4 V18.8 H13.4", "M5.6 5.6 L18.4 18.4"),
+      emptyList(),
     )
   }
 
   /**
-   * The iPad app's Write between pages (SF Symbols' `arrow.up.and.down.text.horizontal`): two lines
-   * of text with an arrow leaving them upward and one downward.
+   * The iPad app's Write between pages (SF Symbols' `arrow.up.and.down.text.horizontal`, traced from
+   * its screenshot): an up-and-down arrow with solid heads beside four lines of text, the last shorter.
    */
   val WriteBetweenPages: ImageVector by lazy {
-    outlineWithDetail(
-      "WriteBetweenPages",
-      listOf("M12 2.8 V8.6", "M8.9 5.9 L12 2.8 L15.1 5.9", "M12 15.4 V21.2", "M8.9 18.1 L12 21.2 L15.1 18.1"),
-      listOf("M4.5 10.6 H19.5", "M4.5 13.4 H19.5"),
-    )
+    ImageVector.Builder("WriteBetweenPages", 24.dp, 24.dp, 24f, 24f)
+      .apply {
+        fun line(d: String) = addPath(
+          pathData = addPathNodes(d),
+          fill = null,
+          stroke = SolidColor(Color.Black),
+          strokeLineWidth = 1.6f,
+          strokeLineCap = StrokeCap.Round,
+          strokeLineJoin = StrokeJoin.Round,
+        )
+        fun solid(d: String) = addPath(
+          pathData = addPathNodes(d),
+          fill = SolidColor(Color.Black),
+          stroke = SolidColor(Color.Black),
+          strokeLineWidth = 0.6f,
+          strokeLineJoin = StrokeJoin.Round,
+        )
+        line("M4.6 7 V17")
+        solid("M4.6 4.6 L6.6 7.6 H2.6 Z")
+        solid("M4.6 19.4 L6.6 16.4 H2.6 Z")
+        line("M10 5.8 H21")
+        line("M10 9.8 H21")
+        line("M10 13.8 H21")
+        line("M10 17.8 H16.4")
+      }
+      .build()
   }
 
   private fun outlineWithDetail(name: String, paths: List<String>, detail: List<String>, width: Float = 1.8f, detailWidth: Float = 1.4f): ImageVector =
