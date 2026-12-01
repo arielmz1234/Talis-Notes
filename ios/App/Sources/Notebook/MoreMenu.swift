@@ -1,5 +1,6 @@
 import SwiftUI
 import TaliCore
+import UIKit
 
 /// The notebook's settings that the ⋯ menu changes (Android's per-notebook and app-wide ones).
 struct CanvasSettings: Equatable {
@@ -120,5 +121,49 @@ struct MoreMenu<Papers: View>: View {
       .padding(.horizontal, 6).frame(minHeight: 40).contentShape(Rectangle())
     }
     .buttonStyle(.plain).contentShape(Rectangle())
+  }
+}
+
+/// Gives the popover holding this view the menu's own colour from its very first frame. In dark
+/// mode the system's black popover showed for a moment before the menu's colour, and taller than the
+/// menu, as it opened (the owner, 1 Dec 2026); in light mode the two colours were alike, so it didn't show.
+struct PopoverTint: UIViewControllerRepresentable {
+  var color: UIColor
+
+  func makeUIViewController(context: Context) -> Tinter { Tinter(color: color) }
+  func updateUIViewController(_ vc: Tinter, context: Context) {
+    vc.color = color
+    vc.tint()
+  }
+
+  final class Tinter: UIViewController {
+    var color: UIColor
+    init(color: UIColor) {
+      self.color = color
+      super.init(nibName: nil, bundle: nil)
+      view.isUserInteractionEnabled = false
+      view.backgroundColor = .clear
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func didMove(toParent parent: UIViewController?) {
+      super.didMove(toParent: parent)
+      tint()
+    }
+    override func viewWillAppear(_ animated: Bool) {
+      super.viewWillAppear(animated)
+      tint()
+    }
+
+    func tint() {
+      var vc: UIViewController? = self
+      while let v = vc {
+        if let p = v.popoverPresentationController, v.presentingViewController != nil {
+          p.backgroundColor = color
+          return
+        }
+        vc = v.parent
+      }
+    }
   }
 }

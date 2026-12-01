@@ -289,7 +289,7 @@ extension NoteCanvas.Coordinator {
     pages.tiles.hide(
       Self.outlines(gone, goneShapes, dark: dark),
       pictures: goneFills.map { (CGRect($0.row.rect), $0.image, $0.row.flipX, $0.row.flipY) },
-      keep: Self.drawnShapes(shapes, dark: dark) + Self.drawn(ink, dark: dark), behind: desk.cgColor, in: pages.layer)
+      keep: Self.drawnShapes(shapes, dark: dark).map { ($0, nil) } + drawn(ink, dark: dark), behind: desk.cgColor, in: pages.layer)
   }
 
   /// [shapes] drawn as the page draws them (fill, then outline), as shape layers in page units.
@@ -342,16 +342,28 @@ extension NoteCanvas.Coordinator {
     return out
   }
 
-  /// [ink] drawn as the page draws it, as shape layers in page units.
-  static func drawn(_ ink: [InkStroke], dark: Bool) -> [CAShapeLayer] {
-    var out: [CAShapeLayer] = []
+  /// [ink] drawn as the page draws it (see `PagesLayer`), as shape layers in page units, each with
+  /// the page it's kept to: the highlighter as the page fills it, in the page's colour for it (a
+  /// different dark colour showed the erased strokes' shapes on a highlight over them until the
+  /// eraser lifted, 1 Dec 2026), and nothing past its page's edge.
+  func drawn(_ ink: [InkStroke], dark: Bool) -> [(layer: CAShapeLayer, clip: CGRect?)] {
+    var out: [(layer: CAShapeLayer, clip: CGRect?)] = []
     for s in ink {
+      let mask = mask(for: s)
+      if HighlightLook.drawnByNotebook(s) {
+        guard let outline = HighlightLook.outline(s, mask: mask) else { continue }
+        let l = CAShapeLayer()
+        l.path = outline
+        l.fillColor = HighlightLook.colour(s, dark: dark)
+        out.append((l, mask?.bounds))
+        continue
+      }
       let p = s.livePieces(dark: dark)
       if let fill = p.fill {
         let l = CAShapeLayer()
         l.path = fill
         l.fillColor = p.colour
-        out.append(l)
+        out.append((l, mask?.bounds))
       }
       for (path, width) in p.lines {
         let l = CAShapeLayer()
@@ -361,7 +373,7 @@ extension NoteCanvas.Coordinator {
         l.lineWidth = width
         l.lineCap = .round
         l.lineJoin = .round
-        out.append(l)
+        out.append((l, mask?.bounds))
       }
     }
     return out

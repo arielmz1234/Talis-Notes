@@ -1098,6 +1098,11 @@ struct NoteCanvas: UIViewRepresentable {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { place() }
     }
 
+    /// The sides of the page voice memos sit on (`MemoRow.left` / `right`).
+    var memoSides: Set<Int> = [] {
+      didSet { if memoSides != oldValue { centre() } }
+    }
+
     private func centre() {
       guard let canvas, let pages else { return }
       let w = pages.worldSize.width * canvas.zoomScale
@@ -1107,7 +1112,12 @@ struct NoteCanvas: UIViewRepresentable {
       // While a text box is typed in, as much again as the keyboard covers, so a box at the very
       // end of the notebook can still be scrolled up clear of it.
       let typing = textEdit.view != nil && textEdit.typing ? keyboardOverlap : 0
-      let insets = UIEdgeInsets(top: parent.topClearance, left: side + parent.leftInset, bottom: CGFloat(PagePull.rest) + typing, right: side)
+      // Zoomed in, a side with voice memos keeps room for them past the paper's edge, so she can
+      // scroll a little sideways to reach one (the owner, 1 Dec 2026: they sit fixed beside the page).
+      let memoRoom = paged ? CGFloat(MemoRow.edge) + MemoSize.button / 2 + MemoSize.gap : 0
+      let left = memoSides.contains(MemoRow.left) ? max(side, memoRoom) : side
+      let right = memoSides.contains(MemoRow.right) ? max(side, memoRoom) : side
+      let insets = UIEdgeInsets(top: parent.topClearance, left: left + parent.leftInset, bottom: CGFloat(PagePull.rest) + typing, right: right)
       if canvas.contentInset != insets { canvas.contentInset = insets }
     }
 

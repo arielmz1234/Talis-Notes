@@ -31,10 +31,11 @@ struct SlideStrip: View {
   @State private var stripW: CGFloat = 160
   @Environment(\.tali) private var c
 
-  /// Where the eye's mist plays over the open strip: its top (the title and the first pages), not the
-  /// whole height of the screen, which made a mist far bigger than the bar's (the owner, 1 Dec 2026).
+  /// Where the eye's mist plays over the open strip: a line as thick as a toolbar down the screen's
+  /// edge beside it, so it's as quiet as the toolbars' (the owner, 1 Dec 2026: a mist over the strip
+  /// itself was too much, even over just its top).
   static func mistSpot(_ panel: CGRect) -> CGRect {
-    CGRect(x: panel.minX, y: panel.minY, width: panel.width, height: min(panel.height, panel.width * 1.4))
+    CGRect(x: max(panel.minX - edge, 0), y: panel.minY, width: 52, height: panel.height)
   }
 
   static let edge: CGFloat = 12

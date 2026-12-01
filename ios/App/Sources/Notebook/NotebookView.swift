@@ -679,7 +679,7 @@ struct NotebookView: View {
   /// The eye and ⋯, always in the top-right corner.
   private var cornerBar: some View {
       FloatingBar(crown: .softEdge) {
-        ToolIcon(system: "eye.slash", label: L("hide_toolbars")) { setHidden(true) }
+        ToolIcon(material: .hide, label: L("hide_toolbars")) { setHidden(true) }
           .accessibilityIdentifier("hide-toolbars")
         // ⋯ always last, in the top-right corner.
         ToolIcon(system: "ellipsis", label: L("more")) { moreOpen = true }
@@ -735,6 +735,7 @@ struct NotebookView: View {
             .presentationCompactAdaptation(.popover)
             // The menu's own surface (Android's white or mist menu), not the system's popover colour.
             .presentationBackground(barColors.surface)
+            .background(PopoverTint(color: UIColor(barColors.surface)).frame(width: 0, height: 0))
           }
       }
   }
@@ -1055,7 +1056,7 @@ struct BarPuffs: View {
     GeometryReader { g in
       let origin = g.frame(in: .global).origin
       ForEach(Array(puff.spots.enumerated()), id: \.offset) { _, r in
-        PuffPlayer(start: puff.start, duration: PuffTiming.subtlePuff, strength: puff.strength)
+        PuffPlayer(start: puff.start, duration: PuffTiming.subtlePuff, strength: puff.strength, even: true)
           .frame(width: r.width, height: r.height)
           .position(x: r.midX - origin.x, y: r.midY - origin.y)
       }

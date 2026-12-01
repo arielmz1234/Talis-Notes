@@ -70,9 +70,11 @@ final class TileStack {
   /// for `unhide`, once the front's own pictures show the change.
   /// [pictures]: fills that went, as their pictures (page units), whose own coloured part is let through.
   @discardableResult
+  /// [kept]: each with the page it's kept to (nil: none), so a stroke run off its page stays hidden
+  /// past the edge here too.
   /// [behind]: the desk's colour, under the paper's pictures where they're see-through (past the
   /// page's edge), so nothing of what went shows there either.
-  func hide(_ outlines: [CAShapeLayer], pictures: [(rect: CGRect, image: CGImage, flipX: Bool, flipY: Bool)] = [], keep kept: [CAShapeLayer] = [], behind: CGColor? = nil, in host: CALayer) -> Int {
+  func hide(_ outlines: [CAShapeLayer], pictures: [(rect: CGRect, image: CGImage, flipX: Bool, flipY: Bool)] = [], keep kept: [(layer: CAShapeLayer, clip: CGRect?)] = [], behind: CGColor? = nil, in host: CALayer) -> Int {
     holeCount += 1
     guard !(outlines.isEmpty && pictures.isEmpty) else { return holeCount }
     var box = outlines.reduce(CGRect.null) { $0.union($1.path?.boundingBoxOfPath.insetBy(dx: -$1.lineWidth, dy: -$1.lineWidth) ?? .null) }
@@ -119,9 +121,25 @@ final class TileStack {
       }
       patch.mask = mask
       for k in kept {
-        let l = Self.copy(k)
-        place(l)
-        patch.addSublayer(l)
+        let l = Self.copy(k.layer)
+        if let clip = k.clip {
+          // A window onto its page, in page units like everything else here.
+          let holder = CALayer()
+          place(holder)
+          let window = CALayer()
+          window.anchorPoint = .zero
+          window.position = clip.origin
+          window.bounds = clip
+          window.masksToBounds = true
+          l.frame = clip
+          l.bounds = clip
+          window.addSublayer(l)
+          holder.addSublayer(window)
+          patch.addSublayer(holder)
+        } else {
+          place(l)
+          patch.addSublayer(l)
+        }
       }
       host.addSublayer(patch)
       made.append(patch)
