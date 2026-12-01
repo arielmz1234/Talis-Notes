@@ -134,7 +134,33 @@ object TaliIcons {
 
   /** The iPad app's bin (SF Symbols' `trash`): a lid with its handle over a can with three upright lines, narrowing a touch to rounded feet. */
   val Trash: ImageVector by lazy {
-    ImageVector.Builder("Trash", 24.dp, 24.dp, 24f, 24f)
+    outlineWithDetail(
+      "Trash",
+      listOf(
+        "M3.6 6.4 H20.4",
+        "M9 6.4 V4.9 Q9 3.5 10.4 3.5 H13.6 Q15 3.5 15 4.9 V6.4",
+        "M5.4 6.4 L6.3 19 Q6.45 20.6 8 20.6 H16 Q17.55 20.6 17.7 19 L18.6 6.4",
+      ),
+      // The can's three lines.
+      listOf("M9.2 9.6 V17.4", "M12 9.6 V17.4", "M14.8 9.6 V17.4"),
+    )
+  }
+
+  /** The iPad app's All notebooks (SF Symbols' `book.pages`): a page with lines of writing, another page behind it. */
+  val AllNotebooks: ImageVector by lazy {
+    outlineWithDetail(
+      "AllNotebooks",
+      listOf(
+        "M6.8 2.6 H13.6 Q15.8 2.6 15.8 4.8 V17.4 Q15.8 19.6 13.6 19.6 H6.8 Q4.6 19.6 4.6 17.4 V4.8 Q4.6 2.6 6.8 2.6 Z",
+        "M15.8 4.4 H16.4 Q18.6 4.4 18.6 6.6 V19.2 Q18.6 21.4 16.4 21.4 H8.4 Q6.8 21.4 6.4 19.6",
+      ),
+      listOf("M7.6 7 H12.8", "M7.6 9.6 H12.8", "M7.6 12.2 H12.8", "M7.6 14.8 H10.2"),
+    )
+  }
+
+  /** [outline], plus inner detail lines a touch thinner so they stay apart at 20 dp. */
+  private fun outlineWithDetail(name: String, paths: List<String>, detail: List<String>): ImageVector =
+    ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
       .apply {
         fun line(d: String, width: Float) = addPath(
           pathData = addPathNodes(d),
@@ -144,16 +170,10 @@ object TaliIcons {
           strokeLineCap = StrokeCap.Round,
           strokeLineJoin = StrokeJoin.Round,
         )
-        line("M3.6 6.4 H20.4", 1.8f)
-        line("M9 6.4 V4.9 Q9 3.5 10.4 3.5 H13.6 Q15 3.5 15 4.9 V6.4", 1.8f)
-        line("M5.4 6.4 L6.3 19 Q6.45 20.6 8 20.6 H16 Q17.55 20.6 17.7 19 L18.6 6.4", 1.8f)
-        // The can's three lines, a touch thinner so they stay apart at 20 dp.
-        line("M9.2 9.6 V17.4", 1.4f)
-        line("M12 9.6 V17.4", 1.4f)
-        line("M14.8 9.6 V17.4", 1.4f)
+        paths.forEach { line(it, 1.8f) }
+        detail.forEach { line(it, 1.4f) }
       }
       .build()
-  }
 
   val Lasso: ImageVector by lazy {
     outline(

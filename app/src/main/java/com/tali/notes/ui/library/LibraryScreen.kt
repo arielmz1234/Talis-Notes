@@ -70,7 +70,6 @@ import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.animation.core.spring
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -714,7 +713,7 @@ private fun Sidebar(
     Wordmark(Modifier.padding(start = 8.dp))
     Spacer(Modifier.height(30.dp))
     NavRow(
-      icon = { Icon(Icons.Outlined.AutoStories, null, tint = if (selected == null) c.blue else c.inkMuted, modifier = Modifier.size(20.dp)) },
+      icon = { Icon(com.tali.notes.ui.components.TaliIcons.AllNotebooks, null, tint = if (selected == null) c.blue else c.inkMuted, modifier = Modifier.size(20.dp)) },
       label = stringResource(R.string.all_notebooks),
       count = notebooks.size,
       selected = selected == null,
@@ -1180,7 +1179,7 @@ private fun NotebookCard(
           Text(stringResource(R.string.move_to), style = MaterialTheme.typography.labelSmall, color = c.inkFaint, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
           DropdownMenuItem(
             text = { Text(stringResource(R.string.no_folder)) },
-            leadingIcon = { Icon(Icons.Outlined.AutoStories, null, tint = c.inkMuted) },
+            leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.AllNotebooks, null, tint = c.inkMuted) },
             onClick = { onMove(null); menu = false; moving = false },
           )
           folderTree(folders).forEach { (f, depth) ->
@@ -1420,7 +1419,7 @@ private fun MoveFolderDialog(f: Folder, folders: List<Folder>, onDismiss: () -> 
     Text(stringResource(R.string.move_n, f.name), style = MaterialTheme.typography.titleLarge, color = c.ink)
     Spacer(Modifier.height(12.dp))
     Column(Modifier.weight(1f, fill = false).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-      MoveTarget(stringResource(R.string.top_level), Icons.Outlined.AutoStories, c.inkMuted, depth = 0, current = f.parentId == null) { onMove(null) }
+      MoveTarget(stringResource(R.string.top_level), com.tali.notes.ui.components.TaliIcons.AllNotebooks, c.inkMuted, depth = 0, current = f.parentId == null) { onMove(null) }
       folderTree(folders).filter { it.first.id !in blocked }.forEach { (target, depth) ->
         MoveTarget(target.name, Icons.Outlined.Folder, Color(target.color), depth = depth + 1, current = target.id == f.parentId) { onMove(target.id) }
       }
@@ -1480,7 +1479,7 @@ private fun PickBar(
       com.tali.notes.ui.components.ToolButton(Icons.AutoMirrored.Outlined.DriveFileMove, stringResource(R.string.move_to_folder), enabled = count > 0) { moving = true }
       DropdownMenu(expanded = moving, onDismissRequest = { moving = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surface) {
         Text(stringResource(R.string.move_to), style = MaterialTheme.typography.labelSmall, color = c.inkFaint, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-        DropdownMenuItem(text = { Text(stringResource(R.string.no_folder)) }, leadingIcon = { Icon(Icons.Outlined.AutoStories, null, tint = c.inkMuted) }, onClick = { moving = false; onMove(null) })
+        DropdownMenuItem(text = { Text(stringResource(R.string.no_folder)) }, leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.AllNotebooks, null, tint = c.inkMuted) }, onClick = { moving = false; onMove(null) })
         folderTree(folders).forEach { (f, depth) ->
           DropdownMenuItem(
             text = { Text(f.name) },

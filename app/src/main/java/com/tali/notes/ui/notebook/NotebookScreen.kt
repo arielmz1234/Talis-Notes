@@ -1268,7 +1268,7 @@ private fun FolderChoice(folders: List<com.tali.notes.data.Folder>, chosen: Stri
         Modifier.clip(RoundedCornerShape(12.dp)).background(c.accentSoft).clickable { open = true }.padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Icon(if (current != null) Icons.Outlined.Folder else Icons.Outlined.AutoStories, null, tint = if (current != null) Color(current.color) else c.inkMuted, modifier = Modifier.size(18.dp))
+        Icon(if (current != null) Icons.Outlined.Folder else com.tali.notes.ui.components.TaliIcons.AllNotebooks, null, tint = if (current != null) Color(current.color) else c.inkMuted, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(current?.name ?: stringResource(R.string.no_folder), style = MaterialTheme.typography.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp))
         Spacer(Modifier.width(4.dp))
@@ -1277,7 +1277,7 @@ private fun FolderChoice(folders: List<com.tali.notes.data.Folder>, chosen: Stri
       DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surface) {
         DropdownMenuItem(
           text = { Text(stringResource(R.string.no_folder)) },
-          leadingIcon = { Icon(Icons.Outlined.AutoStories, null, tint = c.inkMuted) },
+          leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.AllNotebooks, null, tint = c.inkMuted) },
           onClick = { onChoose(null); open = false },
         )
         com.tali.notes.ui.library.folderTree(folders).forEach { (f, depth) ->
