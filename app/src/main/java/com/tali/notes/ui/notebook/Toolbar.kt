@@ -292,7 +292,8 @@ private fun ToolStrip(items: List<Pair<String, @Composable () -> Unit>>, selecte
         label = "toolPage",
       ) { p ->
         Row(Modifier.slidingHighlight(selection, selectedKey, SolidColor(c.blueSoft), 14.dp), verticalAlignment = Alignment.CenterVertically) {
-          pages[p].forEach { (key, content) -> androidx.compose.runtime.key(key) { content() } }
+          // A page on its way out may no longer exist: the window grew, so fewer pages hold the tools.
+          pages.getOrNull(p)?.forEach { (key, content) -> androidx.compose.runtime.key(key) { content() } }
         }
       }
       // The arrow turns round on the last page, pointing back to the first.
