@@ -547,7 +547,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     val stripWanted = (meta?.kind ?: com.tali.notes.data.DocKind.NOTEBOOK) != com.tali.notes.data.DocKind.NOTEBOOK && (vm.pageCount ?: 0) >= 2
     ToolbarPuffs(puffs, showing = !vm.focus) {
       // The strip is a big part of the screen: its mist is half as strong, or it's too much.
-      (if (viewing) viewerBars.values.toList() else bars.values.toList()).map { it to 1f } + (if (stripWanted) stripBar.values.map { it to STRIP_MIST } else emptyList())
+      (if (viewing) viewerBars.values.toList() else bars.values.toList()).map { it to 1f } + (if (stripWanted) stripBar.values.map { it.scaledAboutCentre(STRIP_MIST_SIZE) to STRIP_MIST } else emptyList())
     }
     AnimatedVisibility(
       visibleState = chrome,
@@ -884,8 +884,8 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
         },
         // Writing, it starts under the toolbars (two lines of them on a narrow screen).
         modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing)
-          .padding(top = if (viewing) 84.dp else if (narrow) 160.dp else 96.dp, bottom = 12.dp)
-          .onGloballyPositioned { if (!vm.focus) stripBar["strip"] = it.boundsInRoot() },
+          .padding(top = if (viewing) 84.dp else if (narrow) 160.dp else 96.dp, bottom = 12.dp),
+        onFrame = { if (!vm.focus) stripBar["strip"] = it },
       )
     }
     // The side scroller: shows while the page moves, drag it to travel through the whole notebook.
@@ -1963,6 +1963,12 @@ private fun ToolbarPuffs(tick: Int, showing: Boolean, bars: () -> List<Pair<andr
 
 /** How strong the page strip's mist is next to the bars' (it covers far more of the screen). */
 private const val STRIP_MIST = 0.5f
+
+/** The strip's mist covers half its width and height, centred on it, so it stays quiet. */
+private const val STRIP_MIST_SIZE = 0.5f
+
+private fun androidx.compose.ui.geometry.Rect.scaledAboutCentre(k: Float) =
+  androidx.compose.ui.geometry.Rect(center.x - width * k / 2, center.y - height * k / 2, center.x + width * k / 2, center.y + height * k / 2)
 
 private val DESK_DARK_PAPER = Color(0xFF0E0C13)
 

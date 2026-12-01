@@ -37,6 +37,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -97,6 +100,10 @@ fun SlideStrip(
   onGo: (Int) -> Unit,
   onRoom: (px: Float, glide: Boolean) -> Unit,
   modifier: Modifier = Modifier,
+  // Where the strip shows on screen (root px): the panel while it's out, the small tab while it's
+  // away. The toolbars' mist plays there: this composable fills the screen's height, and its own
+  // bounds put mist down the whole left side even with only the tab showing (the owner, 1 Dec 2026).
+  onFrame: (androidx.compose.ui.geometry.Rect) -> Unit = {},
 ) {
   val c = Tali.colors
   val context = LocalContext.current
@@ -118,6 +125,12 @@ fun SlideStrip(
   // Its room on arriving is taken at once (the page opens in place); moving it glides the pages.
   LaunchedEffect(Unit) { onRoom(if (shown.value == 1f && !phone) stripPx + edgePx + with(density) { GAP.toPx() } else 0f, false) }
   DisposableEffect(Unit) { onDispose { onRoom(0f, true) } }
+  val frames = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(2) } // tab, panel
+  fun report() {
+    val out = shown.value > 0.5f
+    (if (out) frames[1] else frames[0])?.let(onFrame)
+  }
+  LaunchedEffect(Unit) { snapshotFlow { shown.value > 0.5f }.collect { report() } }
   val tracker = remember { VelocityTracker() }
   // A horizontal drag on the strip or the tab moves it; let go and it settles by where and how fast.
   val drag =
@@ -152,6 +165,7 @@ fun SlideStrip(
           .then(drag)
           .width(30.dp)
           .height(86.dp)
+          .onGloballyPositioned { frames[0] = it.boundsInRoot(); report() }
           .cloudSurface(radius = 14.dp, shadowDepth = 5.dp)
           .clickable(onClickLabel = showLabel) { settle(true) }
           .semantics { contentDescription = showLabel },
@@ -172,6 +186,7 @@ fun SlideStrip(
             alpha = (shown.value * 1.4f).coerceAtMost(1f)
           }
           .then(drag)
+          .onGloballyPositioned { frames[1] = it.boundsInRoot(); report() }
           .cloudSurface(radius = 20.dp, shadowDepth = 7.dp),
       ) {
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
