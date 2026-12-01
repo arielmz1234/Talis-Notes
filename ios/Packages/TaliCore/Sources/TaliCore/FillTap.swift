@@ -29,9 +29,25 @@ public enum FillTap {
     guard let box = shape.geometry.bounds(shape.size) else { return false }
     let outline = shape.outline
     func inside(_ q: Pt) -> Bool { box.contains(q) && Geo.pointInPolygon(q, outline) }
-    if ink.contains(where: { $0.contains(where: inside) }) { return true }
+    // Along the path, not just at its points: a straight line across a box has only its two ends,
+    // and those sit on the outline (snapped there), so its points alone never count (Android's
+    // `runsThrough`, 1 Dec 2026).
+    func crosses(_ path: [Pt]) -> Bool {
+      guard let first = path.first else { return false }
+      if path.count == 1 { return inside(first) }
+      for i in 0..<(path.count - 1) {
+        let a = path[i], b = path[i + 1]
+        let n = min(max(Int(ceilf(hypotf(b.x - a.x, b.y - a.y) / 4)), 1), 400)
+        for j in 0...n {
+          let t = Float(j) / Float(n)
+          if inside(Pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)) { return true }
+        }
+      }
+      return false
+    }
+    if ink.contains(where: crosses) { return true }
     return shapes.contains { other in
-      other.id != shape.id && other.geometry.paths(other.size).contains { $0.contains(where: inside) }
+      other.id != shape.id && other.geometry.paths(other.size).contains(where: crosses)
     }
   }
 }

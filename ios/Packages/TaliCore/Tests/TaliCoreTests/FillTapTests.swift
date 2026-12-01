@@ -29,7 +29,8 @@ struct FillTapTests {
     #expect(!FillTap.runsThrough(shape, ink: [], shapes: [shape]))
     #expect(FillTap.runsThrough(shape, ink: [[Pt(100, 20), Pt(100, 180)]], shapes: [shape]), "writing inside it")
     #expect(!FillTap.runsThrough(shape, ink: [[Pt(300, 20), Pt(300, 180)]], shapes: [shape]), "writing beside it")
-    #expect(!FillTap.runsThrough(shape, ink: [], shapes: [shape, across]), "a line that only has its ends outside doesn't count: its points decide")
+    #expect(FillTap.runsThrough(shape, ink: [[Pt(100, 0), Pt(100, 200)]], shapes: [shape]), "a straight line whose ends sit on its outline")
+    #expect(FillTap.runsThrough(shape, ink: [], shapes: [shape, across]), "a line right across it, its ends outside, splits it too")
     let inside = ShapeRow(id: "in", geometry: ShapeKind.LINE.inBox(Pt(20, 100), Pt(180, 100)), pen: "FINELINER", color: -1, size: 2)
     #expect(FillTap.runsThrough(shape, ink: [], shapes: [shape, inside]))
   }
