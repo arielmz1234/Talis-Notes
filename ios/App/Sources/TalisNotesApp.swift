@@ -17,19 +17,36 @@ struct TalisNotesApp: App {
         .background(KeyboardDismiss().frame(width: 0, height: 0))
         .environment(library)
         .taliTheme()
-        .preferredColorScheme(scheme)
+        // Set on the windows themselves, the moment it changes: through `preferredColorScheme` a
+        // change (above all back to System default) often reached the open window only after leaving
+        // the app and coming back (the owner, 1 Dec 2026). Unspecified follows the device live, so
+        // System default turns with it.
+        .onAppear {
+          applyAppearance()
+          // The window may be put up just after the first view appears.
+          DispatchQueue.main.async { applyAppearance() }
+        }
+        .onChange(of: themeMode) { _, _ in applyAppearance() }
+        .onReceive(NotificationCenter.default.publisher(for: UIScene.willEnterForegroundNotification)) { _ in applyAppearance() }
     }
   }
 
   /// The app starts in Light, as on Android; System default follows the device.
-  private var scheme: ColorScheme? {
+  private var style: UIUserInterfaceStyle {
     let args = ProcessInfo.processInfo.arguments
     if args.contains("-dark") { return .dark }
     if args.contains("-light") { return .light }
     switch themeMode {
     case "DARK": return .dark
-    case "SYSTEM": return nil
+    case "SYSTEM": return .unspecified
     default: return .light
+    }
+  }
+
+  private func applyAppearance() {
+    let s = style
+    for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+      for w in scene.windows where w.overrideUserInterfaceStyle != s { w.overrideUserInterfaceStyle = s }
     }
   }
 }
