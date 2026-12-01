@@ -812,7 +812,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val color: Int,
     val brush: androidx.ink.brush.Brush,
     val unitCm: Float,
-    /** Where its ink may show, in world units (its page, inset by half the pen), or null for anywhere. */
+    /** Where its ink may show, in world units (its page), or null for anywhere. */
     val areas: List<Rect>?,
     /** Bars over the page, in this view's pixels, widened by half the pen. */
     val covers: List<android.graphics.RectF>,
@@ -888,8 +888,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       if (on) {
         val sid = strokeId
         if (sid == null) {
-          // On its area (at the start, or back on it): a new part.
-          val ev = samples(se, h, end, MotionEvent.ACTION_DOWN)
+          // On its area (at the start, or back on it): a new part. Coming back on, it starts from the
+          // last sample off it, so the line meets the edge (the mask hides the bit past it).
+          val ev = samples(se, if (h > 0) h - 1 else h, end, MotionEvent.ACTION_DOWN)
           val id = inProgress.startStroke(ev, se.getPointerId(0), g.brush, camera.screenToWorld)
           shadows[id] = InkShadow(g.pen, g.brush, ev.eventTime, g.unitCm, android.graphics.Matrix(camera.screenToWorld)).also { sh -> for (k in 0..ev.historySize) sh.add(ev, 0, k) }
           ev.recycle()
@@ -910,6 +911,16 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         if (!g.split) {
           g.split = true
           g.parts.forEach { splitParts[it] = g }
+        }
+        // Leaving its area: the part goes on to the first sample off it, so the line reaches the edge
+        // as she writes, as it does once kept (the mask hides the bit past the edge).
+        strokeId?.let { sid ->
+          val ev = samples(se, h, h, MotionEvent.ACTION_MOVE)
+          inProgress.addToStroke(ev, se.getPointerId(0), sid, null)
+          shadows[sid]?.let { sh -> sh.add(ev, 0, 0) }
+          ev.recycle()
+          if (h < n) se.getHistoricalPointerCoords(0, h, g.lastCoords) else se.getPointerCoords(0, g.lastCoords)
+          g.lastTime = if (h < n) se.getHistoricalEventTime(h) else se.eventTime
         }
         endPart(g, se)
       }
@@ -2600,9 +2611,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     inProgress.maskPath = inkMask(areas, waiting)?.also { m -> held?.let { m.op(it, android.graphics.Path.Op.UNION) } } ?: held
     // Ink's stroke unit: how far the pen moves (cm) for one world unit, as Ink works it out.
     val unitCm = camera.scale * 2.54f / resources.displayMetrics.xdpi
-    // Half the pen in, so a stretch shown never reaches past the edge (nothing for the mask to clear).
-    val half = slot.size / 2f
-    val halfScreen = half * camera.scale
+    // Bars: half the pen out round them, so a stretch shown never reaches under one.
+    val halfScreen = slot.size / 2f * camera.scale
     val loc = IntArray(2).also { getLocationInWindow(it) }
     val covers = host.inkCovers().map { r -> android.graphics.RectF(r.left - loc[0] - halfScreen, r.top - loc[1] - halfScreen, r.right - loc[0] + halfScreen, r.bottom - loc[1] + halfScreen) }
     val g = Gesture(
@@ -2610,7 +2620,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       slot.color,
       brush,
       unitCm,
-      areas?.map { r -> Rect(r.left + half, r.top + half, r.right - half, r.bottom - half) },
+      // Right up to the page's edge: the line reaches it as she writes, as it does once kept (only
+      // the round tip past the edge is left for the mask). Stopping half a pen short made the stroke
+      // look cut off at the page's edge, then jump to it on lift (the owner's video, 1 Dec 2026).
+      areas,
       covers,
       InkShadow(slot.type, brush, e.eventTime, unitCm, android.graphics.Matrix(camera.screenToWorld)),
     )
