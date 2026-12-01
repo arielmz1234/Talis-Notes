@@ -72,9 +72,8 @@ final class TileStack {
   @discardableResult
   /// [kept]: each with the page it's kept to (nil: none), so a stroke run off its page stays hidden
   /// past the edge here too.
-  /// [behind]: the desk's colour, under the paper's pictures where they're see-through (past the
-  /// page's edge), so nothing of what went shows there either.
-  func hide(_ outlines: [CAShapeLayer], pictures: [(rect: CGRect, image: CGImage, flipX: Bool, flipY: Bool)] = [], keep kept: [(layer: CAShapeLayer, clip: CGRect?)] = [], behind: CGColor? = nil, in host: CALayer) -> Int {
+  /// [only]: where it may be let through at all (page units; nil: anywhere).
+  func hide(_ outlines: [CAShapeLayer], pictures: [(rect: CGRect, image: CGImage, flipX: Bool, flipY: Bool)] = [], keep kept: [(layer: CAShapeLayer, clip: CGRect?)] = [], only: CGPath? = nil, in host: CALayer) -> Int {
     holeCount += 1
     guard !(outlines.isEmpty && pictures.isEmpty) else { return holeCount }
     var box = outlines.reduce(CGRect.null) { $0.union($1.path?.boundingBoxOfPath.insetBy(dx: -$1.lineWidth, dy: -$1.lineWidth) ?? .null) }
@@ -97,14 +96,25 @@ final class TileStack {
       patch.zPosition = 1
       patch.contents = image
       patch.contentsGravity = .resize
-      patch.backgroundColor = behind
       let mask = CALayer()
       mask.anchorPoint = .zero
       mask.frame = CGRect(origin: .zero, size: rect.size)
+      // What went, kept to [only] (a mask of its own on the layer holding it).
+      let gone = CALayer()
+      gone.anchorPoint = .zero
+      gone.frame = CGRect(origin: .zero, size: rect.size)
+      if let only {
+        let limit = CAShapeLayer()
+        place(limit)
+        limit.path = only
+        limit.fillColor = UIColor.black.cgColor
+        gone.mask = limit
+      }
+      mask.addSublayer(gone)
       for o in outlines {
         let l = Self.copy(o)
         place(l)
-        mask.addSublayer(l)
+        gone.addSublayer(l)
       }
       if !pictures.isEmpty {
         let holder = CALayer()
@@ -117,7 +127,7 @@ final class TileStack {
           l.setAffineTransform(CGAffineTransform(scaleX: p.flipX ? -1 : 1, y: p.flipY ? -1 : 1))
           holder.addSublayer(l)
         }
-        mask.addSublayer(holder)
+        gone.addSublayer(holder)
       }
       patch.mask = mask
       for k in kept {

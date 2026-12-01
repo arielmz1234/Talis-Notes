@@ -735,7 +735,7 @@ struct NotebookView: View {
             .presentationCompactAdaptation(.popover)
             // The menu's own surface (Android's white or mist menu), not the system's popover colour.
             .presentationBackground(barColors.surface)
-            .background(PopoverTint(color: UIColor(barColors.surface)).frame(width: 0, height: 0))
+            .background(PopoverTint(color: UIColor(barColors.surface), dark: barColors.isDark).frame(width: 0, height: 0))
           }
       }
   }

@@ -47,6 +47,8 @@ enum SVGPath {
     var cmd: Character = "M"
     var pt = CGPoint.zero
     var start = CGPoint.zero
+    // The last curve's second control point, for a smooth curve (S) that follows it.
+    var lastControl: CGPoint?
     func num() -> CGFloat {
       defer { i += 1 }
       return CGFloat(Double(tokens[i]) ?? 0)
@@ -63,6 +65,8 @@ enum SVGPath {
       }
       let rel = cmd.isLowercase
       let base = rel ? pt : .zero
+      let control = lastControl
+      lastControl = nil
       switch cmd.uppercased() {
       case "M":
         pt = CGPoint(x: base.x + num(), y: base.y + num())
@@ -83,6 +87,13 @@ enum SVGPath {
         let c2 = CGPoint(x: base.x + num(), y: base.y + num())
         pt = CGPoint(x: base.x + num(), y: base.y + num())
         p.addCurve(to: pt, control1: c1, control2: c2)
+        lastControl = c2
+      case "S":
+        let c1 = control.map { CGPoint(x: 2 * pt.x - $0.x, y: 2 * pt.y - $0.y) } ?? pt
+        let c2 = CGPoint(x: base.x + num(), y: base.y + num())
+        pt = CGPoint(x: base.x + num(), y: base.y + num())
+        p.addCurve(to: pt, control1: c1, control2: c2)
+        lastControl = c2
       default:
         i += 1
       }

@@ -284,12 +284,28 @@ extension NoteCanvas.Coordinator {
     box = box.insetBy(dx: -24, dy: -24)
     let ink = Self.highlighterFirst(crossingInk.filter { CGRect($0.bounds).intersects(box) }) { $0 }
     let shapes = crossingShapes.filter { s in s.geometry.bounds(s.size).map { CGRect($0).insetBy(dx: -CGFloat(s.size), dy: -CGFloat(s.size)).intersects(box) } ?? false }
-    let theme = ColorTheme.current
-    let desk = dark ? UIColor(argb: Int32(bitPattern: 0xFF0E_0C13)) : UIColor(canvas.traitCollection.userInterfaceStyle == .dark ? theme.dark.desk : theme.light.desk)
+    // Only on the paper: past a page's edge nothing of it showed, and the patch there drew the
+    // outline in the wrong colour (white lines past the edge, 1 Dec 2026). And never over a highlight
+    // crossing it: drawn again over the paper it came out darker than the page draws it (darker marks
+    // across the highlight where erased strokes crossed it). The writing's own tiles take those bits
+    // away a moment later.
+    var allowed: CGPath? = nil
+    if paged {
+      let p = CGMutablePath()
+      for i in 0..<max(pageCount, 1) { p.addRect(CGRect(layout.rect(i))) }
+      allowed = p
+    }
+    let marks = ink.filter { HighlightLook.drawnByNotebook($0) }.compactMap { HighlightLook.outline($0, mask: mask(for: $0)) }
+    if !marks.isEmpty {
+      let covered = CGMutablePath()
+      for m in marks { covered.addPath(m) }
+      let base = allowed ?? CGPath(rect: box.insetBy(dx: -200, dy: -200), transform: nil)
+      allowed = base.subtracting(covered.normalized())
+    }
     pages.tiles.hide(
       Self.outlines(gone, goneShapes, dark: dark),
       pictures: goneFills.map { (CGRect($0.row.rect), $0.image, $0.row.flipX, $0.row.flipY) },
-      keep: Self.drawnShapes(shapes, dark: dark).map { ($0, nil) } + drawn(ink, dark: dark), behind: desk.cgColor, in: pages.layer)
+      keep: Self.drawnShapes(shapes, dark: dark).map { ($0, nil) } + drawn(ink.filter { !HighlightLook.drawnByNotebook($0) }, dark: dark), only: allowed, in: pages.layer)
   }
 
   /// [shapes] drawn as the page draws them (fill, then outline), as shape layers in page units.
