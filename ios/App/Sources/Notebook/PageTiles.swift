@@ -228,6 +228,11 @@ final class PageTiles {
         drop(k)
         continue
       }
+      // While only the screen is drawn (an eraser sweep), the coarse tiles aren't drawn at all: a
+      // change waiting for them too waited out `longestWait` every time, so what the eraser took
+      // stayed on the page a second or more (under a highlight, where nothing covers it meanwhile,
+      // until the eraser lifted, 1 Dec 2026).
+      if onScreenOnly, k.level != target { continue }
       if rect(k).intersects(visible), t.attached || k.level == target { waits[k] = version }
     }
     if !waits.isEmpty { addGroup(waits, then: [], reveal: nil) }
