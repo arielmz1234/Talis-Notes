@@ -430,15 +430,13 @@ struct ToolStrip: View {
         .id(shown)
         .transition(.opacity)
       if pages.count > 1 {
-        Button {
-          withAnimation(Ease.outStrong(duration: 0.24)) { page = last ? 0 : shown + 1 }
-        } label: {
-          Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(c.inkMuted)
-            .rotationEffect(.degrees(last ? 180 : 0))
-            .frame(width: Self.arrow, height: 44).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).contentShape(Rectangle())
-        .accessibilityLabel(last ? L("first_tools") : L("more_tools"))
+        // Caught like the bar's other buttons (`wrappedInButton`): as a SwiftUI button near the top
+        // edge, iOS's own edge gesture held its taps back and it didn't respond (the owner, 1 Dec 2026).
+        Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(c.inkMuted)
+          .rotationEffect(.degrees(last ? 180 : 0))
+          .frame(width: Self.arrow, height: 44)
+          .wrappedInButton { withAnimation(Ease.outStrong(duration: 0.24)) { page = last ? 0 : shown + 1 } }
+          .accessibilityLabel(last ? L("first_tools") : L("more_tools"))
         .accessibilityIdentifier("tools-page")
       } else {
         Spacer().frame(width: 2)

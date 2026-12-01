@@ -1011,9 +1011,11 @@ struct RowWidths: Equatable {
   var strip: CGFloat = 0
   var corner: CGFloat = 100
   var name: CGFloat = 0
-  /// The name's bar (pencil included) is never shortened below this: about 130 of text,
-  /// "Microeconomics L…" (Android's bar holds at most 200 of it).
-  static let nameRoom: CGFloat = 170
+  /// The name's bar (pencil included) is never shortened below this before the tools page. Android
+  /// measures the tools first and the name takes what's left, shortened with …; on an iPad Pro 10.5
+  /// (1112 pt across, the Android tablet's 1333) 170 here put "New notebook (2)"'s tools on two pages
+  /// where Android shows them all (the owner, 1 Dec 2026). 120 is about 80 of text, "New notebook…".
+  static let nameRoom: CGFloat = 120
   /// TopBarLayout's two gaps, the corner's own spacing, and the row's margins.
   static let gaps: CGFloat = 2 * 12 + 10 + 2 * 16
 
