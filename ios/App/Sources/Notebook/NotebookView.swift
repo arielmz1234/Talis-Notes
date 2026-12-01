@@ -102,7 +102,8 @@ struct NotebookView: View {
   @AppStorage("fingerDraws") private var fingerDrawsRaw = -1
   @AppStorage("smartUndo") private var smartUndo = true
   @AppStorage("inkBetweenPages") private var between = false
-  @AppStorage("hideNavBar") private var fullScreen = false
+  // On unless she turns it off (the owner, 1 Dec 2026).
+  @AppStorage("hideNavBar") private var fullScreen = true
 
   /// The room the slide strip takes on the left (points), given to the canvas so pages fit beside it.
   @State private var stripRoom: CGFloat = 0
