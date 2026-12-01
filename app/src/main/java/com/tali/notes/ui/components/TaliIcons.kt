@@ -132,17 +132,17 @@ object TaliIcons {
     )
   }
 
-  /** The iPad app's bin (SF Symbols' `trash`): a lid with its handle over a can with three upright lines, narrowing a touch to rounded feet. */
+  /** The iPad app's bin (SF Symbols' `trash`): a lid with its handle over a can with three upright lines, narrowing a touch to rounded feet. Spans y 3-21 (with its stroke 2.1-21.9), like Material's icons beside it, so its base lines up with theirs. */
   val Trash: ImageVector by lazy {
     outlineWithDetail(
       "Trash",
       listOf(
-        "M3.6 6.4 H20.4",
-        "M9 6.4 V4.9 Q9 3.5 10.4 3.5 H13.6 Q15 3.5 15 4.9 V6.4",
-        "M5.4 6.4 L6.3 19 Q6.45 20.6 8 20.6 H16 Q17.55 20.6 17.7 19 L18.6 6.4",
+        "M3.6 6 H20.4",
+        "M9 6 V4.4 Q9 3 10.4 3 H13.6 Q15 3 15 4.4 V6",
+        "M5.4 6 L6.3 19.4 Q6.45 21 8 21 H16 Q17.55 21 17.7 19.4 L18.6 6",
       ),
       // The can's three lines.
-      listOf("M9.2 9.6 V17.4", "M12 9.6 V17.4", "M14.8 9.6 V17.4"),
+      listOf("M9.2 9.4 V17.8", "M12 9.4 V17.8", "M14.8 9.4 V17.8"),
     )
   }
 
