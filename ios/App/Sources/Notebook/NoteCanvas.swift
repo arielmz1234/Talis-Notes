@@ -374,6 +374,30 @@ enum TextLook {
     return used.offsetBy(dx: CGFloat(t.x), dy: CGFloat(t.y)).insetBy(dx: -m, dy: -m)
   }
 
+  /// How wide [t]'s text is laid out no wider than [wrapAt] (world units): its longest line, with a
+  /// little room so it wraps the same way in a box that wide. An empty box is a letter or so wide.
+  static func fittedWidth(_ t: TextRow, wrapAt: Float) -> Float {
+    let least = t.fontSize * 0.6
+    guard !t.text.isEmpty else { return least }
+    let storage = NSTextStorage(attributedString: attributed(t))
+    let layout = NSLayoutManager()
+    let container = NSTextContainer(size: CGSize(width: CGFloat(wrapAt), height: .greatestFiniteMagnitude))
+    container.lineFragmentPadding = 0
+    layout.addTextContainer(container)
+    storage.addLayoutManager(layout)
+    layout.ensureLayout(for: container)
+    var widest: CGFloat = 0
+    layout.enumerateLineFragments(forGlyphRange: layout.glyphRange(for: container)) { _, usedRect, _, _, _ in
+      widest = max(widest, usedRect.width)
+    }
+    return min(max(Float(ceil(widest)) + 2, least), max(wrapAt, least))
+  }
+
+  /// Whether [t] hugs its text (it was fitted, not sized by hand): as wide as its text and no taller.
+  static func hugs(_ t: TextRow) -> Bool {
+    abs(fittedWidth(t, wrapAt: t.width) - t.width) <= 3 && t.height <= textHeight(t) + 2
+  }
+
   /// The box it fills: its width, and the taller of the text, a line and its own height.
   static func frame(_ t: TextRow) -> CGRect {
     let h = max(textHeight(t), t.fontSize * TextRow.line, t.height)

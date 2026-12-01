@@ -19,6 +19,11 @@ struct TextEditState {
   /// The dots on its sides and the chips at its corners (see TextBoxHandles.swift), and its dashed frame.
   var handles: [TextBoxHandle] = []
   let frame = CAShapeLayer()
+  /// The box hugs its text (the owner, 1 Dec 2026): it grows as she types, wrapping at [wrapAt]
+  /// (world units), and is fitted to the text when she's done, unless she sized it by hand (then it
+  /// keeps the size she gave it, from then on too).
+  var hugs = false
+  var wrapAt: Float = 0
   /// Where the on-screen keyboard is (screen coordinates), while it's up.
   var keyboard: CGRect?
 
@@ -203,12 +208,28 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     }
     t.id = newId()
     textEdit.original = nil
+    textEdit.hugs = true
+    textEdit.wrapAt = t.width
     beginEditing(t, typing: true)
+  }
+
+  /// How wide a box at [t]'s place may grow as she types: to the page's right margin (as wide as a
+  /// new box there would be), or 70% of the screen on an endless canvas.
+  private func widestText(at t: TextRow) -> Float {
+    guard let canvas else { return t.width }
+    if paged {
+      let mm: Float = 160 / 25.4
+      let r = layout.rect(min(max(layout.indexAt(t.y), 0), max(pageCount - 1, 0)))
+      return max(r.right - 20 * mm - t.x, TextRow.minWidth)
+    }
+    return min(Float(canvas.bounds.width / max(canvas.zoomScale, 0.01)) * 0.7, 1100)
   }
 
   /// Opens an existing box to type in.
   func editText(_ t: TextRow) {
     textEdit.original = t
+    textEdit.hugs = TextLook.hugs(t)
+    textEdit.wrapAt = max(t.width, widestText(at: t))
     // It's drawn by the editor meanwhile, not by the page.
     pages?.pages.under.texts.removeAll { $0.id == t.id }
     redrawPage(TextLook.frame(t), writingOnly: true)
@@ -259,9 +280,16 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
   func layoutTextEditor() {
     guard let canvas, let v = textEdit.view, let t = textEdit.editing else { return }
     let z = canvas.zoomScale
-    let w = CGFloat(t.width) * z
+    var shown = t
+    if textEdit.hugs {
+      // As wide as what's typed, up to where it wraps.
+      shown.text = v.text ?? ""
+      shown.width = TextLook.fittedWidth(shown, wrapAt: textEdit.wrapAt)
+      shown.height = 0
+    }
+    let w = CGFloat(shown.width) * z
     let fit = v.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height
-    let h = max(fit, CGFloat(max(t.fontSize * TextRow.line, t.height)) * z)
+    let h = max(fit, CGFloat(max(shown.fontSize * TextRow.line, shown.height)) * z)
     v.frame = CGRect(x: CGFloat(t.x) * z, y: CGFloat(t.y) * z, width: w, height: h)
     layoutTextBoxHandles(around: v.frame)
     let attrs = editorAttributes(t)
@@ -319,8 +347,14 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
   /// replaced; one undo step.
   func finishText() {
     guard let v = textEdit.view, var t = textEdit.editing else { return }
-    // The box keeps the height it grew to while typing (it showed that tall), not only its text's.
-    if let canvas, canvas.zoomScale > 0, v.text != textEdit.original?.text {
+    if textEdit.hugs {
+      // Fitted to its text: a box with one letter in it is one letter wide.
+      var fitted = t
+      fitted.text = v.text.replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression)
+      t.width = TextLook.fittedWidth(fitted, wrapAt: textEdit.wrapAt)
+      t.height = 0
+    } else if let canvas, canvas.zoomScale > 0, v.text != textEdit.original?.text {
+      // The box keeps the height it grew to while typing (it showed that tall), not only its text's.
       t.height = min(max(t.height, Float((v.frame.height / canvas.zoomScale).rounded(.up))), TextRow.maxHeight)
     }
     textEdit.view = nil

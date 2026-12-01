@@ -131,6 +131,13 @@ extension NoteCanvas.Coordinator {
       handle.dragged = { [weak self] state, by in
         guard let self, let canvas = self.canvas else { return }
         if state == .began {
+          if case .move = kind {} else if self.textEdit.hugs, var t = self.textEdit.editing {
+            // Sized by hand: it keeps the size she gives it from here on, starting from the size it shows.
+            t.width = Float(self.textEdit.view.map { $0.frame.width / max(canvas.zoomScale, 0.01) } ?? CGFloat(t.width))
+            t.height = 0
+            self.textEdit.editing = t
+            self.textEdit.hugs = false
+          }
           start = self.textEdit.editing
           content = self.textBoxContent()
         }
