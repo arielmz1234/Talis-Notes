@@ -192,6 +192,7 @@ object TaliIcons {
       "WholePage",
       listOf("M5.2 10.6 V5.2 H10.6", "M18.8 13.4 V18.8 H13.4", "M5.6 5.6 L10.8 10.8", "M13.2 13.2 L18.4 18.4"),
       emptyList(),
+      width = 1.4f,
     )
   }
 
@@ -206,7 +207,7 @@ object TaliIcons {
           pathData = addPathNodes(d),
           fill = null,
           stroke = SolidColor(Color.Black),
-          strokeLineWidth = 1.6f,
+          strokeLineWidth = 1.35f,
           strokeLineCap = StrokeCap.Round,
           strokeLineJoin = StrokeJoin.Round,
         )
