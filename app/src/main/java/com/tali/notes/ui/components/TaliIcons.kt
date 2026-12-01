@@ -146,18 +146,39 @@ object TaliIcons {
     )
   }
 
-  /** The iPad app's All notebooks (SF Symbols' `book.pages`): a page tilted as if about to turn (its top and bottom rise to the right), four lines of writing following the tilt, the edge of another page behind it to the right and below. */
+  /**
+   * The iPad app's All notebooks (SF Symbols' `book.pages`), traced from its screenshot: a page
+   * tilted a little as if being turned (top and bottom rise to the right), four lines of writing
+   * following it, and the edge of the page behind on the right, its bottom line fading out leftwards.
+   */
   val AllNotebooks: ImageVector by lazy {
-    outlineWithDetail(
-      "AllNotebooks",
-      listOf(
-        "M4.65 5.18 Q4.65 3.58 6.24 3.42 L15.15 2.56 Q16.74 2.4 16.74 4 L16.74 16.82 Q16.74 18.42 15.15 18.56 L6.24 19.32 Q4.65 19.46 4.65 17.86 Z",
-        "M19.35 4.3 V19.7 Q19.35 21.27 17.8 21.35 L13.66 21.55",
-      ),
-      listOf("M7.26 7.05 L14.37 6.29", "M7.26 9.65 L14.37 8.94", "M7.26 12.5 L14.37 11.8", "M7.26 15.77 L10.34 15.48"),
-      width = 1.35f,
-      detailWidth = 1.35f,
-    )
+    ImageVector.Builder("AllNotebooks", 24.dp, 24.dp, 24f, 24f)
+      .apply {
+        fun line(d: String, brush: androidx.compose.ui.graphics.Brush = SolidColor(Color.Black)) = addPath(
+          pathData = addPathNodes(d),
+          fill = null,
+          stroke = brush,
+          strokeLineWidth = 1.35f,
+          strokeLineCap = StrokeCap.Round,
+          strokeLineJoin = StrokeJoin.Round,
+        )
+        line("M4.4 4.9 Q4.4 3.4 5.89 3.22 L15.41 2.08 Q16.9 1.9 16.9 3.4 L16.9 18.2 Q16.9 19.7 15.41 19.86 L5.89 20.84 Q4.4 21 4.4 19.5 Z")
+        line("M6.4 7.2 L14.4 6.24")
+        line("M6.4 10.2 L14.4 9.24")
+        line("M6.4 13.2 L14.4 12.24")
+        line("M6.4 16.2 L10.6 15.7")
+        // The page behind: its right edge, then its bottom running left and fading away.
+        line("M19.6 3.7 V19.5 Q19.6 20.95 18.1 21.1 L16.5 21.27")
+        line(
+          "M16.5 21.27 L7.6 22.2",
+          androidx.compose.ui.graphics.Brush.linearGradient(
+            listOf(Color.Black, Color.Transparent),
+            start = androidx.compose.ui.geometry.Offset(16.5f, 21.27f),
+            end = androidx.compose.ui.geometry.Offset(7.6f, 22.2f),
+          ),
+        )
+      }
+      .build()
   }
 
   /** [outline], plus inner detail lines a touch thinner so they stay apart at 20 dp. */
