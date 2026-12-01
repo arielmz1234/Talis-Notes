@@ -4,7 +4,6 @@ import TaliCore
 @main
 struct TalisNotesApp: App {
   @State private var library = Library.open()
-  @AppStorage("themeMode") private var themeMode = "LIGHT"
 
   init() {
     CrashLog.shared.install()
@@ -17,34 +16,30 @@ struct TalisNotesApp: App {
         .background(KeyboardDismiss().frame(width: 0, height: 0))
         .environment(library)
         .taliTheme()
-        // Set on the windows themselves, the moment it changes: through `preferredColorScheme` a
-        // change (above all back to System default) often reached the open window only after leaving
-        // the app and coming back (the owner, 1 Dec 2026). Unspecified follows the device live, so
-        // System default turns with it.
-        .onAppear {
-          applyAppearance()
-          // The window may be put up just after the first view appears.
-          DispatchQueue.main.async { applyAppearance() }
-        }
-        .onChange(of: themeMode) { _, _ in applyAppearance() }
-        .onReceive(NotificationCenter.default.publisher(for: UIScene.willEnterForegroundNotification)) { _ in applyAppearance() }
     }
   }
+}
 
-  /// The app starts in Light, as on Android; System default follows the device.
-  private var style: UIUserInterfaceStyle {
+/// Light, Dark or System default, set on the app's windows themselves the moment it changes: through
+/// `preferredColorScheme`, or watched from the `App` (which iOS doesn't run again for a setting
+/// changed while it's open), a change showed only after leaving the app and coming back (the owner,
+/// 1 Dec 2026). Unspecified follows the device live, so System default turns with it.
+@MainActor
+enum Appearance {
+  static func style(_ mode: String) -> UIUserInterfaceStyle {
     let args = ProcessInfo.processInfo.arguments
     if args.contains("-dark") { return .dark }
     if args.contains("-light") { return .light }
-    switch themeMode {
+    switch mode {
     case "DARK": return .dark
     case "SYSTEM": return .unspecified
+    // The app starts in Light, as on Android.
     default: return .light
     }
   }
 
-  private func applyAppearance() {
-    let s = style
+  static func apply(_ mode: String) {
+    let s = style(mode)
     for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
       for w in scene.windows where w.overrideUserInterfaceStyle != s { w.overrideUserInterfaceStyle = s }
     }
@@ -53,6 +48,7 @@ struct TalisNotesApp: App {
 
 struct RootView: View {
   @Environment(Library.self) private var lib
+  @AppStorage("themeMode") private var themeMode = "LIGHT"
   @State private var open: NotebookMeta?
   @State private var incoming = Incoming()
 
@@ -98,6 +94,10 @@ struct RootView: View {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(args[i + 1])
         incoming.open(url, into: lib) { n in open = n }
       }
+      Appearance.apply(themeMode)
+      // The window may be put up just after the first view appears.
+      DispatchQueue.main.async { Appearance.apply(themeMode) }
     }
+    .onChange(of: themeMode) { _, mode in Appearance.apply(mode) }
   }
 }

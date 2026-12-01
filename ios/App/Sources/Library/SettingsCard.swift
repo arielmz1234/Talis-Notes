@@ -118,7 +118,12 @@ struct SettingsCard: View {
   private var themeChoice: some View {
     VStack(alignment: .leading, spacing: 8) {
       SectionLabel(text: L("theme"))
-      Segmented(options: ["SYSTEM", "LIGHT", "DARK"], selected: faded($themeMode)) { mode in
+      // Applied to the window as it's picked, before Done (see `Appearance`).
+      Segmented(options: ["SYSTEM", "LIGHT", "DARK"], selected: Binding(get: { themeMode }, set: { new in
+        ThemeFade.beforeChange()
+        themeMode = new
+        Appearance.apply(new)
+      })) { mode in
         switch mode {
         case "SYSTEM": return L("system_default")
         case "DARK": return L("dark")
