@@ -110,8 +110,12 @@ fun TextEditorOverlay(
   val scale = if (cameraTick >= 0) canvas.pixelsPerUnit else 1f
   // How tall the typed text is, in screen pixels.
   var textHeight by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+  // Where the words are across the field (screen pixels from its text's left edge). A box she
+  // hasn't sized wraps them: it grows with what she types, up to its width, then the text wraps.
+  var wordsLeft by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+  var wordsRight by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
   // Drags outlive recompositions: they work on the box as it is now.
-  val latest by androidx.compose.runtime.rememberUpdatedState(edit)
+  val editNow by androidx.compose.runtime.rememberUpdatedState(edit)
   val onChangeNow by androidx.compose.runtime.rememberUpdatedState(onChange)
   val scaleNow: () -> Float = { canvas.pixelsPerUnit }
   // The box's content height in world units: what she set, or the text's own if that's taller.
@@ -119,6 +123,14 @@ fun TextEditorOverlay(
   val at = canvas.screenOf(edit.origin)
   val pad = with(density) { 6.dp.toPx() }
   val w = edit.width * scale
+  // The smallest box: about one letter wide, so an empty box still shows where she's typing.
+  val least = edit.fontSize * scale * 0.9f
+  val fitLeft = if (edit.sized) 0f else wordsLeft.coerceIn(0f, maxOf(0f, w - least))
+  val fitWidth = if (edit.sized) w else (wordsRight - wordsLeft).coerceIn(least, maxOf(least, w - fitLeft))
+  // The box as she sees and sizes it: an unsized one is taken to its words when she starts sizing it.
+  val latest by androidx.compose.runtime.rememberUpdatedState(
+    if (edit.sized) edit else edit.copy(origin = com.tali.notes.geometry.Pt(edit.origin.x + fitLeft / scale, edit.origin.y), width = (fitWidth / scale).coerceAtLeast(MIN_TEXT_WIDTH))
+  )
   val minH = edit.height * scale
   val fontSp = with(density) { (edit.fontSize * scale).toSp() }
   val lineSp = with(density) { (edit.fontSize * scale * TextItem.LINE).toSp() }
@@ -130,9 +142,11 @@ fun TextEditorOverlay(
     onDoneNow(textNow)
   }
   androidx.activity.compose.BackHandler(onBack = finish)
-  val boxLeft = at.x - pad
+  val fieldLeft = at.x - pad
+  val fieldW = w + 2 * pad
+  val boxLeft = fieldLeft + fitLeft
   val boxTop = at.y - pad
-  val boxW = w + 2 * pad
+  val boxW = fitWidth + 2 * pad
   val boxH = maxOf(textHeight.toFloat(), minH, edit.fontSize * scale * TextItem.LINE) + 2 * pad
   Box(
     Modifier.fillMaxSize().pointerInput(canvas) {
@@ -148,23 +162,40 @@ fun TextEditorOverlay(
     Box(
       Modifier.placedAt({ boxLeft - band }, { boxTop - band })
         .size(with(density) { (boxW + 2 * band).toDp() }, with(density) { (boxH + 2 * band).toDp() })
-        .moves(latest = { latest }, scale = scaleNow, change = { onChangeNow(it) })
+        .moves(latest = { editNow }, scale = scaleNow, change = { onChangeNow(it) })
     )
     BasicTextField(
       value,
       { value = it },
       textStyle = TextStyle(color = ink, fontSize = fontSp, lineHeight = lineSp, fontFamily = FontFamily.SansSerif, textDirection = androidx.compose.ui.text.style.TextDirection.Content),
       cursorBrush = SolidColor(c.accent),
-      onTextLayout = { textHeight = kotlin.math.ceil(it.multiParagraph.height).toInt() },
+      onTextLayout = { r ->
+        textHeight = kotlin.math.ceil(r.multiParagraph.height).toInt()
+        var l = Float.MAX_VALUE
+        var rt = -Float.MAX_VALUE
+        for (i in 0 until r.lineCount) {
+          if (r.getLineEnd(i) == r.getLineStart(i)) continue
+          l = minOf(l, r.getLineLeft(i))
+          rt = maxOf(rt, r.getLineRight(i))
+        }
+        if (l > rt) {
+          // Nothing typed yet: the box sits where the text will start (the right for Hebrew).
+          val rtl = r.lineCount > 0 && r.getParagraphDirection(0) == androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
+          l = if (rtl) r.size.width.toFloat() else 0f
+          rt = l
+        }
+        wordsLeft = l
+        wordsRight = rt
+      },
       modifier =
-        Modifier.placedAt({ boxLeft }, { boxTop })
-          .width(with(density) { boxW.toDp() })
+        Modifier.placedAt({ fieldLeft }, { boxTop })
+          .width(with(density) { fieldW.toDp() })
           .height(with(density) { boxH.toDp() })
           .drawBehind {
             drawRoundRect(
               c.accent.copy(alpha = 0.55f),
-              topLeft = Offset.Zero,
-              size = Size(size.width, size.height),
+              topLeft = Offset(boxLeft - fieldLeft, 0f),
+              size = Size(boxW, size.height),
               cornerRadius = CornerRadius(8.dp.toPx()),
               style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))),
             )
@@ -173,12 +204,24 @@ fun TextEditorOverlay(
           .focusRequester(focus),
       readOnly = !typing,
     )
+    // The field is as wide as the text may grow; past the box round the words it's the page, and a
+    // tap there finishes like any tap away.
+    if (!edit.sized) {
+      val away: Modifier = Modifier.pointerInput(canvas) {
+        detectTapGestures { tap ->
+          finish()
+          canvas.runSafely { textAt(worldOf(tap.x, tap.y))?.let { editText(it.id) } }
+        }
+      }
+      if (boxLeft > fieldLeft + 1f) Box(Modifier.placedAt({ fieldLeft }, { boxTop }).size(with(density) { (boxLeft - fieldLeft).toDp() }, with(density) { boxH.toDp() }).then(away))
+      if (fieldLeft + fieldW > boxLeft + boxW + 1f) Box(Modifier.placedAt({ boxLeft + boxW }, { boxTop }).size(with(density) { (fieldLeft + fieldW - boxLeft - boxW).toDp() }, with(density) { boxH.toDp() }).then(away))
+    }
     // Picked up, not yet typing: the whole box moves when dragged, and a tap starts typing.
     if (!typing) {
       Box(
         Modifier.placedAt({ boxLeft }, { boxTop })
           .size(with(density) { boxW.toDp() }, with(density) { boxH.toDp() })
-          .moves(latest = { latest }, scale = scaleNow, change = { onChangeNow(it) }, onTap = { typing = true })
+          .moves(latest = { editNow }, scale = scaleNow, change = { onChangeNow(it) }, onTap = { typing = true })
       )
     }
     // Sizing the box, like a rectangle: a dot in the middle of each side moves that side (left and
@@ -186,19 +229,19 @@ fun TextEditorOverlay(
     // corner moves the corner. The text keeps its size. In world units, so it's the same at any zoom.
     SideDot(boxLeft, boxTop + boxH / 2, { latest }, onChangeNow) { start, d ->
       val nw = (start.width - d.x / scaleNow()).coerceIn(MIN_TEXT_WIDTH, MAX_TEXT_WIDTH)
-      start.copy(width = nw, origin = com.tali.notes.geometry.Pt(start.origin.x + (start.width - nw), start.origin.y))
+      start.copy(width = nw, origin = com.tali.notes.geometry.Pt(start.origin.x + (start.width - nw), start.origin.y), sized = true)
     }
     SideDot(boxLeft + boxW, boxTop + boxH / 2, { latest }, onChangeNow) { start, d ->
-      start.copy(width = (start.width + d.x / scaleNow()).coerceIn(MIN_TEXT_WIDTH, MAX_TEXT_WIDTH))
+      start.copy(width = (start.width + d.x / scaleNow()).coerceIn(MIN_TEXT_WIDTH, MAX_TEXT_WIDTH), sized = true)
     }
     SideDot(boxLeft + boxW / 2, boxTop, { latest }, onChangeNow) { start, d ->
       val was = contentNow(start)
       // Never smaller than the text in it: the bottom stays where it was.
       val now = (was - d.y / scaleNow()).coerceIn(textHeight / scaleNow(), MAX_TEXT_HEIGHT)
-      start.copy(height = now, origin = com.tali.notes.geometry.Pt(start.origin.x, start.origin.y + (was - now)))
+      start.copy(height = now, origin = com.tali.notes.geometry.Pt(start.origin.x, start.origin.y + (was - now)), sized = true)
     }
     SideDot(boxLeft + boxW / 2, boxTop + boxH, { latest }, onChangeNow) { start, d ->
-      start.copy(height = (contentNow(start) + d.y / scaleNow()).coerceIn(0f, MAX_TEXT_HEIGHT))
+      start.copy(height = (contentNow(start) + d.y / scaleNow()).coerceIn(0f, MAX_TEXT_HEIGHT), sized = true)
     }
     val chip = with(density) { 30.dp.toPx() }
     val chipGap = with(density) { 10.dp.toPx() }
@@ -217,15 +260,15 @@ fun TextEditorOverlay(
         change.consume()
         total += delta
         val k = scaleNow()
-        onChangeNow(start.copy(width = (start.width + total.x / k).coerceIn(MIN_TEXT_WIDTH, MAX_TEXT_WIDTH), height = (startContent + total.y / k).coerceIn(0f, MAX_TEXT_HEIGHT)))
+        onChangeNow(start.copy(width = (start.width + total.x / k).coerceIn(MIN_TEXT_WIDTH, MAX_TEXT_WIDTH), height = (startContent + total.y / k).coerceIn(0f, MAX_TEXT_HEIGHT), sized = true))
       }
     }
     // The move chip at the bottom-left corner: drags the whole box.
     EditorChip(Icons.Outlined.OpenWith, stringResource(R.string.move_the_text_box), { boxLeft - chipGap - chip / 2 }, { boxTop + boxH + chipGap - chip / 2 }) {
-      var start = latest
+      var start = editNow
       var total = Offset.Zero
       detectDragGestures(onDragStart = {
-        start = latest
+        start = editNow
         total = Offset.Zero
       }) { change, delta ->
         change.consume()

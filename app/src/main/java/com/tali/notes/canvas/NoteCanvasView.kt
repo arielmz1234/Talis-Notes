@@ -135,7 +135,7 @@ interface CanvasHost {
 data class PasteOffer(val screenX: Float, val screenY: Float, val at: Pt, val count: Int)
 
 /** A text block being typed: [id] is null for a new one. Positions and sizes are in world units. */
-data class TextEdit(val id: String?, val origin: Pt, val width: Float, val fontSize: Float, val color: Int, val text: String, val height: Float = 0f)
+data class TextEdit(val id: String?, val origin: Pt, val width: Float, val fontSize: Float, val color: Int, val text: String, val height: Float = 0f, val sized: Boolean = false)
 
 /** Selection summary in screen pixels, for placing the selection menu. */
 data class SelectionInfo(
@@ -5352,8 +5352,29 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val item = doc?.get(id) as? TextItem ?: return
     clearSelection()
     tiles.hidden = setOf(id)
-    host.onEditText(TextEdit(id, item.origin, item.width, item.fontSize, item.color, item.text, item.height))
+    host.onEditText(if (item.sized) TextEdit(id, item.origin, item.width, item.fontSize, item.color, item.text, item.height, sized = true) else roomToType(id, item))
     invalidate()
+  }
+
+  /**
+   * A box that fits its text (she never sized it) opens as wide as a new box would be, so what she
+   * types runs on instead of wrapping after every letter; it fits its text again when she's done.
+   * English boxes grow to the right, Hebrew ones to the left, so the words don't move.
+   */
+  private fun roomToType(id: String, item: TextItem): TextEdit {
+    val mm = 160f / 25.4f
+    val n = pageCount
+    val rtl = item.layout.lineCount > 0 && item.layout.getParagraphDirection(0) == android.text.Layout.DIR_RIGHT_TO_LEFT
+    var left = item.origin.x
+    var right = item.origin.x + item.width
+    if (n != null) {
+      val page = pageLayout.rect(pageLayout.indexAt(item.origin.y).coerceIn(0, n - 1))
+      if (rtl) left = minOf(left, page.left + 20 * mm) else right = maxOf(right, page.right - 20 * mm)
+    } else {
+      val want = minOf(camera.visibleWorld(width, height).width * 0.7f, 1100f)
+      if (rtl) left = minOf(left, right - want) else right = maxOf(right, left + want)
+    }
+    return TextEdit(id, Pt(left, item.origin.y), right - left, item.fontSize, item.color, item.text, 0f)
   }
 
   /** Saves what was typed: adds, changes, or (when emptied) removes the block, in one undo step. */
@@ -5362,11 +5383,23 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     tiles.hidden = emptySet()
     val old = edit.id?.let { d[it] as? TextItem }
     val trimmed = text.trimEnd()
+    // A box she didn't size herself fits its text when she's done (one letter, a box round one letter).
+    fun box(id: String, z: Long, locked: Boolean): TextItem {
+      val item = TextItem(id, z, trimmed, edit.origin, edit.width, edit.fontSize, edit.color, locked, edit.height, edit.sized)
+      return if (edit.sized) item else item.fitted()
+    }
     when {
-      old == null && trimmed.isNotBlank() -> d.commit(Change(emptyList(), listOf(TextItem(d.newId(), d.nextZ(), trimmed, edit.origin, edit.width, edit.fontSize, edit.color, height = edit.height))))
+      old == null && trimmed.isNotBlank() -> d.commit(Change(emptyList(), listOf(box(d.newId(), d.nextZ(), false))))
       old != null && trimmed.isBlank() -> d.commit(Change(listOf(old), emptyList()))
-      old != null && (old.text != trimmed || old.fontSize != edit.fontSize || old.color != edit.color || old.origin != edit.origin || old.width != edit.width || old.height != edit.height) ->
-        d.commit(Change(listOf(old), listOf(TextItem(old.id, old.z, trimmed, edit.origin, edit.width, edit.fontSize, edit.color, old.locked, edit.height))))
+      old != null -> {
+        val now = box(old.id, old.z, old.locked)
+        // Opened and closed with nothing changed: a box fitted again may differ by a hair; no undo step for that.
+        fun near(a: Float, b: Float) = abs(a - b) < 0.5f
+        val same = old.text == now.text && old.fontSize == now.fontSize && old.color == now.color && old.sized == now.sized &&
+          near(old.origin.x, now.origin.x) && near(old.origin.y, now.origin.y) && near(old.width, now.width) && near(old.height, now.height)
+        if (!same)
+          d.commit(Change(listOf(old), listOf(now)))
+      }
     }
     host.onEditText(null)
     invalidate()

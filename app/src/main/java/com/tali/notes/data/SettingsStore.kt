@@ -125,8 +125,13 @@ data class AppSettings(
   val paperWeights: Map<String, Float> = emptyMap(),
   /** Line and paper colours per built-in paper (by [PaperStyle] name), set from its edit card. */
   val paperLooks: Map<String, com.tali.notes.model.PaperLook> = emptyMap(),
-  /** The system bars (status and navigation) are hidden inside notebooks (swipe from an edge to see them). */
-  val hideNavBar: Boolean = false,
+  /**
+   * The system bars (status and navigation) are hidden inside notebooks (swipe from an edge to see
+   * them). On from the start (the owner, 1 Dec 2026); always written, so turning it off is kept.
+   */
+  @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+  @kotlinx.serialization.EncodeDefault
+  val hideNavBar: Boolean = true,
   /** On A4 pages, one stroke may carry on across the gap between pages (the gap isn't exported). Off, ink stops at each page's edge. */
   val inkBetweenPages: Boolean = false,
   /** The Google Drive backup also keeps a PDF of each notebook beside it, readable anywhere. */
