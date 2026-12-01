@@ -42,7 +42,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.rounded.Check
@@ -298,7 +297,7 @@ private fun MemoBubble(memo: AudioItem, centres: () -> Map<String, Pt>, vm: Note
             if (openness.value > 0.01f) {
               PlayRow(memo, voice, openness::value, MEMO_BAR, MEMO_SIZE) {
                 Box(Modifier.size(36.dp).clip(CircleShape).clickable(onClickLabel = stringResource(R.string.delete_voice_memo), role = Role.Button) { leaving = true }, contentAlignment = Alignment.Center) {
-                  Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.delete_voice_memo), tint = c.inkFaint, modifier = Modifier.size(20.dp))
+                  Icon(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete_voice_memo), tint = c.inkFaint, modifier = Modifier.size(20.dp))
                 }
               }
             }
@@ -543,7 +542,7 @@ fun RecorderPanel(vm: NotebookViewModel, anchor: () -> LayoutCoordinates?, onAdd
                 voice.stopPlayback()
                 leaving = true
               }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.delete_the_recording), tint = c.inkFaint, modifier = Modifier.size(20.dp))
+                Icon(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete_the_recording), tint = c.inkFaint, modifier = Modifier.size(20.dp))
               }
             }
             val memo = shownDraft

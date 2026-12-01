@@ -58,6 +58,10 @@ struct NotebookView: View {
   @State private var hidden = false
   /// Where each bar last sat, and the mist playing where they are or were.
   @State private var bars = BarFrames()
+  /// The viewer's bar (just looking) and the page strip, apart from the toolbars: the eye's puff
+  /// plays only where something is on screen.
+  @State private var viewerBars = BarFrames()
+  @State private var stripBar = BarFrames()
   @State private var puff: BarPuff?
   /// The notebook's name as shown (tapping the name pill renames it, as on Android).
   @State private var title: String
@@ -104,7 +108,8 @@ struct NotebookView: View {
   @State private var stripRoom: CGFloat = 0
   /// The strip of pages down the left on a PDF, slides or pictures, while looking and while writing
   /// alike (the owner, 29 Nov 2026, as Android), unless the eye has hidden everything.
-  private var stripShown: Bool { !hidden && notebook.kind != .notebook && notebook.pages != nil && pageCount >= 2 }
+  private var stripShown: Bool { !hidden && stripWanted }
+  private var stripWanted: Bool { notebook.kind != .notebook && notebook.pages != nil && pageCount >= 2 }
 
   /// How wide the top row's parts are, to tell whether they fit on one line (see `oneRow`).
   @State private var rowWidths = RowWidths()
@@ -182,6 +187,7 @@ struct NotebookView: View {
               count: pageCount, current: page, kind: notebook.kind, aspect: CGFloat(notebook.pageLayout.width / notebook.pageLayout.height),
               phone: PhoneWriting.onPhone, bridge: bridge, version: pageCount, onGo: { command = .goToPage($0) }, room: $stripRoom
             )
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { stripBar.frames["strip"] = $0 }
           }
           // Writing, it starts under the toolbars (two lines of them on a narrow screen).
           .padding(.top, (viewing ? 20 + 52 + 12 : narrow ? 20 + 52 + 18 + 60 + 12 : 20 + 60 + 12) * k)
@@ -205,9 +211,10 @@ struct NotebookView: View {
               onBack: { leavingDraft = true }, onSave: { savingDraft = true },
               onPages: notebook.pages != nil ? { withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true } } : nil,
               onFit: { command = .fitZoom }, onHide: { setHidden(true) })
+            .bar("viewer", 0, viewerBars)
           } else if viewing && !hidden {
             HStack(spacing: 10) {
-              leftBars
+              leftBars.bar("viewer-left", 0, viewerBars)
               Spacer(minLength: 10)
               Button {
                 withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
@@ -221,8 +228,9 @@ struct NotebookView: View {
               .buttonStyle(PrimaryButtonStyle())
               .frame(height: 52)
               .accessibilityIdentifier("write")
+              .bar("viewer-write", 1, viewerBars)
               // The eye and ⋯, as when writing: the eye hides everything, Write included.
-              cornerBar
+              cornerBar.bar("viewer-corner", 2, viewerBars)
             }
           } else if narrow {
             HStack(spacing: 10) {
@@ -522,7 +530,10 @@ struct NotebookView: View {
 
   /// Hides or brings back the toolbars, with a puff of mist where each bar is: fuller when they go.
   private func setHidden(_ h: Bool) {
-    let shot = BarPuff(spots: Array(bars.frames.values), strength: h ? 0.85 : 0.5)
+    // Only what's on screen: the viewer's bar while just looking, the toolbars while writing, and
+    // the page strip when it's there.
+    let shown = viewing ? Array(viewerBars.frames.filter { draft ? $0.key == "viewer" : $0.key != "viewer" }.values) : Array(bars.frames.values)
+    let shot = BarPuff(spots: shown + (stripWanted ? Array(stripBar.frames.values) : []), strength: h ? 0.85 : 0.5)
     puff = shot
     withAnimation(Ease.outStrong(duration: 0.26)) {
       panel = nil

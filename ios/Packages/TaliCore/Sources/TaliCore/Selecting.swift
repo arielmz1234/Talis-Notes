@@ -24,10 +24,73 @@ extension Lasso {
   /// A lasso shorter than this on screen is a tap.
   public static let tapLength: Float = 12
 
-  /// Whether a free-form path comes back round near where it started (it then picks up what's inside too).
-  public static func loopCloses(_ path: [Pt], zoom: Float) -> Bool {
-    guard path.count >= 8, let first = path.first, let last = path.last else { return false }
-    return first.dist(last) * zoom < loopClose && Geo.pathLength(path) * zoom > 3 * loopClose
+  /// Whether a free-form path goes round something (it then picks up what's inside too).
+  public static func loopCloses(_ path: [Pt], zoom: Float) -> Bool { freeLoop(path, zoom: zoom) != nil }
+
+  /// How far round a quick, open free-form loop must go to count as circling (60%).
+  public static let minSweep: Double = 0.6
+
+  /// Free form: the loop a traced [path] makes, or nil when it doesn't go round anything (Android's
+  /// `Lasso.freeLoop`). It counts when its ends meet or, drawn quickly and left open, when it goes at
+  /// least [minSweep] of the way round: the rest of the circle is then filled in along the circle it
+  /// was following, so what's inside is picked as if she'd closed it. A line, a zigzag or an S
+  /// makes no loop.
+  public static func freeLoop(_ path: [Pt], zoom: Float) -> [Pt]? {
+    guard path.count >= 8, let first = path.first, let last = path.last, Geo.pathLength(path) * zoom > 3 * loopClose else { return nil }
+    if first.dist(last) * zoom < loopClose { return path }
+    guard let (c, radius) = fitCircle(path), radius.isFinite, radius > 0 else { return nil }
+    func angle(_ p: Pt) -> Double { atan2(Double(p.y - c.y), Double(p.x - c.x)) }
+    func step(_ a: Double, _ b: Double) -> Double {
+      var d = b - a
+      while d > .pi { d -= 2 * .pi }
+      while d < -.pi { d += 2 * .pi }
+      return d
+    }
+    var sweep = 0.0
+    for i in 1..<path.count { sweep += step(angle(path[i - 1]), angle(path[i])) }
+    let dir: Double = sweep >= 0 ? 1 : -1
+    var back = 0.0
+    for i in 1..<path.count {
+      let d = step(angle(path[i - 1]), angle(path[i]))
+      if d * dir < 0 { back -= d * dir }
+    }
+    let turned = abs(sweep)
+    guard turned >= minSweep * 2 * .pi, back <= turned * 0.35 else { return nil }
+    let off = path.reduce(0.0) { $0 + Double(abs($1.dist(c) - radius)) } / Double(path.count)
+    guard off <= Double(radius) * 0.45 else { return nil }
+    if turned >= 2 * .pi { return path }
+    let missing = 2 * .pi - turned
+    let from = angle(last)
+    let r0 = last.dist(c), r1 = first.dist(c)
+    let steps = max(4, Int(missing / (.pi / 24)))
+    var out = path
+    for k in 1..<steps {
+      let t = Double(k) / Double(steps)
+      let a = from + dir * missing * t
+      let r = r0 + (r1 - r0) * Float(t)
+      out.append(Pt(c.x + r * Float(cos(a)), c.y + r * Float(sin(a))))
+    }
+    return out
+  }
+
+  /// The circle that best follows [pts] (least squares, Kåsa's method): its centre and radius.
+  static func fitCircle(_ pts: [Pt]) -> (Pt, Float)? {
+    let n = Double(pts.count)
+    let mx = pts.reduce(0.0) { $0 + Double($1.x) } / n
+    let my = pts.reduce(0.0) { $0 + Double($1.y) } / n
+    var suu = 0.0, svv = 0.0, suv = 0.0, suuu = 0.0, svvv = 0.0, suvv = 0.0, svuu = 0.0
+    for p in pts {
+      let u = Double(p.x) - mx, v = Double(p.y) - my
+      suu += u * u; svv += v * v; suv += u * v
+      suuu += u * u * u; svvv += v * v * v; suvv += u * v * v; svuu += v * u * u
+    }
+    let det = suu * svv - suv * suv
+    guard abs(det) > 1e-9 else { return nil }
+    let b1 = 0.5 * (suuu + suvv), b2 = 0.5 * (svvv + svuu)
+    let uc = (b1 * svv - b2 * suv) / det
+    let vc = (suu * b2 - suv * b1) / det
+    let r = (uc * uc + vc * vc + (suu + svv) / n).squareRoot()
+    return (Pt(Float(uc + mx), Float(vc + my)), Float(r))
   }
 }
 

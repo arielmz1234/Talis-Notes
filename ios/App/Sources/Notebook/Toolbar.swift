@@ -182,7 +182,9 @@ struct MainToolbar: View {
       .frame(height: 56, alignment: .bottom)
       .clipped()
       .padding(.horizontal, 4)
-      .animation(.spring(response: 0.35, dampingFraction: 0.6), value: activeId)
+      // A soft lift with hardly any overshoot: a bouncier spring (0.6) made the pens whip about as the
+      // bar grew or shrank round them (the owner, 30 Nov 2026).
+      .animation(.spring(response: 0.34, dampingFraction: 0.88), value: activeId)
       // The pen's settings open from the little arrow.
       Button {
         if activeId == nil, let first = pens.first { tool = .pen(first.id) }
@@ -337,7 +339,9 @@ struct MainToolbar: View {
     if activeId == pen.id {
       withAnimation(Ease.outStrong(duration: 0.18)) { panel = panel == .pen ? nil : .pen }
     } else {
-      tool = .pen(pen.id)
+      // Back from another tool, the colours and sizes come back in step with the bar growing,
+      // instead of the bar jumping wider at once.
+      withAnimation(.spring(response: 0.36, dampingFraction: 0.94)) { tool = .pen(pen.id) }
       withAnimation(.easeOut(duration: 0.12)) { panel = nil }
     }
   }
@@ -354,7 +358,8 @@ struct MainToolbar: View {
         if t == .shape { withAnimation(Ease.outStrong(duration: 0.18)) { panel = panel == .shapes ? nil : .shapes } }
         if t == .fill { withAnimation(Ease.outStrong(duration: 0.18)) { panel = panel == .fill ? nil : .fill } }
       } else {
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) { tool = t }
+        // The bar shrinks (colours and sizes go) or grows back calmly, the pens gliding with it.
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.94)) { tool = t }
         // The Shapes tool opens its panel straight away, to choose what to draw.
         withAnimation(.easeOut(duration: 0.12)) { panel = t == .shape ? .shapes : nil }
       }

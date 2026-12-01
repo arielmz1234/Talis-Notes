@@ -30,14 +30,18 @@ public enum Eraser {
 
   /// What the eraser does to a stroke [size] thick as it sweeps from [a] to [b], reaching [radius]
   /// either side. The stroke's own thickness counts: its edge is erased, not only its middle line.
-  public static func hit(_ inputs: InkInputs, size: Float, mode: Mode, from a: Pt, to b: Pt, radius: Float) -> Hit {
+  /// With [shown] (the page the stroke is drawn on, when part of it ran off and is hidden), only the
+  /// part inside it counts: the eraser passing over the hidden part leaves the stroke alone.
+  public static func hit(_ inputs: InkInputs, size: Float, mode: Mode, from a: Pt, to b: Pt, radius: Float, shown: Rect? = nil) -> Hit {
     let reach = radius + size * 0.5
     guard let box = inputs.bounds, let swept = Rect.around([a, b]), box.outset(reach).intersects(swept.outset(0.01)) else { return .missed }
     switch mode {
     case .STROKE:
-      return StrokeCut.touches(inputs.points.map { Pt($0.x, $0.y) }, a, b, reach: reach) ? .whole : .missed
+      let points = inputs.points.map { Pt($0.x, $0.y) }
+      if let shown { return StrokeCut.touches(points, a, b, reach: reach, within: shown) ? .whole : .missed }
+      return StrokeCut.touches(points, a, b, reach: reach) ? .whole : .missed
     case .AREA:
-      guard let left = StrokeCut.split(inputs, maxGap: max(0.5, radius / 2), erased: { x, y in Geo.distToSegment(Pt(x, y), a, b) <= reach }) else { return .missed }
+      guard let left = StrokeCut.split(inputs, maxGap: max(0.5, radius / 2), erased: { x, y in Geo.distToSegment(Pt(x, y), a, b) <= reach && (shown?.contains(Pt(x, y)) ?? true) }) else { return .missed }
       return .pieces(left)
     }
   }

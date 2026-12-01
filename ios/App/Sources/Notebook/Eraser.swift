@@ -53,8 +53,8 @@ struct EraserSweep {
 /// them alone (Android's `eraserHits`). Locked things too: locked writing isn't in PencilKit's
 /// drawing at all (the page draws it).
 extension NoteCanvas.Coordinator {
-  private static let cursorFill = UIColor(argb: Int32(bitPattern: 0x22D1_AEFF))
-  private static let cursorEdge = UIColor(argb: Int32(bitPattern: 0xAA5E_4B8B))
+  private static var cursorFill: UIColor { SelectionChromeView.accent.withAlphaComponent(0x22 / 255) }
+  private static var cursorEdge: UIColor { SelectionChromeView.accent.withAlphaComponent(0xAA / 255) }
 
   func installEraser(on v: PKCanvasView) {
     let w = StrokeWatcher(target: nil, action: nil)
@@ -174,7 +174,7 @@ extension NoteCanvas.Coordinator {
         ink.append(item)
         continue
       }
-      switch Eraser.hit(s.inputs, size: s.size, mode: mode, from: a, to: p, radius: radius) {
+      switch Eraser.hit(s.inputs, size: s.size, mode: mode, from: a, to: p, radius: radius, shown: hiddenPast(s.inputs.points.first?.y, box: item.box)) {
       case .missed: ink.append(item)
       case .whole:
         inkChanged = true
@@ -228,6 +228,14 @@ extension NoteCanvas.Coordinator {
     }
     sweep.changed = sweep.changed || inkChanged || shapesChanged || fillsChanged
     erasing.sweep = sweep
+  }
+
+  /// The page something anchored at [y] is drawn on, when [box] runs past it (Write between pages off):
+  /// the eraser only takes what shows. Nil when all of it shows.
+  private func hiddenPast(_ y: Float?, box: TaliCore.Rect) -> TaliCore.Rect? {
+    guard let y, let page = pageClip(startingAt: y) else { return nil }
+    let r = TaliCore.Rect(Float(page.minX), Float(page.minY), Float(page.maxX), Float(page.maxY))
+    return r.contains(Pt(box.left, box.top)) && r.contains(Pt(box.right, box.bottom)) ? nil : r
   }
 
   /// A stroke that ran off its page is hidden past the edge; a piece of it that begins out there

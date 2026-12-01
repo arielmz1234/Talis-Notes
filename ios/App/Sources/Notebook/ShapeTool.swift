@@ -52,7 +52,7 @@ extension NoteCanvas.Coordinator {
     shapeTool.layer.drawsShapes()
     shapeTool.layer.zPosition = 9
     v.layer.addSublayer(shapeTool.layer)
-    shapeTool.squareHint.strokeColor = UIColor(argb: Int32(bitPattern: 0xC87A_4ED6)).cgColor
+    shapeTool.squareHint.strokeColor = SelectionChromeView.accent.withAlphaComponent(0xC8 / 255).cgColor
     shapeTool.squareHint.lineWidth = 2.4
     shapeTool.squareHint.lineCap = .round
     shapeTool.squareHint.lineDashPattern = [0.1, 6]

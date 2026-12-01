@@ -16,7 +16,7 @@ final class PageChrome: UIView {
     isUserInteractionEnabled = false
     backgroundColor = .clear
     guides.fillColor = nil
-    guides.strokeColor = UIColor(argb: Int32(bitPattern: 0x669B_7BE0)).cgColor
+    guides.strokeColor = SelectionChromeView.accent.withAlphaComponent(0x66 / 255).cgColor
     guides.lineWidth = 1.2
     guides.lineDashPattern = [5, 4]
     layer.addSublayer(guides)
