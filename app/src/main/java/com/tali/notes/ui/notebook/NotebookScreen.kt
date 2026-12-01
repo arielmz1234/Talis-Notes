@@ -18,7 +18,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
 import com.tali.notes.ui.components.BuiltInPaperDialog
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.VerticalAlignCenter
 import androidx.compose.material.icons.outlined.LockOpen
 import com.tali.notes.model.LineStyle
 import com.tali.notes.ui.components.rememberSlidingSelection
@@ -67,7 +66,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Palette
@@ -1201,7 +1199,7 @@ private fun PdfViewerBar(
             }
             DropdownMenuItem(
               text = { Text(stringResource(R.string.fit_to_screen)) },
-              leadingIcon = { Icon(Icons.Outlined.FitScreen, null) },
+              leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.WholePage, null) },
               onClick = {
                 open = false
                 onFit()
@@ -1475,7 +1473,7 @@ private fun MoreMenu(
               onPages()
             }
           }
-          MenuTile(Icons.Outlined.FitScreen, if (paged) stringResource(R.string.whole_page) else stringResource(R.string.everything), Modifier.weight(1f)) {
+          MenuTile(com.tali.notes.ui.components.TaliIcons.WholePage, if (paged) stringResource(R.string.whole_page) else stringResource(R.string.everything), Modifier.weight(1f)) {
             open = false
             onFit()
           }
@@ -1506,7 +1504,7 @@ private fun MoreMenu(
           )
         }
         MenuSwitchRow(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.tap_2_fingers_to_undo_3), smartUndo) { onSmartUndo(!smartUndo) }
-        if (paged) MenuSwitchRow(Icons.Outlined.VerticalAlignCenter, stringResource(R.string.write_between_pages), inkBetweenPages) { onInkBetweenPages(!inkBetweenPages) }
+        if (paged) MenuSwitchRow(com.tali.notes.ui.components.TaliIcons.WriteBetweenPages, stringResource(R.string.write_between_pages), inkBetweenPages) { onInkBetweenPages(!inkBetweenPages) }
         else MenuSwitchRow(Icons.Outlined.Description, stringResource(R.string.a4_page_guides), pageGuides) { onPageGuides(!pageGuides) }
         MenuSwitchRow(Icons.Outlined.Fullscreen, stringResource(R.string.full_screen), hideNavBar) { onHideNavBar(!hideNavBar) }
         // Just for looking from now on (the viewer's ⋯ menu turns it off again, or Write).
