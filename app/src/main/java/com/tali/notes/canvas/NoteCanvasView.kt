@@ -2506,7 +2506,16 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         return
       }
     }
-    if (selection.isNotEmpty() || activeShapeId != null) clearSelection()
+    if (selection.isNotEmpty() || activeShapeId != null) {
+      clearSelection()
+      // Landing away from what's picked up only puts it down and writes nothing, as a tap away
+      // does in other notes apps (the owner, 1 Dec 2026: after hold-to-shape, tapping away left a
+      // dot; the iPad app does the same). The lasso still starts a new loop straight away.
+      if (tool != Tool.LASSO && !eraserOverride) {
+        mode = Mode.IGNORE
+        return
+      }
+    }
 
     val effective = if (eraserOverride) Tool.ERASER else tool
     val n = pageCount

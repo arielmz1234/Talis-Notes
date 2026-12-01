@@ -93,6 +93,13 @@ class ShapeRecognizerTest {
   }
 
   @Test
+  fun aSlightlyFlatHandCircleIsStillACircle() {
+    // 80 across, 60 high: a circle drawn quickly, not an ellipse she meant.
+    val shape = ShapeRecognizer.recognize(wobblyEllipse(100f, 100f, 80f, 60f))
+    assertTrue("got $shape", shape is EllipseShape && abs(shape.rx - shape.ry) < 0.01f)
+  }
+
+  @Test
   fun flatLoopBecomesEllipse() {
     val e = ShapeRecognizer.recognize(wobblyEllipse(0f, 0f, 150f, 60f)) as EllipseShape
     assertEquals(150f, maxOf(e.rx, e.ry), 6f)

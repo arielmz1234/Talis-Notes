@@ -37,6 +37,9 @@ object ShapeRecognizer {
   /** A hook is a turn sharper than this within the first or last [HOOK] of the stroke. */
   private val HOOK_TURN = (50 * PI / 180).toFloat()
   private const val HOOK = 0.08f
+
+  /** How round an ellipse must be (short axis over long) to become a circle. */
+  private const val CIRCLE_RATIO = 0.7f
   /** Arcs go between these sweeps; less is barely bent, more is nearly a circle. */
   private val ARC_MIN = (40 * PI / 180).toFloat()
   private val ARC_MAX = (300 * PI / 180).toFloat()
@@ -376,7 +379,9 @@ object ShapeRecognizer {
 
   private fun beautifyEllipse(e: EllipseShape): EllipseShape {
     val ratio = min(e.rx, e.ry) / max(e.rx, e.ry)
-    if (ratio > 0.8f) {
+    // A circle drawn quickly by hand comes out a little flat: up to 30% flatter is still a circle
+    // (the owner, 1 Dec 2026: circles kept coming out as ellipses; it was 20%, as on the iPad).
+    if (ratio > CIRCLE_RATIO) {
       val r = (e.rx + e.ry) / 2f
       return EllipseShape(e.center, r, r, 0f)
     }
