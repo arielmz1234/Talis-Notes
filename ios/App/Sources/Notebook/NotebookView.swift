@@ -185,9 +185,9 @@ struct NotebookView: View {
           CameraReader(camera: camera) { page, _ in
             SlideStrip(
               count: pageCount, current: page, kind: notebook.kind, aspect: CGFloat(notebook.pageLayout.width / notebook.pageLayout.height),
-              phone: PhoneWriting.onPhone, bridge: bridge, version: pageCount, onGo: { command = .goToPage($0) }, room: $stripRoom
+              phone: PhoneWriting.onPhone, bridge: bridge, version: pageCount, onGo: { command = .goToPage($0) }, room: $stripRoom,
+              onFrame: { stripBar.frames["strip"] = $0 }
             )
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { stripBar.frames["strip"] = $0 }
           }
           // Writing, it starts under the toolbars (two lines of them on a narrow screen).
           .padding(.top, (viewing ? 20 + 52 + 12 : narrow ? 20 + 52 + 18 + 60 + 12 : 20 + 60 + 12) * k)
