@@ -546,7 +546,8 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     val stripBar = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
     val stripWanted = (meta?.kind ?: com.tali.notes.data.DocKind.NOTEBOOK) != com.tali.notes.data.DocKind.NOTEBOOK && (vm.pageCount ?: 0) >= 2
     ToolbarPuffs(puffs, showing = !vm.focus) {
-      (if (viewing) viewerBars.values.toList() else bars.values.toList()) + (if (stripWanted) stripBar.values.toList() else emptyList())
+      // The strip is a big part of the screen: its mist is half as strong, or it's too much.
+      (if (viewing) viewerBars.values.toList() else bars.values.toList()).map { it to 1f } + (if (stripWanted) stripBar.values.map { it to STRIP_MIST } else emptyList())
     }
     AnimatedVisibility(
       visibleState = chrome,
@@ -1932,10 +1933,10 @@ private fun ShowToolbarsButton(visible: Boolean, modifier: Modifier = Modifier, 
  * never recomposes the screen while it plays.
  */
 @Composable
-private fun ToolbarPuffs(tick: Int, showing: Boolean, bars: () -> List<androidx.compose.ui.geometry.Rect>) {
+private fun ToolbarPuffs(tick: Int, showing: Boolean, bars: () -> List<Pair<androidx.compose.ui.geometry.Rect, Float>>) {
   val p = remember { androidx.compose.animation.core.Animatable(1f) }
   var playing by remember { mutableStateOf(false) }
-  var spots by remember { mutableStateOf(emptyList<androidx.compose.ui.geometry.Rect>()) }
+  var spots by remember { mutableStateOf(emptyList<Pair<androidx.compose.ui.geometry.Rect, Float>>()) }
   LaunchedEffect(tick) {
     if (tick == 0) return@LaunchedEffect
     spots = bars()
@@ -1948,17 +1949,20 @@ private fun ToolbarPuffs(tick: Int, showing: Boolean, bars: () -> List<androidx.
   var origin by remember { mutableStateOf(Offset.Zero) }
   val density = LocalDensity.current
   Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
-    spots.forEach { r ->
+    spots.forEach { (r, share) ->
       with(density) {
         com.tali.notes.ui.components.CloudPuff(
           { p.value },
           Modifier.offset { IntOffset((r.left - origin.x).roundToInt(), (r.top - origin.y).roundToInt()) }.size(r.width.toDp(), r.height.toDp()),
-          strength = if (showing) 0.5f else 0.85f,
+          strength = (if (showing) 0.5f else 0.85f) * share,
         )
       }
     }
   }
 }
+
+/** How strong the page strip's mist is next to the bars' (it covers far more of the screen). */
+private const val STRIP_MIST = 0.5f
 
 private val DESK_DARK_PAPER = Color(0xFF0E0C13)
 

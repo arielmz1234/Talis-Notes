@@ -123,24 +123,36 @@ object TaliIcons {
     )
   }
 
-  /** The iPad app's eraser (SF Symbols' `eraser`): a rounded block tilted up to the right, its rubber end set off by a line, on a short baseline. */
+  /** The iPad app's eraser (SF Symbols' `eraser`): a rounded block tilted up to the right, its rubber end set off by a line. */
   val Eraser: ImageVector by lazy {
     outline(
       "Eraser",
-      "M4.18 12.65 L13.65 3.18 Q14.92 1.90 16.20 3.18 L19.02 6.00 Q20.30 7.28 19.02 8.55 L9.55 18.02 Q8.28 19.30 7.00 18.02 L4.18 15.20 Q2.90 13.92 4.18 12.65 Z",
-      "M7.07 9.75 L12.45 15.13",
-      "M12.6 21 H20.6",
+      "M4.58 14.05 L14.05 4.58 Q15.32 3.30 16.60 4.58 L19.42 7.40 Q20.70 8.68 19.42 9.95 L9.95 19.42 Q8.68 20.70 7.40 19.42 L4.58 16.60 Q3.30 15.32 4.58 14.05 Z",
+      "M7.47 11.15 L12.85 16.53",
     )
   }
 
-  /** The iPad app's bin (SF Symbols' `trash`): a lid with its handle over a can narrowing a touch to rounded feet. */
+  /** The iPad app's bin (SF Symbols' `trash`): a lid with its handle over a can with three upright lines, narrowing a touch to rounded feet. */
   val Trash: ImageVector by lazy {
-    outline(
-      "Trash",
-      "M4 6.5 H20",
-      "M9 6.5 V4.9 Q9 3.5 10.4 3.5 H13.6 Q15 3.5 15 4.9 V6.5",
-      "M6 6.5 L6.9 18.9 Q7.05 20.5 8.6 20.5 H15.4 Q16.95 20.5 17.1 18.9 L18 6.5",
-    )
+    ImageVector.Builder("Trash", 24.dp, 24.dp, 24f, 24f)
+      .apply {
+        fun line(d: String, width: Float) = addPath(
+          pathData = addPathNodes(d),
+          fill = null,
+          stroke = SolidColor(Color.Black),
+          strokeLineWidth = width,
+          strokeLineCap = StrokeCap.Round,
+          strokeLineJoin = StrokeJoin.Round,
+        )
+        line("M3.6 6.4 H20.4", 1.8f)
+        line("M9 6.4 V4.9 Q9 3.5 10.4 3.5 H13.6 Q15 3.5 15 4.9 V6.4", 1.8f)
+        line("M5.4 6.4 L6.3 19 Q6.45 20.6 8 20.6 H16 Q17.55 20.6 17.7 19 L18.6 6.4", 1.8f)
+        // The can's three lines, a touch thinner so they stay apart at 20 dp.
+        line("M9.2 9.6 V17.4", 1.4f)
+        line("M12 9.6 V17.4", 1.4f)
+        line("M14.8 9.6 V17.4", 1.4f)
+      }
+      .build()
   }
 
   val Lasso: ImageVector by lazy {

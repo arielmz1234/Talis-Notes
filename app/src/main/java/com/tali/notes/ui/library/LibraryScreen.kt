@@ -38,8 +38,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.exclude
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -255,7 +256,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     if (!phone) sidebar()
     Box(Modifier.weight(1f).fillMaxHeight()) {
     // The keyboard (search, a name being typed) moves nothing in the library: it covers what's below.
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime)).padding(start = if (phone) 16.dp else 36.dp, end = if (phone) 16.dp else 36.dp)) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)).padding(start = if (phone) 16.dp else 36.dp, end = if (phone) 16.dp else 36.dp)) {
       if (phone) {
         // Room for the sky, with the way to the folders at the top.
         Spacer(Modifier.height(if (minimal) 8.dp else 64.dp))
@@ -705,7 +706,8 @@ private fun Sidebar(
     Modifier.fillMaxSize()
       .slidingHighlight(nav, selected ?: ALL_NOTEBOOKS, c.washBrush, 14.dp)
       // Not the keyboard's: Settings and Recently deleted stay where they are while she types.
-      .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))
+      // (safeDrawing minus the keyboard isn't it: that also takes the navigation bar's gap away while it's up.)
+      .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
       .padding(horizontal = 18.dp)
   ) {
     Spacer(Modifier.height(if (com.tali.notes.theme.LocalMinimal.current) 44.dp else 120.dp))
