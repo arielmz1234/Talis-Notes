@@ -98,7 +98,7 @@ private const val PUFF_ARRIVE_MS = 520
  * holds its density a moment longer, so it reads against white cards and pages.
  */
 @Composable
-fun CloudPuff(progress: () -> Float, modifier: Modifier = Modifier, strength: Float = 1f, vivid: Boolean = false) {
+fun CloudPuff(progress: () -> Float, modifier: Modifier = Modifier, strength: Float = 1f, vivid: Boolean = false, flat: Boolean = false) {
   val c = Tali.colors
   // Light: white (or for [vivid], faintly lilac) wisps, the lower ones lilac like the clouds' bellies.
   // Dark: pale, thin mist.
@@ -116,7 +116,7 @@ fun CloudPuff(progress: () -> Float, modifier: Modifier = Modifier, strength: Fl
         val m = OVERFLOW.toPx()
         val w = size.width - 2 * m
         val h = size.height - 2 * m
-        val wisps = if (w > 0f && h > 0f) mist(w, h, density, smooth = c.isDark) else emptyList()
+        val wisps = if (w > 0f && h > 0f) mist(w, h, density, smooth = c.isDark, flat = flat) else emptyList()
         // A handful of tints, made once per size: wisps low in the cloud lean lilac.
         val tints = List(TONES) { i -> ColorFilter.tint(lerp(top, low, i / (TONES - 1f))) }
         // In the light a soft lilac underside gives the cloud volume against the pale page.
@@ -323,18 +323,21 @@ private fun hash(i: Int, salt: Int): Float {
  * a little inside the edges with rounded-off corners, each drifting outwards from the middle and
  * upwards. [density] keeps wisp sizes sensible in dp.
  */
-private fun mist(w: Float, h: Float, density: Float, smooth: Boolean): List<Wisp> {
+private fun mist(w: Float, h: Float, density: Float, smooth: Boolean, flat: Boolean = false): List<Wisp> {
   // Wisp size follows the smaller side, within sensible bounds, and the count stays modest.
   // Thin rows still get big, soft wisps (a few of them), not a string of small dots.
   var r = maxOf(minOf(w, h) * 0.42f, 24f * density).coerceAtMost(58f * density) * (if (smooth) 1.35f else 1f)
   var step = r * 0.72f
-  while (ceil(w / step) * ceil(h / step) > 56) {
+  // A thin row gets a single line of wisps; two lines in so little height read as a wavy band.
+  // [flat]: anything up to a bar's thickness is one line, across or (when tall) down.
+  fun rowsAt() = if (h < r * 1.6f || flat && h < r * 2.4f && w >= h) 1 else ceil(h / step).toInt().coerceAtLeast(1)
+  fun colsAt() = if (flat && w < r * 2.4f && h > w) 1 else ceil(w / step).toInt().coerceAtLeast(1)
+  while (colsAt() * rowsAt() > 56) {
     r *= 1.12f
     step = r * 0.72f
   }
-  val cols = ceil(w / step).toInt().coerceAtLeast(1)
-  // A thin row gets a single line of wisps; two lines in so little height read as a wavy band.
-  val rows = if (h < r * 1.6f) 1 else ceil(h / step).toInt().coerceAtLeast(1)
+  val cols = colsAt()
+  val rows = rowsAt()
   val out = ArrayList<Wisp>(cols * rows)
   val reach = hypot(w / 2, h / 2)
   var i = 0

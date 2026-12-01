@@ -545,9 +545,12 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     val viewerBars = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
     val stripBar = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
     val stripWanted = (meta?.kind ?: com.tali.notes.data.DocKind.NOTEBOOK) != com.tali.notes.data.DocKind.NOTEBOOK && (vm.pageCount ?: 0) >= 2
+    val stripLine = with(LocalDensity.current) { MAIN_TOOLBAR_HEIGHT.toPx() }
     ToolbarPuffs(puffs, showing = !vm.focus) {
-      // The strip is a big part of the screen: its mist is half as strong, or it's too much.
-      (if (viewing) viewerBars.values.toList() else bars.values.toList()).map { it to 1f } + (if (stripWanted) stripBar.values.map { it.scaledAboutCentre(STRIP_MIST_SIZE) to STRIP_MIST } else emptyList())
+      // The page strip's mist is a line along the screen's edge, as thick as a toolbar, beside
+      // what shows of it (the strip, or the little tab while it's folded): quiet, like the bars'.
+      (if (viewing) viewerBars.values.toList() else bars.values.toList()) +
+        (if (stripWanted) stripBar.values.map { androidx.compose.ui.geometry.Rect(0f, it.top, stripLine, it.bottom) } else emptyList())
     }
     AnimatedVisibility(
       visibleState = chrome,
@@ -1933,10 +1936,10 @@ private fun ShowToolbarsButton(visible: Boolean, modifier: Modifier = Modifier, 
  * never recomposes the screen while it plays.
  */
 @Composable
-private fun ToolbarPuffs(tick: Int, showing: Boolean, bars: () -> List<Pair<androidx.compose.ui.geometry.Rect, Float>>) {
+private fun ToolbarPuffs(tick: Int, showing: Boolean, bars: () -> List<androidx.compose.ui.geometry.Rect>) {
   val p = remember { androidx.compose.animation.core.Animatable(1f) }
   var playing by remember { mutableStateOf(false) }
-  var spots by remember { mutableStateOf(emptyList<Pair<androidx.compose.ui.geometry.Rect, Float>>()) }
+  var spots by remember { mutableStateOf(emptyList<androidx.compose.ui.geometry.Rect>()) }
   LaunchedEffect(tick) {
     if (tick == 0) return@LaunchedEffect
     spots = bars()
@@ -1949,26 +1952,20 @@ private fun ToolbarPuffs(tick: Int, showing: Boolean, bars: () -> List<Pair<andr
   var origin by remember { mutableStateOf(Offset.Zero) }
   val density = LocalDensity.current
   Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
-    spots.forEach { (r, share) ->
+    spots.forEach { r ->
       with(density) {
         com.tali.notes.ui.components.CloudPuff(
           { p.value },
           Modifier.offset { IntOffset((r.left - origin.x).roundToInt(), (r.top - origin.y).roundToInt()) }.size(r.width.toDp(), r.height.toDp()),
-          strength = (if (showing) 0.5f else 0.85f) * share,
+          strength = if (showing) 0.5f else 0.85f,
+          // One line of wisps along each bar, as along the main toolbar: smaller bars (the title,
+          // the corner, the chips) got stacked rows that made their mist thicker than the toolbar's.
+          flat = true,
         )
       }
     }
   }
 }
-
-/** How strong the page strip's mist is next to the bars' (it covers far more of the screen). */
-private const val STRIP_MIST = 0.5f
-
-/** The strip's mist covers half its width and height, centred on it, so it stays quiet. */
-private const val STRIP_MIST_SIZE = 0.5f
-
-private fun androidx.compose.ui.geometry.Rect.scaledAboutCentre(k: Float) =
-  androidx.compose.ui.geometry.Rect(center.x - width * k / 2, center.y - height * k / 2, center.x + width * k / 2, center.y + height * k / 2)
 
 private val DESK_DARK_PAPER = Color(0xFF0E0C13)
 

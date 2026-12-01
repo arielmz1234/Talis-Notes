@@ -1663,11 +1663,26 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   private fun runsThrough(d: Document, shape: ShapeItem): Boolean {
     val outline = shape.outline
     fun inside(q: Pt) = Geo.pointInPolygon(q, outline) && shape.bounds.contains(q)
+    // Along the path, not just at its points: a straight line across a box has only its two
+    // ends, and those sit on the outline (snapped there), so its points alone never count.
+    fun crosses(path: List<Pt>): Boolean {
+      if (path.size == 1) return inside(path[0])
+      for (i in 0 until path.size - 1) {
+        val a = path[i]
+        val b = path[i + 1]
+        val n = kotlin.math.ceil(a.dist(b) / 4f).toInt().coerceIn(1, 400)
+        for (j in 0..n) {
+          val t = j / n.toFloat()
+          if (inside(Pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t))) return true
+        }
+      }
+      return false
+    }
     return d.intersecting(shape.bounds).any { item ->
       item.id != shape.id &&
         when (item) {
-          is InkItem -> StrokeFactory.points(item.stroke).any(::inside)
-          is ShapeItem -> item.geometry.paths(item.size).any { path -> path.any(::inside) }
+          is InkItem -> crosses(StrokeFactory.points(item.stroke))
+          is ShapeItem -> item.geometry.paths(item.size).any(::crosses)
           else -> false
         }
     }
