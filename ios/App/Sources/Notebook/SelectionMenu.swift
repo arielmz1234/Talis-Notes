@@ -222,15 +222,17 @@ struct SelectionMenu: View {
 /// width of its folded buttons, so opening keeps its left side and the arrow where they were and
 /// grows to the right.
 ///
-/// The menu is drawn by SwiftUI but placed by UIKit: the canvas moves it in the same frame it
-/// scrolls or zooms the page (`SelectionPlace.rect`), as Android's menu is laid out in the same
-/// frame as its canvas. Placed by SwiftUI, it came a frame late and its moves were eased with the
-/// selection's updates, so it trailed the page and shook (the owner's video, 2 Dec 2026).
+/// The menu is drawn by SwiftUI but placed by UIKit: its view sits beside the canvas (under the
+/// toolbars), just the menu's size, and the canvas moves it in the same frame it scrolls or zooms the
+/// page (`SelectionPlace.rect`), as Android's menu is laid out in the same frame as its canvas.
+/// Placed by SwiftUI it came a frame late and shook; in a layer the size of the screen it took every
+/// touch, so the page couldn't be scrolled while something was picked up (the owner, 2 Dec 2026).
 struct SelectionMenuLayer: View {
   var info: SelectionInfo
   var place: SelectionPlace
+  var bridge: CanvasBridge
   var narrow: Bool
-  /// The safe area under the screen's content, which this layer reaches past.
+  /// The safe area under the screen's content.
   var bottomInset: CGFloat = 0
   var onSaveShape: () -> Void = {}
   var onCrop: () -> Void = {}
@@ -246,48 +248,50 @@ struct SelectionMenuLayer: View {
         .accessibilityIdentifier("selection-frame")
         .allowsHitTesting(false)
       SelectionMenuHost(
-        info: info, place: place, narrow: narrow, bottomInset: bottomInset,
+        info: info, place: place, bridge: bridge, narrow: narrow, bottomInset: bottomInset, maxWidth: max(geo.size.width - 2 * SelectionPlace.gap, 120),
         onSaveShape: onSaveShape, onCrop: onCrop, onCommand: onCommand)
+        .frame(width: 0, height: 0)
+        .allowsHitTesting(false)
     }
   }
 }
 
-/// Holds the menu's SwiftUI view in a UIKit view the canvas can move without SwiftUI laying out.
+/// Hands the menu's SwiftUI view, with this screen's environment, to its UIKit view beside the canvas.
 private struct SelectionMenuHost: UIViewRepresentable {
   var info: SelectionInfo
   var place: SelectionPlace
+  var bridge: CanvasBridge
   var narrow: Bool
   var bottomInset: CGFloat
+  var maxWidth: CGFloat
   var onSaveShape: () -> Void
   var onCrop: () -> Void
   var onCommand: (CanvasCommand) -> Void
 
-  func makeUIView(context: Context) -> SelectionMenuView {
-    let v = SelectionMenuView()
-    place.view = v
+  func makeUIView(context: Context) -> UIView {
+    let v = UIView()
+    v.isUserInteractionEnabled = false
     return v
   }
 
-  func updateUIView(_ v: SelectionMenuView, context: Context) {
-    place.view = v
+  func updateUIView(_ v: UIView, context: Context) {
+    place.bridge = bridge
     place.info = info
     place.narrow = narrow
     place.bottomInset = bottomInset
-    let maxWidth = max(v.bounds.width - 2 * SelectionPlace.gap, 0)
-    v.host.rootView = AnyView(
-      SelectionMenuContent(
-        info: info, place: place, maxWidth: maxWidth > 0 ? maxWidth : 600,
-        onSaveShape: onSaveShape, onCrop: onCrop, onCommand: onCommand)
-      .environment(\.self, context.environment))
-    place.apply()
+    place.maxWidth = maxWidth
+    place.show(
+      AnyView(
+        SelectionMenuContent(info: info, place: place, maxWidth: maxWidth, onSaveShape: onSaveShape, onCrop: onCrop, onCommand: onCommand)
+          .environment(\.self, context.environment)))
   }
 
-  static func dismantleUIView(_ v: SelectionMenuView, coordinator: ()) {
-    v.place?.view = nil
+  static func dismantleUIView(_ v: UIView, coordinator: ()) {
+    MainActor.assumeIsolated { SelectionPlace.leaving?.hide() }
   }
 }
 
-/// The menu itself, at the top-left of its host view, telling the placer how big it is.
+/// The menu itself, at the top-left of its view, telling the placer how big it is.
 private struct SelectionMenuContent: View {
   var info: SelectionInfo
   var place: SelectionPlace
@@ -307,63 +311,75 @@ private struct SelectionMenuContent: View {
   }
 }
 
-/// A see-through layer the size of the screen: only the menu takes touches.
-final class SelectionMenuView: UIView {
-  let host = UIHostingController(rootView: AnyView(EmptyView()))
-  weak var place: SelectionPlace?
-
-  override init(frame: CGRect) {
-    super.init(frame: frame)
-    backgroundColor = .clear
-    host.view.backgroundColor = .clear
-    host.safeAreaRegions = []
-    addSubview(host.view)
-  }
-
-  required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-  override func layoutSubviews() {
-    super.layoutSubviews()
-    if host.view.bounds.size != bounds.size { host.view.bounds = CGRect(origin: .zero, size: bounds.size) }
-    place?.apply()
-  }
-
-  /// Where the menu is now, in this view.
-  var menuFrame: CGRect {
-    let size = place?.menuSize ?? .zero
-    let c = host.view.center
-    return CGRect(x: c.x - bounds.width / 2, y: c.y - bounds.height / 2, width: size.width, height: size.height)
-  }
-
-  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-    guard menuFrame.insetBy(dx: -4, dy: -4).contains(point) else { return nil }
-    let hit = super.hitTest(point, with: event)
-    return hit === self ? nil : hit
-  }
-}
-
-/// Where what's picked up is on screen, and the menu placed by it. The canvas sets [rect] every
-/// frame the page scrolls or zooms; the menu moves right then, in the same frame as the page.
+/// Where what's picked up is on screen, and the menu's view placed by it. The canvas sets [rect]
+/// every frame the page scrolls or zooms; the menu moves right then, in the same frame as the page.
+@MainActor
 final class SelectionPlace: ObservableObject {
   static let gap: CGFloat = 14
+  /// The one whose menu is up, for taking it down when the SwiftUI side goes.
+  static weak var leaving: SelectionPlace?
   /// What's picked up, in window coordinates.
   var rect: CGRect = .zero { didSet { if rect != oldValue { apply() } } }
   var menuSize: CGSize = .zero { didSet { if menuSize != oldValue { apply() } } }
   var info: SelectionInfo?
   var narrow = false
   var bottomInset: CGFloat = 0
-  weak var view: SelectionMenuView? { didSet { view?.place = self } }
+  var maxWidth: CGFloat = 600
+  /// The canvas the menu sits beside.
+  weak var bridge: CanvasBridge?
+  private var host: UIHostingController<AnyView>?
+
+  /// Puts the menu up (or updates it) beside the canvas.
+  func show(_ content: AnyView) {
+    guard let stage = bridge?.coordinator?.canvas?.superview else { return }
+    Self.leaving = self
+    let h: UIHostingController<AnyView>
+    if let host {
+      h = host
+      h.rootView = content
+    } else {
+      h = UIHostingController(rootView: content)
+      h.view.backgroundColor = .clear
+      h.safeAreaRegions = []
+      host = h
+    }
+    if h.view.superview !== stage {
+      h.view.removeFromSuperview()
+      stage.addSubview(h.view)
+      if menuSize == .zero {
+        let fit = h.sizeThatFits(in: CGSize(width: maxWidth, height: 1000))
+        if fit.width > 0, fit.height > 0 { menuSize = fit }
+      }
+      h.view.alpha = 0
+      apply()
+      UIView.animate(withDuration: 0.14, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { h.view.alpha = 1 }
+    } else {
+      stage.bringSubviewToFront(h.view)
+      // Picked up again while it was fading away: it stays.
+      if h.view.alpha < 1 { UIView.animate(withDuration: 0.14, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { h.view.alpha = 1 } }
+      apply()
+    }
+  }
+
+  /// Takes the menu down (it fades as it goes).
+  func hide() {
+    guard let v = host?.view, v.superview != nil else { return }
+    UIView.animate(withDuration: 0.12, animations: { v.alpha = 0 }) { _ in
+      if v.alpha == 0 { v.removeFromSuperview() }
+    }
+    menuSize = .zero
+  }
 
   func apply() {
-    guard let view, let info, view.bounds.width > 0 else { return }
-    let r = view.convert(rect.isEmpty ? info.rect : rect, from: nil)
-    let size = view.bounds.size
+    guard let v = host?.view, let stage = v.superview, let window = stage.window, let info else { return }
+    let r = rect.isEmpty ? info.rect : rect
+    let size = window.bounds.size
     let gap = Self.gap
     let height = menuSize.height > 0 ? menuSize.height : 52
     let width = menuSize.width > 0 ? menuSize.width : SelectionMenu.foldedWidth(info) + 2 * SelectionMenu.padding
     let topLimit: CGFloat = narrow ? 196 : 128
     // On a narrow screen the menu reaches the page and zoom chips in the bottom corner, which lie
-    // over it: it keeps above them. They sit inside the safe area; this layer reaches the screen's edge.
+    // over it: it keeps above them.
     let bottomLimit = size.height - height - gap - (narrow ? 44 + bottomInset : 0)
     let above = r.minY - height - gap
     // The rotate handle hangs under the selection: the menu, when it goes below, leaves room for it.
@@ -372,13 +388,13 @@ final class SelectionPlace: ObservableObject {
     let y = min(placed, max(bottomLimit, topLimit))
     let x = min(max(r.midX - (SelectionMenu.foldedWidth(info) + 2 * SelectionMenu.padding) / 2, gap), max(size.width - width - gap, gap))
     // Whole points, so the menu doesn't shimmer as it moves by fractions.
-    let scale = view.window?.screen.scale ?? 2
-    let px = (x * scale).rounded() / scale, py = (y * scale).rounded() / scale
-    let center = CGPoint(x: px + size.width / 2, y: py + size.height / 2)
-    guard view.host.view.center != center else { return }
+    let scale = window.screen.scale
+    let inWindow = CGRect(x: (x * scale).rounded() / scale, y: (y * scale).rounded() / scale, width: width, height: height)
+    let frame = stage.convert(inWindow, from: nil)
+    guard v.frame != frame else { return }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    view.host.view.center = center
+    v.frame = frame
     CATransaction.commit()
   }
 }

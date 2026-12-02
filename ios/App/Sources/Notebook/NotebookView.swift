@@ -205,7 +205,7 @@ struct NotebookView: View {
         if let sel = selection, !hidden, !viewing {
           GeometryReader { safe in
             SelectionMenuLayer(
-              info: sel, place: selectionPlace, narrow: narrow, bottomInset: safe.safeAreaInsets.bottom, onSaveShape: saveShape,
+              info: sel, place: selectionPlace, bridge: bridge, narrow: narrow, bottomInset: safe.safeAreaInsets.bottom, onSaveShape: saveShape,
               onCrop: { if let p = bridge.coordinator?.pickedItems.first?.picture { crop.start(p) } }
             ) { command = $0 }
             .ignoresSafeArea()
@@ -1065,8 +1065,9 @@ struct BarPuffs: View {
   var body: some View {
     GeometryReader { g in
       let origin = g.frame(in: .global).origin
-      // Light mode's mist is 30% stronger (the owner, 2 Dec 2026: white on pale paper hardly showed).
-      let strength = puff.strength * (c.isDark ? 1 : 1.3)
+      // Light mode's mist is 1.56× (the owner, 2 Dec 2026: white on pale paper hardly showed; 30%
+      // more, then another 20%).
+      let strength = puff.strength * (c.isDark ? 1 : 1.56)
       ForEach(Array(puff.spots.enumerated()), id: \.offset) { _, r in
         PuffPlayer(start: puff.start, duration: PuffTiming.subtlePuff, strength: strength, even: true)
           .frame(width: r.width, height: r.height)
@@ -1085,7 +1086,9 @@ struct ShowToolbarsButton: View {
 
   var body: some View {
     Button(action: action) {
-      Image(systemName: "eye").font(.system(size: 17)).foregroundStyle(c.inkMuted)
+      // Material's open eye (`Icons.Outlined.Visibility`), as on Android: the pair of the eye with a
+      // line through it that hid the toolbars.
+      MaterialIconView(icon: .viewOnly, color: c.inkMuted, size: 20)
         .frame(width: 40, height: 40)
         .background(Circle().fill(c.surface.opacity(0.72)))
         .overlay(Circle().stroke(c.line, lineWidth: 1))

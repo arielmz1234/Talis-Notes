@@ -55,6 +55,10 @@ struct LibraryView: View {
   @State private var holdingFolder: String?
   /// Notebooks and folders on their way out (puffing away), and a folder that has just been made.
   @State private var vanishing: Set<String> = []
+  /// Leaving the grid only (moved to another folder): a folder moved stays in the sidebar's tree.
+  @State private var leavingGrid: Set<String> = []
+  /// Notebooks and folders moved into a folder, by where they went: they arrive on a puff when it's opened.
+  @State private var arrived: [String: String] = [:]
   @State private var fresh: Set<String> = []
   @State private var knownFolders: Set<String>?
   @AppStorage("minimal") private var minimal = false
@@ -120,7 +124,13 @@ struct LibraryView: View {
       }
     }
     // Changing folder or opening Recently deleted ends picking.
-    .onChange(of: lib.shelf) { _, _ in picked = nil }
+    .onChange(of: lib.shelf) { _, shelf in
+      picked = nil
+      // Arrivals play once, when their folder is opened.
+      let here: String
+      if case .folder(let id) = shelf { here = id } else if shelf == .allFolders { here = Self.allFoldersKey } else { return }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { arrived = arrived.filter { $0.value != here } }
+    }
     .onChange(of: lib.folders.map(\.id), initial: true) { _, ids in noteNewFolder(Set(ids)) }
     .onAppear(perform: welcome)
   }
@@ -210,9 +220,19 @@ struct LibraryView: View {
         close()
       }
     case .moveFolder(let f):
-      MoveFolderCard(folder: f, folders: lib.folders, onClose: { close() }) {
-        lib.moveFolder(f.id, to: $0)
+      MoveFolderCard(folder: f, folders: lib.folders, onClose: { close() }) { target in
         close()
+        // Moved to the top level, it arrives on a puff in All folders.
+        arrived[f.id] = target ?? Self.allFoldersKey
+        // Moved out of the folder on screen (or out of the top level, in All folders), its tile puffs
+        // away; it stays in the sidebar's tree.
+        let leaves: Bool
+        if case .folder(let here) = lib.shelf { leaves = f.parentId == here && target != here } else { leaves = lib.shelf == .allFolders && f.parentId == nil && target != nil }
+        if leaves {
+          vanish(f.id, gridOnly: true) { lib.moveFolder(f.id, to: target) }
+        } else {
+          lib.moveFolder(f.id, to: target)
+        }
       }
     case .deleteFolder(let f):
       ConfirmCard(
@@ -221,6 +241,9 @@ struct LibraryView: View {
         confirm: L("delete_folder"), destructive: true, onClose: { close() }
       ) {
         close()
+        // The folder's highlight goes to where she'll be (its parent, or All notebooks) as it puffs
+        // away, instead of staying on the puff in the folder's colour and catching up after it.
+        if lib.shelf == .folder(f.id) { lib.shelf = f.parentId.map(Shelf.folder) ?? .all }
         vanish(f.id) { lib.deleteFolder(f.id) }
       }
     }
@@ -228,21 +251,33 @@ struct LibraryView: View {
 
   /// Moved out of the folder on screen, a notebook puffs away; under All notebooks and Starred it stays.
   private func move(_ id: String, to folder: String?) {
+    if let folder { arrived[id] = folder }
     if case .folder(let here) = lib.shelf, folder != here {
-      vanish(id) { lib.move(id, to: folder) }
+      vanish(id, gridOnly: true) { lib.move(id, to: folder) }
     } else {
       lib.move(id, to: folder)
     }
   }
 
   /// Plays [id]'s puff of mist, then does [then] once it has gone (Android's `vanish`).
-  private func vanish(_ id: String, then: @escaping () -> Void) {
-    vanishing.insert(id)
+  private func vanish(_ id: String, gridOnly: Bool = false, then: @escaping () -> Void) {
+    if gridOnly { leavingGrid.insert(id) } else { vanishing.insert(id) }
     DispatchQueue.main.asyncAfter(deadline: .now() + PuffTiming.leave) {
       withAnimation(.spring(response: 0.36, dampingFraction: 0.9)) { then() }
       vanishing.remove(id)
+      leavingGrid.remove(id)
     }
   }
+
+  /// Opening the folder something was moved to, it arrives there on a puff of mist (as on Android).
+  private func arrives(_ id: String) -> Bool {
+    if case .folder(let here) = lib.shelf { return arrived[id] == here }
+    if lib.shelf == .allFolders { return arrived[id] == Self.allFoldersKey }
+    return false
+  }
+
+  /// Where a folder moved to the top level arrives (All folders).
+  private static let allFoldersKey = "all-folders"
 
   /// One new folder is one she just made (not the list loading in): it arrives on a puff.
   private func noteNewFolder(_ ids: Set<String>) {
@@ -407,12 +442,18 @@ struct LibraryView: View {
     case .starred: return L("starred_notebooks")
     case .trash: return L("recently_deleted")
     case .folder(let id): return lib.folder(id)?.name ?? L("all_notebooks")
+    case .allFolders: return L("all_folders")
     }
   }
 
   /// "4 notebooks · Monday, 9 November" (or how long Recently deleted keeps things).
   private var countLine: String {
     if lib.shelf == .trash { return L("notebooks_stay_here_for_n_days", trashDays) }
+    if lib.shelf == .allFolders {
+      let main = lib.folders.filter { $0.parentId == nil }.count
+      let today = Date().formatted(Date.FormatStyle().weekday(.wide).day().month(.wide))
+      return L("n_n_2", main == 1 ? L("one_folder_count") : L("n_folders_count", main), today)
+    }
     let count: Int
     var inside = 0
     switch lib.shelf {
@@ -421,7 +462,7 @@ struct LibraryView: View {
     case .folder(let id):
       count = lib.count(in: id)
       inside = lib.folders.filter { $0.parentId == id }.count
-    case .trash: count = 0
+    case .trash, .allFolders: count = 0
     }
     var counts = count == 1 ? L("t_1_notebook") : L("n_notebooks", count)
     if inside == 1 { counts += L("t_1_folder") } else if inside > 1 { counts += L("n_folders", inside) }
@@ -478,21 +519,22 @@ struct LibraryView: View {
   @ViewBuilder private func content(phone: Bool) -> some View {
     let items = lib.shown
     let open = lib.openFolder
-    let subfolders: [Folder] = open == nil || !lib.search.isEmpty ? [] : lib.folders.filter { $0.parentId == open?.id }
+    let allFolders = lib.shelf == .allFolders
+    let subfolders: [Folder] = (open == nil && !allFolders) || !lib.search.isEmpty ? [] : lib.folders.filter { $0.parentId == open?.id }
     if lib.notebooks.isEmpty && lib.shelf != .trash && lib.folders.isEmpty {
       EmptyLibrary { show(.newNotebook) }
     } else if items.isEmpty && !lib.search.isEmpty {
       Text(L("no_notebooks_match_n", lib.search)).font(TaliType.bodyLarge).foregroundStyle(c.inkMuted)
     } else if items.isEmpty && lib.shelf == .starred {
       EmptyStarred()
-    } else if items.isEmpty && subfolders.isEmpty, let open {
+    } else if items.isEmpty && subfolders.isEmpty && !allFolders, let open {
       EmptyFolder(onCreate: { show(.newNotebook) }, onNewFolder: { show(.newFolder(parent: open.id)) })
-    } else if items.isEmpty && subfolders.isEmpty {
+    } else if items.isEmpty && subfolders.isEmpty && !allFolders {
       EmptyLibrary { show(.newNotebook) }
     } else {
       let columns = [GridItem(.adaptive(minimum: phone ? 150 : 210), spacing: 24, alignment: .top)]
       LazyVGrid(columns: columns, alignment: .leading, spacing: 28) {
-        if let open, lib.search.isEmpty {
+        if open != nil || allFolders, lib.search.isEmpty {
           Section {
             ForEach(subfolders) { f in
               FolderTile(folder: f, count: lib.count(in: f.id), inner: lib.folders.filter { $0.parentId == f.id }.count)
@@ -506,9 +548,9 @@ struct LibraryView: View {
                 .popover(isPresented: Binding(get: { holdingFolder == f.id }, set: { if !$0, holdingFolder == f.id { holdingFolder = nil } })) {
                   HoldMenu { folderMenu(f) }.environment(\.tali, c)
                 }
-                .puffBox(leaving: vanishing.contains(f.id), appearing: fresh.contains(f.id))
+                .puffBox(leaving: vanishing.contains(f.id) || leavingGrid.contains(f.id), appearing: fresh.contains(f.id) || arrives(f.id))
             }
-            NewFolderTile { show(.newFolder(parent: open.id)) }
+            NewFolderTile { show(.newFolder(parent: open?.id)) }
           } header: {
             SectionLabel(text: L("folders"))
           }
@@ -544,7 +586,7 @@ struct LibraryView: View {
               .popover(isPresented: holdBinding(n.id)) {
                 HoldMenu { menu(for: n) }.environment(\.tali, c)
               }
-              .puffBox(leaving: vanishing.contains(n.id))
+              .puffBox(leaving: vanishing.contains(n.id) || leavingGrid.contains(n.id), appearing: arrives(n.id))
             }
           } header: {
             SectionLabel(text: sectionTitle)

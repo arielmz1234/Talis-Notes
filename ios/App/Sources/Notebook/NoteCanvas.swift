@@ -447,11 +447,30 @@ final class NoteCanvasView: PKCanvasView {
 
   private func quietSystemMenus() {
     func quiet(_ v: UIView) {
-      for i in v.interactions where i is UIEditMenuInteraction || i is UIContextMenuInteraction { v.removeInteraction(i) }
-      for g in v.gestureRecognizers ?? [] where g is UILongPressGestureRecognizer && g.isEnabled && !ownHolds.contains(where: { $0 === g }) { g.isEnabled = false }
+      for i in v.interactions where i is UIEditMenuInteraction || i is UIContextMenuInteraction || Self.isTextFeature(i) { v.removeInteraction(i) }
+      for g in v.gestureRecognizers ?? [] where g.isEnabled && !ownHolds.contains(where: { $0 === g }) && g !== drawingGestureRecognizer
+        && (g is UILongPressGestureRecognizer || Self.isTextFeature(g))
+      {
+        g.isEnabled = false
+      }
     }
     quiet(self)
-    for v in subviews where !(v is UITextView) { quiet(v) }
+    for v in subviews where !(v is UITextView) {
+      quiet(v)
+      for w in v.subviews where !(w is UITextView) { quiet(w) }
+    }
+  }
+
+  /// Run again as the pen lands: PencilKit adds some of its views and gestures only then.
+  func quietSystemFeatures() { quietSystemMenus() }
+
+  /// PencilKit's handwriting-as-text features: a pen resting mid-stroke brought up their insertion
+  /// cursor, a grey line through the writing that stayed until the pen lifted (the owner's video,
+  /// 2 Dec 2026). Matched by name, as they're private classes.
+  static func isTextFeature(_ o: AnyObject) -> Bool {
+    if o is UIScribbleInteraction || o is UIIndirectScribbleInteraction || o is UITextInteraction { return true }
+    let name = NSStringFromClass(type(of: o)).lowercased()
+    return ["caret", "cursor", "textinput", "scribble", "insertspace", "handwriting", "smartscript", "textselection", "textinteraction"].contains { name.contains($0) }
   }
 
   override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool { false }
@@ -1215,6 +1234,10 @@ struct NoteCanvas: UIViewRepresentable {
       pages.tiles.setView(
         world: pages.worldSize, visible: CGRect(x: b.minX / z, y: b.minY / z, width: b.width / z, height: b.height / z), zoom: z,
         screen: canvas.traitCollection.displayScale)
+    }
+
+    func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
+      (canvasView as? NoteCanvasView)?.quietSystemFeatures()
     }
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {

@@ -84,12 +84,14 @@ enum HoldTracker {
   }
 }
 
-/// Pressing and holding a card (or a page): it sinks a touch while held and comes back up as its
-/// menu opens; nothing else on the screen moves or darkens.
+/// Pressing and holding a card (or a page): it sinks a touch as its menu opens; nothing else on the
+/// screen moves or darkens.
 ///
-/// On iOS 18 and later the hold is UIKit's own long press, recognized alongside the scroll view's
-/// pan: SwiftUI's `LongPressGesture` on every card stopped the library from scrolling at all (the
-/// owner, 2 Dec 2026). iOS 17 keeps the SwiftUI gesture.
+/// On iOS 18 and later the hold is UIKit's own long press, which only begins once the finger has
+/// rested 0.45 s and fails as soon as it moves, so the scroll view under it always gets its drags.
+/// (SwiftUI's `LongPressGesture` on every card stopped the library scrolling, and a press that began
+/// at once to sink the card took every touch from the sidebar and the library, the owner, 2 Dec 2026.)
+/// iOS 17 keeps the SwiftUI gesture.
 struct HoldPress: ViewModifier {
   var enabled = true
   var onHold: () -> Void
@@ -100,8 +102,13 @@ struct HoldPress: ViewModifier {
     if #available(iOS 18.0, *) {
       content
         .scaleEffect(sinking ? 0.96 : 1)
-        .animation(.easeOut(duration: sinking ? 0.35 : 0.2), value: sinking)
-        .gesture(HoldRecognizer(enabled: enabled, onPressing: { sinking = $0 }, onHold: held))
+        .gesture(HoldRecognizer(enabled: enabled) {
+          // Sinks as it's held, and comes back up as the menu opens (only this state animates, so a
+          // tap's own changes, like the sidebar's gliding highlight, keep their animation).
+          withAnimation(.easeOut(duration: 0.12)) { sinking = true }
+          held()
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { withAnimation(.easeOut(duration: 0.2)) { sinking = false } }
+        })
     } else {
       content
         .scaleEffect(pressing ? 0.96 : 1)
@@ -123,31 +130,14 @@ struct HoldPress: ViewModifier {
   }
 }
 
-/// A finger held still on a card: says when it's pressing (to sink the card) and when it has been
-/// held long enough. It never stops other gestures: a scroll that starts takes the touch and ends it.
+/// A finger rested on a card for the hold: UIKit's long press, recognized alongside everything else
+/// (the scroll view's pan, the card's tap), never blocking them.
 @available(iOS 18.0, *)
 struct HoldRecognizer: UIGestureRecognizerRepresentable {
-  static let duration: Double = 0.45
-  /// How far the finger may wander before it's a drag, not a hold.
-  static let slop: CGFloat = 10
   var enabled = true
-  var onPressing: (Bool) -> Void
   var onHold: () -> Void
 
-  @MainActor final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-    var timer: Timer?
-    var start: CGPoint = .zero
-    var fired = false
-    var onPressing: (Bool) -> Void = { _ in }
-    var onHold: () -> Void = {}
-
-    func fire() {
-      timer = nil
-      fired = true
-      onPressing(false)
-      onHold()
-    }
-
+  final class Coordinator: NSObject, UIGestureRecognizerDelegate {
     nonisolated func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
   }
 
@@ -155,9 +145,8 @@ struct HoldRecognizer: UIGestureRecognizerRepresentable {
 
   func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
     let g = UILongPressGestureRecognizer()
-    // Begins at once (so the card can sink), and the time is kept here.
-    g.minimumPressDuration = 0
-    g.allowableMovement = .greatestFiniteMagnitude
+    g.minimumPressDuration = 0.45
+    g.allowableMovement = 10
     g.cancelsTouchesInView = false
     g.delaysTouchesBegan = false
     g.delaysTouchesEnded = false
@@ -167,36 +156,15 @@ struct HoldRecognizer: UIGestureRecognizerRepresentable {
 
   func updateUIGestureRecognizer(_ g: UILongPressGestureRecognizer, context: Context) {
     g.isEnabled = enabled
-    context.coordinator.onPressing = onPressing
-    context.coordinator.onHold = onHold
   }
 
   func handleUIGestureRecognizerAction(_ g: UILongPressGestureRecognizer, context: Context) {
-    let k = context.coordinator
     switch g.state {
-    case .began:
-      k.timer?.invalidate()
-      k.fired = false
-      k.start = g.location(in: g.view)
-      // A new press: whatever an earlier hold left is forgotten.
-      HoldTracker.held = false
-      k.onPressing = onPressing
-      k.onHold = onHold
-      onPressing(true)
-      k.timer = Timer.scheduledTimer(withTimeInterval: Self.duration, repeats: false) { [weak k] _ in
-        MainActor.assumeIsolated { k?.fire() }
-      }
-    case .changed:
-      let p = g.location(in: g.view)
-      if !k.fired, hypot(p.x - k.start.x, p.y - k.start.y) > Self.slop {
-        k.timer?.invalidate()
-        k.timer = nil
-        onPressing(false)
-      }
-    default:
-      k.timer?.invalidate()
-      k.timer = nil
-      if !k.fired { onPressing(false) }
+    case .began: onHold()
+    case .ended, .cancelled, .failed:
+      // The tap that may fire as the held finger lifts has been told; a later tap is a tap.
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { HoldTracker.held = false }
+    default: break
     }
   }
 }

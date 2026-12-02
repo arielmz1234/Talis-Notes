@@ -44,7 +44,20 @@ struct Sidebar: View {
       .accessibilityIdentifier("shelf-starred")
       Spacer().frame(height: 22)
       HStack(spacing: 0) {
-        SectionLabel(text: L("folders"))
+        // The word itself opens All folders: every top-level folder as tiles, like a folder holding
+        // them all (the owner, 2 Dec 2026). Lit in the accent while it's open.
+        let allOpen = lib.shelf == .allFolders
+        Button { pick(.allFolders) } label: {
+          Text(L("folders").uppercased()).font(TaliType.labelSmall).tracking(0.66).foregroundStyle(allOpen ? c.accent : c.inkFaint)
+            .padding(.horizontal, 8).padding(.vertical, 6)
+            .background(Capsule().fill(allOpen ? c.accentSoft : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.95))
+        .padding(.leading, -8)
+        .accessibilityLabel(L("all_folders"))
+        .accessibilityIdentifier("sidebar-all-folders")
+        Spacer(minLength: 0)
         Button { onNewFolder(nil) } label: {
           Image(systemName: "plus").font(.system(size: 15)).foregroundStyle(c.inkMuted).frame(width: 30, height: 30).contentShape(Circle())
         }

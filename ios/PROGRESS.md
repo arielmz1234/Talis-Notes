@@ -15,6 +15,17 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 2 Dec 2026, late night: scrolling back, All folders (written on Windows: compiled in CI, not tried on an iPad)
+
+- Scrolling everywhere again: the cards' and sidebar rows' hold is UIKit's long press with its real 0.45 s wait (`HoldRecognizer`); the press that began at once (to sink the card) took every touch from the scroll views. The card now sinks as the hold is recognized.
+- The selection menu sits in a view the size of the menu beside the canvas (`SelectionPlace.show`, `UIHostingController` added to the canvas's container): the full-screen layer before took every touch, so the page couldn't scroll with something picked up.
+- PencilKit's handwriting text features (Scribble, its insertion cursor) are switched off on the canvas (`NoteCanvasView.isTextFeature`, also as the pen lands): a pen resting mid-stroke drew a grey cursor line through the writing until it lifted (the owner's video). Not reproduced here.
+- Deleting the folder that's open moves the sidebar highlight to its parent (or All notebooks) as it puffs, instead of leaving it behind.
+- A folder moved out of the folder on screen puffs away; things moved into a folder arrive on a puff when that folder is opened (`arrived`), as on Android.
+- The show-toolbars eye is Material's open eye (`MaterialIcon.viewOnly`), Android's.
+- Light-mode toolbar mist ×1.56.
+- All folders (`Shelf.allFolders`): the word FOLDERS in the sidebar opens every top-level folder as tiles, with New folder; moves, deletes and arrivals puff there too.
+
 ## 2 Dec 2026, night: library touches, as on Android (written on Windows: compiled in CI, not tried on an iPad)
 
 - Restoring from Recently deleted puffs the notebook away and says "“Name” restored" in the pill at the bottom (`AddingModel.say`). Delete forever and Empty puff each notebook away too; a notebook moved out of the folder on screen puffs away (`LibraryView.move`; under All notebooks and Starred it stays). Recently deleted keeps notebooks 30 days, as on Android (`trashDays`).
