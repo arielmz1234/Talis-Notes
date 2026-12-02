@@ -15,6 +15,15 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 3 Dec 2026: holds in the library after scrolling (Mac: reproduced and checked on simulators)
+
+- The owner: since the library scrolls again, a hold often did nothing or opened another card's menu, while taps were right. Reproduced on an iPad simulator: scroll the list, hold Lab report, and Exam revision's menu opened; other holds did nothing. Without scrolling, every hold was right.
+- Cause: `holdSpot` kept each card's place on the **screen** (`frame(in: .global)`), and SwiftUI doesn't report that again as the list scrolls, so after any scroll the places were where the cards used to be. Taps are SwiftUI's own hit test, which is why they stayed right.
+- Fix (`HoldMenu.swift`): cards are placed in the list's own coordinates (`HoldSpots.space`, a named space on the scrolling content, set by `holdsCards`) and the finger is read in the same ones (`g.location(in:)` the installer's view, which is exactly the content). Those places only change when the list is laid out again, which is reported. Same for the sidebar's folders. What a hold does is unchanged.
+- `LibraryTests.testHoldAfterScrolling`: scrolls three different amounts, holds each card in reach and checks the menu's Rename shows that card's name (`menu-rename`, `name-cancel` identifiers added). 8 failures before the fix, none after, on the 11-inch iPad (English and Hebrew) and an iPhone 17 Pro. The other library tests pass as before.
+- Found, not fixed (not asked, and the same before this change): in `testAddPickAndMist`, after deleting two picked notebooks, Recently deleted says 2 in the sidebar but shows no cards (`lib-17-recently-deleted`).
+- Not tried on a real iPad.
+
 ## 3 Dec 2026, night: switching notebooks from Recent (written on Windows: compiled in CI, not tried on an iPad)
 
 - Picking a notebook in Quick open no longer shows the library between the two: the two notebooks cross-faded over it. `RootView` keeps the one switched away from (`behind`) whole under the new one while it fades in (one `ForEach` keyed by id, so it stays the same view), and drops it 0.35 s later.

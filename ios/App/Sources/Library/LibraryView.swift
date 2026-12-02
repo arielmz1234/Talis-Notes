@@ -722,7 +722,7 @@ struct LibraryView: View {
     let starred = lib.starred.contains(n.id)
     HoldMenuRow(icon: "checkmark.circle", label: L("select")) { fromMenu { withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { picked = [n.id] } } }
     HoldMenuRow(icon: starred ? "star.fill" : "star", label: L(starred ? "remove_star" : "star")) { fromMenu { lib.toggleStar(n.id) } }
-    HoldMenuRow(icon: "pencil", label: L("rename")) { fromMenu { show(.rename(n)) } }
+    HoldMenuRow(icon: "pencil", label: L("rename")) { fromMenu { show(.rename(n)) } }.accessibilityIdentifier("menu-rename")
     HoldMenuRow(icon: "doc.on.doc", label: L("duplicate")) { fromMenu { lib.duplicate(n.id) } }
     HoldMenuRow(icon: "folder", label: L("move_to_folder")) { withAnimation(.easeOut(duration: 0.16)) { movingFrom = n.id } }
     .accessibilityLabel(L("move_to_folder"))

@@ -105,9 +105,18 @@ enum HoldTracker {
 /// gesture on every card stopped the list from scrolling (SwiftUI's `LongPressGesture`, and UIKit
 /// recognizers attached to the cards alike, the owner, 2 Dec 2026); one on the scroll view never
 /// does: it waits 0.45 s, gives up as soon as the finger moves, and runs alongside the scroll.
+///
+/// Cards are placed in the list's own coordinates (`HoldSpots.space`, the scrolling content), and the
+/// finger is read in the same ones. Places on the screen went stale: SwiftUI doesn't report a card's
+/// place again as the list scrolls, so after any scroll a hold found the card that used to be under
+/// the finger, or none (seen on the simulator, 3 Dec 2026: holding Lab report opened Exam revision's
+/// menu). Places in the list only change when the list is laid out again, which is reported.
 @MainActor
 final class HoldSpots {
-  /// Where each card was last seen, in window coordinates. Kept when a card's view goes: a lazy
+  /// The scrolling content's coordinate space, set by `holdsCards`.
+  static let space = "hold-cards"
+
+  /// Where each card is in the list (the scrolling content). Kept when a card's view goes: a lazy
   /// grid can bring a card's new view in before or after the old one leaves, and forgetting the place
   /// as the old one left lost a card that was still there (a hold on it did nothing, 2 Dec 2026).
   private var frames: [AnyHashable: CGRect] = [:]
@@ -137,7 +146,7 @@ final class HoldSpots {
 extension View {
   /// This card can be held: [spots] knows where it is.
   func holdSpot(_ id: some Hashable, in spots: HoldSpots) -> some View {
-    onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { spots.placed(AnyHashable(id), $0) }
+    onGeometryChange(for: CGRect.self) { $0.frame(in: .named(HoldSpots.space)) } action: { spots.placed(AnyHashable(id), $0) }
       .onAppear { spots.appeared(AnyHashable(id)) }
       .onDisappear { spots.left(AnyHashable(id)) }
   }
@@ -145,7 +154,10 @@ extension View {
   /// Put on the content of a scrolling list: holding one of its cards calls [onHold] with the card.
   /// [allowed] says which cards the list shows now.
   func holdsCards(_ spots: HoldSpots, allowed: @escaping (AnyHashable) -> Bool = { _ in true }, onHold: @escaping (AnyHashable) -> Void) -> some View {
+    // The installer's view is exactly the content's size and place, so a point in it is a point in
+    // the content's coordinate space.
     background(HoldInstaller(spots: spots, allowed: allowed, onHold: onHold).allowsHitTesting(false))
+      .coordinateSpace(.named(HoldSpots.space))
   }
 }
 
@@ -219,7 +231,7 @@ private struct HoldInstaller: UIViewRepresentable {
       switch g.state {
       case .began:
         // Not while a menu is open: the press that closes it only closes it.
-        guard !HoldTracker.menuInTheWay, let id = spots?.card(at: g.location(in: nil), allowed: allowed) else { return }
+        guard !HoldTracker.menuInTheWay, let id = spots?.card(at: g.location(in: self), allowed: allowed) else { return }
         HoldTracker.held = true
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         onHold(id)
