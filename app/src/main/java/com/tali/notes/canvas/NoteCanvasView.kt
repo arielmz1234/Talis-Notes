@@ -6025,6 +6025,21 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     doc?.redo()
   }
 
+  /**
+   * Moves and zooms the page by a finger gesture made over something lying on it (the open text
+   * box's layer, which takes the touches so a tap away can finish it): [panX], [panY] the fingers'
+   * movement in screen pixels, [zoom] the pinch, about [cx], [cy]. As on the iPad, the page moves
+   * freely while a text box is open (the owner, 2 Dec 2026).
+   */
+  fun moveBy(panX: Float, panY: Float, zoom: Float, cx: Float, cy: Float) {
+    if (zoom != 1f) {
+      camera.zoomAround(cx, cy, zoom)
+      host.onZoomChanged(camera.zoom)
+    }
+    camera.pan(panX, panY)
+    afterCameraMove()
+  }
+
   private fun afterCameraMove() {
     shadowWaitingInk()
     refreshSnapTargets()

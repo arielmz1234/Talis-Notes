@@ -75,6 +75,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenu
@@ -773,29 +774,26 @@ private fun Sidebar(
       onClick = { onSelect(LibraryViewModel.STARRED) },
     )
     Spacer(Modifier.height(22.dp))
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 10.dp)) {
-      // The word itself opens All folders: every top-level folder as tiles, like a folder holding
-      // them all (the owner, 2 Dec 2026). Lit in the accent while it's open.
-      val allOpen = selected == LibraryViewModel.ALL_FOLDERS
-      Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-        Text(
-          stringResource(R.string.folders).uppercase(),
-          style = MaterialTheme.typography.labelSmall,
-          color = if (allOpen) c.accent else c.inkFaint,
-          modifier = Modifier.offset(x = (-8).dp)
-            .clip(CircleShape)
-            .background(if (allOpen) c.accentSoft else Color.Transparent)
-            .clickable(onClickLabel = stringResource(R.string.all_folders)) { onSelect(LibraryViewModel.ALL_FOLDERS) }
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        )
-      }
-      Box(
-        Modifier.size(30.dp).clip(CircleShape).clickable(onClickLabel = stringResource(R.string.new_folder)) { onNewFolder(null) },
-        contentAlignment = Alignment.Center,
-      ) {
-        Icon(Icons.Outlined.Add, stringResource(R.string.new_folder), tint = c.inkMuted, modifier = Modifier.size(18.dp))
-      }
-    }
+    // Folders: a row like All notebooks that opens All folders (every top-level folder as tiles),
+    // with the + to make one where a count would be (the owner, 2 Dec 2026).
+    val allOpen = selected == LibraryViewModel.ALL_FOLDERS
+    NavRow(
+      icon = { Icon(Icons.Outlined.FolderCopy, null, tint = if (allOpen) c.blue else c.inkMuted, modifier = Modifier.size(19.dp)) },
+      label = stringResource(R.string.folders),
+      count = null,
+      selected = allOpen,
+      nav = nav,
+      key = LibraryViewModel.ALL_FOLDERS,
+      onClick = { onSelect(LibraryViewModel.ALL_FOLDERS) },
+      trailing = {
+        Box(
+          Modifier.size(30.dp).clip(CircleShape).clickable(onClickLabel = stringResource(R.string.new_folder)) { onNewFolder(null) },
+          contentAlignment = Alignment.Center,
+        ) {
+          Icon(Icons.Outlined.Add, stringResource(R.string.new_folder), tint = c.inkMuted, modifier = Modifier.size(18.dp))
+        }
+      },
+    )
     Spacer(Modifier.height(6.dp))
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
       if (folders.isEmpty()) {
@@ -989,7 +987,7 @@ private fun NewFolderDialog(title: String, placeholder: String, initialColor: In
 private const val ALL_NOTEBOOKS = "\u0000all"
 
 @Composable
-private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int, selected: Boolean, nav: SlidingSelection, key: Any, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, wash: Brush? = null) {
+private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int?, selected: Boolean, nav: SlidingSelection, key: Any, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, wash: Brush? = null) {
   val c = Tali.colors
   val ink by animateColorAsState(if (selected) c.ink else c.inkMuted, tween(220), label = "navInk")
   Row(
@@ -1004,7 +1002,7 @@ private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int, sele
     icon()
     Spacer(Modifier.width(12.dp))
     Text(label, style = MaterialTheme.typography.titleSmall, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-    Text(count.toString(), style = MaterialTheme.typography.labelMedium, color = c.inkFaint)
+    if (count != null) Text(count.toString(), style = MaterialTheme.typography.labelMedium, color = c.inkFaint)
     if (trailing != null) {
       Spacer(Modifier.width(2.dp))
       trailing()

@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -114,6 +115,7 @@ fun TextEditorOverlay(
   // hasn't sized wraps them: it grows with what she types, up to its width, then the text wraps.
   var wordsLeft by remember(edit.id) { androidx.compose.runtime.mutableFloatStateOf(0f) }
   var wordsRight by remember(edit.id) { androidx.compose.runtime.mutableFloatStateOf(-1f) }
+  var multiLine by remember(edit.id) { mutableStateOf(false) }
   // Drags outlive recompositions: they work on the box as it is now.
   val editNow by androidx.compose.runtime.rememberUpdatedState(edit)
   val onChangeNow by androidx.compose.runtime.rememberUpdatedState(onChange)
@@ -125,9 +127,12 @@ fun TextEditorOverlay(
   val w = edit.width * scale
   // The smallest box: about one letter wide, so an empty box still shows where she's typing.
   val least = edit.fontSize * scale * 0.9f
-  val fitLeft = if (edit.sized) 0f else wordsLeft.coerceIn(0f, maxOf(0f, w - least))
+  // The box keeps its top-left corner whatever the language: Hebrew lined up on the right of the
+  // field moved it across as she typed (the owner, 2 Dec 2026). One line is set from the left (the
+  // box hugs it, so the page draws it in the same place); wrapped lines reach the right edge.
+  val fitLeft = 0f
   val ready = edit.sized || wordsRight >= 0f || value.text.isEmpty()
-  val fitWidth = if (edit.sized) w else (wordsRight - wordsLeft).coerceIn(least, maxOf(least, w - fitLeft))
+  val fitWidth = if (edit.sized) w else wordsRight.coerceIn(least, maxOf(least, w))
   // The box as she sees and sizes it: an unsized one is taken to its words when she starts sizing it.
   val latest by androidx.compose.runtime.rememberUpdatedState(
     if (edit.sized) edit else edit.copy(origin = com.tali.notes.geometry.Pt(edit.origin.x + fitLeft / scale, edit.origin.y), width = (fitWidth / scale).coerceAtLeast(MIN_TEXT_WIDTH))
@@ -162,6 +167,13 @@ fun TextEditorOverlay(
       // Unseen until it's laid out with its words measured: its first frame was about two letters
       // wide, then jumped to the box (the owner's video, 2 Dec 2026). The page draws the words meanwhile.
       .graphicsLayer { alpha = if (ready) 1f else 0f }
+      // Fingers dragging or pinching over it move the page under the box, as on the iPad (it used to
+      // lock the page while the box was open).
+      .pointerInput(canvas) {
+        detectTransformGestures { centroid, pan, zoom, _ ->
+          canvas.runSafely { moveBy(pan.x, pan.y, zoom, centroid.x, centroid.y) }
+        }
+      }
       .pointerInput(canvas) {
       detectTapGestures { tap ->
         finish()
@@ -189,6 +201,7 @@ fun TextEditorOverlay(
         lineHeight = lineSp,
         fontFamily = FontFamily.SansSerif,
         textDirection = androidx.compose.ui.text.style.TextDirection.Content,
+        textAlign = if (!edit.sized && !multiLine) androidx.compose.ui.text.style.TextAlign.Left else androidx.compose.ui.text.style.TextAlign.Unspecified,
         lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Top, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
         platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
       ),
@@ -203,11 +216,11 @@ fun TextEditorOverlay(
           rt = maxOf(rt, r.getLineRight(i))
         }
         if (l > rt) {
-          // Nothing typed yet: the box sits where the text will start (the right for Hebrew).
-          val rtl = r.lineCount > 0 && r.getParagraphDirection(0) == androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
-          l = if (rtl) r.size.width.toFloat() else 0f
-          rt = l
+          // Nothing typed yet: the box sits at its top-left corner, whatever the language.
+          l = 0f
+          rt = 0f
         }
+        multiLine = r.lineCount > 1
         wordsLeft = l
         wordsRight = rt
       },
