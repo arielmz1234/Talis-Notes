@@ -134,7 +134,13 @@ fun TextEditorOverlay(
   val minH = edit.height * scale
   val fontSp = with(density) { (edit.fontSize * scale).toSp() }
   val lineSp = with(density) { (edit.fontSize * scale * TextItem.LINE).toSp() }
-  val ink = Color(if (darkPaper) Brushes.onDarkPaper(edit.color) else edit.color)
+  // Just touched (picked up, nothing changed yet): the page goes on drawing the text, so it doesn't
+  // move by a hair, and the field's own copy stays invisible. Once she types, moves, sizes or
+  // recolours it, the field's text takes over (the owner, 2 Dec 2026: the words jumped on a touch).
+  val first = remember(edit.id) { edit }
+  val untouched = edit.id != null && !typing && edit == first
+  androidx.compose.runtime.SideEffect { canvas.runSafely { showTextUnderEditor(edit.id, untouched) } }
+  val ink = if (untouched) Color.Transparent else Color(if (darkPaper) Brushes.onDarkPaper(edit.color) else edit.color)
   val textNow by androidx.compose.runtime.rememberUpdatedState(value.text)
   val onDoneNow by androidx.compose.runtime.rememberUpdatedState(onDone)
   val finish = {
@@ -167,7 +173,18 @@ fun TextEditorOverlay(
     BasicTextField(
       value,
       { value = it },
-      textStyle = TextStyle(color = ink, fontSize = fontSp, lineHeight = lineSp, fontFamily = FontFamily.SansSerif, textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+      // Laid out as the page lays it out (`TextItem.layoutFor`), so the text doesn't move when the box
+      // is touched: each line's extra height below its letters (the page's line spacing adds it
+      // there; Compose's default shared it above and below, a pixel or more lower), no font padding.
+      textStyle = TextStyle(
+        color = ink,
+        fontSize = fontSp,
+        lineHeight = lineSp,
+        fontFamily = FontFamily.SansSerif,
+        textDirection = androidx.compose.ui.text.style.TextDirection.Content,
+        lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Top, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
+        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+      ),
       cursorBrush = SolidColor(c.accent),
       onTextLayout = { r ->
         textHeight = kotlin.math.ceil(r.multiParagraph.height).toInt()

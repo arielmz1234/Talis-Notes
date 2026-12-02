@@ -5378,8 +5378,20 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   fun editText(id: String) {
     val item = doc?.get(id) as? TextItem ?: return
     clearSelection()
-    tiles.hidden = setOf(id)
+    // The page keeps drawing it until the editor takes it over (showTextUnderEditor).
+    tiles.hidden = emptySet()
     host.onEditText(if (item.sized) TextEdit(id, item.origin, item.width, item.fontSize, item.color, item.text, item.height, sized = true) else roomToType(id, item))
+    invalidate()
+  }
+
+  /**
+   * Whether the page draws the text box being edited: yes while it's only been touched (so it
+   * doesn't move), no once the editor's own copy shows it.
+   */
+  fun showTextUnderEditor(id: String?, show: Boolean) {
+    val hide = if (show || id == null) emptySet() else setOf(id)
+    if (tiles.hidden == hide) return
+    tiles.hidden = hide
     invalidate()
   }
 
