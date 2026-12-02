@@ -4880,6 +4880,47 @@
         }
       }
     },
+    "colours_tangerine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tangerine"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mandarina"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mandarine"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tangerina"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوسفي"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מנדרינה"
+          }
+        }
+      }
+    },
     "connect_drive": {
       "extractionState": "manual",
       "localizations": {
@@ -8617,37 +8658,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In Settings, choose Lilac, Sky, Sage or Peach, in light or dark, with a Cloudy or Minimal style."
+            "value": "In Settings, choose Lilac, Sky, Sage, Peach or Tangerine, in light or dark, with a Cloudy or Minimal style."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En Ajustes, elige Lila, Cielo, Salvia o Melocotón, en claro u oscuro, con estilo Nubes o Minimalista."
+            "value": "En Ajustes, elige Lila, Cielo, Salvia, Melocotón o Mandarina, en claro u oscuro, con estilo Nubes o Minimalista."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dans Réglages, choisissez Lilas, Ciel, Sauge ou Pêche, en clair ou en sombre, avec le style Nuages ou Épuré."
+            "value": "Dans Réglages, choisissez Lilas, Ciel, Sauge, Pêche ou Mandarine, en clair ou en sombre, avec le style Nuages ou Épuré."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Em Configurações, escolha Lilás, Céu, Sálvia ou Pêssego, no claro ou no escuro, com estilo Nuvens ou Minimalista."
+            "value": "Em Configurações, escolha Lilás, Céu, Sálvia, Pêssego ou Tangerina, no claro ou no escuro, com estilo Nuvens ou Minimalista."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "من الإعدادات، اختر ليلكي أو سماوي أو أخضر هادئ أو خوخي، بالوضع الفاتح أو الداكن، مع نمط غيوم أو بسيط."
+            "value": "من الإعدادات، اختر ليلكي أو سماوي أو أخضر هادئ أو خوخي أو يوسفي، بالوضع الفاتح أو الداكن، مع نمط غيوم أو بسيط."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "בהגדרות בוחרים לילך, שמיים, מרווה או אפרסק, בהיר או כהה, בסגנון עננים או מינימלי."
+            "value": "בהגדרות בוחרים לילך, שמיים, מרווה, אפרסק או מנדרינה, בהיר או כהה, בסגנון עננים או מינימלי."
           }
         }
       }
