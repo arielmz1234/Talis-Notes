@@ -5395,7 +5395,27 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       top = top.coerceIn(r.top + inset, maxOf(r.top + inset, r.bottom - fontSize * TextItem.LINE - inset))
     }
     val w = (right - left).coerceIn(200f, 1100f)
+    top = clearOfText(left, top, fontSize, TEXT_START_BELOW / z)
     host.onEditText(TextEdit(null, Pt(left, top), w, fontSize, color, ""))
+  }
+
+  /**
+   * Where a new text box can start at [left], from [top] down, without landing on a text box
+   * already there, or its bar (the [barRoom] above it) covering one (the owner, 2 Dec 2026): it
+   * steps down below each one it would meet. Checked over the first line and a few letters' width,
+   * the part of the box that's there at once.
+   */
+  private fun clearOfText(left: Float, top: Float, fontSize: Float, barRoom: Float): Float {
+    val texts = doc?.all?.filterIsInstance<TextItem>() ?: return top
+    val lineH = fontSize * TextItem.LINE
+    val gap = fontSize * 0.5f
+    var y = top
+    repeat(texts.size + 1) {
+      val probe = Rect(left - gap, y - barRoom, left + fontSize * 6f, y + lineH + gap)
+      val hit = texts.filter { it.bounds.intersects(probe) }.maxOfOrNull { it.bounds.bottom } ?: return y
+      y = hit + barRoom
+    }
+    return y
   }
 
   /** Text dragged in from another app (split screen) becomes a text box where it was dropped. */
@@ -5470,15 +5490,17 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   private fun roomToType(id: String, item: TextItem): TextEdit {
     val mm = 160f / 25.4f
     val n = pageCount
+    // One line shows from the box's left in the editor in any language, so it grows to the right.
+    // Hebrew on several lines is lined up on the right: widening it would move its lines, so it opens as it is.
     val rtl = item.layout.lineCount > 0 && item.layout.getParagraphDirection(0) == android.text.Layout.DIR_RIGHT_TO_LEFT
+    if (rtl && item.layout.lineCount > 1) return TextEdit(id, item.origin, item.width, item.fontSize, item.color, item.text, 0f)
     var left = item.origin.x
     var right = item.origin.x + item.width
     if (n != null) {
       val page = pageLayout.rect(pageLayout.indexAt(item.origin.y).coerceIn(0, n - 1))
-      if (rtl) left = minOf(left, page.left + 20 * mm) else right = maxOf(right, page.right - 20 * mm)
+      right = maxOf(right, page.right - 20 * mm)
     } else {
-      val want = minOf(camera.visibleWorld(width, height).width * 0.7f, 1100f)
-      if (rtl) left = minOf(left, right - want) else right = maxOf(right, left + want)
+      right = maxOf(right, left + minOf(camera.visibleWorld(width, height).width * 0.7f, 1100f))
     }
     return TextEdit(id, Pt(left, item.origin.y), right - left, item.fontSize, item.color, item.text, 0f)
   }
@@ -5494,7 +5516,13 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     // A box she didn't size herself fits its text when she's done (one letter, a box round one letter).
     fun box(id: String, z: Long, locked: Boolean): TextItem {
       val item = TextItem(id, z, trimmed, edit.origin, edit.width, edit.fontSize, edit.color, locked, edit.height, edit.sized)
-      return if (edit.sized) item else item.fitted()
+      if (edit.sized) return item
+      val fit = item.fitted()
+      // One line shows from the box's left in the editor whatever its language, so it stays there:
+      // fitting a Hebrew line in the wide box it was typed in cut the box round where the page lays
+      // it out (on the right), and the words jumped across when she finished (the owner's video, 2 Dec 2026).
+      return if (item.layout.lineCount > 1) fit
+      else TextItem(fit.id, fit.z, fit.text, Pt(edit.origin.x, fit.origin.y), fit.width, fit.fontSize, fit.color, fit.locked, fit.height, fit.sized)
     }
     when {
       old == null && trimmed.isNotBlank() -> d.commit(Change(emptyList(), listOf(box(d.newId(), d.nextZ(), false))))
