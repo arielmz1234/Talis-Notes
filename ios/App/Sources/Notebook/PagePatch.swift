@@ -47,10 +47,15 @@ extension NoteCanvas.Coordinator {
   func layoutUnderlay() {
     guard let canvas, let underlay, let pages else { return }
     let z = canvas.zoomScale
+    // Never animated: the pages above it jump to a new zoom (`updateContent`), so paper gliding
+    // after them showed as a white box beside the slides when the toolbars were hidden or shown.
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
     underlay.layer.anchorPoint = .zero
     underlay.bounds = CGRect(origin: .zero, size: pages.worldSize)
     underlay.transform = CGAffineTransform(scaleX: z, y: z)
     underlay.layer.position = .zero
+    CATransaction.commit()
     underlay.show(paged ? layout.all(pageCount).map { CGRect($0) } : [], parent.settings.paper.paperColor)
   }
 }
