@@ -152,7 +152,7 @@ final class Library {
     guard var n = notebooks.first(where: { $0.id == id }) else { return }
     let rows = (try? db.items(of: id)) ?? []
     n.id = newId()
-    n.title = Names.numbered(n.title, taken: takenTitles(in: n.folderId))
+    n.title = Names.copy(n.title, taken: takenTitles(in: n.folderId))
     n.created = nowMillis()
     n.updated = n.created
     try? db.insert(n)

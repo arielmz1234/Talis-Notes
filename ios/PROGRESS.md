@@ -15,6 +15,14 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 2 Dec 2026, night: library touches, as on Android (written on Windows: compiled in CI, not tried on an iPad)
+
+- Restoring from Recently deleted puffs the notebook away and says "“Name” restored" in the pill at the bottom (`AddingModel.say`). Delete forever and Empty puff each notebook away too; a notebook moved out of the folder on screen puffs away (`LibraryView.move`; under All notebooks and Starred it stays). Recently deleted keeps notebooks 30 days, as on Android (`trashDays`).
+- Duplicates are named "Name (copy)", then "(copy 2)"… (`Names.copy`, tests in `PagesTests`).
+- The library scrolls again: the cards' hold is UIKit's own long press on iOS 18+ (`HoldRecognizer`, recognized alongside the scroll view's pan; it times the hold itself so the card still sinks while pressed). SwiftUI's `LongPressGesture` on every card had stopped the scroll view. Not checked on a device.
+- Sidebar folders: the same app hold menu as the folder tiles (`FolderHoldMenu`), no system rectangle.
+- Light mode's toolbar mist in a notebook is 30% stronger (`BarPuffs`).
+
 ## 2 Dec 2026, evening: the object menu moves with the page (written on Windows: compiled in CI, not tried on an iPad)
 
 - The owner's video: the menu shook while scrolling and zooming (Android's stays still on its selection). It was placed by SwiftUI, which comes a frame after the page and eased its moves with the selection's updates. Now SwiftUI only draws it: it sits in a UIKit view (`SelectionMenuView`, a `UIHostingController` given the screen's environment) that `SelectionPlace.apply()` moves (centre, whole points, no implicit animation) the moment the canvas reports the new place from `scrollViewDidScroll`/`scrollViewDidZoom`, in the same frame as the page. Same placement rule and numbers as before (above, below past the rotate handle, or just inside the top). Only the menu takes touches (`hitTest`). The VoiceOver `selection-frame` stays in SwiftUI.

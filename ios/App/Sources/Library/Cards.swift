@@ -21,6 +21,8 @@ struct Sidebar: View {
   var fresh: Set<String> = []
   @AppStorage("minimal") private var minimal = false
   @State private var collapsed: Set<String> = []
+  /// The folder whose hold menu is open.
+  @State private var holdingFolder: String?
   @Namespace private var nav
 
   var body: some View {
@@ -119,6 +121,8 @@ struct Sidebar: View {
     ) {
       FolderGlyph(open: selected).fill(tint, style: FillStyle(eoFill: true)).frame(width: 20, height: 20)
     } action: {
+      // The finger lifting after a hold isn't a tap.
+      if HoldTracker.takeHold() { return }
       pick(.folder(f.id))
     } more: {
       Button {
@@ -135,10 +139,16 @@ struct Sidebar: View {
       .buttonStyle(.plain).contentShape(Rectangle())
       .accessibilityLabel(expanded ? L("fold") : L("unfold"))
     }
-    .contextMenu {
-      FolderMenu(
-        folder: f, onNewFolder: { onNewFolder(f.id) }, onRename: { onRenameFolder(f) }, onMove: { onMoveFolder(f) },
-        onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { onDeleteFolder(f) })
+    // The app's own hold menu, as on the folder tiles: the row sinks while held, with no
+    // rectangle round it (the system's menu drew one, the owner, 2 Dec 2026).
+    .modifier(HoldPress { holdingFolder = f.id })
+    .popover(isPresented: Binding(get: { holdingFolder == f.id }, set: { if !$0, holdingFolder == f.id { holdingFolder = nil } })) {
+      HoldMenu {
+        FolderHoldMenu(
+          folder: f, onNewFolder: { fromMenu { onNewFolder(f.id) } }, onRename: { fromMenu { onRenameFolder(f) } },
+          onMove: { fromMenu { onMoveFolder(f) } }, onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { fromMenu { onDeleteFolder(f) } })
+      }
+      .environment(\.tali, c)
     }
     .puffBox(leaving: vanishing.contains(f.id), appearing: fresh.contains(f.id))
     .accessibilityIdentifier("sidebar-folder-\(f.name)")
@@ -146,6 +156,12 @@ struct Sidebar: View {
 
   @Environment(\.layoutDirection) private var direction
   private var rtl: Bool { direction == .rightToLeft }
+
+  /// Closes the hold menu, then does [action] once it has gone.
+  private func fromMenu(_ action: @escaping () -> Void) {
+    holdingFolder = nil
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: action)
+  }
 
   private func pick(_ s: Shelf) {
     lib.shelf = s

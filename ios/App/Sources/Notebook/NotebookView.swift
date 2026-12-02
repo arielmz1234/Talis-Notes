@@ -1060,12 +1060,15 @@ struct BarPuff: Identifiable {
 
 struct BarPuffs: View {
   var puff: BarPuff
+  @Environment(\.tali) private var c
 
   var body: some View {
     GeometryReader { g in
       let origin = g.frame(in: .global).origin
+      // Light mode's mist is 30% stronger (the owner, 2 Dec 2026: white on pale paper hardly showed).
+      let strength = puff.strength * (c.isDark ? 1 : 1.3)
       ForEach(Array(puff.spots.enumerated()), id: \.offset) { _, r in
-        PuffPlayer(start: puff.start, duration: PuffTiming.subtlePuff, strength: puff.strength, even: true)
+        PuffPlayer(start: puff.start, duration: PuffTiming.subtlePuff, strength: strength, even: true)
           .frame(width: r.width, height: r.height)
           .position(x: r.midX - origin.x, y: r.midY - origin.y)
       }

@@ -175,12 +175,15 @@ struct LibraryView: View {
       TrashCard(
         notebook: n, onClose: { close() },
         onErase: {
-          lib.eraseForGood(n.id)
           close()
+          vanish(n.id) { lib.eraseForGood(n.id) }
         },
         onRestore: {
-          lib.restore(n.id)
           close()
+          vanish(n.id) {
+            lib.restore(n.id)
+            adding.say(L("n_restored", n.title))
+          }
         })
     case .emptyTrash:
       ConfirmCard(
@@ -188,8 +191,10 @@ struct LibraryView: View {
         message: lib.trash.count == 1 ? L("t_1_notebook_will_be_deleted_for") : L("n_notebooks_will_be_deleted_for", lib.trash.count),
         confirm: L("delete_forever"), destructive: true, onClose: { close() }
       ) {
-        lib.emptyTrash()
         close()
+        let ids = lib.trash.map(\.id)
+        for (i, id) in ids.enumerated() { vanish(id) { if i == ids.count - 1 { lib.emptyTrash() } } }
+        if ids.isEmpty { lib.emptyTrash() }
       }
     case .newFolder(let parent):
       NewFolderCard(
@@ -218,6 +223,15 @@ struct LibraryView: View {
         close()
         vanish(f.id) { lib.deleteFolder(f.id) }
       }
+    }
+  }
+
+  /// Moved out of the folder on screen, a notebook puffs away; under All notebooks and Starred it stays.
+  private func move(_ id: String, to folder: String?) {
+    if case .folder(let here) = lib.shelf, folder != here {
+      vanish(id) { lib.move(id, to: folder) }
+    } else {
+      lib.move(id, to: folder)
     }
   }
 
@@ -426,7 +440,7 @@ struct LibraryView: View {
             picked = ids.isSubset(of: chosen) ? [] : ids
           },
           onMove: { folder in
-            for id in chosen { lib.move(id, to: folder) }
+            for id in chosen { move(id, to: folder) }
             picked = nil
           },
           onDuplicate: {
@@ -571,12 +585,9 @@ struct LibraryView: View {
 
   /// A folder tile's hold menu (the same as its menu in the sidebar).
   @ViewBuilder private func folderMenu(_ f: Folder) -> some View {
-    HoldMenuRow(icon: "folder.badge.plus", label: L("new_folder_inside")) { fromFolderMenu { show(.newFolder(parent: f.id)) } }
-    HoldMenuRow(icon: "pencil", label: L("rename")) { fromFolderMenu { show(.renameFolder(f)) } }
-    HoldMenuRow(icon: "folder", label: L("move_to_2")) { fromFolderMenu { show(.moveFolder(f)) } }.accessibilityIdentifier("menu-move-folder")
-    HoldMenuColours(current: f.color) { lib.recolorFolder(f.id, $0) }
-    Divider().overlay(c.line).padding(.vertical, 4)
-    HoldMenuRow(icon: "trash", label: L("delete_folder"), warning: true) { fromFolderMenu { show(.deleteFolder(f)) } }.accessibilityIdentifier("menu-delete-folder")
+    FolderHoldMenu(
+      folder: f, onNewFolder: { fromFolderMenu { show(.newFolder(parent: f.id)) } }, onRename: { fromFolderMenu { show(.renameFolder(f)) } },
+      onMove: { fromFolderMenu { show(.moveFolder(f)) } }, onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { fromFolderMenu { show(.deleteFolder(f)) } })
   }
 
   private func fromFolderMenu(_ action: @escaping () -> Void) {
@@ -591,7 +602,7 @@ struct LibraryView: View {
     HoldMenuRow(icon: "pencil", label: L("rename")) { fromMenu { show(.rename(n)) } }
     HoldMenuRow(icon: "doc.on.doc", label: L("duplicate")) { fromMenu { lib.duplicate(n.id) } }
     Menu {
-      MoveTargets(folders: lib.folders, here: n.folderId) { target in fromMenu { lib.move(n.id, to: target) } }
+      MoveTargets(folders: lib.folders, here: n.folderId) { target in fromMenu { move(n.id, to: target) } }
     } label: {
       HStack(spacing: 12) {
         Image(systemName: "folder").font(.system(size: 16)).foregroundStyle(c.inkMuted).frame(width: 20)

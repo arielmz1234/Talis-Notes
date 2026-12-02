@@ -156,6 +156,26 @@ struct FolderMenu: View {
   }
 }
 
+/// A folder's menu in the app's own hold card (the folder tiles' and the sidebar's).
+struct FolderHoldMenu: View {
+  var folder: Folder
+  var onNewFolder: () -> Void
+  var onRename: () -> Void
+  var onMove: () -> Void
+  var onRecolor: (UInt32) -> Void
+  var onDelete: () -> Void
+  @Environment(\.tali) private var c
+
+  var body: some View {
+    HoldMenuRow(icon: "folder.badge.plus", label: L("new_folder_inside"), action: onNewFolder)
+    HoldMenuRow(icon: "pencil", label: L("rename"), action: onRename)
+    HoldMenuRow(icon: "folder", label: L("move_to_2"), action: onMove).accessibilityIdentifier("menu-move-folder")
+    HoldMenuColours(current: folder.color, onPick: onRecolor)
+    Divider().overlay(c.line).padding(.vertical, 4)
+    HoldMenuRow(icon: "trash", label: L("delete_folder"), warning: true, action: onDelete).accessibilityIdentifier("menu-delete-folder")
+  }
+}
+
 /// The cover and folder colours in a hold menu: iOS's row of swatches (Android's `CoverSwatches` in
 /// its dropdown).
 struct ColourPalette: View {

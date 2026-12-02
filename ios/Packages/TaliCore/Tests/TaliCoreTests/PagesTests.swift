@@ -68,6 +68,11 @@ struct PagesTests {
 }
 
 struct NamesTests {
+  @Test func aDuplicateIsNamedACopy() { #expect(Names.copy("Statics", taken: ["Statics"]) == "Statics (copy)") }
+  @Test func aSecondCopyIsNumbered() {
+    #expect(Names.copy("Statics", taken: ["Statics", "statics (copy)", "Statics (copy 2)"]) == "Statics (copy 3)")
+  }
+  @Test func aCopyOfACopyCountsOnFromTheOriginal() { #expect(Names.copy("Statics (copy)", taken: ["Statics", "Statics (copy)"]) == "Statics (copy 2)") }
   @Test func theNameItselfWhenFree() { #expect(Names.numbered("New notebook", taken: ["Statics"]) == "New notebook") }
   @Test func theNextNumberWhenTaken() {
     #expect(Names.numbered("New notebook", taken: ["new notebook", "New notebook (1) ", "New notebook (3)"]) == "New notebook (2)")
