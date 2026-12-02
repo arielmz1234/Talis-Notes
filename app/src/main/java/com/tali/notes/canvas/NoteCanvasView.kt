@@ -1728,23 +1728,41 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     mask.getPixels(px, 0, w, 0, 0, w, h)
     mask.recycle()
     val wallGrid = BooleanArray(w * h) { (px[it] ushr 24) > 40 }
+    // Any ink at all, even a thin line's faint edge: growing the colour stops there (a thin line is
+    // too faint in places to count as a wall, and the colour slipped out through it).
+    val inked = BooleanArray(w * h) { (px[it] ushr 24) > 6 }
+    // Solid ink: the colour may sit under it, where the line drawn on top hides it completely.
+    val solid = BooleanArray(w * h) { (px[it] ushr 24) > 160 }
     // Close gaps of about 1 mm in hand-drawn outlines.
     val bridge = (FILL_BRIDGE * k).toInt().coerceAtLeast(1)
-    val filled = AreaFill.fill(wallGrid, w, h, ((p.x - window.left) * k).toInt(), ((p.y - window.top) * k).toInt(), bridge) ?: return null
-    // The flood stops short of the lines round it (by the gap it bridges). Drawn like that, the paper
+    val filled = AreaFill.fill(wallGrid, w, h, ((p.x - window.left) * k).toInt(), ((p.y - window.top) * k).toInt(), bridge, growBack = false) ?: return null
+    // The flood stops short of the lines round it (by the gap it bridges): drawn like that, the paper
     // showed between the colour and the line, and two fills either side of one line left a white
-    // strip along it (the owner, zoomed in, 1 Dec 2026). The picture goes on under the lines' inner
-    // edge instead; the lines are drawn over it, so that part never shows.
+    // strip along it (the owner, zoomed in, 1 Dec 2026). So the picture is grown, in two steps: first
+    // across that gap up to the line (never into it), then under the line's solid ink only,
+    // so it can never come out on the line's other side (growing every way at once did, 2 Dec 2026).
     val shown = filled.copyOf()
-    repeat(bridge + 1) {
+    fun grow(steps: Int, into: (Int) -> Boolean) = repeat(steps) {
       val grown = shown.copyOf()
+      var any = false
       for (y in 0 until h) for (x in 0 until w) {
         val i = y * w + x
-        if (shown[i]) continue
-        if ((x > 0 && shown[i - 1]) || (x < w - 1 && shown[i + 1]) || (y > 0 && shown[i - w]) || (y < h - 1 && shown[i + w])) grown[i] = true
+        if (shown[i] || !into(i)) continue
+        if ((x > 0 && shown[i - 1]) || (x < w - 1 && shown[i + 1]) || (y > 0 && shown[i - w]) || (y < h - 1 && shown[i + w])) {
+          grown[i] = true
+          any = true
+        }
       }
       System.arraycopy(grown, 0, shown, 0, shown.size)
+      if (!any) return@repeat
     }
+    // Only through the band round the lines that the flood was kept out of, so at a bridged gap in
+    // an outline it pokes out no further than the gap it closed.
+    val band = AreaFill.dilate(wallGrid, w, h, bridge)
+    grow(2 * bridge + 2) { band[it] && !inked[it] }
+    // One pixel into the line's soft edge, then on under its solid ink only.
+    grow(1) { inked[it] }
+    grow(bridge + 1) { solid[it] }
     var x0 = w
     var y0 = h
     var x1 = -1
@@ -1757,7 +1775,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     }
     if (x1 < x0) return null
     // Nearly the whole shape it's in: that shape gets a fill of its own instead (see fillAt).
-    if (whole != null && filled.count { it } / (k * k) >= whole) return WHOLE_SHAPE
+    if (whole != null && shown.count { it } / (k * k) >= whole) return WHOLE_SHAPE
     val bw = x1 - x0 + 1
     val bh = y1 - y0 + 1
     val out = IntArray(bw * bh)
@@ -1765,7 +1783,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val bmp = android.graphics.Bitmap.createBitmap(out, bw, bh, android.graphics.Bitmap.Config.ARGB_8888)
     // The colour goes in the name, in case a fill ever needs to be recognised by colour.
     val file = images.save(bmp, FILL_PREFIX + "%08x-".format(colour))
-    val outline = outlineOf(walls, filled, w, h, window, k)
+    val outline = outlineOf(walls, shown, w, h, window, k)
     return Triple(file, Rect(window.left + x0 / k, window.top + y0 / k, window.left + (x1 + 1) / k, window.top + (y1 + 1) / k), outline)
   }
 

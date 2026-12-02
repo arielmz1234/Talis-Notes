@@ -12,7 +12,12 @@ object AreaFill {
    * [walls] is a [w] by [h] grid (row by row). Returns the filled grid, or null when the tap is on a
    * line or the area isn't closed. [bridge] is how many pixels of gap to close.
    */
-  fun fill(walls: BooleanArray, w: Int, h: Int, x: Int, y: Int, bridge: Int): BooleanArray? {
+  /**
+   * [growBack]: grow the result back out by the bridged gap in every direction, as before. Off, the
+   * caller gets the bare flood (stopping short of the lines) and grows it itself: a square grow-back
+   * crossed thin lines and coloured past them.
+   */
+  fun fill(walls: BooleanArray, w: Int, h: Int, x: Int, y: Int, bridge: Int, growBack: Boolean = true): BooleanArray? {
     if (x !in 0 until w || y !in 0 until h) return null
     val thick = dilate(walls, w, h, bridge)
     if (thick[y * w + x]) return null
@@ -49,7 +54,7 @@ object AreaFill {
       }
     }
     if (leaked) return null
-    return dilate(filled, w, h, bridge + 2)
+    return if (growBack) dilate(filled, w, h, bridge + 2) else filled
   }
 
   /** Grows the true cells of [grid] by [r] cells in every direction (a square brush, two passes). */
