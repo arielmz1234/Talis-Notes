@@ -93,9 +93,9 @@ fun DialogCard(onDismiss: () -> Unit, width: Int = 520, dim: Boolean = true, con
         .padding(24.dp),
       contentAlignment = Alignment.Center,
     ) {
-      // A theme change (from Settings) cross-fades the card instead of switching at once.
-      androidx.compose.animation.Crossfade(Tali.colors, animationSpec = androidx.compose.animation.core.tween(450), label = "cardTheme") { colors ->
-      com.tali.notes.theme.TaliColorsScope(colors) {
+      // A theme change (from Settings) eases the card's colours over instead of switching at once.
+      // One card changing colour: a cross-fade of two copies showed through mid-way (the owner, 3 Dec 2026).
+      com.tali.notes.theme.TaliColorsScope(easedColors(Tali.colors)) {
       Column(
         // The same soft cloud surface as the notebook panels, floating on a lilac shadow.
         Modifier.widthIn(max = width.dp)
@@ -108,9 +108,30 @@ fun DialogCard(onDismiss: () -> Unit, width: Int = 520, dim: Boolean = true, con
         content()
       }
       }
-      }
     }
   }
+}
+
+/** Where the eased colours are coming from and going to (plain fields: they change with [easedColors]'s own clock). */
+private class ColorEase(var from: com.tali.notes.theme.TaliColors, var to: com.tali.notes.theme.TaliColors, var pending: Boolean = false)
+
+/** [target], reached over 450 ms from whatever was shown when it changed (a change mid-way carries on from there). */
+@Composable
+private fun easedColors(target: com.tali.notes.theme.TaliColors): com.tali.notes.theme.TaliColors {
+  val ease = remember { ColorEase(target, target) }
+  val progress = remember { androidx.compose.animation.core.Animatable(1f) }
+  if (ease.to != target) {
+    ease.from = com.tali.notes.theme.TaliColors.blend(ease.from, ease.to, if (ease.pending) 0f else progress.value)
+    ease.to = target
+    ease.pending = true
+  }
+  LaunchedEffect(target) {
+    if (!ease.pending) return@LaunchedEffect
+    progress.snapTo(0f)
+    ease.pending = false
+    progress.animateTo(1f, androidx.compose.animation.core.tween(450))
+  }
+  return com.tali.notes.theme.TaliColors.blend(ease.from, ease.to, if (ease.pending) 0f else progress.value)
 }
 
 @Composable
