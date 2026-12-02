@@ -273,8 +273,27 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
 
   /// On dark paper the text shows in the colour it's drawn in there, as on the page.
   private func editorAttributes(_ t: TextRow) -> [NSAttributedString.Key: Any] {
-    TextLook.attributes(size: CGFloat(t.fontSize) * (canvas?.zoomScale ?? 1), color: parent.settings.dark ? DarkInk.onDarkPaper(t.color) : t.color)
+    let z = canvas?.zoomScale ?? 1
+    var a = TextLook.attributes(size: CGFloat(t.fontSize) * z, color: parent.settings.dark ? DarkInk.onDarkPaper(t.color) : t.color)
+    a[.kern] = Self.spacingToMatch(size: CGFloat(t.fontSize), zoom: z)
+    return a
   }
+
+  /// The letter spacing that makes text typed at [size]×[zoom] as wide as the page's text at [size]
+  /// zoomed: the system font spaces its letters by their size, so the editor's line was shorter
+  /// than the page's and the text jumped each time the box was touched (the owner, 2 Dec 2026).
+  static func spacingToMatch(size: CGFloat, zoom: CGFloat) -> CGFloat {
+    guard abs(zoom - 1) > 0.001, size > 0 else { return 0 }
+    let key = "\(size)|\(zoom)"
+    if let k = spacingCache[key] { return k }
+    let sample = "abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789"
+    func width(_ s: CGFloat) -> CGFloat { (sample as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: s)]).width }
+    let k = (width(size) * zoom - width(size * zoom)) / CGFloat(sample.count)
+    if spacingCache.count > 64 { spacingCache = [:] }
+    spacingCache[key] = k
+    return k
+  }
+  private static var spacingCache: [String: CGFloat] = [:]
 
   /// Keeps the editor over its box as the zoom changes.
   func layoutTextEditor() {

@@ -322,32 +322,49 @@ final class PageTiles {
   /// writing's let them show through, so a blurry, older copy of the writing showed under the sharp
   /// one (strokes looking worse once kept, moved writing still at its old place, erased lines back
   /// until the sweep ended: 30 Nov 2026). Shown again while the sharp ones aren't up (a quick scroll).
+  ///
+  /// Each spot on screen shows one level only: the best one up there (the zoom shown, then the
+  /// nearest to it, sharper first). See-through ink (a shape's fill, a highlight) drawn by two levels
+  /// at once looked darker: in bands where a coarse tile showed beside sharp ones, and all over for a
+  /// few frames each time the zoom crossed into a new level, when the last level's tiles and the
+  /// coarse ones under them both showed until the new ones were up (the owner, 2 Dec 2026).
   private func hideCovered() {
     guard layer == .content else { return }
-    for (k, t) in tiles where t.attached && k.level != target {
+    let goal = target
+    func rank(_ l: Int) -> Int { l == goal ? 0 : abs(l - goal) * 2 + (l > goal ? 0 : 1) }
+    let up = tiles.compactMap { k, t -> (rect: CGRect, rank: Int)? in
+      guard t.attached, t.shown >= 0 else { return nil }
+      let r = rect(k)
+      return r.intersects(visible) ? (r, rank(k.level)) : nil
+    }
+    for (k, t) in tiles where t.attached {
       let r = rect(k)
       let onScreen = r.intersection(visible)
-      let over = onScreen.isNull ? [] : keys(target, in: onScreen)
-      let up = over.filter { key in
-        guard let s = tiles[key] else { return false }
-        return s.attached && s.shown >= 0
+      let mine = rank(k.level)
+      let over = onScreen.isNull ? [] : up.filter { $0.rank < mine && $0.rect.intersects(onScreen) }.map(\.rect)
+      var shown: CGPath?
+      if onScreen.isNull {
+        shown = nil
+      } else if over.isEmpty {
+        shown = CGPath(rect: r, transform: nil)
+      } else if over.contains(where: { $0.contains(onScreen) }) {
+        shown = nil
+      } else {
+        let better = CGMutablePath()
+        better.addRects(over)
+        let rest = CGPath(rect: onScreen, transform: nil).subtracting(better.normalized())
+        shown = rest.isEmpty || rest.boundingBoxOfPath.width < 0.01 || rest.boundingBoxOfPath.height < 0.01 ? nil : rest
       }
-      let covered = onScreen.isNull || up.count == over.count
-      if t.layer.isHidden != covered { t.layer.isHidden = covered }
-      // Partly covered: cut away where the sharp tiles are already up. See-through ink (a shape's
-      // fill, a highlight) drawn twice there looked darker, in bands, while zooming (the owner,
-      // 2 Dec 2026).
-      if covered || up.isEmpty {
+      let hidden = shown == nil
+      if t.layer.isHidden != hidden { t.layer.isHidden = hidden }
+      if hidden || over.isEmpty {
         if t.layer.mask != nil { t.layer.mask = nil }
         continue
       }
-      let cut = CGMutablePath()
-      cut.addRect(CGRect(origin: .zero, size: r.size))
-      for key in up { cut.addRect(rect(key).offsetBy(dx: -r.minX, dy: -r.minY)) }
+      var toTile = CGAffineTransform(translationX: -r.minX, y: -r.minY)
       let mask = (t.layer.mask as? CAShapeLayer) ?? CAShapeLayer()
       mask.frame = CGRect(origin: .zero, size: r.size)
-      mask.fillRule = .evenOdd
-      mask.path = cut
+      mask.path = shown?.copy(using: &toTile)
       if t.layer.mask !== mask { t.layer.mask = mask }
     }
   }

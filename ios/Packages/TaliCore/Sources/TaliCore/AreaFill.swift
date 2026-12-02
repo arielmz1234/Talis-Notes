@@ -23,8 +23,9 @@ extension Geo {
 public enum AreaFill {
   /// How far round the tap the writing is looked at, in world units each way.
   public static let reach: Float = 1100
-  /// The longest side of the mask, in cells.
-  public static let pixels: Float = 1400
+  /// The longest side of the mask, in cells: about 0.9 cells per world unit, so fills stay crisp
+  /// zoomed in (Android's `FILL_PIXELS`, 2000 since 2 Dec 2026).
+  public static let pixels: Float = 2000
   /// Gaps this wide in world units (about 1 mm) are closed.
   public static let bridge: Float = 3
 
@@ -66,7 +67,26 @@ public enum AreaFill {
         }
       }
     }
-    return dilate(filled, w, h, bridge + 2)
+    return grow(filled, w, h, bridge + 1)
+  }
+
+  /// Grows the true cells of [grid] one cell at a time to the four sides, [steps] times, as Android
+  /// does: just under the lines round the fill. A square brush pushed out half as far again on the
+  /// diagonals, past a round shape's outline (blocky blue outside a circle, the owner, 2 Dec 2026).
+  public static func grow(_ grid: [Bool], _ w: Int, _ h: Int, _ steps: Int) -> [Bool] {
+    var shown = grid
+    for _ in 0..<max(steps, 0) {
+      var grown = shown
+      for y in 0..<h {
+        for x in 0..<w {
+          let i = y * w + x
+          if shown[i] { continue }
+          if (x > 0 && shown[i - 1]) || (x < w - 1 && shown[i + 1]) || (y > 0 && shown[i - w]) || (y < h - 1 && shown[i + w]) { grown[i] = true }
+        }
+      }
+      shown = grown
+    }
+    return shown
   }
 
   /// Grows the true cells of [grid] by [r] cells in every direction (a square brush, two passes).

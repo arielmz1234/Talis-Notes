@@ -54,7 +54,9 @@ struct AreaFillTests {
 
   @Test func theMaskIsNoBiggerThanItsLimit() {
     let page = AreaFill.grid(for: Rect(0, 0, 1322, 1871))
-    #expect(abs(page.k - 1400 / 1871) < 1e-5 && page.h == 1400 && page.w == Int(Float(1322) * (1400 / 1871)))
+    #expect(page.k == 1 && page.h == 1871 && page.w == 1322)
+    let wide = AreaFill.grid(for: Rect(0, 0, 2200, 2200))
+    #expect(abs(wide.k - 2000 / 2200) < 1e-5 && abs(wide.w - 2000) <= 1 && abs(wide.h - 2000) <= 1)
     let small = AreaFill.grid(for: Rect(0, 0, 400, 300))
     #expect(small.k == 1 && small.w == 400 && small.h == 300)
     #expect(AreaFill.bridgeCells(1) == 3 && AreaFill.bridgeCells(0.2) == 1)
