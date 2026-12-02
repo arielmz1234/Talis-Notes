@@ -140,6 +140,7 @@ extension NoteCanvas.Coordinator {
             // Sized by hand: it keeps the size she gives it from here on, starting from the size it shows.
             t.width = Float(self.textEdit.view.map { $0.frame.width / max(canvas.zoomScale, 0.01) } ?? CGFloat(t.width))
             t.height = 0
+            t.sized = true
             self.textEdit.editing = t
             self.textEdit.hugs = false
           }
@@ -150,7 +151,10 @@ extension NoteCanvas.Coordinator {
         let z = Float(max(canvas.zoomScale, 0.01))
         let d = Pt(Float(by.x) / z, Float(by.y) / z)
         switch kind {
-        case .side(let i): self.textEdit.editing = from.withSide(i, draggedBy: d, content: content, text: self.textBoxTextHeight())
+        case .side(let i):
+          var sided = from.withSide(i, draggedBy: d, content: content, text: self.textBoxTextHeight())
+          sided.sized = true
+          self.textEdit.editing = sided
         case .resize:
           // The corner chip scales the whole box, text and all (the owner, 1 Dec 2026), along its
           // diagonal; a box that hugs its text goes on hugging it.

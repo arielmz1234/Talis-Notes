@@ -165,53 +165,39 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     editText(t)
   }
 
-  /// A new box where typing would go (Android's `startText`).
+  /// A new box at the top-left of the screen, just below the toolbars and the box's own bar, at the
+  /// zoom she's at: nothing scrolls or jumps, and she moves it where she wants (Android's
+  /// `startText`, the owner, 2 Dec 2026; before, it went to a free spot lower on the page). On A4
+  /// pages it's kept on the page when the page's edge is in view (text is hidden off its page).
   func startNewText() {
     guard let canvas else { return }
     finishText()
     clearSelection()
-    let mm: Float = 160 / 25.4
     let z = Float(max(canvas.zoomScale, 0.01))
     let pen = shapePen
     let color = pen.color | Int32(bitPattern: 0xFF00_0000)
-    var t: TextRow
+    let viewLeft = Float(canvas.contentOffset.x) / z, viewRight = Float(canvas.contentOffset.x + canvas.bounds.width) / z
+    var left = viewLeft + Self.startLeft / z
+    var right = viewRight - Self.startLeft / z
+    var top = Float(canvas.contentOffset.y + parent.topClearance + CGFloat(Self.startBelow)) / z
     if paged {
-      let midY = Float((canvas.contentOffset.y + canvas.bounds.height / 2) / CGFloat(z))
-      let r = layout.rect(min(max(layout.indexAt(midY), 0), pageCount - 1))
-      // Where she is now: nothing scrolls. Below what's written in the part of the page on screen,
-      // or at the top of that part (under the toolbars), and always above where the keyboard comes.
-      let viewTop = Float(canvas.contentOffset.y / CGFloat(z)), viewBottom = Float((canvas.contentOffset.y + canvas.bounds.height) / CGFloat(z))
-      let seenTop = max(r.top + 22 * mm, Float((canvas.contentOffset.y + parent.topClearance + 40) / CGFloat(z)))
-      let keyboardTop = Float((canvas.contentOffset.y + canvas.bounds.height - expectedKeyboard) / CGFloat(z))
-      let seenBottom = min(r.bottom - 30 * mm, keyboardTop - TextRow.defaultSize * TextRow.line * 2)
-      let shownTop = max(r.top, viewTop), shownBottom = min(r.bottom, viewBottom)
-      func onScreen(_ y: Float) -> Bool { y > shownTop && y < shownBottom }
-      var bottoms = stored.compactMap { s -> Float? in
-        let b = s.stroke.bounds
-        return onScreen(b.center.y) ? b.bottom : nil
-      }
-      bottoms += shapes.compactMap { s -> Float? in
-        guard let b = s.geometry.bounds(s.size), onScreen(b.center.y) else { return nil }
-        return b.bottom
-      }
-      bottoms += texts.compactMap { t -> Float? in
-        let b = TextLook.frame(t)
-        return onScreen(Float(b.midY)) ? Float(b.maxY) : nil
-      }
-      let below = bottoms.max().map { $0 + 6 * mm }
-      let top = below.flatMap { $0 >= seenTop && $0 <= seenBottom ? $0 : nil } ?? min(seenTop, max(seenBottom, r.top))
-      t = TextRow(text: "", x: r.left + 20 * mm, y: top, width: r.width - 40 * mm, fontSize: TextRow.defaultSize, color: color)
-    } else {
-      let left = Float((canvas.contentOffset.x + 48) / CGFloat(z))
-      let top = Float((canvas.contentOffset.y + parent.topClearance + 32) / CGFloat(z))
-      t = TextRow(text: "", x: left, y: top, width: min(Float(canvas.bounds.width) / z * 0.7, 1100), fontSize: TextRow.defaultSize, color: color)
+      let r = layout.rect(min(max(layout.indexAt(top), 0), pageCount - 1))
+      let inset: Float = 8
+      left = min(max(left, r.left + inset), max(r.left + inset, r.right - inset - 40))
+      right = min(right, r.right - inset)
+      top = min(max(top, r.top + inset), max(r.top + inset, r.bottom - TextRow.defaultSize * TextRow.line - inset))
     }
+    var t = TextRow(text: "", x: left, y: top, width: min(max(right - left, 200), 1100), fontSize: TextRow.defaultSize, color: color)
     t.id = newId()
     textEdit.original = nil
     textEdit.hugs = true
     textEdit.wrapAt = t.width
     beginEditing(t, typing: true)
   }
+
+  /// A new box's place on screen (points): in from the left, and below the toolbars by its bar's room.
+  static let startLeft: Float = 28
+  static let startBelow: Float = 64
 
   /// How wide a box at [t]'s place may grow as she types: to the page's right margin (as wide as a
   /// new box there would be), or 70% of the screen on an endless canvas.
@@ -228,7 +214,9 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
   /// Opens an existing box to type in.
   func editText(_ t: TextRow) {
     textEdit.original = t
-    textEdit.hugs = TextLook.hugs(t)
+    // Sized by hand, it keeps its size: a box narrowed to wrap used to look as if it hugged its
+    // text (its width is its longest line) and opened at full width on one line (2 Dec 2026).
+    textEdit.hugs = !t.sized && TextLook.hugs(t)
     textEdit.wrapAt = max(t.width, widestText(at: t))
     // It's drawn by the editor meanwhile, not by the page.
     pages?.pages.under.texts.removeAll { $0.id == t.id }

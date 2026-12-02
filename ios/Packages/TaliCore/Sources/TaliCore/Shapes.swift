@@ -371,13 +371,16 @@ public struct TextRow: Sendable, Equatable {
   public var fontSize: Float
   public var color: Int32
   public var locked = false
+  /// She sized it by hand (its side dots): it keeps that size and is never fitted to its text again
+  /// (Android's `TextItem.sized`, "sized" in the payload).
+  public var sized = false
 
   /// Line height as a multiple of the font size (Android's `TextItem.LINE`).
   public static let line: Float = 1.3
   /// The size new text boxes start at (Android's `TEXT_SIZE`).
   public static let defaultSize: Float = 26
 
-  public init(id: String = "", z: Int64 = 0, text: String, x: Float, y: Float, width: Float, height: Float = 0, fontSize: Float, color: Int32, locked: Bool = false) {
+  public init(id: String = "", z: Int64 = 0, text: String, x: Float, y: Float, width: Float, height: Float = 0, fontSize: Float, color: Int32, locked: Bool = false, sized: Bool = false) {
     self.id = id
     self.z = z
     self.text = text
@@ -388,6 +391,7 @@ public struct TextRow: Sendable, Equatable {
     self.fontSize = fontSize
     self.color = color
     self.locked = locked
+    self.sized = sized
   }
 
   public init?(_ row: ItemRow) {
@@ -395,7 +399,7 @@ public struct TextRow: Sendable, Equatable {
     func f(_ k: String) -> Float { (o[k] as? NSNumber)?.floatValue ?? 0 }
     self.init(
       id: row.id, z: row.z, text: text, x: f("x"), y: f("y"), width: max(f("width"), 1), height: f("height"), fontSize: row.size > 0 ? row.size : TextRow.defaultSize,
-      color: row.color, locked: (o["locked"] as? Bool) ?? false)
+      color: row.color, locked: (o["locked"] as? Bool) ?? false, sized: (o["sized"] as? Bool) ?? false)
   }
 
   public func transformed(_ m: Affine) -> TextRow {
@@ -417,6 +421,7 @@ public struct TextRow: Sendable, Equatable {
     func n(_ v: Float) -> Double { Double("\(v)") ?? Double(v) }
     var o: [String: Any] = ["text": text, "x": n(x), "y": n(y), "width": n(width)]
     if locked { o["locked"] = true }
+    if sized { o["sized"] = true }
     if height != 0 { o["height"] = n(height) }
     let data = (try? JSONSerialization.data(withJSONObject: o)) ?? Data()
     let h = max(textHeight, fontSize * TextRow.line, height)
