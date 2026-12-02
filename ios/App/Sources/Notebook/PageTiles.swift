@@ -325,12 +325,30 @@ final class PageTiles {
   private func hideCovered() {
     guard layer == .content else { return }
     for (k, t) in tiles where t.attached && k.level != target {
-      let onScreen = rect(k).intersection(visible)
-      let covered = onScreen.isNull || keys(target, in: onScreen).allSatisfy { key in
+      let r = rect(k)
+      let onScreen = r.intersection(visible)
+      let over = onScreen.isNull ? [] : keys(target, in: onScreen)
+      let up = over.filter { key in
         guard let s = tiles[key] else { return false }
         return s.attached && s.shown >= 0
       }
+      let covered = onScreen.isNull || up.count == over.count
       if t.layer.isHidden != covered { t.layer.isHidden = covered }
+      // Partly covered: cut away where the sharp tiles are already up. See-through ink (a shape's
+      // fill, a highlight) drawn twice there looked darker, in bands, while zooming (the owner,
+      // 2 Dec 2026).
+      if covered || up.isEmpty {
+        if t.layer.mask != nil { t.layer.mask = nil }
+        continue
+      }
+      let cut = CGMutablePath()
+      cut.addRect(CGRect(origin: .zero, size: r.size))
+      for key in up { cut.addRect(rect(key).offsetBy(dx: -r.minX, dy: -r.minY)) }
+      let mask = (t.layer.mask as? CAShapeLayer) ?? CAShapeLayer()
+      mask.frame = CGRect(origin: .zero, size: r.size)
+      mask.fillRule = .evenOdd
+      mask.path = cut
+      if t.layer.mask !== mask { t.layer.mask = mask }
     }
   }
 

@@ -153,7 +153,11 @@ struct SkyBand: View {
 
   var body: some View {
     ZStack {
-      LinearGradient(colors: [c.skyFrom, c.skyTo], startPoint: .topLeading, endPoint: .bottomTrailing)
+      // As Android's SkyBand: from the top-left corner to the right edge 60% down (a diagonal to
+      // the bottom corner gave the band more of the second colour than Android's).
+      Canvas { ctx, s in
+        ctx.fill(Path(CGRect(origin: .zero, size: s)), with: .linearGradient(Gradient(colors: [c.skyFrom, c.skyTo]), startPoint: .zero, endPoint: CGPoint(x: s.width, y: s.height * 0.6)))
+      }
       LinearGradient(stops: [.init(color: .clear, location: 0.35), .init(color: c.background, location: 1)], startPoint: .top, endPoint: .bottom)
     }
     .frame(height: height)

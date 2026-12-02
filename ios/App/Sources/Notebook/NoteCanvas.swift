@@ -560,6 +560,9 @@ struct NoteCanvas: UIViewRepresentable {
     bridge?.coordinator = c
     v.minimumZoomScale = Coordinator.pagesLeastZoom
     v.maximumZoomScale = 6
+    // A pinch stops at the limits, as on Android. UIKit's bounce back from past them threw the page
+    // off and glided it back (the page's own layout doesn't follow that animation; 2 Dec 2026).
+    v.bouncesZoom = false
     v.showsVerticalScrollIndicator = false
     v.showsHorizontalScrollIndicator = false
     v.contentInsetAdjustmentBehavior = .never
