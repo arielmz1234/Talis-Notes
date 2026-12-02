@@ -300,7 +300,7 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
 
   /// The lasso is its closed, softly filled loop; free form a dotted trail of where she traced
   /// (closing up only once it comes round); the screenshot lasso shows the rectangle it will take.
-  private func drawLoop() {
+  func drawLoop() {
     guard let canvas, !lasso.loop.isEmpty else { return }
     let z = canvas.zoomScale
     // Free form closes up (round the rest of its circle) once it goes far enough round.
