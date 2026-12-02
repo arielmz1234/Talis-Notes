@@ -270,8 +270,13 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     // Comfortably below the toolbars and above the keyboard (Android's `showForTyping`).
     showForTyping(opening: true)
     // Once it's on screen: a text view added and focused in the same moment can miss the keyboard.
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak v] in
-      if let v, v.superview != nil, !v.isFirstResponder { v.becomeFirstResponder() }
+    // Tried again a little later as well: a panel or menu closing in the same moment can keep the
+    // keyboard from coming the first two times.
+    for wait in [0.25, 0.6] {
+      DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self, weak v] in
+        guard let self, let v, v.superview != nil, self.textEdit.view === v, self.textEdit.typing, !v.isFirstResponder else { return }
+        v.becomeFirstResponder()
+      }
     }
   }
 

@@ -34,12 +34,12 @@ struct HoldMenuRow: View {
       }
       .padding(.horizontal, 8).frame(minHeight: 42).contentShape(Rectangle())
     }
-    .buttonStyle(HoldRowStyle())
+    .buttonStyle(HoldRowButtonStyle())
     .accessibilityLabel(label)
   }
 }
 
-private struct HoldRowStyle: ButtonStyle {
+struct HoldRowButtonStyle: ButtonStyle {
   @Environment(\.tali) private var c
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
@@ -93,15 +93,38 @@ enum HoldTracker {
 final class HoldSpots {
   /// Where each card is, in window coordinates.
   var frames: [AnyHashable: CGRect] = [:]
+  /// How many of each card's views are on screen: a lazy grid can bring a card's new view in before
+  /// the old one goes, and the old one's leaving forgot where the card was (a hold there then did
+  /// nothing, now and then, the owner, 2 Dec 2026).
+  private var shown: [AnyHashable: Int] = [:]
 
-  func card(at p: CGPoint) -> AnyHashable? { frames.first { $0.value.contains(p) }?.key }
+  func appeared(_ id: AnyHashable) { shown[id, default: 0] += 1 }
+
+  func left(_ id: AnyHashable) {
+    let n = (shown[id] ?? 1) - 1
+    if n <= 0 {
+      shown[id] = nil
+      frames[id] = nil
+    } else {
+      shown[id] = n
+    }
+  }
+
+  /// The card under [p]; the nearest one within a few points when the finger is just off its edge.
+  func card(at p: CGPoint) -> AnyHashable? {
+    if let hit = frames.first(where: { $0.value.contains(p) }) { return hit.key }
+    return frames.filter { $0.value.insetBy(dx: -6, dy: -6).contains(p) }.min { a, b in
+      hypot(a.value.midX - p.x, a.value.midY - p.y) < hypot(b.value.midX - p.x, b.value.midY - p.y)
+    }?.key
+  }
 }
 
 extension View {
   /// This card can be held: [spots] knows where it is.
   func holdSpot(_ id: some Hashable, in spots: HoldSpots) -> some View {
     onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { spots.frames[AnyHashable(id)] = $0 }
-      .onDisappear { spots.frames[AnyHashable(id)] = nil }
+      .onAppear { spots.appeared(AnyHashable(id)) }
+      .onDisappear { spots.left(AnyHashable(id)) }
   }
 
   /// Put on the content of a scrolling list: holding one of its cards calls [onHold] with the card.
@@ -129,7 +152,8 @@ private struct HoldInstaller: UIViewRepresentable {
     private lazy var press: UILongPressGestureRecognizer = {
       let g = UILongPressGestureRecognizer(target: self, action: #selector(held(_:)))
       g.minimumPressDuration = 0.45
-      g.allowableMovement = 10
+      // A resting finger drifts a little on glass; a scroll still wins as soon as it really moves.
+      g.allowableMovement = 14
       g.cancelsTouchesInView = false
       g.delaysTouchesBegan = false
       g.delaysTouchesEnded = false
@@ -146,6 +170,18 @@ private struct HoldInstaller: UIViewRepresentable {
 
     override func didMoveToWindow() {
       super.didMoveToWindow()
+      install()
+    }
+
+    // And whenever it's laid out again: SwiftUI can put the list in a new scroll view (another
+    // shelf, search), and the hold stayed on the old one.
+    override func layoutSubviews() {
+      super.layoutSubviews()
+      install()
+    }
+
+    override func didMoveToSuperview() {
+      super.didMoveToSuperview()
       install()
     }
 

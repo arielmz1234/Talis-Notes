@@ -15,6 +15,14 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 3 Dec 2026: picking folders, the app's own pickers (written on Windows: compiled in CI, not tried on an iPad)
+
+- Folders can be picked like notebooks (in a folder, and in All folders): Select shows when there are folder tiles; a picked tile has the check circle and accent outline; Move moves picked folders too (never into themselves or a folder inside them), Delete asks once for both ("Delete N items?" / "Delete N folders?"), Duplicate is only for notebooks. Same as Android.
+- Holds react every time (we hope): `HoldSpots` keeps a card's place while any of its views is on screen (a lazy grid's old view leaving forgot it), the hold allows a little drift (14 pt), and it re-attaches when SwiftUI puts the list in a new scroll view.
+- The keyboard button starts the text box straight on the canvas (`bridge.coordinator.startNewText()`), not through `command`, and the keyboard is asked for again at 0.25 s and 0.6 s.
+- Move to (pick bar and a notebook's hold menu) and Sort are the app's own cards (`FolderPickList`, `SortButton`'s popover), as Android's drop-downs: folders in their colours, nested, "here" greyed; Sort stays open and turns round on a second tap.
+- Opening a notebook is recorded once it covers the library (0.5 s later), and the library is read again before it shows on Back, so Recent doesn't reorder in front of her.
+
 ## 2 Dec 2026, past midnight: back to the steady menu, holds that don't block scrolling, a Folders row (written on Windows: compiled in CI, not tried on an iPad)
 
 - The owner: selecting got stuck, and scrolling was still blocked. The selection menu is back to how it was before the shaking fixes (`SelectionMenu.swift`, `NoteCanvas.swift` as at f66f047); the menu-in-UIKit and the PencilKit text-feature switch-off are gone (the switch-off didn't remove the line anyway).

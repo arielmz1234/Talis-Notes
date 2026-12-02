@@ -55,18 +55,22 @@ struct RootView: View {
   var body: some View {
     ZStack {
       LibraryView { n in
-        lib.noteOpened(n.id)
         withAnimation(.easeInOut(duration: 0.42)) { open = n }
+        // Recorded once the notebook covers the library: recorded at the tap, the Recent list
+        // reordered itself in front of her as the notebook faded in (the owner, 2 Dec 2026).
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { lib.noteOpened(n.id) }
       }
       if let n = open {
         // A notebook never mirrors in Hebrew or Arabic: only its words change.
         NotebookView(
           notebook: n,
           onBack: {
-            // Back on the shelf, the notebook shows its new paper, name and edit time.
+            // Back on the shelf, the notebook shows its new paper, name and edit time: read again
+            // while the notebook still covers the library, so the list is in its new order before
+            // it shows, then once more after the canvas has saved its last changes as it closes.
+            lib.reload()
             withAnimation(.easeInOut(duration: 0.42)) { open = nil }
-            // After the canvas has saved its last changes as it closes.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { lib.reload() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { withAnimation(.easeInOut(duration: 0.3)) { lib.reload() } }
           },
           onSwitch: { next in
             lib.noteOpened(next.id)
