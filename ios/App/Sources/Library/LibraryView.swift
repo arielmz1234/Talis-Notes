@@ -145,7 +145,7 @@ struct LibraryView: View {
     case .backups: BackupCard(onClose: { close() })
     case .settings:
       SettingsCard(onClose: { close() }, onTour: { show(.tour) }, onTips: { show(.tips) })
-    case .tour: TourCard(onDone: { close() })
+    case .tour: TourCard(onDone: { close() }, onSettings: { show(.settings) })
     case .tips: FeaturesCard(onDone: { close() })
     case .rename(let n):
       NameCard(title: L("rename_notebook"), initial: n.title, placeholder: L("notebook_name"), confirm: L("rename"), onClose: { close() }) {

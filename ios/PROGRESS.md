@@ -15,6 +15,14 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 2 Dec 2026: tour, tips and the ⋯ menu's papers, matching Android (written on Windows: compiled only in CI, not tried on an iPad)
+
+- Tangerine colour family (Android's palette, imported) and the five Settings previews shrunk to fit one row.
+- Tour: a step on adding pages (pull past the last one), a backups step (`tour_backup_body_ios`: Files or iCloud Drive), and a last step on the colour families whose button is *Settings* (opens the Settings card); Skip stays on the last step.
+- Tips and tricks, same order as Android: removed Hold to paste, Tidy lines, Shape dots and Colour family; added Circle to select, Hold to make a shape, All the shapes, Record a lecture, and Notebooks, PDFs and pictures; the scribble is hand-like slanted loops; Quick open shows the button's own icon.
+- ⋯ menu: the paper row fits five tiles (57 pt, four papers and More).
+- UI tests: the tour walks 10 steps then closes Settings; tips walk 17.
+
 ## The owner's list of 30 Nov 2026 (Mac with Xcode: built for the simulator and core tests run; not tried on an iPad)
 
 Shared with Android (its item 104 in `../CLAUDE.md`):

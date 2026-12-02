@@ -7,20 +7,25 @@ struct TourStep {
   var picture: AnyView
 }
 
-/// A short walk through the app for someone new (Android's `TourCard`), without its backups step.
+/// A short walk through the app for someone new (Android's `TourCard`), ending on the colour
+/// families: the last step's button opens Settings ([onSettings]); Skip stays there too.
 struct TourCard: View {
   var onDone: () -> Void
+  var onSettings: () -> Void
   var body: some View {
     StepsCard(
       steps: [
         TourStep(title: L("tour_write_title"), body: L("tour_write_body"), picture: AnyView(WritingPicture())),
+        TourStep(title: L("tour_pages_title"), body: L("tour_pages_body"), picture: AnyView(NewPagePicture())),
         TourStep(title: L("tour_pens_title"), body: L("tour_pens_body"), picture: AnyView(PensPicture())),
         TourStep(title: L("tour_hold_title"), body: L("tour_hold_body"), picture: AnyView(HoldPicture())),
         TourStep(title: L("tour_subjects_title"), body: L("tour_subjects_body"), picture: AnyView(StackPicture())),
         TourStep(title: L("tour_lasso_title"), body: L("tour_lasso_body"), picture: AnyView(LassoPicture())),
         TourStep(title: L("tour_voice_title"), body: L("tour_voice_body"), picture: AnyView(VoicePicture())),
         TourStep(title: L("tour_pencil_title"), body: L("tour_pencil_body"), picture: AnyView(PencilPicture())),
-      ], finish: L("tour_start_writing"), onDone: onDone)
+        TourStep(title: L("tour_backup_title"), body: L("tour_backup_body_ios"), picture: AnyView(BackupPicture())),
+        TourStep(title: L("tour_look_title"), body: L("tour_look_body"), picture: AnyView(ColoursPicture())),
+      ], finish: L("settings"), onDone: onDone, onFinish: onSettings)
   }
 }
 
@@ -32,6 +37,9 @@ struct StepsCard: View {
   var finish: String
   var heading: String?
   var onDone: () -> Void
+  /// What the last step's button does, when it isn't [onDone] (the tour's Settings); Skip then
+  /// stays on the last step too.
+  var onFinish: (() -> Void)?
   @Environment(\.tali) private var c
   @Environment(\.layoutDirection) private var direction
   @State private var at = 0
@@ -46,7 +54,7 @@ struct StepsCard: View {
         Text([heading, L("tour_step_n_of_n", at + 1, steps.count)].compactMap { $0 }.joined(separator: "  ·  "))
           .font(TaliType.labelMedium).foregroundStyle(c.inkFaint)
         Spacer(minLength: 0)
-        if !last {
+        if !last || onFinish != nil {
           Button(action: onDone) {
             Text(L("tour_skip")).font(TaliType.labelLarge).foregroundStyle(c.accent)
               .padding(.horizontal, 10).padding(.vertical, 6).contentShape(Rectangle())
@@ -70,7 +78,7 @@ struct StepsCard: View {
           Button(L("back")) { go(at - 1) }.buttonStyle(QuietButtonStyle())
           Spacer().frame(width: 8)
         }
-        Button(last ? finish : L("tour_next")) { if last { onDone() } else { go(at + 1) } }
+        Button(last ? finish : L("tour_next")) { if last { (onFinish ?? onDone)() } else { go(at + 1) } }
           .buttonStyle(PrimaryButtonStyle())
           .accessibilityIdentifier("tour-next")
       }
@@ -468,6 +476,102 @@ private struct PencilPicture: View {
           ctx.stroke(circle(CGPoint(x: cut, y: 26 * 3 - 9), 12), with: .color(c.accent), lineWidth: 2)
         }
         pencil(ctx, c, y: h * 0.84, l: w * 0.2, r: w * 0.74, tapped: phase(t, 0.33, 0.45))
+      }
+    }
+  }
+}
+
+/// Two fingers pull up past the last page, "Release to add a page" shows, and on letting go a
+/// fresh page slides into view (Android's `NewPagePicture`).
+private struct NewPagePicture: View {
+  @Environment(\.tali) private var c
+  var body: some View {
+    Loop(seconds: 4.2, still: 0.4) { t in
+      Canvas { ctx, size in
+        let w = size.width, h = size.height
+        let pull = t < 0.5 ? ease(phase(t, 0.08, 0.42)) : 1 - ease(phase(t, 0.5, 0.62))
+        let added = ease(phase(t, 0.5, 0.72))
+        let scroll = h * 0.22 * pull + h * 0.55 * added
+        let pw = w * 0.62, px = (w - pw) / 2
+        ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 12), with: .color(c.desk))
+        let pageBottom = h * 0.6 - scroll
+        ctx.fill(Path(roundedRect: CGRect(x: px, y: -20, width: pw, height: pageBottom + 20), cornerRadius: 4), with: .color(.white))
+        var y: CGFloat = 18 - scroll
+        while y < pageBottom - 6 {
+          if y > 0 { line(ctx, CGPoint(x: px + 8, y: y), CGPoint(x: px + pw - 8, y: y), c.line, 1) }
+          y += 18
+        }
+        // Dark ink on the white page, in dark mode too.
+        ink(ctx, partial(cursive(px + 12, px + pw * 0.8, 36 - scroll, 9, seed: 2), 1), Color(argb: 0xFF2B_2640), 2)
+        if added > 0 {
+          ctx.fill(Path(roundedRect: CGRect(x: px, y: pageBottom + 14, width: pw, height: h), cornerRadius: 4), with: .color(.white.opacity(added)))
+        }
+        if t < 0.5 && pull > 0.05 {
+          let p = phase(pull, 0.5, 0.9)
+          let word = ctx.resolve(Text(L("release_to_add_a_page")).font(.system(size: 12, weight: p > 0.5 ? .bold : .medium)).foregroundStyle(c.accent.opacity(0.4 + 0.6 * p)))
+          ctx.draw(word, at: CGPoint(x: w / 2, y: pageBottom + h * 0.16 - 4))
+          let fy = h * 0.86 - h * 0.22 * pull
+          for x in [w * 0.42, w * 0.58] {
+            ctx.fill(circle(CGPoint(x: x, y: fy), 15), with: .color(c.accent.opacity(0.18)))
+            ctx.stroke(circle(CGPoint(x: x, y: fy), 15), with: .color(c.accent.opacity(0.55)), lineWidth: 1.5)
+          }
+        }
+      }
+    }
+  }
+}
+
+/// A cloud, a page rising into it, and a tick once it's there (Android's `BackupPicture`).
+private struct BackupPicture: View {
+  @Environment(\.tali) private var c
+  var body: some View {
+    Loop(seconds: 3.0, still: 0.8) { t in
+      Canvas { ctx, size in
+        let w = size.width, h = size.height
+        let cx = w / 2, cy = h * 0.36
+        let r = min(w, h) * 0.13
+        for (o, rr) in [(CGPoint(x: cx - r * 1.1, y: cy + r * 0.3), r * 0.9), (CGPoint(x: cx, y: cy - r * 0.2), r * 1.2), (CGPoint(x: cx + r * 1.1, y: cy + r * 0.3), r * 0.85)] {
+          ctx.fill(circle(o, rr), with: .color(c.accentSoft))
+        }
+        ctx.fill(Path(roundedRect: CGRect(x: cx - r * 2, y: cy + r * 0.1, width: r * 4, height: r * 1.1), cornerRadius: r * 0.55), with: .color(c.accentSoft))
+        let rise = ease(phase(t, 0.05, 0.5))
+        let pageY = h * 0.86 - (h * 0.86 - cy - r * 0.2) * rise
+        let fade = 1 - phase(t, 0.5, 0.6)
+        ctx.stroke(Path(roundedRect: CGRect(x: cx - 16, y: pageY - 20, width: 32, height: 40), cornerRadius: 4), with: .color(c.ink.opacity(fade)), lineWidth: 2)
+        let tick = ease(phase(t, 0.6, 0.75))
+        if tick > 0 {
+          ink(ctx, partial([CGPoint(x: cx - 12, y: cy + 2), CGPoint(x: cx - 3, y: cy + 11), CGPoint(x: cx + 14, y: cy - 8)], tick), c.accent, 4)
+        }
+      }
+    }
+  }
+}
+
+/// The colour families, the ring gliding from one to the next and the sky following (Android's
+/// `ColoursPicture`).
+struct ColoursPicture: View {
+  @Environment(\.tali) private var c
+  var body: some View {
+    Loop(seconds: 6.0, still: 0.3) { t in
+      Canvas { ctx, size in
+        let w = size.width, h = size.height
+        // Lilac, Sky, Sage, Peach and Tangerine: each family's sky and its accent.
+        let skies: [(Color, Color)] = [
+          (Color(argb: 0xFFD9_CCF7), Color(argb: 0xFF8E_6CF0)), (Color(argb: 0xFFCF_E2F7), Color(argb: 0xFF3B_82D6)),
+          (Color(argb: 0xFFD5_EADB), Color(argb: 0xFF2F_9E73)), (Color(argb: 0xFFFB_DCCB), Color(argb: 0xFFE0_7A5F)),
+          (Color(argb: 0xFFFF_D9AE), Color(argb: 0xFFC9_4A0A)),
+        ]
+        let i = min(max(Int(t * Double(skies.count)), 0), skies.count - 1)
+        ctx.fill(Path(roundedRect: CGRect(x: w * 0.06, y: h * 0.06, width: w * 0.88, height: h * 0.48), cornerRadius: 14), with: .color(skies[i].0))
+        let r = min(w, h) * 0.07
+        for (o, rr) in [(CGPoint(x: w * 0.32, y: h * 0.3), r), (CGPoint(x: w * 0.42, y: h * 0.24), r * 1.3), (CGPoint(x: w * 0.53, y: h * 0.3), r)] {
+          ctx.fill(circle(o, rr), with: .color(.white))
+        }
+        for (k, sky) in skies.enumerated() {
+          let o = CGPoint(x: w * (0.14 + CGFloat(k) * 0.18), y: h * 0.76)
+          ctx.fill(circle(o, 12), with: .color(sky.1))
+          if k == i { ctx.stroke(circle(o, 17), with: .color(c.accent), lineWidth: 2.2) }
+        }
       }
     }
   }

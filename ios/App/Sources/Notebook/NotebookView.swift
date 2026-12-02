@@ -694,8 +694,9 @@ struct NotebookView: View {
                 command = .unlockAll
               },
               papers: {
+                // Five across the menu (four papers and More), as on Android.
                 PaperPicker(
-                  choice: paperChoice, customs: PaperSettings.shared.customPapers, dark: dark || barColors.isDark,
+                  choice: paperChoice, customs: PaperSettings.shared.customPapers, tileWidth: 57, perRow: 5, dark: dark || barColors.isDark,
                   onAdd: { openPaperCard(.new) },
                   onRemove: { PaperSettings.shared.remove($0.id) },
                   onEditCurrent: {
