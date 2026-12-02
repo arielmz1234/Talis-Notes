@@ -576,6 +576,8 @@ class NotebookViewModel(app: Application, val notebookId: String) : AndroidViewM
 
   fun setEraserAffects(type: PenType, on: Boolean) = store.update { it.copy(eraserAffects = it.eraserAffects + (type to on)) }
 
+  fun setEraserFills(on: Boolean) = store.update { it.copy(eraserFills = on) }
+
   fun setLassoAffects(type: PenType, on: Boolean) = store.update { it.copy(lassoAffects = it.lassoAffects + (type to on)) }
 
   fun setLassoImages(on: Boolean) = store.update { it.copy(lassoSelectsImages = on) }

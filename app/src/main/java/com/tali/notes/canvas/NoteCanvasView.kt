@@ -3632,7 +3632,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val radius = settings.eraserSize / 2f / camera.zoom
     val region = (Rect.around(listOf(a, b)) ?: return).outset(radius + 2f)
     val para = parallelogram(a, b, radius)
-    val candidates = d.intersecting(region).filter { !it.locked && it.id !in erasedOriginals && (settings.eraserHits(it.pen) || isAreaFill(it)) } + erasePieces.values.filter { it.bounds.intersects(region) }
+    val candidates = d.intersecting(region).filter { !it.locked && it.id !in erasedOriginals && (settings.eraserHits(it.pen) || (isAreaFill(it) && settings.eraserFills)) } + erasePieces.values.filter { it.bounds.intersects(region) }
     for (item in candidates) {
       if (isAreaFill(item)) {
         // A fill is erased apart from its outline: whole by the stroke eraser, rubbed out where it passes by the precise one.
@@ -4564,7 +4564,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     commitWaitingInk()
     val gone = d.intersecting(reach).filter { scribbleTakes(it, scribble, reach) }
     if (gone.isEmpty()) return true
-    val ids = withFills(gone, locked = false).map { it.id }.toSet()
+    // Fills outlined by what goes go with it, unless the eraser is set to leave fills alone.
+    val ids = (if (settings.eraserFills) withFills(gone, locked = false) else gone).map { it.id }.toSet()
     clearSelection()
     d.commit(Change(d.all.filter { it.id in ids }, emptyList()))
     performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)

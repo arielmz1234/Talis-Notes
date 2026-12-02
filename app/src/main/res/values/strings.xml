@@ -817,6 +817,8 @@
     <string name="scribble_to_delete_detail">With a pen, scribble back and forth over writing to delete it</string>
     <string name="feat_scribble_title">Scribble to delete</string>
     <string name="feat_scribble_body">Turn on Scribble to delete in the eraser\'s panel. Then scribble back and forth over writing with the pen, and it goes with the scribble. Undo brings it back.</string>
+    <string name="feat_erases_title">Choose what the eraser takes</string>
+    <string name="feat_erases_body">Tap the eraser again for its settings. Under Erases, untick what it should leave alone: a pen, the Highlighter or Fill. Then you can rub out your writing without touching what you highlighted or coloured in.</string>
     <string name="feat_hold_title">Hold to make a shape</string>
     <string name="feat_hold_body">Draw a line, an arrow, a circle, a box, a triangle or a wavy curve and keep the pen still at the end: it becomes a clean shape, and moving on before you lift sizes it. With Auto arrow on in the Shapes panel, an arrow you draw becomes a clean one as soon as you lift.</string>
     <string name="feat_shapes_title">All the shapes</string>

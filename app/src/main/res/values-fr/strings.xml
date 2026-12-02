@@ -817,6 +817,8 @@
     <string name="scribble_to_delete_detail">Avec un stylo, gribouillez d\'avant en arrière sur l\'écriture pour l\'effacer</string>
     <string name="feat_scribble_title">Gribouiller pour effacer</string>
     <string name="feat_scribble_body">Activez Gribouiller pour effacer dans le panneau de la gomme. Gribouillez ensuite d\'avant en arrière sur l\'écriture avec le stylo : elle s\'efface avec le gribouillis. Annuler la fait revenir.</string>
+    <string name="feat_erases_title">Choisissez ce que la gomme efface</string>
+    <string name="feat_erases_body">Touchez la gomme à nouveau pour ses réglages. Sous Efface, décochez ce qu\'elle doit laisser : un stylo, le Surligneur ou le Remplissage. Vous effacez alors votre écriture sans toucher à ce que vous avez surligné ou colorié.</string>
     <string name="feat_hold_title">Maintenez pour faire une forme</string>
     <string name="feat_hold_body">Tracez une ligne, une flèche, un cercle, un rectangle, un triangle ou une courbe ondulée et gardez le stylet immobile à la fin : elle devient une forme nette, et continuer à bouger avant de lever le stylet la redimensionne. Avec Flèche automatique activée dans le panneau Formes, une flèche tracée devient nette dès que vous levez le stylet.</string>
     <string name="feat_shapes_title">Toutes les formes</string>

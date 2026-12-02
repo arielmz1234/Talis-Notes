@@ -69,6 +69,8 @@ data class AppSettings(
   val highlighterColors: List<Int> = DEFAULT_HIGHLIGHTER_COLORS,
   /** Which pen styles the eraser can erase. Missing entries mean yes. */
   val eraserAffects: Map<PenType, Boolean> = emptyMap(),
+  /** Whether the eraser takes area fills too (Erases › Fill). */
+  val eraserFills: Boolean = true,
   /** Which pen styles the lasso can pick up. Missing entries mean yes. */
   val lassoAffects: Map<PenType, Boolean> = emptyMap(),
   val lassoSelectsImages: Boolean = true,

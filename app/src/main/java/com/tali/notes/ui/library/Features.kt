@@ -37,6 +37,7 @@ private val features =
     TourStep(R.string.feat_hold_title, R.string.feat_hold_body) { HoldCirclePicture(it) },
     TourStep(R.string.feat_shapes_title, R.string.feat_shapes_body) { ShapesPicture(it) },
     TourStep(R.string.feat_scribble_title, R.string.feat_scribble_body) { ScribblePicture(it) },
+    TourStep(R.string.feat_erases_title, R.string.feat_erases_body) { ErasesPicture(it) },
     TourStep(R.string.feat_starpens_title, R.string.feat_starpens_body) { StarPensPicture(it) },
     TourStep(R.string.feat_fingers_title, R.string.feat_fingers_body) { FingersPicture(it) },
     TourStep(R.string.feat_record_title, R.string.feat_record_body) { RecordPicture(it) },
@@ -668,5 +669,49 @@ private fun QuickOpenPicture(modifier: Modifier) {
       drawLine(c.inkMuted.copy(alpha = k), Offset(w * 0.3f, y + h * 0.07f), Offset(w * (0.6f + 0.06f * (i % 2)), y + h * 0.07f), 3.dp.toPx(), cap = StrokeCap.Round)
     }
     if (t in 0.5f..0.62f) finger(Offset(w * 0.5f, h * 0.47f + h * 0.07f), c)
+  }
+}
+
+/**
+ * The eraser's Erases choices: the pen ticked, the highlighter and fill not; the eraser sweeps
+ * across and takes the writing, leaving the highlight and the coloured-in area as they were.
+ */
+@Composable
+private fun ErasesPicture(modifier: Modifier) {
+  val c = Tali.colors
+  val t = loop(4400)
+  Canvas(modifier) {
+    val w = size.width; val h = size.height
+    // The three choices along the top: pen (ticked), highlighter, fill.
+    val chipW = w * 0.28f; val chipH = 24.dp.toPx(); val cy = h * 0.1f
+    listOf(Triple(0.17f, c.ink, true), Triple(0.5f, Color(0xFFFFD43B), false), Triple(0.83f, Color(0xFF8BC4F0), false)).forEach { (x, swatch, on) ->
+      val l = w * x - chipW / 2
+      if (on) drawRoundRect(c.blueSoft, Offset(l, cy - chipH / 2), Size(chipW, chipH), CornerRadius(9.dp.toPx()))
+      drawRoundRect(if (on) c.sky else c.line, Offset(l, cy - chipH / 2), Size(chipW, chipH), CornerRadius(9.dp.toPx()), style = Stroke(1.dp.toPx()))
+      if (on) {
+        val tick = Path().apply { moveTo(l + 8.dp.toPx(), cy); lineTo(l + 11.dp.toPx(), cy + 3.5.dp.toPx()); lineTo(l + 17.dp.toPx(), cy - 4.dp.toPx()) }
+        drawPath(tick, c.blue, style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+      }
+      drawRoundRect(swatch, Offset(l + chipW * 0.45f, cy - 3.dp.toPx()), Size(chipW * 0.4f, 6.dp.toPx()), CornerRadius(3.dp.toPx()))
+    }
+    // A coloured-in area and a highlighted line, each with writing on it.
+    drawRoundRect(Color(0xFF8BC4F0), Offset(w * 0.08f, h * 0.3f), Size(w * 0.84f, h * 0.24f), CornerRadius(14.dp.toPx()))
+    drawRoundRect(Color(0xFFFFD43B).copy(alpha = 0.75f), Offset(w * 0.1f, h * 0.68f), Size(w * 0.8f, h * 0.14f), CornerRadius(3.dp.toPx()))
+    val cut = w * 0.08f + w * 0.86f * ease(phase(t, 0.2f, 0.7f))
+    val shown = phase(t, 0f, 0.08f) > 0f && t < 0.92f
+    if (shown) {
+      drawContext.canvas.save()
+      drawContext.canvas.clipRect(cut, 0f, w, h)
+      ink(partial(cursive(w * 0.14f, w * 0.86f, h * 0.48f, 11.dp.toPx(), seed = 2), 1f), Color(0xFF2B2640), 2.4.dp.toPx())
+      ink(partial(cursive(w * 0.14f, w * 0.86f, h * 0.8f, 11.dp.toPx(), seed = 4), 1f), Color(0xFF2B2640), 2.4.dp.toPx())
+      drawContext.canvas.restore()
+    }
+    // The eraser, sweeping down and across.
+    val e = phase(t, 0.2f, 0.7f)
+    if (e > 0f && e < 1f) {
+      val y = h * (0.42f + 0.32f * ((e * 6f) % 1f))
+      drawCircle(c.accent.copy(alpha = 0.14f), 12.dp.toPx(), Offset(cut, y))
+      drawCircle(c.accent, 12.dp.toPx(), Offset(cut, y), style = Stroke(2.dp.toPx()))
+    }
   }
 }

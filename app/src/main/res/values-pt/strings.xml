@@ -817,6 +817,8 @@
     <string name="scribble_to_delete_detail">Com uma caneta, rabisque de um lado para o outro sobre a escrita para apagá-la</string>
     <string name="feat_scribble_title">Rabiscar para apagar</string>
     <string name="feat_scribble_body">Ative Rabiscar para apagar no painel da borracha. Depois rabisque de um lado para o outro sobre a escrita com a caneta, e ela some junto com o rabisco. Desfazer traz de volta.</string>
+    <string name="feat_erases_title">Escolha o que a borracha apaga</string>
+    <string name="feat_erases_body">Toque na borracha de novo para ver os ajustes. Em Apaga, desmarque o que ela deve deixar: uma caneta, o Marca-texto ou o Preenchimento. Assim você apaga o que escreveu sem mexer no que marcou ou coloriu.</string>
     <string name="feat_hold_title">Segure para fazer uma forma</string>
     <string name="feat_hold_body">Desenhe uma linha, uma seta, um círculo, um retângulo, um triângulo ou uma curva ondulada e deixe a caneta parada no fim: ela vira uma forma limpa, e continuar movendo antes de levantar muda o tamanho. Com Seta automática ligada no painel de Formas, uma seta desenhada fica limpa assim que você levanta a caneta.</string>
     <string name="feat_shapes_title">Todas as formas</string>

@@ -341,6 +341,8 @@ fun EraserPanel(settings: AppSettings, vm: NotebookViewModel) {
     Spacer(Modifier.height(4.dp))
     FilterChips {
       PenType.offered.forEach { type -> FilterChip(stringResource(type.nameRes), settings.eraserHits(type)) { vm.setEraserAffects(type, it) } }
+      // Area fills: off, the eraser leaves the colour and takes only the writing.
+      FilterChip(stringResource(R.string.fill), settings.eraserFills, vm::setEraserFills)
     }
     Spacer(Modifier.height(8.dp))
     ToggleRow(stringResource(R.string.scribble_to_delete), settings.scribbleDelete, vm::setScribbleDelete, detail = stringResource(R.string.scribble_to_delete_detail))

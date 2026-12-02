@@ -817,6 +817,8 @@
     <string name="scribble_to_delete_detail">Con un bolígrafo, garabatea de un lado a otro sobre lo escrito para borrarlo</string>
     <string name="feat_scribble_title">Garabatear para borrar</string>
     <string name="feat_scribble_body">Activa Garabatear para borrar en el panel de la goma. Luego garabatea de un lado a otro sobre lo escrito con el bolígrafo y se borra junto con el garabato. Deshacer lo recupera.</string>
+    <string name="feat_erases_title">Elige qué borra el borrador</string>
+    <string name="feat_erases_body">Toca el borrador otra vez para ver sus ajustes. En Borra, desmarca lo que debe dejar: un bolígrafo, el Resaltador o el Relleno. Así borras lo escrito sin tocar lo que resaltaste o coloreaste.</string>
     <string name="feat_hold_title">Mantén para hacer una forma</string>
     <string name="feat_hold_body">Dibuja una línea, una flecha, un círculo, un rectángulo, un triángulo o una curva ondulada y deja el bolígrafo quieto al final: se convierte en una forma limpia, y si sigues moviéndolo antes de levantarlo, cambias su tamaño. Con Flecha automática activada en el panel de Formas, una flecha dibujada queda limpia en cuanto levantas el bolígrafo.</string>
     <string name="feat_shapes_title">Todas las formas</string>
