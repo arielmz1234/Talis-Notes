@@ -210,6 +210,7 @@ struct NotebookView: View {
             ) { command = $0 }
             .ignoresSafeArea()
           }
+          .transition(.opacity)
         }
         VStack(spacing: narrow ? 18 : 0) {
           if viewing && draft && !hidden {

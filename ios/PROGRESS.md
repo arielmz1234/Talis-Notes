@@ -15,6 +15,10 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 2 Dec 2026, evening: the object menu moves with the page (written on Windows: compiled in CI, not tried on an iPad)
+
+- The owner's video: the menu shook while scrolling and zooming (Android's stays still on its selection). It was placed by SwiftUI, which comes a frame after the page and eased its moves with the selection's updates. Now SwiftUI only draws it: it sits in a UIKit view (`SelectionMenuView`, a `UIHostingController` given the screen's environment) that `SelectionPlace.apply()` moves (centre, whole points, no implicit animation) the moment the canvas reports the new place from `scrollViewDidScroll`/`scrollViewDidZoom`, in the same frame as the page. Same placement rule and numbers as before (above, below past the rotate handle, or just inside the top). Only the menu takes touches (`hitTest`). The VoiceOver `selection-frame` stays in SwiftUI.
+
 ## 2 Dec 2026, later: the owner's videos (written on Windows: compiled and tested only in CI, not tried on an iPad)
 
 - Fill: narrow corners where a line meets an outline fill to their tip (`AreaFill.underLines` grows through the band as far as it goes, ignoring specks; `smallParts`, `growWithin`); test `aNarrowCornerFillsToItsTip`.
