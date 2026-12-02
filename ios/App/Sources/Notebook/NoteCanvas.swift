@@ -468,7 +468,7 @@ final class NoteCanvasView: PKCanvasView {
   /// cursor, a grey line through the writing that stayed until the pen lifted (the owner's video,
   /// 2 Dec 2026). Matched by name, as they're private classes.
   static func isTextFeature(_ o: AnyObject) -> Bool {
-    if o is UIScribbleInteraction || o is UIIndirectScribbleInteraction || o is UITextInteraction { return true }
+    if o is UIScribbleInteraction || o is UITextInteraction { return true }
     let name = NSStringFromClass(type(of: o)).lowercased()
     return ["caret", "cursor", "textinput", "scribble", "insertspace", "handwriting", "smartscript", "textselection", "textinteraction"].contains { name.contains($0) }
   }
