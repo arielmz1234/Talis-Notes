@@ -2761,15 +2761,18 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         val b = selectionBounds ?: return
         val anchor = Pt(b.left, b.top)
         val corner = Pt(b.right, b.bottom)
-        var s = (world(e, idx).dist(anchor) / max(1f, dragStart.dist(anchor))).coerceIn(0.1f, 10f)
+        // Down to a smallest size and no further. It used to drop the whole resize (back to the size it
+        // started at) once it would be under that, and a quick drag to make a small stroke smaller got
+        // there in one go while small steps didn't (Tali, 2 Dec 2026).
+        val least = (MIN_SCALED_SIZE / max(corner.dist(anchor), 0.001f)).coerceAtMost(1f)
+        var s = (world(e, idx).dist(anchor) / max(1f, dragStart.dist(anchor))).coerceIn(least, 10f)
         // Its far side or middle lines up with nearby shapes as it grows or shrinks.
         snapMoving?.let { m -> m.box?.let { box -> m to box } }?.let { (m, box) ->
           val (snapped, guides) = Snap.scale(box, anchor, s, snapTargets, snap, m.middleOnly)
-          s = snapped.coerceIn(0.1f, 10f)
+          s = snapped.coerceIn(least, 10f)
           showSnap(guides)
         }
         dragTransform = Affine.scaleAround(anchor, s)
-        if (corner.dist(anchor) * s < 4f) dragTransform = Affine.IDENTITY
         invalidate()
       }
       Mode.HANDLE_DRAG -> {
@@ -6457,6 +6460,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     private const val LONG_PRESS_MS = 1200L
     /** Before the keyboard is up, how much of the screen it's taken to cover (a tablet's, landscape). */
     private const val KEYBOARD_SHARE = 0.45f
+    /** The smallest a selection can be resized to, corner to corner, in world units (about a millimetre). */
+    private const val MIN_SCALED_SIZE = 6f
     /** A new text box's place on screen (dp): in from the left, and below the toolbars by its bar's room. */
     private const val TEXT_START_LEFT = 28f
     private const val TEXT_START_BELOW = 64f
