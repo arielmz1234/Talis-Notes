@@ -15,6 +15,10 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 3 Dec 2026, night: switching notebooks from Recent (written on Windows: compiled in CI, not tried on an iPad)
+
+- Picking a notebook in Quick open no longer shows the library between the two: the two notebooks cross-faded over it. `RootView` keeps the one switched away from (`behind`) whole under the new one while it fades in (one `ForEach` keyed by id, so it stays the same view), and drops it 0.35 s later.
+
 ## 3 Dec 2026, later: holds in folders, menus closing cleanly, Recent, text boxes (written on Windows: compiled in CI, not tried on an iPad)
 
 - The owner: in a folder a hold often did nothing, or found the wrong card (holding the middle of three folders gave the notebook's menu). `HoldSpots` kept the places of cards no longer on screen (another folder's, scrolled away), and `card(at:)` took the first match in a dictionary. Now a card's last place is kept, but only cards with a view on screen count, and only cards the list shows now (`holdsCards(allowed:)`: `shownNow` in the library, the folder ids in the sidebar); of two overlapping, the one whose middle is nearer.
