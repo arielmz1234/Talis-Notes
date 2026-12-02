@@ -72,15 +72,31 @@ struct HoldMenuColours: View {
 }
 
 /// Whether the press that's ending was a hold: the tap that can still fire as the finger lifts after
-/// a hold asks, and is dropped (it opened the notebook that was held, now and then).
+/// a hold asks, and is dropped (it opened the notebook that was held, now and then). Also whether a
+/// hold menu is open or has just closed: the tap outside that closes it only closes it, and doesn't go
+/// on to open the notebook or folder under the finger (the owner, 2 Dec 2026).
 @MainActor
 enum HoldTracker {
   static var held = false
+  private static var openMenus: Set<String> = []
+  private static var closedAt = Date.distantPast
 
-  /// True once after a hold, for the tap at the end of the same press.
+  /// A hold menu ([key]: which list's) opened or closed.
+  static func menu(_ key: String, open: Bool) {
+    if open {
+      openMenus.insert(key)
+    } else if openMenus.remove(key) != nil {
+      closedAt = Date()
+    }
+  }
+
+  /// A menu is open, or closed so recently that this tap is the one that closed it.
+  static var menuInTheWay: Bool { !openMenus.isEmpty || Date().timeIntervalSince(closedAt) < 0.5 }
+
+  /// True once after a hold, for the tap at the end of the same press; and for a tap that closed a menu.
   static func takeHold() -> Bool {
     defer { held = false }
-    return held
+    return held || menuInTheWay
   }
 }
 
@@ -91,62 +107,65 @@ enum HoldTracker {
 /// does: it waits 0.45 s, gives up as soon as the finger moves, and runs alongside the scroll.
 @MainActor
 final class HoldSpots {
-  /// Where each card is, in window coordinates.
-  var frames: [AnyHashable: CGRect] = [:]
-  /// How many of each card's views are on screen: a lazy grid can bring a card's new view in before
-  /// the old one goes, and the old one's leaving forgot where the card was (a hold there then did
-  /// nothing, now and then, the owner, 2 Dec 2026).
+  /// Where each card was last seen, in window coordinates. Kept when a card's view goes: a lazy
+  /// grid can bring a card's new view in before or after the old one leaves, and forgetting the place
+  /// as the old one left lost a card that was still there (a hold on it did nothing, 2 Dec 2026).
+  private var frames: [AnyHashable: CGRect] = [:]
+  /// How many of each card's views are on screen; only those count for a hold. A card that's gone
+  /// (another folder shown, scrolled away) kept its old place, and a hold there found it instead of
+  /// the card now in that spot (the owner held a folder and got the notebook's menu).
   private var shown: [AnyHashable: Int] = [:]
 
+  func placed(_ id: AnyHashable, _ r: CGRect) { frames[id] = r }
   func appeared(_ id: AnyHashable) { shown[id, default: 0] += 1 }
-
   func left(_ id: AnyHashable) {
     let n = (shown[id] ?? 1) - 1
-    if n <= 0 {
-      shown[id] = nil
-      frames[id] = nil
-    } else {
-      shown[id] = n
-    }
+    shown[id] = n <= 0 ? nil : n
   }
 
-  /// The card under [p]; the nearest one within a few points when the finger is just off its edge.
-  func card(at p: CGPoint) -> AnyHashable? {
-    if let hit = frames.first(where: { $0.value.contains(p) }) { return hit.key }
-    return frames.filter { $0.value.insetBy(dx: -6, dy: -6).contains(p) }.min { a, b in
-      hypot(a.value.midX - p.x, a.value.midY - p.y) < hypot(b.value.midX - p.x, b.value.midY - p.y)
-    }?.key
+  /// The card under [p] (the one whose middle is nearest, if two overlap); else the nearest within a
+  /// few points when the finger is just off its edge. Only cards on screen, and only those [allowed]
+  /// takes (the cards the list shows now).
+  func card(at p: CGPoint, allowed: (AnyHashable) -> Bool = { _ in true }) -> AnyHashable? {
+    let live = frames.filter { shown[$0.key] != nil && allowed($0.key) }
+    func dist(_ r: CGRect) -> CGFloat { hypot(r.midX - p.x, r.midY - p.y) }
+    if let hit = live.filter({ $0.value.contains(p) }).min(by: { dist($0.value) < dist($1.value) }) { return hit.key }
+    return live.filter { $0.value.insetBy(dx: -6, dy: -6).contains(p) }.min { dist($0.value) < dist($1.value) }?.key
   }
 }
 
 extension View {
   /// This card can be held: [spots] knows where it is.
   func holdSpot(_ id: some Hashable, in spots: HoldSpots) -> some View {
-    onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { spots.frames[AnyHashable(id)] = $0 }
+    onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { spots.placed(AnyHashable(id), $0) }
       .onAppear { spots.appeared(AnyHashable(id)) }
       .onDisappear { spots.left(AnyHashable(id)) }
   }
 
   /// Put on the content of a scrolling list: holding one of its cards calls [onHold] with the card.
-  func holdsCards(_ spots: HoldSpots, onHold: @escaping (AnyHashable) -> Void) -> some View {
-    background(HoldInstaller(spots: spots, onHold: onHold).allowsHitTesting(false))
+  /// [allowed] says which cards the list shows now.
+  func holdsCards(_ spots: HoldSpots, allowed: @escaping (AnyHashable) -> Bool = { _ in true }, onHold: @escaping (AnyHashable) -> Void) -> some View {
+    background(HoldInstaller(spots: spots, allowed: allowed, onHold: onHold).allowsHitTesting(false))
   }
 }
 
 private struct HoldInstaller: UIViewRepresentable {
   var spots: HoldSpots
+  var allowed: (AnyHashable) -> Bool
   var onHold: (AnyHashable) -> Void
 
   func makeUIView(context: Context) -> Probe { Probe() }
 
   func updateUIView(_ v: Probe, context: Context) {
     v.spots = spots
+    v.allowed = allowed
     v.onHold = onHold
     v.install()
   }
 
   final class Probe: UIView, UIGestureRecognizerDelegate {
     var spots: HoldSpots?
+    var allowed: (AnyHashable) -> Bool = { _ in true }
     var onHold: (AnyHashable) -> Void = { _ in }
     private weak var scroll: UIScrollView?
     private lazy var press: UILongPressGestureRecognizer = {
@@ -199,7 +218,8 @@ private struct HoldInstaller: UIViewRepresentable {
     @objc private func held(_ g: UILongPressGestureRecognizer) {
       switch g.state {
       case .began:
-        guard let id = spots?.card(at: g.location(in: nil)) else { return }
+        // Not while a menu is open: the press that closes it only closes it.
+        guard !HoldTracker.menuInTheWay, let id = spots?.card(at: g.location(in: nil), allowed: allowed) else { return }
         HoldTracker.held = true
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         onHold(id)

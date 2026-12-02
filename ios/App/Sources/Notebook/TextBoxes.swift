@@ -190,12 +190,29 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
       right = min(right, r.right - inset)
       top = min(max(top, r.top + inset), max(r.top + inset, r.bottom - TextRow.defaultSize * TextRow.line - inset))
     }
+    top = clearOfText(left: left, top: top, fontSize: TextRow.defaultSize, barRoom: Self.startBelow / z)
     var t = TextRow(text: "", x: left, y: top, width: min(max(right - left, 200), 1100), fontSize: TextRow.defaultSize, color: color)
     t.id = newId()
     textEdit.original = nil
     textEdit.hugs = true
     textEdit.wrapAt = t.width
     beginEditing(t, typing: true)
+  }
+
+  /// Where a new box can start at [left], from [top] down, without landing on a box already there, or
+  /// its bar (the [barRoom] above it) covering one (the owner, 2 Dec 2026; Android's `clearOfText`):
+  /// it steps down below each one it would meet. Checked over the first line and a few letters' width,
+  /// the part of the box that's there at once.
+  private func clearOfText(left: Float, top: Float, fontSize: Float, barRoom: Float) -> Float {
+    let lineH = fontSize * TextRow.line
+    let gap = fontSize * 0.5
+    var y = top
+    for _ in 0...texts.count {
+      let probe = CGRect(x: CGFloat(left - gap), y: CGFloat(y - barRoom), width: CGFloat(fontSize * 6 + gap), height: CGFloat(barRoom + lineH + gap))
+      guard let bottom = texts.map({ TextLook.frame($0) }).filter({ $0.intersects(probe) }).map({ $0.maxY }).max() else { return y }
+      y = Float(bottom) + barRoom
+    }
+    return y
   }
 
   /// A new box's place on screen (points): in from the left, and below the toolbars by its bar's room.

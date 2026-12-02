@@ -10,8 +10,17 @@ struct QuickOpen: View {
   @Environment(Library.self) private var lib
   @Environment(\.tali) private var c
   @State private var open = false
+  /// The list as it was when the menu opened: kept while it's on screen, so picking a notebook
+  /// doesn't reorder the rows in front of her as the menu fades (the one she picked moving to the top,
+  /// the one she left taking its place, the owner, 2 Dec 2026). The next opening shows the new order.
+  @State private var list: [NotebookMeta] = []
 
   static let recentMax = 8
+
+  private func show() {
+    list = recent
+    open = true
+  }
 
   private var recent: [NotebookMeta] {
     let byId = Dictionary(uniqueKeysWithValues: lib.notebooks.map { ($0.id, $0) })
@@ -34,12 +43,12 @@ struct QuickOpen: View {
         .animation(.easeOut(duration: pressed ? 0.09 : 0.16), value: pressed)
         .overlay(TapCatcher(pressed: $pressed) {
           FrameMeter.shared.button("ACTION quick open")
-          open = true
+          show()
         })
         .padding(.vertical, -room).padding(.horizontal, -6)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { open = true }
+        .accessibilityAction { show() }
       .accessibilityLabel(L("recent_notebooks"))
       .accessibilityIdentifier("quick-open")
     }
@@ -47,7 +56,6 @@ struct QuickOpen: View {
       VStack(alignment: .leading, spacing: 0) {
         Text(L("recent_notebooks").uppercased()).font(TaliType.labelSmall).tracking(0.66).foregroundStyle(c.inkFaint)
           .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 6)
-        let list = recent
         if list.isEmpty {
           Text(L("notebooks_you_open_show_up_here")).font(TaliType.bodySmall).foregroundStyle(c.inkMuted)
             .frame(maxWidth: 260, alignment: .leading).padding(.horizontal, 16).padding(.bottom, 10)

@@ -128,6 +128,9 @@ struct LibraryView: View {
         DialogOverlay(dim: d.dims, onClose: { close() }) { card(for: d) }
       }
     }
+    // A hold menu open: the tap that closes it only closes it (HoldTracker).
+    .onChange(of: holding) { _, now in HoldTracker.menu("notebook", open: now != nil) }
+    .onChange(of: holdingFolder) { _, now in HoldTracker.menu("folder", open: now != nil) }
     // Changing folder or opening Recently deleted ends picking.
     .onChange(of: lib.shelf) { _, shelf in
       picked = nil
@@ -434,7 +437,7 @@ struct LibraryView: View {
       }
       ScrollView {
         content(phone: phone).padding(.bottom, 40)
-          .holdsCards(holdSpots) { held($0) }
+          .holdsCards(holdSpots, allowed: { shownNow($0) }) { held($0) }
       }
       .scrollIndicators(.hidden)
       // Cut along the top only, as Compose's grid is: cards slide under the ruler, not over the
@@ -627,6 +630,19 @@ struct LibraryView: View {
 
   /// A card held in the list: a folder tile opens its menu; a notebook is picked while picking,
   /// opened in Recently deleted, and otherwise opens its menu.
+  /// Whether [key] is a card the grid shows now (a notebook, or a folder tile as "folder:id").
+  private func shownNow(_ key: AnyHashable) -> Bool {
+    guard let id = key.base as? String else { return false }
+    if id.hasPrefix("folder:") {
+      let fid = String(id.dropFirst("folder:".count))
+      let open = lib.openFolder
+      let allFolders = lib.shelf == .allFolders
+      guard (open != nil || allFolders), lib.search.isEmpty else { return false }
+      return lib.folders.contains { $0.id == fid && $0.parentId == open?.id }
+    }
+    return lib.shown.contains { $0.id == id }
+  }
+
   private func held(_ key: AnyHashable) {
     guard let id = key.base as? String else { return }
     sinking = id

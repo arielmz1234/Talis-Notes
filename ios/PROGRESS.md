@@ -15,6 +15,13 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 3 Dec 2026, later: holds in folders, menus closing cleanly, Recent, text boxes (written on Windows: compiled in CI, not tried on an iPad)
+
+- The owner: in a folder a hold often did nothing, or found the wrong card (holding the middle of three folders gave the notebook's menu). `HoldSpots` kept the places of cards no longer on screen (another folder's, scrolled away), and `card(at:)` took the first match in a dictionary. Now a card's last place is kept, but only cards with a view on screen count, and only cards the list shows now (`holdsCards(allowed:)`: `shownNow` in the library, the folder ids in the sidebar); of two overlapping, the one whose middle is nearer.
+- A tap outside an open hold menu only closes it: `HoldTracker.menu(_:open:)` is told when the library's and the sidebar's menus open and close; card taps (`takeHold`), sidebar rows (`NavRow`) and the hold itself ignore a press while a menu is open or within 0.5 s of it closing.
+- Quick open keeps its list as it was when it opened (`list`, set in `show()`), so picking a notebook doesn't reorder the rows as the menu fades; the next opening shows the new order.
+- A new text box doesn't open on top of another: `clearOfText` steps it down below any box it would sit on (Android's `clearOfText`, same rule).
+
 ## 3 Dec 2026: picking folders, the app's own pickers (written on Windows: compiled in CI, not tried on an iPad)
 
 - Folders can be picked like notebooks (in a folder, and in All folders): Select shows when there are folder tiles; a picked tile has the check circle and accent outline; Move moves picked folders too (never into themselves or a folder inside them), Delete asks once for both ("Delete N items?" / "Delete N folders?"), Duplicate is only for notebooks. Same as Android.

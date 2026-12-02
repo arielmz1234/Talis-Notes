@@ -72,7 +72,7 @@ struct Sidebar: View {
           }
           ForEach(tree, id: \.folder.id) { f, depth in folderRow(f).padding(.leading, CGFloat(depth) * 16) }
         }
-        .holdsCards(holdSpots) { key in
+        .holdsCards(holdSpots, allowed: { key in lib.folders.contains { $0.id == (key.base as? String) } }) { key in
           guard let id = key.base as? String else { return }
           sinking = id
           DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { if sinking == id { sinking = nil } }
@@ -122,6 +122,7 @@ struct Sidebar: View {
     }
     .padding(.horizontal, 18)
     .slidingHighlight(nav, selected: lib.shelf, fill: .across([c.lilac, c.sky]), corner: 14)
+    .onChange(of: holdingFolder) { _, now in HoldTracker.menu("sidebar", open: now != nil) }
   }
 
   private func folderRow(_ f: Folder) -> some View {
@@ -269,7 +270,8 @@ struct NavRow<Icon: View, More: View>: View {
     .padding(.leading, 12).padding(.trailing, trailing ? 4 : 12)
     .frame(height: 44)
     .contentShape(Rectangle())
-    .onTapGesture(perform: action)
+    // The tap that closes a hold menu only closes it.
+    .onTapGesture { if !HoldTracker.menuInTheWay { action() } }
     .slidingOption(key, in: nav, fill: fill, clipped: clipped)
     .accessibilityElement(children: .contain)
     .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
