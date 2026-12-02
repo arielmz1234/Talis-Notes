@@ -5332,34 +5332,29 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     get() = camera.scale
 
   /**
-   * Starts a new text block where typing would go on a normal page: at the left margin of the
-   * page on screen, just below what's already written there (or near the top of an empty page),
-   * as wide as the page between its margins. On an endless canvas, at the top-left of the view.
+   * Starts a new text block at the top-left of the screen, just below the toolbars and the text
+   * box's own bar, at the zoom she's at: nothing scrolls or jumps, and she moves it where she wants
+   * (the owner, 2 Dec 2026; before, it went to the page's left margin, off screen when zoomed in).
+   * On A4 pages it's kept on the page when the page's edge is in view (text is hidden off its page).
    */
   fun startText(color: Int, fontSize: Float = TEXT_SIZE) {
-    val d = doc ?: return
+    if (doc == null) return
     clearSelection()
-    val mm = 160f / 25.4f
     val view = camera.visibleWorld(width, height)
+    val z = camera.zoom
+    var left = view.left + TEXT_START_LEFT / z
+    var top = view.top + (topClearance + TEXT_START_BELOW) / z
+    var right = view.right - TEXT_START_LEFT / z
     val n = pageCount
-    val edit =
-      if (n != null) {
-        // Where she is now: nothing scrolls. Below what's written in the part of the page on screen,
-        // or at the top of that part (under the toolbars), and always above where the keyboard comes.
-        val r = pageLayout.rect(currentPage().coerceIn(0, n - 1))
-        val seenTop = maxOf(r.top + 22 * mm, view.top + (topClearance + 40f) / camera.zoom)
-        val seenBottom = minOf(r.bottom - 30 * mm, keyboardTopWorld() - fontSize * TextItem.LINE * 2f)
-        val seen = Rect(r.left, maxOf(r.top, view.top), r.right, minOf(r.bottom, view.bottom))
-        val lowest = d.intersecting(seen).filter { it.bounds.center.y < seen.bottom }.maxOfOrNull { it.bounds.bottom }
-        val below = lowest?.plus(6 * mm)
-        val top = if (below != null && below >= seenTop && below <= seenBottom) below else seenTop.coerceAtMost(maxOf(seenBottom, r.top))
-        TextEdit(null, Pt(r.left + 20 * mm, top), r.width - 40 * mm, fontSize, color, "")
-      } else {
-        val left = view.left + 48f / camera.zoom
-        TextEdit(null, Pt(left, view.top + (topClearance + 32f) / camera.zoom), minOf(view.width * 0.7f, 1100f), fontSize, color, "")
-      }
-    showForTyping(edit.origin.y, fontSize * TextItem.LINE)
-    host.onEditText(edit)
+    if (n != null) {
+      val r = pageLayout.rect(pageLayout.indexAt(top).coerceIn(0, n - 1))
+      val inset = 8f
+      left = left.coerceIn(r.left + inset, maxOf(r.left + inset, r.right - inset - 40f))
+      right = minOf(right, r.right - inset)
+      top = top.coerceIn(r.top + inset, maxOf(r.top + inset, r.bottom - fontSize * TextItem.LINE - inset))
+    }
+    val w = (right - left).coerceIn(200f, 1100f)
+    host.onEditText(TextEdit(null, Pt(left, top), w, fontSize, color, ""))
   }
 
   /** Text dragged in from another app (split screen) becomes a text box where it was dropped. */
@@ -6462,6 +6457,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     private const val LONG_PRESS_MS = 1200L
     /** Before the keyboard is up, how much of the screen it's taken to cover (a tablet's, landscape). */
     private const val KEYBOARD_SHARE = 0.45f
+    /** A new text box's place on screen (dp): in from the left, and below the toolbars by its bar's room. */
+    private const val TEXT_START_LEFT = 28f
+    private const val TEXT_START_BELOW = 64f
     /** The S Pen's side button, as different pens report it. */
     private const val PEN_BUTTONS = MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_SECONDARY
     /** A press of the S Pen button no longer than this counts towards a double or triple press. */
