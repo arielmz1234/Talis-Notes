@@ -345,6 +345,8 @@
     <string name="paper_isometric">איזומטרי</string>
     <string name="paper_lines">שורות</string>
     <string name="paper_ruled">מחברת</string>
+    <string name="paper_cornell_right">קורנל ⇄</string>
+    <string name="paper_ruled_right">מחברת ⇄</string>
     <string name="part_circle_drag_from_the_centre" formatted="false">חלק מעיגול: גוררים מהמרכז החוצה; מתחיל כחצי. אחר כך גוררים נקודת קצה כדי לקבוע כל אחוז מהעיגול.</string>
     <string name="paste">הדבקה</string>
     <string name="paste_n_items">הדבקת %1$s פריטים</string>
@@ -678,6 +680,8 @@
     <string name="too_short_to_keep">קצר מכדי לשמור</string>
     <string name="top_level">רמה עליונה</string>
     <string name="trace_over_or_touch_anything_to">עוברים על כל דבר או נוגעים בו כדי לבחור, או מקיפים קבוצה. ואז מזיזים, משנים גודל, צובעים או מעתיקים.</string>
+    <string name="lasso_rectangle">מלבן</string>
+    <string name="drag_a_box_over_anything">גוררים מלבן מאחת הפינות: כל מה שבתוכו, או שהצלעות שלו נוגעות בו, נבחר.</string>
     <string name="turn_off">כיבוי</string>
     <string name="type_text">הקלדת טקסט</string>
     <string name="undo">ביטול</string>

@@ -344,6 +344,8 @@
     <string name="paper_isometric">Isométrique</string>
     <string name="paper_lines">Lignes</string>
     <string name="paper_ruled">Seyès</string>
+    <string name="paper_cornell_right">Cornell ⇄</string>
+    <string name="paper_ruled_right">Seyès ⇄</string>
     <string name="part_circle_drag_from_the_centre" formatted="false">Secteur : faites glisser du centre vers l\'extérieur ; il commence en demi-cercle. Puis faites glisser un point d\'extrémité pour en faire n\'importe quel % d\'un cercle.</string>
     <string name="paste">Coller</string>
     <string name="paste_n_items">Coller %1$s éléments</string>
@@ -677,6 +679,8 @@
     <string name="too_short_to_keep">Trop court pour être gardé</string>
     <string name="top_level">Premier niveau</string>
     <string name="trace_over_or_touch_anything_to">Passez sur n\'importe quoi ou touchez-le pour le prendre, ou entourez un groupe. Puis déplacez-le, redimensionnez-le, changez sa couleur ou copiez-le.</string>
+    <string name="lasso_rectangle">Rectangle</string>
+    <string name="drag_a_box_over_anything">Tracez un rectangle depuis un coin : tout ce qui est dedans, ou touché par ses bords, est sélectionné.</string>
     <string name="turn_off">Désactiver</string>
     <string name="type_text">Saisir du texte</string>
     <string name="undo">Annuler</string>

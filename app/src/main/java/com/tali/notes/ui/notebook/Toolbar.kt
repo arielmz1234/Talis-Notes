@@ -194,7 +194,7 @@ fun MainToolbar(
       stringResource(R.string.lasso) to {
         when {
           settings.lassoShot -> ToolButton(TaliIcons.ScreenshotLasso, stringResource(R.string.screenshot_lasso), selected = tool == Tool.LASSO, blue = true, selection = tools) { onTool(Tool.LASSO) }
-          else -> ToolButton(if (settings.lassoFree) TaliIcons.FreeSelect else TaliIcons.LassoDotted, if (settings.lassoFree) stringResource(R.string.free_form_select) else stringResource(R.string.lasso), selected = tool == Tool.LASSO, blue = true, selection = tools) { onTool(Tool.LASSO) }
+          else -> ToolButton(if (settings.lassoRect) TaliIcons.RectSelect else if (settings.lassoFree) TaliIcons.FreeSelect else TaliIcons.LassoDotted, if (settings.lassoRect) stringResource(R.string.lasso_rectangle) else if (settings.lassoFree) stringResource(R.string.free_form_select) else stringResource(R.string.lasso), selected = tool == Tool.LASSO, blue = true, selection = tools) { onTool(Tool.LASSO) }
         }
       },
       stringResource(R.string.fill) to { ToolButton(Icons.Outlined.FormatColorFill, stringResource(R.string.fill), selected = tool == Tool.FILL, blue = true, selection = tools) { onTool(Tool.FILL) } },

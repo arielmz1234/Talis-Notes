@@ -41,6 +41,11 @@ object TaliIcons {
     outline("Lasso", dottedEllipse(12f, 9.3f, 8.2f, 5.5f, 12), "M8.2 14.2 C6.9 15.4 7.2 17.1 8.8 17.5 C10.2 17.9 10.4 19.2 9.4 20.4")
   }
 
+  /** Rectangle selection: a dotted rectangle with a corner being pulled out. */
+  val RectSelect: ImageVector by lazy {
+    outline("Rectangle select", "M4.5 5.5 H6.5 M9 5.5 H11 M13.5 5.5 H15.5 M18 5.5 H19.5 V7 M19.5 9.5 V11.5 M19.5 14 V15.5 M4.5 5.5 V7 M4.5 9.5 V11.5 M4.5 14 V16 M4.5 18.5 H6 M8.5 18.5 H10.5 M13 18.5 H14", "M16.4 15.4 L20.6 19.6 M20.6 16.6 V19.6 H17.6")
+  }
+
   /** Free-form selection (trace over or touch things): a dotted circle. */
   val FreeSelect: ImageVector by lazy {
     outline("Free form", dottedEllipse(12f, 12f, 8.4f, 8.4f, 12, 0.13f))

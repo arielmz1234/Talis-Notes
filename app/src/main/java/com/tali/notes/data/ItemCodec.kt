@@ -37,6 +37,8 @@ object ItemCodec {
 
   val json = Json {
     ignoreUnknownKeys = true
+    // A value this version doesn't know (a paper a newer one added) takes its default instead of failing.
+    coerceInputValues = true
     classDiscriminator = "type"
   }
 

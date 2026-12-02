@@ -139,7 +139,7 @@ class PaperRenderer {
         grid(canvas, camera, width, height, 10 * mm, engineeringMajor, 1.3f * k, horizontalOnly = false)
       }
       PaperStyle.ISOMETRIC -> isometric(canvas, camera, width, height, 6 * mm, blueLine, 1f * k)
-      PaperStyle.CORNELL, PaperStyle.RULED -> pagesInView(camera, width, height).forEach { laidOutPage(canvas, style, it, camera, k) }
+      PaperStyle.CORNELL, PaperStyle.RULED, PaperStyle.CORNELL_RIGHT, PaperStyle.RULED_RIGHT -> pagesInView(camera, width, height).forEach { laidOutPage(canvas, style, it, camera, k) }
     }
   }
 
@@ -171,7 +171,9 @@ class PaperRenderer {
     val step = spacing * camera.scale
     val fade = if (print) 1f else ((step - 5f) / 10f).coerceIn(0f, 1f)
     val header = r.top + 28 * mm
-    val linesEnd = if (style == PaperStyle.CORNELL) r.bottom - 50 * mm else r.bottom - 12 * mm
+    val linesEnd = if (style.cornell) r.bottom - 50 * mm else r.bottom - 12 * mm
+    // The cue column or margin at this distance in from the left, or from the right when mirrored.
+    fun inFrom(d: Float) = if (style.mirrored) r.right - d else r.left + d
     // Ruled lines.
     if (fade > 0f) {
       paint.color = blueLine
@@ -188,12 +190,12 @@ class PaperRenderer {
     paint.alpha = engineeringMajor ushr 24
     paint.strokeWidth = px(1.6f * k, camera)
     canvas.drawLine(sx(r.left), sy(header), sx(r.right), sy(header), paint)
-    if (style == PaperStyle.CORNELL) {
-      canvas.drawLine(sx(r.left + 60 * mm), sy(header), sx(r.left + 60 * mm), sy(linesEnd), paint)
+    if (style.cornell) {
+      canvas.drawLine(sx(inFrom(60 * mm)), sy(header), sx(inFrom(60 * mm)), sy(linesEnd), paint)
       canvas.drawLine(sx(r.left), sy(linesEnd), sx(r.right), sy(linesEnd), paint)
     } else {
       paint.color = if (dark) 0x99E07A90.toInt() else 0xFFF0A0B4.toInt()
-      canvas.drawLine(sx(r.left + 25 * mm), sy(r.top), sx(r.left + 25 * mm), sy(r.bottom), paint)
+      canvas.drawLine(sx(inFrom(25 * mm)), sy(r.top), sx(inFrom(25 * mm)), sy(r.bottom), paint)
     }
   }
 

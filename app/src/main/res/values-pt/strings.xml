@@ -344,6 +344,8 @@
     <string name="paper_isometric">Isométrico</string>
     <string name="paper_lines">Pautado</string>
     <string name="paper_ruled">Pauta escolar</string>
+    <string name="paper_cornell_right">Cornell ⇄</string>
+    <string name="paper_ruled_right">Pauta escolar ⇄</string>
     <string name="part_circle_drag_from_the_centre" formatted="false">Setor circular: arraste do centro para fora; ele começa como meio círculo. Depois arraste um ponto da ponta para que seja qualquer % de um círculo.</string>
     <string name="paste">Colar</string>
     <string name="paste_n_items">Colar %1$s itens</string>
@@ -677,6 +679,8 @@
     <string name="too_short_to_keep">Curta demais para guardar</string>
     <string name="top_level">Nível principal</string>
     <string name="trace_over_or_touch_anything_to">Passe por cima ou toque em qualquer coisa para pegá-la, ou circule um grupo. Depois mova, redimensione, mude a cor ou copie.</string>
+    <string name="lasso_rectangle">Retângulo</string>
+    <string name="drag_a_box_over_anything">Arraste um retângulo a partir de um canto: tudo o que ficar dentro, ou tocar nas bordas, é selecionado.</string>
     <string name="turn_off">Desativar</string>
     <string name="type_text">Digitar texto</string>
     <string name="undo">Desfazer</string>

@@ -1494,13 +1494,18 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     shapePreview?.let { drawShapePreview(canvas, it) }
     if (isDraggingSelection() && selection.isNotEmpty()) {
       canvas.save()
-      canvas.concat(dragTransform.toMatrix())
+      // Grown well past the size its strokes were built at (a tiny stroke pulled big in one go), it's
+      // shown rebuilt at that size, so it doesn't look blocky until it's put down; only this preview.
+      val sharp = sharperScalePreview()
+      canvas.concat((if (sharp != null) sharp.second else dragTransform).toMatrix())
       // Carried whole (not clipped to its page) while it's being moved.
       val clip = itemRenderer.clipFor
       itemRenderer.clipFor = null
-      itemRenderer.drawAll(canvas, selection, camera.worldToScreen)
+      itemRenderer.drawAll(canvas, sharp?.first ?: selection, camera.worldToScreen)
       itemRenderer.clipFor = clip
       canvas.restore()
+    } else {
+      scalePreview = null
     }
     canvas.restore()
 
@@ -1592,10 +1597,11 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       canvas.drawRect(r, selectionPaint)
     }
     // Free form is a dotted trail of where she traced, closing up (round the rest of its circle)
-    // once it goes far enough round; the lasso is its closed, softly filled loop.
+    // once it goes far enough round; the lasso is its closed, softly filled loop; the rectangle is
+    // the box from where she started to where she is.
     val freeShape = if (settings.lassoFree) freeLoop(lassoPoints) else null
     lassoPath.reset()
-    (freeShape ?: lassoPoints).forEachIndexed { i, p ->
+    (freeShape ?: lassoRectOf(lassoPoints) ?: lassoPoints).forEachIndexed { i, p ->
       val s = camera.toScreen(p)
       if (i == 0) lassoPath.moveTo(s.x, s.y) else lassoPath.lineTo(s.x, s.y)
     }
@@ -1606,6 +1612,34 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     lassoPath.close()
     canvas.drawPath(lassoPath, lassoFill)
     canvas.drawPath(lassoPath, lassoPaint)
+  }
+
+  /** The selection rebuilt at a resize's scale, the scale it was built at, and around where. */
+  private var scalePreview: List<CanvasItem>? = null
+  private var scalePreviewAt = 1f
+
+  /**
+   * While a resize grows the selection to 1.5 times or more the scale its strokes were last built at,
+   * it's built again at the scale now (small selections only: up to [SHARP_PREVIEW_POINTS] points),
+   * and drawn with what's left of the drag's scale. Null: draw the selection as it is.
+   */
+  private fun sharperScalePreview(): Pair<List<CanvasItem>, Affine>? {
+    if (mode != Mode.SCALE_SELECTION) return null
+    val b = selectionBounds ?: return null
+    val s = dragTransform.scaleFactor()
+    if (s < 1.5f) {
+      scalePreview = null
+      return null
+    }
+    val anchor = Pt(b.left, b.top)
+    if (scalePreview == null || s / scalePreviewAt > 1.5f || s / scalePreviewAt < 0.67f) {
+      val points = selection.sumOf { (it as? InkItem)?.stroke?.inputs?.size ?: 0 }
+      if (points > SHARP_PREVIEW_POINTS) return null
+      scalePreview = selection.map { it.transformed(Affine.scaleAround(anchor, s), it.id, it.z) }
+      scalePreviewAt = s
+    }
+    val items = scalePreview ?: return null
+    return items to Affine.scaleAround(anchor, s / scalePreviewAt)
   }
 
   private fun isDraggingSelection() = mode == Mode.MOVE_SELECTION || mode == Mode.SCALE_SELECTION || mode == Mode.ROTATE_SELECTION
@@ -3818,11 +3852,26 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     mode = Mode.LASSO
   }
 
+  /**
+   * The rectangle lasso's box as a loop (from where she started to where she is now), or null when
+   * it isn't the rectangle. The lasso picks up what a loop goes round or touches, so it takes what's
+   * inside the box and what its edges touch.
+   */
+  private fun lassoRectOf(pts: List<Pt>): List<Pt>? {
+    if (!settings.lassoRect || settings.lassoShot || pts.size < 2) return null
+    val a = pts.first()
+    val b = pts.last()
+    return listOf(a, Pt(b.x, a.y), b, Pt(a.x, b.y), a)
+  }
+
   private fun finishLasso(end: Pt?) {
     val d = doc ?: return
-    val pts = lassoPoints.toList()
+    val traced = lassoPoints.toList()
     lassoPoints.clear()
-    val lengthPx = Geo.pathLength(pts) * camera.scale
+    val box = lassoRectOf(traced)
+    // A rectangle counts as dragged once its corner has gone a little way (not by its path).
+    val pts = box ?: traced
+    val lengthPx = if (box != null) traced.first().dist(traced.last()) * camera.scale else Geo.pathLength(pts) * camera.scale
     if (settings.lassoShot) {
       if (lengthPx >= 12f * density) takeScreenshot(pts)
       return
@@ -6465,6 +6514,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     private const val LONG_PRESS_MS = 1200L
     /** Before the keyboard is up, how much of the screen it's taken to cover (a tablet's, landscape). */
     private const val KEYBOARD_SHARE = 0.45f
+    /** How many pen points a selection may have to be shown rebuilt while it's resized up. */
+    private const val SHARP_PREVIEW_POINTS = 6000
     /** The smallest a selection can be resized to, corner to corner, in world units (about a millimetre). */
     private const val MIN_SCALED_SIZE = 6f
     /** A new text box's place on screen (dp): in from the left, and below the toolbars by its bar's room. */

@@ -76,6 +76,8 @@ data class AppSettings(
   val lassoSelectsImages: Boolean = true,
   /** Free-form selecting: whatever the lasso tool's path passes over or touches is picked (circling still works). Off, it's the classic lasso loop. */
   val lassoFree: Boolean = false,
+  /** The lasso as a rectangle dragged out from a corner (the third choice; [lassoFree] is then off). */
+  val lassoRect: Boolean = false,
   /** The screenshot lasso: drawing around something takes a picture of it (to save or share) instead of picking it up. */
   val lassoShot: Boolean = false,
   /** The lasso also picks up locked items (to move or unlock them). */

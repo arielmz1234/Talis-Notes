@@ -344,6 +344,8 @@
     <string name="paper_isometric">متساوي القياس</string>
     <string name="paper_lines">مسطّر</string>
     <string name="paper_ruled">مسطّر بهامش</string>
+    <string name="paper_cornell_right">كورنيل ⇄</string>
+    <string name="paper_ruled_right">مسطّر بهامش ⇄</string>
     <string name="part_circle_drag_from_the_centre" formatted="false">قطاع دائري: اسحب من المركز إلى الخارج؛ يبدأ نصف دائرة. ثم اسحب نقطة الطرف لجعله أي نسبة % من الدائرة.</string>
     <string name="paste">لصق</string>
     <string name="paste_n_items">لصق %1$s عناصر</string>
@@ -677,6 +679,8 @@
     <string name="too_short_to_keep">قصير جدًا للاحتفاظ به</string>
     <string name="top_level">المستوى الأعلى</string>
     <string name="trace_over_or_touch_anything_to">مرّر فوق أي شيء أو المسه لتحديده، أو أحِط بمجموعة. ثم انقله أو غيّر حجمه أو لونه أو انسخه.</string>
+    <string name="lasso_rectangle">مستطيل</string>
+    <string name="drag_a_box_over_anything">اسحب مستطيلًا من أحد أركانه: يُحدَّد كل ما بداخله أو ما تلمسه حوافه.</string>
     <string name="turn_off">إيقاف</string>
     <string name="type_text">كتابة نص</string>
     <string name="undo">تراجع</string>

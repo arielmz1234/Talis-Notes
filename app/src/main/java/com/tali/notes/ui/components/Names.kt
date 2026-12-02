@@ -58,6 +58,8 @@ val PaperStyle.nameRes: Int
     PaperStyle.ISOMETRIC -> R.string.paper_isometric
     PaperStyle.CORNELL -> R.string.paper_cornell
     PaperStyle.RULED -> R.string.paper_ruled
+    PaperStyle.CORNELL_RIGHT -> R.string.paper_cornell_right
+    PaperStyle.RULED_RIGHT -> R.string.paper_ruled_right
     }
 
 /** The name shown for this LibrarySort, in the app's language. */

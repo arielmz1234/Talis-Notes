@@ -262,22 +262,23 @@ fun PaperSwatch(style: PaperStyle, modifier: Modifier = Modifier, dark: Boolean 
           }
         }
       }
-      PaperStyle.CORNELL, PaperStyle.RULED -> {
+      PaperStyle.CORNELL, PaperStyle.RULED, PaperStyle.CORNELL_RIGHT, PaperStyle.RULED_RIGHT -> {
         val ruled = ink(Color(0xFFDADADA))
         val strong = ink(Color(0xFFBDBDBD))
         val header = size.height * 0.2f
-        val end = if (style == PaperStyle.CORNELL) size.height * 0.74f else size.height
+        val end = if (style.cornell) size.height * 0.74f else size.height
+        fun across(f: Float) = if (style.mirrored) size.width * (1f - f) else size.width * f
         var y = header + step
         while (y < end - step * 0.4f) {
           drawLine(ruled, Offset(0f, y), Offset(size.width, y), density * w)
           y += step
         }
         drawLine(strong, Offset(0f, header), Offset(size.width, header),  1.3f * density * w)
-        if (style == PaperStyle.CORNELL) {
-          drawLine(strong, Offset(size.width * 0.3f, header), Offset(size.width * 0.3f, end),  1.3f * density * w)
+        if (style.cornell) {
+          drawLine(strong, Offset(across(0.3f), header), Offset(across(0.3f), end),  1.3f * density * w)
           drawLine(strong, Offset(0f, end), Offset(size.width, end),  1.3f * density * w)
         } else {
-          drawLine(ink(Color(0xFFF0A0B4)), Offset(size.width * 0.18f, 0f), Offset(size.width * 0.18f, size.height), 1.2f * density * w)
+          drawLine(ink(Color(0xFFF0A0B4)), Offset(across(0.18f), 0f), Offset(across(0.18f), size.height), 1.2f * density * w)
         }
       }
     }

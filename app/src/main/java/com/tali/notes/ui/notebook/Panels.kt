@@ -436,11 +436,14 @@ fun LassoPanel(settings: AppSettings, vm: NotebookViewModel) {
   PanelColumn(340) {
     PanelTitle(stringResource(R.string.select))
     // The classic lasso loop, or free form: trace over or touch things (circling still works).
-    Segmented(listOf(false, true), settings.lassoFree, { if (it) tr(R.string.free_form) else tr(R.string.lasso) }, vm::setLassoFree, Modifier.fillMaxWidth())
+    // ...or a rectangle dragged out from a corner: what's inside it or touched by its edges.
+    val kind = if (settings.lassoRect) 2 else if (settings.lassoFree) 1 else 0
+    Segmented(listOf(0, 1, 2), kind, { when (it) { 1 -> tr(R.string.free_form); 2 -> tr(R.string.lasso_rectangle); else -> tr(R.string.lasso) } }, vm::setLassoKind, Modifier.fillMaxWidth())
     Spacer(Modifier.height(10.dp))
     Text(
       when {
         settings.lassoShot -> stringResource(R.string.draw_around_anything_to_take_a)
+        settings.lassoRect -> stringResource(R.string.drag_a_box_over_anything)
         settings.lassoFree -> stringResource(R.string.trace_over_or_touch_anything_to)
         else -> stringResource(R.string.circle_anything_to_move_resize_recolour)
       },

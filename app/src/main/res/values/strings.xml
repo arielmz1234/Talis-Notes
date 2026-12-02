@@ -344,6 +344,8 @@
     <string name="paper_isometric">Isometric</string>
     <string name="paper_lines">Lines</string>
     <string name="paper_ruled">Ruled</string>
+    <string name="paper_cornell_right">Cornell ⇄</string>
+    <string name="paper_ruled_right">Ruled ⇄</string>
     <string name="part_circle_drag_from_the_centre" formatted="false">Part circle: drag from the centre outwards; it starts as a half. Then drag an end dot to make it any % of a circle.</string>
     <string name="paste">Paste</string>
     <string name="paste_n_items">Paste %1$s items</string>
@@ -677,6 +679,8 @@
     <string name="too_short_to_keep">Too short to keep</string>
     <string name="top_level">Top level</string>
     <string name="trace_over_or_touch_anything_to">Trace over or touch anything to pick it up, or circle a group. Then move, resize, recolour or copy it.</string>
+    <string name="lasso_rectangle">Rectangle</string>
+    <string name="drag_a_box_over_anything">Drag out a box from one corner: everything inside it, or touched by its edges, is picked up.</string>
     <string name="turn_off">Turn off</string>
     <string name="type_text">Type text</string>
     <string name="undo">Undo</string>

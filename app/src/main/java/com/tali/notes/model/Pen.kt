@@ -177,6 +177,21 @@ enum class PaperStyle(val label: String) {
 
   /** An exercise-book page: a header line, a red margin, then ruled lines. */
   RULED("Ruled"),
+
+  /** Cornell with its cue column on the right (the owner, 2 Dec 2026: the one-sided papers, mirrored). */
+  CORNELL_RIGHT("Cornell, right"),
+
+  /** Ruled with its red margin on the right. */
+  RULED_RIGHT("Ruled, right");
+
+  /** Cornell or Ruled, either way round. */
+  val laidOut: Boolean get() = this == CORNELL || this == RULED || this == CORNELL_RIGHT || this == RULED_RIGHT
+
+  /** Its cue column or margin on the right. */
+  val mirrored: Boolean get() = this == CORNELL_RIGHT || this == RULED_RIGHT
+
+  /** Cornell, either way round. */
+  val cornell: Boolean get() = this == CORNELL || this == CORNELL_RIGHT
 }
 
 enum class Tool {
