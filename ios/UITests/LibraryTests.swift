@@ -178,8 +178,8 @@ final class LibraryTests: ShotCase {
     tapSidebar(app, "settings")
     app.buttons["tips-and-tricks"].firstMatch.tap()
     settle()
-    walk(app, steps: 17, name: "lib-50-tips")
-    XCTAssertFalse(app.buttons["tour-next"].exists, "Done closes the tips after the seventeenth")
+    walk(app, steps: 18, name: "lib-50-tips")
+    XCTAssertFalse(app.buttons["tour-next"].exists, "Done closes the tips after the eighteenth")
   }
 
   /// Her own paper made from the new-notebook card: the card comes back with it chosen, the notebook

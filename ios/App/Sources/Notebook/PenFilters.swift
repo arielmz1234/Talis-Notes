@@ -75,6 +75,8 @@ struct FlowRow: SwiftUI.Layout {
 struct PenFilterChips: View {
   @Binding var filter: PenFilter
   var images: Binding<Bool>?
+  /// The eraser's Fill choice (area fills), after the pens.
+  var fills: Binding<Bool>?
 
   var body: some View {
     FlowRow {
@@ -82,6 +84,7 @@ struct PenFilterChips: View {
         FilterChip(label: penName(type), on: filter.hits(type)) { filter.set(type, $0) }
           .accessibilityIdentifier("filter-\(type.rawValue)")
       }
+      if let fills { FilterChip(label: L("fill"), on: fills.wrappedValue) { fills.wrappedValue = $0 }.accessibilityIdentifier("filter-fill") }
       if let images { FilterChip(label: L("images"), on: images.wrappedValue) { images.wrappedValue = $0 } }
     }
   }

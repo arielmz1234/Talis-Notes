@@ -8652,6 +8652,88 @@
         }
       }
     },
+    "feat_erases_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the eraser again for its settings. Under Erases, untick what it should leave alone: a pen, the Highlighter or Fill. Then you can rub out your writing without touching what you highlighted or coloured in."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca el borrador otra vez para ver sus ajustes. En Borra, desmarca lo que debe dejar: un bolígrafo, el Resaltador o el Relleno. Así borras lo escrito sin tocar lo que resaltaste o coloreaste."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touchez la gomme à nouveau pour ses réglages. Sous Efface, décochez ce qu'elle doit laisser : un stylo, le Surligneur ou le Remplissage. Vous effacez alors votre écriture sans toucher à ce que vous avez surligné ou colorié."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque na borracha de novo para ver os ajustes. Em Apaga, desmarque o que ela deve deixar: uma caneta, o Marca-texto ou o Preenchimento. Assim você apaga o que escreveu sem mexer no que marcou ou coloriu."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط الممحاة مرة أخرى لإعداداتها. تحت تمسح، ألغِ تحديد ما يجب أن تتركه: قلم، أو قلم تمييز، أو تعبئة. هكذا تمسح كتابتك دون أن تلمس ما ميّزته أو لوّنته."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "נוגעים שוב במחק כדי לפתוח את ההגדרות שלו. תחת מוחק, מבטלים את הסימון של מה שהוא צריך להשאיר: עט, מרקר או מילוי. כך אפשר למחוק כתב בלי לגעת במה שסימנתם במרקר או צבעתם."
+          }
+        }
+      }
+    },
+    "feat_erases_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose what the eraser takes"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige qué borra el borrador"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez ce que la gomme efface"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha o que a borracha apaga"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر ما تمسحه الممحاة"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "בוחרים מה המחק מוחק"
+          }
+        }
+      }
+    },
     "feat_files_body": {
       "extractionState": "manual",
       "localizations": {

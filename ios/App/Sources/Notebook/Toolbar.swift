@@ -764,6 +764,7 @@ struct EraserPanel: View {
   @Binding var precise: Bool
   @Binding var size: Float
   @Binding var affects: PenFilter
+  @Binding var fills: Bool
   @Binding var scribbleDelete: Bool
   @Environment(\.tali) private var c
 
@@ -782,7 +783,7 @@ struct EraserPanel: View {
       Spacer().frame(height: 10)
       SectionLabel(text: L("erases"))
       Spacer().frame(height: 8)
-      PenFilterChips(filter: $affects, images: nil)
+      PenFilterChips(filter: $affects, images: nil, fills: $fills)
       Spacer().frame(height: 8)
       ToggleRow(label: L("scribble_to_delete"), on: $scribbleDelete, detail: L("scribble_to_delete_detail"))
         .accessibilityIdentifier("scribble-delete")

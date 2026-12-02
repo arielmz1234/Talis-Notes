@@ -42,6 +42,7 @@ struct NotebookView: View {
   @AppStorage("eraserPrecise") private var eraserPrecise = false
   @AppStorage("eraserSize") private var eraserSize: Double = 16
   @AppStorage("scribbleDelete") private var scribbleDelete = false
+  @AppStorage("eraserFills") private var eraserFills = true
   @State private var eraserAffects = PenFilters.load("eraserAffects")
   @State private var canUndo = false
   @State private var canRedo = false
@@ -133,7 +134,7 @@ struct NotebookView: View {
           settings: CanvasSettings(
             paper: paperSpec, fingerDraws: fingerDraws, smartUndo: smartUndo, between: between, pageGuides: PaperSettings.shared.pageGuides),
           bridge: bridge,
-          eraser: EraserSettings(precise: eraserPrecise, size: Float(eraserSize), affects: eraserAffects, scribbleDelete: scribbleDelete),
+          eraser: EraserSettings(precise: eraserPrecise, size: Float(eraserSize), affects: eraserAffects, fills: eraserFills, scribbleDelete: scribbleDelete),
           shape: shapeSource,
           onUndoState: { u, r in
             canUndo = u
@@ -259,7 +260,7 @@ struct NotebookView: View {
                 if let i = activePenIndex { PenPanel(pen: $pens[i], onAddPen: addPen, onRemovePen: pens.count > 1 ? { removePen(pens[i].id) } : nil) }
               case .eraser:
                 EraserPanel(precise: $eraserPrecise, size: Binding(get: { Float(eraserSize) }, set: { eraserSize = Double($0) }), affects: $eraserAffects,
-                  scribbleDelete: $scribbleDelete)
+                  fills: $eraserFills, scribbleDelete: $scribbleDelete)
               case .shapes:
                 ShapesPanel(picker: shapePicker, pen: shapePen, compact: w < 660) {
                   withAnimation(Ease.outStrong(duration: 0.24)) { browsingShapes = true }
@@ -932,7 +933,7 @@ enum ViewOnly {
 enum PenStore {
   private static let reset: Void = {
     if ProcessInfo.processInfo.arguments.contains("-uitest"), !ProcessInfo.processInfo.arguments.contains("-keep-pens") {
-      for key in ["pens", "activePen", "savedColors", "highlighterColors", "eraserAffects", "eraserPrecise", "eraserSize", "scribbleDelete", ShapeSettings.Key.autoArrow] + LassoSettings.Key.all {
+      for key in ["pens", "activePen", "savedColors", "highlighterColors", "eraserAffects", "eraserFills", "eraserPrecise", "eraserSize", "scribbleDelete", ShapeSettings.Key.autoArrow] + LassoSettings.Key.all {
         UserDefaults.standard.removeObject(forKey: key)
       }
     }

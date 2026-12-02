@@ -9,6 +9,8 @@ import UniformTypeIdentifiers
 extension NoteCanvas.Coordinator {
   /// Fills under the sweep from [a] to [b] go from the page, shown but not yet saved. True when one was under it.
   func eraseFills(from a: Pt, to b: Pt, reach: Float, rubbed: inout [String: CGContext]) -> Bool {
+    // Erases › Fill unticked: the colour stays, only the writing goes.
+    guard parent.eraser.fills else { return false }
     var hit = false
     for fill in fills where !fill.picture.locked && Self.passesOver(fill, a, b, reach) {
       hit = true

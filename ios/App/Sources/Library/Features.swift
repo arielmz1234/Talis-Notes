@@ -13,6 +13,7 @@ struct FeaturesCard: View {
         TourStep(title: L("feat_hold_title"), body: L("feat_hold_body"), picture: AnyView(HoldCirclePicture())),
         TourStep(title: L("feat_shapes_title"), body: L("feat_shapes_body"), picture: AnyView(ShapesPicture())),
         TourStep(title: L("feat_scribble_title"), body: L("feat_scribble_body"), picture: AnyView(ScribblePicture())),
+        TourStep(title: L("feat_erases_title"), body: L("feat_erases_body"), picture: AnyView(ErasesPicture())),
         TourStep(title: L("feat_pencil_title"), body: L("feat_pencil_body"), picture: AnyView(DoubleTapPicture())),
         TourStep(title: L("feat_fingers_title"), body: L("feat_fingers_body"), picture: AnyView(FingersPicture())),
         TourStep(title: L("feat_record_title"), body: L("feat_record_body"), picture: AnyView(RecordPicture())),
@@ -694,6 +695,51 @@ private struct QuickOpenPicture: View {
         }
         RecentNotebookIcon(color: c.accent, size: 24).frame(width: 24, height: 24)
           .position(x: g.size.width * 0.18, y: g.size.height * 0.14)
+      }
+    }
+  }
+}
+
+/// The eraser's Erases choices (Android's `ErasesPicture`): the pen ticked, the highlighter and
+/// fill not; the eraser sweeps across and takes the writing, leaving the highlight and the
+/// coloured-in area as they were.
+private struct ErasesPicture: View {
+  @Environment(\.tali) private var c
+  var body: some View {
+    Loop(seconds: 4.4, still: 0.1) { t in
+      Canvas { ctx, size in
+        let w = size.width, h = size.height
+        let chipW = w * 0.28, chipH: CGFloat = 24, cy = h * 0.1
+        let chips: [(CGFloat, Color, Bool)] = [(0.17, c.ink, true), (0.5, Color(argb: 0xFFFF_D43B), false), (0.83, Color(argb: 0xFF8B_C4F0), false)]
+        for (x, swatch, on) in chips {
+          let r = CGRect(x: w * x - chipW / 2, y: cy - chipH / 2, width: chipW, height: chipH)
+          if on { ctx.fill(Path(roundedRect: r, cornerRadius: 9), with: .color(c.blueSoft)) }
+          ctx.stroke(Path(roundedRect: r, cornerRadius: 9), with: .color(on ? c.sky : c.line), lineWidth: 1)
+          if on {
+            var tick = Path()
+            tick.move(to: CGPoint(x: r.minX + 8, y: cy))
+            tick.addLine(to: CGPoint(x: r.minX + 11, y: cy + 3.5))
+            tick.addLine(to: CGPoint(x: r.minX + 17, y: cy - 4))
+            ctx.stroke(tick, with: .color(c.blue), style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+          }
+          ctx.fill(Path(roundedRect: CGRect(x: r.minX + chipW * 0.45, y: cy - 3, width: chipW * 0.4, height: 6), cornerRadius: 3), with: .color(swatch))
+        }
+        ctx.fill(Path(roundedRect: CGRect(x: w * 0.08, y: h * 0.3, width: w * 0.84, height: h * 0.24), cornerRadius: 14), with: .color(Color(argb: 0xFF8B_C4F0)))
+        ctx.fill(Path(roundedRect: CGRect(x: w * 0.1, y: h * 0.68, width: w * 0.8, height: h * 0.14), cornerRadius: 3), with: .color(Color(argb: 0xFFFF_D43B).opacity(0.75)))
+        let e = phase(t, 0.2, 0.7)
+        let cut = w * 0.08 + w * 0.86 * ease(e)
+        if t > 0 && t < 0.92 {
+          var words = ctx
+          words.clip(to: Path(CGRect(x: cut, y: 0, width: max(w - cut, 0), height: h)))
+          let pageInk = Color(argb: 0xFF2B_2640)
+          ink(words, partial(cursive(w * 0.14, w * 0.86, h * 0.48, 11, seed: 2), 1), pageInk, 2.4)
+          ink(words, partial(cursive(w * 0.14, w * 0.86, h * 0.8, 11, seed: 4), 1), pageInk, 2.4)
+        }
+        if e > 0 && e < 1 {
+          let y = h * (0.42 + 0.32 * CGFloat((e * 6).truncatingRemainder(dividingBy: 1)))
+          ctx.fill(circle(CGPoint(x: cut, y: y), 12), with: .color(c.accent.opacity(0.14)))
+          ctx.stroke(circle(CGPoint(x: cut, y: y), 12), with: .color(c.accent), lineWidth: 2)
+        }
       }
     }
   }
