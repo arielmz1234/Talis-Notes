@@ -103,8 +103,16 @@ struct FillTapTests {
       Issue.record("expected two areas")
       return
     }
-    #expect(left.rect.right >= right.rect.left, "no strip of paper between them")
-    #expect(left.rect.right <= 202 && right.rect.left >= 199, "neither crosses the line")
+    // Along the middle row (k is 1 here: a cell per world unit). Under the outline's own ink the
+    // colour may run a few cells along it, which is hidden, so the box isn't what's checked.
+    func at(_ area: AreaFill.Area, _ x: Float, _ y: Float) -> Bool {
+      let cx = Int(x - area.rect.left), cy = Int(y - area.rect.top)
+      guard (0..<area.width).contains(cx), (0..<area.height).contains(cy) else { return false }
+      return area.cells[cy * area.width + cx]
+    }
+    #expect(at(left, 199, 200) && at(left, 200, 200), "the left fill reaches under the line")
+    #expect(at(right, 200, 200) && at(right, 201, 200), "the right fill reaches under it too, no paper between")
+    #expect(!at(left, 202, 200) && !at(right, 198, 200), "neither crosses the line")
   }
 
   @Test func outsideTheSquareNothingIsClosed() {
