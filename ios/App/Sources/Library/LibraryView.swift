@@ -389,6 +389,8 @@ struct LibraryView: View {
     if phone { withAnimation(.easeOut(duration: 0.18)) { drawer = false } }
   }
 
+  private static let listTop = "list-top"
+
   @ViewBuilder private func main(width: CGFloat, phone: Bool) -> some View {
     let side: CGFloat = phone ? 16 : 36
     VStack(alignment: .leading, spacing: 0) {
@@ -435,9 +437,17 @@ struct LibraryView: View {
         RulerDivider()
         Spacer().frame(height: 22)
       }
-      ScrollView {
-        content(phone: phone).padding(.bottom, 40)
-          .holdsCards(holdSpots, allowed: { shownNow($0) }) { held($0) }
+      ScrollViewReader { list in
+        ScrollView {
+          VStack(spacing: 0) {
+            Color.clear.frame(height: 0).id(Self.listTop)
+            content(phone: phone).padding(.bottom, 40)
+              .holdsCards(holdSpots, allowed: { shownNow($0) }) { held($0) }
+          }
+        }
+        // Another shelf starts from its top. The list kept how far the last one was scrolled, so a
+        // short one (Recently deleted with two notebooks) opened scrolled past its end: nothing showed.
+        .onChange(of: lib.shelf) { _, _ in list.scrollTo(Self.listTop, anchor: .top) }
       }
       .scrollIndicators(.hidden)
       // Cut along the top only, as Compose's grid is: cards slide under the ruler, not over the
