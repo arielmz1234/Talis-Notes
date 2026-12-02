@@ -1454,6 +1454,13 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       tiles.invalidateAll()
     }
     erasePieces.values.forEach { itemRenderer.draw(canvas, it, camera.worldToScreen) }
+    movingText?.let { t ->
+      val by = movingTextBy ?: return@let
+      canvas.save()
+      canvas.translate(by.x, by.y)
+      itemRenderer.draw(canvas, t, camera.worldToScreen)
+      canvas.restore()
+    }
     // A thickness being slid in the selection menu, shown live (rebuilt at most once a frame).
     pendingThickness?.let { size ->
       pendingThickness = null
@@ -1637,14 +1644,21 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     filling = true
     val n = pageCount
     val page = if (n != null) pageLayout.rect(pageLayout.indexAt(p.y).coerceIn(0, n - 1)) else null
-    var window = Rect(p.x - FILL_REACH, p.y - FILL_REACH, p.x + FILL_REACH, p.y + FILL_REACH)
-    if (page != null) window = Rect(maxOf(window.left, page.left), maxOf(window.top, page.top), minOf(window.right, page.right), minOf(window.bottom, page.bottom))
+    fun around(reach: Float): Rect {
+      val r = Rect(p.x - reach, p.y - reach, p.x + reach, p.y + reach)
+      return if (page != null) Rect(maxOf(r.left, page.left), maxOf(r.top, page.top), minOf(r.right, page.right), minOf(r.bottom, page.bottom)) else r
+    }
+    // A small window round the tap first (most areas are small, and it's several times quicker),
+    // and the whole reach only when the area runs out of it.
+    val near = around(FILL_NEAR)
+    val window = around(FILL_REACH)
     // Shapes' own fills aren't walls: only their outlines close an area in.
     val walls = d.intersecting(window).filter { it !is ImageItem }.map { if (it is ShapeItem && it.fill != null) it.filled(null) else it }
+    val nearWalls = walls.filter { it.bounds.intersects(near) }
     // A shape split by a line: filling nearly all of it (90%) still gives it a fill of its own.
     val whole = if (shape != null) abs(Geo.polygonArea(shape.outline)) * 0.9f else null
     fillWorker.execute {
-      val made = runCatching { fillPicture(p, window, walls, colour, whole) }.getOrNull()
+      val made = runCatching { fillPicture(p, near, nearWalls, colour, whole) ?: if (near != window) fillPicture(p, window, walls, colour, whole) else null }.getOrNull()
       post {
         filling = false
         val dd = doc ?: return@post
@@ -1727,42 +1741,16 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val px = IntArray(w * h)
     mask.getPixels(px, 0, w, 0, 0, w, h)
     mask.recycle()
-    val wallGrid = BooleanArray(w * h) { (px[it] ushr 24) > 40 }
-    // Any ink at all, even a thin line's faint edge: growing the colour stops there (a thin line is
-    // too faint in places to count as a wall, and the colour slipped out through it).
-    val inked = BooleanArray(w * h) { (px[it] ushr 24) > 6 }
-    // Solid ink: the colour may sit under it, where the line drawn on top hides it completely.
-    val solid = BooleanArray(w * h) { (px[it] ushr 24) > 160 }
+    val alpha = IntArray(w * h) { px[it] ushr 24 }
+    val wallGrid = BooleanArray(w * h) { alpha[it] > 40 }
     // Close gaps of about 1 mm in hand-drawn outlines.
     val bridge = (FILL_BRIDGE * k).toInt().coerceAtLeast(1)
     val filled = AreaFill.fill(wallGrid, w, h, ((p.x - window.left) * k).toInt(), ((p.y - window.top) * k).toInt(), bridge, growBack = false) ?: return null
     // The flood stops short of the lines round it (by the gap it bridges): drawn like that, the paper
-    // showed between the colour and the line, and two fills either side of one line left a white
-    // strip along it (the owner, zoomed in, 1 Dec 2026). So the picture is grown, in two steps: first
-    // across that gap up to the line (never into it), then under the line's solid ink only,
-    // so it can never come out on the line's other side (growing every way at once did, 2 Dec 2026).
-    val shown = filled.copyOf()
-    fun grow(steps: Int, into: (Int) -> Boolean) = repeat(steps) {
-      val grown = shown.copyOf()
-      var any = false
-      for (y in 0 until h) for (x in 0 until w) {
-        val i = y * w + x
-        if (shown[i] || !into(i)) continue
-        if ((x > 0 && shown[i - 1]) || (x < w - 1 && shown[i + 1]) || (y > 0 && shown[i - w]) || (y < h - 1 && shown[i + w])) {
-          grown[i] = true
-          any = true
-        }
-      }
-      System.arraycopy(grown, 0, shown, 0, shown.size)
-      if (!any) return@repeat
-    }
-    // Only through the band round the lines that the flood was kept out of, so at a bridged gap in
-    // an outline it pokes out no further than the gap it closed.
-    val band = AreaFill.dilate(wallGrid, w, h, bridge)
-    grow(2 * bridge + 2) { band[it] && !inked[it] }
-    // One pixel into the line's soft edge, then on under its solid ink only.
-    grow(1) { inked[it] }
-    grow(bridge + 1) { solid[it] }
+    // showed between the colour and the line, two fills either side of a line left a white strip
+    // along it (1 Dec 2026), and a narrow corner where a line meets an outline stayed white at its
+    // tip (2 Dec 2026). So it's grown up to and under the lines, never past them (AreaFill.underLines).
+    val shown = AreaFill.underLines(filled, w, h, alpha, bridge)
     var x0 = w
     var y0 = h
     var x1 = -1
@@ -1782,7 +1770,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     for (y in 0 until bh) for (x in 0 until bw) if (shown[(y + y0) * w + (x + x0)]) out[y * bw + x] = colour
     val bmp = android.graphics.Bitmap.createBitmap(out, bw, bh, android.graphics.Bitmap.Config.ARGB_8888)
     // The colour goes in the name, in case a fill ever needs to be recognised by colour.
-    val file = images.save(bmp, FILL_PREFIX + "%08x-".format(colour))
+    // In memory at once and written to disk in the background, so the colour shows without waiting.
+    val file = images.saveSoon(bmp, FILL_PREFIX + "%08x-".format(colour))
     val outline = outlineOf(walls, shown, w, h, window, k)
     return Triple(file, Rect(window.left + x0 / k, window.top + y0 / k, window.left + (x1 + 1) / k, window.top + (y1 + 1) / k), outline)
   }
@@ -5405,12 +5394,24 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
    * Whether the page draws the text box being edited: yes while it's only been touched (so it
    * doesn't move), no once the editor's own copy shows it.
    */
-  fun showTextUnderEditor(id: String?, show: Boolean) {
-    val hide = if (show || id == null) emptySet() else setOf(id)
-    if (tiles.hidden == hide) return
+  fun showTextUnderEditor(id: String?, show: Boolean, by: Pt? = null) {
+    val item = id?.let { doc?.get(it) as? TextItem }
+    // Only moved ([by] from where it was): the page draws it where it's being carried (the editor's
+    // own copy is laid out a touch differently, and the words changed size a little when picked
+    // up, moved and dropped).
+    val moved = if (show && item != null && by != null && (by.x != 0f || by.y != 0f)) item else null
+    val offset = if (moved != null) by else null
+    val hide = if (id == null || (show && moved == null)) emptySet() else setOf(id)
+    if (tiles.hidden == hide && movingText === moved && movingTextBy == offset) return
     tiles.hidden = hide
+    movingText = moved
+    movingTextBy = offset
     invalidate()
   }
+
+  /** A text box being carried while only moved, and how far: drawn by the page over its tiles. */
+  private var movingText: TextItem? = null
+  private var movingTextBy: Pt? = null
 
   /**
    * A box that fits its text (she never sized it) opens as wide as a new box would be, so what she
@@ -5435,6 +5436,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
   /** Saves what was typed: adds, changes, or (when emptied) removes the block, in one undo step. */
   fun finishText(edit: TextEdit, text: String) {
+    movingText = null
+    movingTextBy = null
     val d = doc ?: return
     tiles.hidden = emptySet()
     val old = edit.id?.let { d[it] as? TextItem }
@@ -6397,6 +6400,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     private val WHOLE_SHAPE = Triple("", Rect(0f, 0f, 0f, 0f), emptySet<String>())
     /** How far from the tap a fill looks for the edges of its area, in world units. */
     private const val FILL_REACH = 1100f
+    /** How far round the tap the first, quick look goes (world units each way). */
+    private const val FILL_NEAR = 380f
     /** The largest mask side, in pixels: about 0.9 pixels per world unit, so fills stay crisp zoomed in. */
     private const val FILL_PIXELS = 2000f
     /** Gaps up to about this wide (world units, ~1 mm) in an outline still count as closed. */

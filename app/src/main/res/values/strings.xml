@@ -825,8 +825,8 @@
     <string name="feat_shapes_body">The Shapes tool has lines, arrows, curves, circles, boxes, triangles, stars and more. Tap More shapes for shapes by subject: engineering, computer science, law, health, economics, design and others. Star a subject to keep its shapes in the panel.</string>
     <string name="feat_record_title">Record a lecture</string>
     <string name="feat_record_body">Tap the mic in the toolbar to record. Tap Done to listen back, then Add puts it beside the page. Tap a memo to play it, hold and drag it up or down, or give it a title.</string>
-    <string name="feat_files_title">Notebooks, PDFs and pictures</string>
-    <string name="feat_files_body">Tap + in the library for a new notebook, a PDF or pictures from your files, a photo from your gallery, or the camera. PDFs and pictures open just for looking: tap Write to write on them. A PDF opened from another app opens here too.</string>
+    <string name="feat_files_title">Notebooks, PDFs, slides and pictures</string>
+    <string name="feat_files_body">Tap + in the library for a new notebook, a PDF, PowerPoint slides or pictures from your files, a photo from your gallery, or the camera. PDFs, slides and pictures open just for looking: tap Write to write on them. One opened from another app opens here too.</string>
     <string name="auto_arrow">Auto arrow</string>
     <string name="auto_arrow_detail">Draw a line, then its head.</string>
     <string name="slides">Slides</string>

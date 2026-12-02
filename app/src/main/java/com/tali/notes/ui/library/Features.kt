@@ -408,19 +408,37 @@ private fun StarNotebookPicture(modifier: Modifier) {
 }
 
 /**
- * A hand's scribble: quick slanted loops travelling along from [x0] to [x1] around [y], each a
- * little bigger or smaller than the last, as a pen scrubbing over a word goes (not a ruled zigzag).
+ * A hand's scribble, as Tali scribbles: tall, narrow strokes up and down, leaning forward, reaching
+ * above and below the word, each a little different, travelling along from [x0] to [x1] around
+ * [y] ([r] about half the word's height), with tight rounded turns.
  */
 private fun scribble(x0: Float, x1: Float, y: Float, r: Float): List<Offset> {
-  val n = 220
-  return List(n + 1) { i ->
-    val s = i / n.toFloat()
-    val a = s * 2f * PI.toFloat() * 7.5f
-    val size = r * (0.78f + 0.22f * sin(s * 11f + 1f) + 0.1f * sin(s * 29f))
-    val dy = size * 1.15f * sin(a) + r * 0.22f * sin(s * 5f)
-    // Leaning forward, as a right hand's loops do.
-    Offset(x0 + (x1 - x0) * s + size * 0.85f * cos(a) - dy * 0.35f, y + dy)
+  val legs = 13
+  val lean = r * 0.45f
+  val corners = ArrayList<Offset>()
+  for (k in 0..legs) {
+    val f = k / legs.toFloat()
+    // Bunched at the start, then travelling faster, as a hand speeds up.
+    val x = x0 + (x1 - x0) * (f * 0.75f + f * f * 0.25f) + sin(k * 2.3f) * r * 0.12f
+    val up = k % 2 == 1
+    val reach = r * (if (up) 1.5f + 0.25f * sin(k * 1.7f) else 1.4f + 0.2f * cos(k * 1.3f))
+    corners += Offset(x + if (up) lean else -lean * 0.4f, y + if (up) -reach else reach)
   }
+  // Soft, rounded turns as a hand makes them (no sharp points): each corner cut well short and
+  // joined by a curve, and the legs bowing a little between them.
+  val out = ArrayList<Offset>()
+  out += corners.first()
+  for (k in 1 until corners.size - 1) {
+    val a = corners[k - 1]; val c = corners[k]; val b = corners[k + 1]
+    val inA = c + (a - c) * 0.32f
+    val outB = c + (b - c) * 0.32f
+    for (t in 0..10) {
+      val u = t / 10f
+      out += inA * ((1 - u) * (1 - u)) + c * (2 * u * (1 - u)) + outB * (u * u)
+    }
+  }
+  out += corners.last()
+  return out
 }
 
 @Composable
@@ -435,7 +453,7 @@ private fun ScribblePicture(modifier: Modifier) {
     if (gone > 0f) ink(partial(cursive(w * 0.2f, w * 0.62f, h * 0.4f, 13.dp.toPx(), seed = 5), ease(phase(t, 0f, 0.22f))), c.ink.copy(alpha = gone), 2.4.dp.toPx())
     ink(partial(cursive(w * 0.2f, w * 0.78f, h * 0.72f, 13.dp.toPx(), seed = 6), 1f), c.ink, 2.4.dp.toPx())
     val drawn = phase(t, 0.28f, 0.58f)
-    if (drawn > 0f && gone > 0f) ink(partial(scribble(w * 0.18f, w * 0.64f, h * 0.34f, 11.dp.toPx()), drawn), Blue.copy(alpha = gone), 2.2.dp.toPx())
+    if (drawn > 0f && gone > 0f) ink(partial(scribble(w * 0.17f, w * 0.62f, h * 0.36f, 13.dp.toPx()), drawn), Blue.copy(alpha = gone), 2.2.dp.toPx())
   }
 }
 
@@ -454,8 +472,9 @@ private fun HoldCirclePicture(modifier: Modifier) {
     val snap = ease(phase(t, 0.58f, 0.68f))
     val pts = List(n + 1) { k ->
       val a = start + turn * k / n
-      val wob = 1f + (0.09f * sin(a * 3f + 0.6f) + 0.05f * cos(a * 5f)) * (1f - snap)
-      val sx = 1f + 0.1f * (1f - snap)
+      // Nearly round already, as a careful hand circle is; holding makes it exact.
+      val wob = 1f + (0.035f * sin(a * 3f + 0.6f) + 0.02f * cos(a * 5f)) * (1f - snap)
+      val sx = 1f + 0.03f * (1f - snap)
       Offset(o.x + cos(a) * rr * wob * sx, o.y + sin(a) * rr * wob)
     }
     val drawn = ease(phase(t, 0.02f, 0.4f))
@@ -607,13 +626,15 @@ private fun FilesPicture(modifier: Modifier) {
     drawLine(c.onAccent, Offset(plus.x - 7.dp.toPx(), plus.y), Offset(plus.x + 7.dp.toPx(), plus.y), 2.2.dp.toPx(), cap = StrokeCap.Round)
     drawLine(c.onAccent, Offset(plus.x, plus.y - 7.dp.toPx()), Offset(plus.x, plus.y + 7.dp.toPx()), 2.2.dp.toPx(), cap = StrokeCap.Round)
     if (pressed) finger(plus, c)
-    val cw = w * 0.25f; val ch = h * 0.5f
+    val cw = w * 0.2f; val ch = h * 0.46f
     val pdfRed = Color(0xFFD64545)
     val pink = Color(0xFFD9529A)
-    for (k in 0..2) {
-      val a = ease(phase(t, 0.16f + k * 0.1f, 0.32f + k * 0.1f)) * (1f - phase(t, 0.9f, 0.98f))
+    val slideOrange = Color(0xFFD9622B)
+    // A notebook, a PDF, PowerPoint slides and a picture.
+    for (k in 0..3) {
+      val a = ease(phase(t, 0.16f + k * 0.08f, 0.32f + k * 0.08f)) * (1f - phase(t, 0.9f, 0.98f))
       if (a <= 0f) continue
-      val x = w * (0.05f + k * 0.3f)
+      val x = w * (0.03f + k * 0.245f)
       val y = h * 0.12f + 10.dp.toPx() * (1 - a)
       val corner = 7.dp.toPx()
       if (k == 0) {
@@ -629,8 +650,16 @@ private fun FilesPicture(modifier: Modifier) {
         drawPath(sheet, Color.White.copy(alpha = a))
         drawPath(sheet, c.line.copy(alpha = a), style = Stroke(1.dp.toPx()))
         drawPath(Path().apply { moveTo(x + cw - fold, y); lineTo(x + cw - fold, y + fold); lineTo(x + cw, y + fold); close() }, c.sunken.copy(alpha = a))
-        val tint = if (k == 1) pdfRed else pink
-        if (k == 1) {
+        val tint = when (k) { 1 -> pdfRed; 2 -> slideOrange; else -> pink }
+        if (k == 2) {
+          // A slide: a title bar and a little chart.
+          drawRect(slideOrange.copy(alpha = 0.3f * a), Offset(x + 5.dp.toPx(), y + ch * 0.2f), Size(cw - 10.dp.toPx(), ch * 0.12f))
+          for (b in 0..2) {
+            val bh = ch * (0.12f + 0.08f * b)
+            drawRect(slideOrange.copy(alpha = 0.55f * a), Offset(x + 8.dp.toPx() + b * 9.dp.toPx(), y + ch * 0.68f - bh), Size(6.dp.toPx(), bh))
+          }
+          pill("PPT", Offset(x + cw / 2, y + ch * 0.86f), tint, a)
+        } else if (k == 1) {
           for (l in 1..3) drawLine(c.line.copy(alpha = a), Offset(x + 6.dp.toPx(), y + ch * (0.22f + l * 0.14f)), Offset(x + cw - 6.dp.toPx(), y + ch * (0.22f + l * 0.14f)), 1.5.dp.toPx())
           pill("PDF", Offset(x + cw / 2, y + ch * 0.86f), tint, a)
         } else {
@@ -697,7 +726,8 @@ private fun ErasesPicture(modifier: Modifier) {
     // A coloured-in area and a highlighted line, each with writing on it.
     drawRoundRect(Color(0xFF8BC4F0), Offset(w * 0.08f, h * 0.3f), Size(w * 0.84f, h * 0.24f), CornerRadius(14.dp.toPx()))
     drawRoundRect(Color(0xFFFFD43B).copy(alpha = 0.75f), Offset(w * 0.1f, h * 0.68f), Size(w * 0.8f, h * 0.14f), CornerRadius(3.dp.toPx()))
-    val cut = w * 0.08f + w * 0.86f * ease(phase(t, 0.2f, 0.7f))
+    val sweep = ease(phase(t, 0.2f, 0.7f))
+    val cut = w * 0.08f + w * 0.86f * sweep
     val shown = phase(t, 0f, 0.08f) > 0f && t < 0.92f
     if (shown) {
       drawContext.canvas.save()
@@ -707,9 +737,10 @@ private fun ErasesPicture(modifier: Modifier) {
       drawContext.canvas.restore()
     }
     // The eraser, sweeping down and across.
-    val e = phase(t, 0.2f, 0.7f)
-    if (e > 0f && e < 1f) {
-      val y = h * (0.42f + 0.32f * ((e * 6f) % 1f))
+    // Down and up across both lines as it goes, following the sweep (it used to keep bobbing in
+    // place while the sweep slowed to a stop), and gone once it's across.
+    if (sweep > 0f && sweep < 0.97f) {
+      val y = h * (0.42f + 0.32f * (0.5f - 0.5f * cos(sweep * 6f * PI.toFloat())))
       drawCircle(c.accent.copy(alpha = 0.14f), 12.dp.toPx(), Offset(cut, y))
       drawCircle(c.accent, 12.dp.toPx(), Offset(cut, y), style = Stroke(2.dp.toPx()))
     }

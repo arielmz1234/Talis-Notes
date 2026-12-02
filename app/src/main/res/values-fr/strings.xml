@@ -825,8 +825,8 @@
     <string name="feat_shapes_body">L\'outil Formes propose des lignes, des flèches, des courbes, des cercles, des rectangles, des triangles, des étoiles et plus encore. Touchez Plus de formes pour des formes par matière : ingénierie, informatique, droit, santé, économie, design et d\'autres. Mettez une étoile à une matière pour garder ses formes dans le panneau.</string>
     <string name="feat_record_title">Enregistrez un cours</string>
     <string name="feat_record_body">Touchez le micro dans la barre d\'outils pour enregistrer. Touchez OK pour réécouter, puis Ajouter le place à côté de la page. Touchez un mémo pour l\'écouter, maintenez-le et glissez-le vers le haut ou le bas, ou donnez-lui un titre.</string>
-    <string name="feat_files_title">Carnets, PDF et images</string>
-    <string name="feat_files_body">Touchez + dans la bibliothèque pour un nouveau carnet, un PDF ou des images de vos fichiers, une photo de votre galerie ou l\'appareil photo. Les PDF et les images s\'ouvrent pour être lus : touchez Écrire pour écrire dessus. Un PDF ouvert depuis une autre app s\'ouvre ici aussi.</string>
+    <string name="feat_files_title">Carnets, PDF, diapositives et images</string>
+    <string name="feat_files_body">Touchez + dans la bibliothèque pour un nouveau carnet, un PDF, des diapositives PowerPoint ou des images de vos fichiers, une photo de votre galerie ou l\'appareil photo. Les PDF, les diapositives et les images s\'ouvrent pour être lus : touchez Écrire pour écrire dessus. Ce que vous ouvrez depuis une autre app s\'ouvre ici aussi.</string>
     <string name="auto_arrow">Flèche automatique</string>
     <string name="auto_arrow_detail">Tracez un trait, puis sa pointe.</string>
     <string name="slides">Diapositives</string>

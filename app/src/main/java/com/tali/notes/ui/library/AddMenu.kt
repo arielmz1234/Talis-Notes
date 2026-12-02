@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.outlined.Image
@@ -163,7 +162,7 @@ private fun AddCard(open: Boolean, onDismiss: () -> Unit, onPick: (Choice) -> Un
       Column(Modifier.width(330.dp).cloudSurface(22.dp).padding(8.dp)) {
         val rows =
           listOf(
-            Row4(Choice.NOTEBOOK, Icons.Outlined.AutoStories, c.accent, stringResource(R.string.notebook), stringResource(R.string.blank_pages_to_write_on)),
+            Row4(Choice.NOTEBOOK, com.tali.notes.ui.components.TaliIcons.AllNotebooks, c.accent, stringResource(R.string.notebook), stringResource(R.string.blank_pages_to_write_on)),
             Row4(Choice.FILE, Icons.Outlined.UploadFile, kindTint(DocKind.PDF), stringResource(R.string.add_file), stringResource(R.string.a_pdf_or_pictures_from_your_files)),
             Row4(Choice.CAMERA, Icons.Outlined.PhotoCamera, kindTint(DocKind.PICTURE), stringResource(R.string.add_camera), stringResource(R.string.a_photo_of_the_board_or_a_page)),
             Row4(Choice.PHOTO, Icons.Outlined.Image, kindTint(DocKind.PICTURE), stringResource(R.string.add_photo), stringResource(R.string.from_your_gallery)),
@@ -222,7 +221,7 @@ fun kindTint(kind: DocKind): Color {
 
 fun kindIcon(kind: DocKind): ImageVector =
   when (kind) {
-    DocKind.NOTEBOOK -> Icons.Outlined.AutoStories
+    DocKind.NOTEBOOK -> com.tali.notes.ui.components.TaliIcons.AllNotebooks
     DocKind.PDF -> Icons.Outlined.PictureAsPdf
     DocKind.PICTURE -> Icons.Outlined.Image
     DocKind.SCAN -> Icons.Outlined.DocumentScanner

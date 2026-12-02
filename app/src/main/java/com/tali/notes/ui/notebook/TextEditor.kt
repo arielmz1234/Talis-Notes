@@ -138,8 +138,10 @@ fun TextEditorOverlay(
   // move by a hair, and the field's own copy stays invisible. Once she types, moves, sizes or
   // recolours it, the field's text takes over (the owner, 2 Dec 2026: the words jumped on a touch).
   val first = remember(edit.id) { edit }
-  val untouched = edit.id != null && !typing && edit == first
-  androidx.compose.runtime.SideEffect { canvas.runSafely { showTextUnderEditor(edit.id, untouched) } }
+  // Touched or only moved: the page draws the words (where they're being carried), so they never
+  // change by a hair until she types, sizes or recolours the box.
+  val untouched = edit.id != null && !typing && edit.copy(origin = first.origin) == first
+  androidx.compose.runtime.SideEffect { canvas.runSafely { showTextUnderEditor(edit.id, untouched, com.tali.notes.geometry.Pt(edit.origin.x - first.origin.x, edit.origin.y - first.origin.y)) } }
   val ink = if (untouched) Color.Transparent else Color(if (darkPaper) Brushes.onDarkPaper(edit.color) else edit.color)
   val textNow by androidx.compose.runtime.rememberUpdatedState(value.text)
   val onDoneNow by androidx.compose.runtime.rememberUpdatedState(onDone)

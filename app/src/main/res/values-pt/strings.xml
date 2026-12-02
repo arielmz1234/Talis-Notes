@@ -825,8 +825,8 @@
     <string name="feat_shapes_body">A ferramenta Formas tem linhas, setas, curvas, círculos, retângulos, triângulos, estrelas e mais. Toque em Mais formas para ver formas por matéria: engenharia, computação, direito, saúde, economia, design e outras. Marque uma matéria com estrela para manter as formas dela no painel.</string>
     <string name="feat_record_title">Grave uma aula</string>
     <string name="feat_record_body">Toque no microfone da barra para gravar. Toque em Concluído para ouvir e depois Adicionar a coloca ao lado da página. Toque em um áudio para tocá-lo, segure e arraste para cima ou para baixo, ou dê um título a ele.</string>
-    <string name="feat_files_title">Cadernos, PDFs e imagens</string>
-    <string name="feat_files_body">Toque em + na biblioteca para um caderno novo, um PDF ou imagens dos seus arquivos, uma foto da galeria ou a câmera. PDFs e imagens abrem só para ver: toque em Escrever para escrever neles. Um PDF aberto em outro app também abre aqui.</string>
+    <string name="feat_files_title">Cadernos, PDFs, slides e imagens</string>
+    <string name="feat_files_body">Toque em + na biblioteca para um caderno novo, um PDF, slides do PowerPoint ou imagens dos seus arquivos, uma foto da galeria ou a câmera. PDFs, slides e imagens abrem só para ver: toque em Escrever para escrever neles. O que você abre em outro app também abre aqui.</string>
     <string name="auto_arrow">Seta automática</string>
     <string name="auto_arrow_detail">Desenhe uma linha e depois a ponta.</string>
     <string name="slides">Slides</string>

@@ -825,8 +825,8 @@
     <string name="feat_shapes_body">La herramienta Formas tiene líneas, flechas, curvas, círculos, rectángulos, triángulos, estrellas y más. Toca Más formas para ver formas por materia: ingeniería, informática, derecho, salud, economía, diseño y otras. Marca una materia con estrella para tener sus formas en el panel.</string>
     <string name="feat_record_title">Graba una clase</string>
     <string name="feat_record_body">Toca el micrófono de la barra para grabar. Toca Listo para escucharla y luego Añadir la pone junto a la página. Toca una nota de voz para reproducirla, mantenla y arrástrala arriba o abajo, o ponle un título.</string>
-    <string name="feat_files_title">Cuadernos, PDF e imágenes</string>
-    <string name="feat_files_body">Toca + en la biblioteca para un cuaderno nuevo, un PDF o imágenes de tus archivos, una foto de tu galería o la cámara. Los PDF y las imágenes se abren solo para ver: toca Escribir para escribir en ellos. Un PDF abierto desde otra app también se abre aquí.</string>
+    <string name="feat_files_title">Cuadernos, PDF, diapositivas e imágenes</string>
+    <string name="feat_files_body">Toca + en la biblioteca para un cuaderno nuevo, un PDF, diapositivas de PowerPoint o imágenes de tus archivos, una foto de tu galería o la cámara. Los PDF, las diapositivas y las imágenes se abren solo para ver: toca Escribir para escribir en ellos. Lo que abras desde otra app también se abre aquí.</string>
     <string name="auto_arrow">Flecha automática</string>
     <string name="auto_arrow_detail">Dibuja una línea y luego su punta.</string>
     <string name="slides">Diapositivas</string>
