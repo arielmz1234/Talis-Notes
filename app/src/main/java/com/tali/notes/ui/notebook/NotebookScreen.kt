@@ -728,6 +728,9 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
                   },
                   dark = darkPaper || c.isDark,
                   looks = settings.paperLooks,
+                  // Five across the menu's 306 dp (four papers and More), like the iPad's.
+                  tileWidth = 57.dp,
+                  perRow = 5,
                 )
               },
               fingerDraws = settings.fingerDraws,
@@ -1537,11 +1540,12 @@ private fun MenuChip(icon: ImageVector, label: String, on: Boolean, modifier: Mo
   val c = Tali.colors
   val wash by animateColorAsState(if (on) c.accentSoft else Color.Transparent, tween(200), label = "chip")
   Row(
-    modifier.heightIn(min = 38.dp).clip(RoundedCornerShape(12.dp)).background(wash).border(1.dp, if (on) Color.Transparent else c.line, RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 10.dp),
+    modifier.heightIn(min = 38.dp).clip(RoundedCornerShape(12.dp)).background(wash).border(1.dp, if (on) Color.Transparent else c.line, RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(if (on) Icons.Outlined.Check else icon, null, tint = if (on) c.accent else c.inkMuted, modifier = Modifier.size(18.dp))
-    Spacer(Modifier.width(8.dp))
+    // A smaller icon and gap than before, so "Endless canvas" fits on one line as on the iPad.
+    Icon(if (on) Icons.Outlined.Check else icon, null, tint = if (on) c.accent else c.inkMuted, modifier = Modifier.size(16.dp))
+    Spacer(Modifier.width(6.dp))
     // Two lines rather than cut off on a small phone or with large text.
     Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) c.accent else c.ink, maxLines = 2, modifier = Modifier.padding(vertical = 4.dp))
   }

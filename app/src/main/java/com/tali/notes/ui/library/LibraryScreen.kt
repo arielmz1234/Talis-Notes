@@ -570,7 +570,10 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       app.settings.update { it.copy(seenTips = it.seenTips + TOUR) }
     }
   })
-  if (tour) TourCard(onDone = { tour = false })
+  if (tour) TourCard(onDone = { tour = false }, onSettings = {
+    tour = false
+    showSettings = true
+  })
   var features by remember { mutableStateOf(false) }
   if (features) FeaturesCard(onDone = { features = false })
   if (showSettings) SettingsDialog(settings, onTheme = vm::setThemeMode, onColors = vm::setColorTheme, onMinimal = vm::setMinimal, onPdfsToLibrary = { on -> app.settings.update { it.copy(pdfsToLibrary = on) } }, onTour = {

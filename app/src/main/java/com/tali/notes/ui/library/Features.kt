@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
@@ -30,14 +32,15 @@ import kotlin.math.sin
  */
 private val features =
   listOf(
-    TourStep(R.string.feat_paste_title, R.string.feat_paste_body) { PastePicture(it) },
     TourStep(R.string.feat_circle_title, R.string.feat_circle_body) { CircleSelectPicture(it) },
     TourStep(R.string.feat_box_title, R.string.feat_box_body) { BoxPicture(it) },
+    TourStep(R.string.feat_hold_title, R.string.feat_hold_body) { HoldCirclePicture(it) },
+    TourStep(R.string.feat_shapes_title, R.string.feat_shapes_body) { ShapesPicture(it) },
     TourStep(R.string.feat_scribble_title, R.string.feat_scribble_body) { ScribblePicture(it) },
     TourStep(R.string.feat_starpens_title, R.string.feat_starpens_body) { StarPensPicture(it) },
     TourStep(R.string.feat_fingers_title, R.string.feat_fingers_body) { FingersPicture(it) },
-    TourStep(R.string.feat_tidy_title, R.string.feat_tidy_body) { AnglePicture(it) },
-    TourStep(R.string.feat_dots_title, R.string.feat_dots_body) { RadiusPicture(it) },
+    TourStep(R.string.feat_record_title, R.string.feat_record_body) { RecordPicture(it) },
+    TourStep(R.string.feat_files_title, R.string.feat_files_body) { FilesPicture(it) },
     TourStep(R.string.feat_fill_title, R.string.feat_fill_body) { FillPicture(it) },
     TourStep(R.string.feat_shot_title, R.string.feat_shot_body) { ShotPicture(it) },
     TourStep(R.string.feat_lock_title, R.string.feat_lock_body) { LockPicture(it) },
@@ -46,7 +49,6 @@ private val features =
     TourStep(R.string.feat_quick_title, R.string.feat_quick_body) { QuickOpenPicture(it) },
     TourStep(R.string.feat_room_title, R.string.feat_room_body) { RoomPicture(it) },
     TourStep(R.string.feat_star_title, R.string.feat_star_body) { StarNotebookPicture(it) },
-    TourStep(R.string.feat_colours_title, R.string.feat_colours_body) { ColoursPicture(it) },
   )
 
 @Composable
@@ -110,28 +112,6 @@ private fun DrawScope.padlock(at: Offset, c: TaliColors, open: Float) {
 // ---- The pictures ----
 
 @Composable
-private fun PastePicture(modifier: Modifier) {
-  val c = Tali.colors
-  val t = loop(3800)
-  val pasteWord = stringResource(R.string.paste)
-  Canvas(modifier) {
-    val w = size.width; val h = size.height
-    triangle(w * 0.25f, h * 0.38f, 22.dp.toPx(), c.ink)
-    // A finger holds still on an empty spot; a ring fills, Paste pops up, and the copy lands.
-    val spot = Offset(w * 0.68f, h * 0.62f)
-    val hold = phase(t, 0.1f, 0.4f)
-    val bubble = ease(phase(t, 0.4f, 0.48f))
-    val landed = ease(phase(t, 0.58f, 0.7f))
-    if (t < 0.58f && t > 0.08f) {
-      finger(spot, c)
-      drawArc(c.accent, -90f, 360f * hold, false, Offset(spot.x - 21.dp.toPx(), spot.y - 21.dp.toPx()), Size(42.dp.toPx(), 42.dp.toPx()), style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
-    }
-    if (bubble > 0f && t < 0.6f) pill(pasteWord, Offset(spot.x, spot.y - 40.dp.toPx() - 6.dp.toPx() * (1 - bubble)), c.accent, bubble)
-    if (landed > 0f) triangle(spot.x, spot.y, 22.dp.toPx() * (0.9f + 0.1f * landed), c.ink.copy(alpha = landed))
-  }
-}
-
-@Composable
 private fun CircleSelectPicture(modifier: Modifier) {
   val c = Tali.colors
   val t = loop(4200)
@@ -188,26 +168,6 @@ private fun BoxPicture(modifier: Modifier) {
     val g = 5.dp.toPx()
     val outline = listOf(Offset(l + g, top + g), Offset(r - g, top + g), Offset(r - g, b - g), Offset(l + g, b - g), Offset(l + g, top + g))
     if (box > 0f) ink(partial(outline, box), Blue, 2.6.dp.toPx())
-  }
-}
-
-@Composable
-private fun ScribblePicture(modifier: Modifier) {
-  val c = Tali.colors
-  val t = loop(3600)
-  Canvas(modifier) {
-    val w = size.width; val h = size.height
-    ruledPage(c)
-    // A word, scrubbed over back and forth; on lift both fade away together.
-    val gone = 1f - ease(phase(t, 0.58f, 0.72f))
-    val back = ease(phase(t, 0.88f, 1f))
-    val word = cursive(w * 0.3f, w * 0.7f, h * 0.58f, 12.dp.toPx(), seed = 3)
-    val wordAlpha = if (t < 0.72f) gone else back
-    if (wordAlpha > 0f) ink(partial(word, 1f), c.ink.copy(alpha = wordAlpha), 2.4.dp.toPx())
-    val legs = 9
-    val scrub = List(legs + 1) { k -> Offset(if (k % 2 == 0) w * 0.27f else w * 0.73f, h * 0.4f + k * h * 0.032f) }
-    val drawn = phase(t, 0.12f, 0.52f)
-    if (drawn > 0f && t < 0.72f) ink(partial(scrub, drawn), c.ink.copy(alpha = 0.85f * gone), 2.4.dp.toPx())
   }
 }
 
@@ -271,44 +231,6 @@ private fun FingersPicture(modifier: Modifier) {
     val y = h * 0.74f
     if (two) listOf(w * 0.42f, w * 0.58f).forEach { finger(Offset(it, y), c) }
     if (three) listOf(w * 0.34f, w * 0.5f, w * 0.66f).forEach { finger(Offset(it, y), c) }
-  }
-}
-
-@Composable
-private fun AnglePicture(modifier: Modifier) {
-  val c = Tali.colors
-  val t = loop(4000)
-  Canvas(modifier) {
-    val w = size.width; val h = size.height
-    val o = Offset(w * 0.3f, h * 0.7f)
-    val len = w * 0.5f
-    // The pen swings the line up; it clicks onto 45° and stays there for a moment.
-    val raw = ease(phase(t, 0.05f, 0.5f)) * 60f
-    val deg = if (raw in 38f..52f || t > 0.5f) 45f else raw
-    val a = Math.toRadians(-deg.toDouble()).toFloat()
-    val end = Offset(o.x + cos(a) * len, o.y + sin(a) * len)
-    drawLine(c.line, o, Offset(o.x + len, o.y), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
-    drawLine(c.ink, o, end, 3.dp.toPx(), cap = StrokeCap.Round)
-    handle(o, c); handle(end, c)
-    pill("${Math.round(deg)}°", Offset(w * 0.5f, h * 0.2f), if (deg == 45f) c.accent else c.inkMuted)
-  }
-}
-
-@Composable
-private fun RadiusPicture(modifier: Modifier) {
-  val c = Tali.colors
-  val t = loop(3600)
-  Canvas(modifier) {
-    val w = size.width; val h = size.height
-    val o = Offset(w * 0.42f, h * 0.55f)
-    val grow = if (t < 0.5f) ease(phase(t, 0.1f, 0.45f)) else 1f - ease(phase(t, 0.6f, 0.95f))
-    val r = h * (0.2f + 0.14f * grow)
-    drawCircle(c.ink, r, o, style = Stroke(2.6.dp.toPx()))
-    val end = Offset(o.x + r, o.y)
-    drawLine(c.accent, o, end, 2.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.1f, 5.dp.toPx())))
-    drawCircle(c.accent, 3.dp.toPx(), o)
-    handle(end, c)
-    pill("r ${String.format(java.util.Locale.US, "%.1f", 2f + 1.4f * grow)} cm", Offset(o.x + r / 2, o.y - 20.dp.toPx()), c.accent)
   }
 }
 
@@ -438,31 +360,6 @@ private fun PagesPicture(modifier: Modifier) {
 }
 
 @Composable
-private fun QuickOpenPicture(modifier: Modifier) {
-  val c = Tali.colors
-  val t = loop(3600)
-  Canvas(modifier) {
-    val w = size.width; val h = size.height
-    // The button beside Back, and recent notebooks drifting in under it.
-    val b = Offset(w * 0.18f, h * 0.14f)
-    drawCircle(c.accentSoft, 16.dp.toPx(), b)
-    drawCircle(c.accent, 7.dp.toPx(), b, style = Stroke(1.8.dp.toPx()))
-    drawLine(c.accent, b, Offset(b.x, b.y - 4.dp.toPx()), 1.8.dp.toPx(), cap = StrokeCap.Round)
-    drawLine(c.accent, b, Offset(b.x + 3.dp.toPx(), b.y + 1.dp.toPx()), 1.8.dp.toPx(), cap = StrokeCap.Round)
-    val spines = listOf(Color(0xFF7C5CE0), Color(0xFF2FA37A), Red, Blue)
-    spines.forEachIndexed { i, col ->
-      val k = ease(phase(t, 0.08f + i * 0.07f, 0.28f + i * 0.07f)) * (1f - phase(t, 0.85f, 0.95f))
-      if (k <= 0f) return@forEachIndexed
-      val y = h * (0.3f + i * 0.17f) + 8.dp.toPx() * (1 - k)
-      drawRoundRect(Color.White.copy(alpha = k), Offset(w * 0.12f, y), Size(w * 0.76f, h * 0.14f), CornerRadius(8.dp.toPx()))
-      drawRoundRect(col.copy(alpha = k), Offset(w * 0.14f, y + 4.dp.toPx()), Size(20.dp.toPx(), h * 0.14f - 8.dp.toPx()), CornerRadius(3.dp.toPx()))
-      drawLine(c.inkMuted.copy(alpha = k), Offset(w * 0.3f, y + h * 0.07f), Offset(w * (0.6f + 0.06f * (i % 2)), y + h * 0.07f), 3.dp.toPx(), cap = StrokeCap.Round)
-    }
-    if (t in 0.5f..0.62f) finger(Offset(w * 0.5f, h * 0.47f + h * 0.07f), c)
-  }
-}
-
-@Composable
 private fun RoomPicture(modifier: Modifier) {
   val c = Tali.colors
   val t = loop(3800)
@@ -509,24 +406,267 @@ private fun StarNotebookPicture(modifier: Modifier) {
   }
 }
 
+/**
+ * A hand's scribble: quick slanted loops travelling along from [x0] to [x1] around [y], each a
+ * little bigger or smaller than the last, as a pen scrubbing over a word goes (not a ruled zigzag).
+ */
+private fun scribble(x0: Float, x1: Float, y: Float, r: Float): List<Offset> {
+  val n = 220
+  return List(n + 1) { i ->
+    val s = i / n.toFloat()
+    val a = s * 2f * PI.toFloat() * 7.5f
+    val size = r * (0.78f + 0.22f * sin(s * 11f + 1f) + 0.1f * sin(s * 29f))
+    val dy = size * 1.15f * sin(a) + r * 0.22f * sin(s * 5f)
+    // Leaning forward, as a right hand's loops do.
+    Offset(x0 + (x1 - x0) * s + size * 0.85f * cos(a) - dy * 0.35f, y + dy)
+  }
+}
+
 @Composable
-private fun ColoursPicture(modifier: Modifier) {
+private fun ScribblePicture(modifier: Modifier) {
   val c = Tali.colors
-  val t = loop(4800)
+  val t = loop(4200)
   Canvas(modifier) {
     val w = size.width; val h = size.height
-    // Lilac, Sky, Sage and Peach, the ring gliding from one to the next and the sky following.
-    val skies = listOf(Color(0xFFD9CCF7) to Color(0xFF8E6CF0), Color(0xFFCFE2F7) to Color(0xFF3B82D6), Color(0xFFD5EADB) to Color(0xFF2F9E73), Color(0xFFFBDCCB) to Color(0xFFE07A5F))
-    val f = t * 4f
-    val i = f.toInt().coerceIn(0, 3)
-    val sky = skies[i].first
-    drawRoundRect(sky, Offset(w * 0.06f, h * 0.06f), Size(w * 0.88f, h * 0.48f), CornerRadius(14.dp.toPx()))
-    val r = min(w, h) * 0.07f
-    listOf(Offset(w * 0.32f, h * 0.3f) to r, Offset(w * 0.42f, h * 0.24f) to r * 1.3f, Offset(w * 0.53f, h * 0.3f) to r).forEach { (o, rr) -> drawCircle(Color.White, rr, o) }
-    skies.forEachIndexed { k, (_, accent) ->
-      val o = Offset(w * (0.2f + k * 0.2f), h * 0.76f)
-      drawCircle(accent, 13.dp.toPx(), o)
-      if (k == i) drawCircle(c.accent, 18.dp.toPx(), o, style = Stroke(2.2.dp.toPx()))
+    ruledPage(c)
+    // A word written, scribbled over, and gone with the scribble on lift; the line below stays.
+    val gone = 1f - ease(phase(t, 0.62f, 0.76f))
+    if (gone > 0f) ink(partial(cursive(w * 0.2f, w * 0.62f, h * 0.4f, 13.dp.toPx(), seed = 5), ease(phase(t, 0f, 0.22f))), c.ink.copy(alpha = gone), 2.4.dp.toPx())
+    ink(partial(cursive(w * 0.2f, w * 0.78f, h * 0.72f, 13.dp.toPx(), seed = 6), 1f), c.ink, 2.4.dp.toPx())
+    val drawn = phase(t, 0.28f, 0.58f)
+    if (drawn > 0f && gone > 0f) ink(partial(scribble(w * 0.18f, w * 0.64f, h * 0.34f, 11.dp.toPx()), drawn), Blue.copy(alpha = gone), 2.2.dp.toPx())
+  }
+}
+
+@Composable
+private fun HoldCirclePicture(modifier: Modifier) {
+  val c = Tali.colors
+  val t = loop(4200)
+  Canvas(modifier) {
+    val w = size.width; val h = size.height
+    val o = Offset(w * 0.5f, h * 0.52f)
+    val rr = min(w, h) * 0.3f
+    // A wobbly circle by hand, the pen held still at its end (a ring fills), then it snaps round.
+    val n = 72
+    val turn = 2.08f * PI.toFloat()
+    val start = -PI.toFloat() * 0.5f
+    val snap = ease(phase(t, 0.58f, 0.68f))
+    val pts = List(n + 1) { k ->
+      val a = start + turn * k / n
+      val wob = 1f + (0.09f * sin(a * 3f + 0.6f) + 0.05f * cos(a * 5f)) * (1f - snap)
+      val sx = 1f + 0.1f * (1f - snap)
+      Offset(o.x + cos(a) * rr * wob * sx, o.y + sin(a) * rr * wob)
     }
+    val drawn = ease(phase(t, 0.02f, 0.4f))
+    if (snap < 1f) ink(partial(pts, drawn), c.ink, 2.8.dp.toPx())
+    else drawCircle(c.ink, rr, o, style = Stroke(2.8.dp.toPx()))
+    val hold = phase(t, 0.42f, 0.58f)
+    if (hold > 0f && snap < 1f) {
+      val tip = pts.last()
+      drawArc(c.accent, -90f, 360f * hold, false, Offset(tip.x - 14.dp.toPx(), tip.y - 14.dp.toPx()), Size(28.dp.toPx(), 28.dp.toPx()), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+    }
+    // Its dot, once it's a circle: drag it to size it.
+    if (snap >= 1f) {
+      val grow = ease(phase(t, 0.76f, 0.9f))
+      handle(Offset(o.x + rr * 0.71f, o.y - rr * 0.71f), c)
+      if (grow > 0f && t < 0.95f) drawCircle(c.accent.copy(alpha = 0.3f * (1f - grow)), rr * (1f + 0.15f * grow), o, style = Stroke(2.dp.toPx()))
+    }
+  }
+}
+
+@Composable
+private fun ShapesPicture(modifier: Modifier) {
+  val c = Tali.colors
+  val t = loop(5200)
+  Canvas(modifier) {
+    val w = size.width; val h = size.height
+    val s = 15.dp.toPx()
+    val sw = 2.2.dp.toPx()
+    // The basic shapes pop in one by one, then a starred subject's shapes join them below.
+    fun pop(k: Int) = ease(phase(t, 0.04f + k * 0.06f, 0.14f + k * 0.06f))
+    val cols = listOf(0.2f, 0.5f, 0.8f)
+    val basics: List<DrawScope.(Offset, Float) -> Unit> = listOf(
+      { o, a ->
+        drawLine(c.ink.copy(alpha = a), Offset(o.x - s, o.y + s * 0.6f), Offset(o.x + s, o.y - s * 0.6f), sw, cap = StrokeCap.Round)
+        val head = Path().apply { moveTo(o.x + s * 0.35f, o.y - s * 0.62f); lineTo(o.x + s, o.y - s * 0.6f); lineTo(o.x + s * 0.72f, o.y - s * 0.02f) }
+        drawPath(head, c.ink.copy(alpha = a), style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+      },
+      { o, a -> drawCircle(c.ink.copy(alpha = a), s * 0.9f, o, style = Stroke(sw)) },
+      { o, a -> drawRect(c.ink.copy(alpha = a), Offset(o.x - s, o.y - s * 0.7f), Size(2 * s, 1.4f * s), style = Stroke(sw)) },
+      { o, a -> triangle(o.x, o.y, s * 0.95f, c.ink.copy(alpha = a), sw) },
+      { o, a ->
+        val p = Path().apply {
+          for (k in 0 until 10) {
+            val r = if (k % 2 == 0) s else s * 0.45f
+            val ang = -PI / 2 + k * PI / 5
+            val q = Offset(o.x + r * cos(ang).toFloat(), o.y + r * sin(ang).toFloat())
+            if (k == 0) moveTo(q.x, q.y) else lineTo(q.x, q.y)
+          }
+          close()
+        }
+        drawPath(p, c.ink.copy(alpha = a), style = Stroke(sw, join = StrokeJoin.Round))
+      },
+      { o, a ->
+        val p = Path().apply { moveTo(o.x - s, o.y); cubicTo(o.x - s * 0.4f, o.y - s * 1.3f, o.x + s * 0.4f, o.y + s * 1.3f, o.x + s, o.y) }
+        drawPath(p, c.ink.copy(alpha = a), style = Stroke(sw, cap = StrokeCap.Round))
+      },
+    )
+    basics.forEachIndexed { k, draw ->
+      val a = pop(k)
+      if (a > 0f) draw(Offset(w * cols[k % 3], h * (0.16f + (k / 3) * 0.27f) + 6.dp.toPx() * (1 - a)), a)
+    }
+    // A subject, starred: a support, a resistor and a stack.
+    val sub = ease(phase(t, 0.5f, 0.62f))
+    if (sub > 0f) {
+      val y = h * 0.8f + 8.dp.toPx() * (1 - sub)
+      drawRoundRect(c.accentSoft.copy(alpha = sub), Offset(w * 0.04f, y - 24.dp.toPx()), Size(w * 0.92f, 48.dp.toPx()), CornerRadius(12.dp.toPx()))
+      star(Offset(w * 0.1f, y), 8.dp.toPx() * (if (sub < 1f) sub else 1f), Gold)
+      val col = c.ink.copy(alpha = sub)
+      // A pin support: a triangle on hatched ground.
+      val px = w * 0.3f
+      triangle(px, y - 2.dp.toPx(), s * 0.7f, col, sw)
+      drawLine(col, Offset(px - s, y + s * 0.6f), Offset(px + s, y + s * 0.6f), sw, cap = StrokeCap.Round)
+      for (k in 0..3) { val x = px - s + k * s * 0.6f; drawLine(col, Offset(x + 4.dp.toPx(), y + s * 0.6f), Offset(x, y + s * 0.6f + 5.dp.toPx()), 1.4.dp.toPx()) }
+      // A resistor.
+      val rx = w * 0.56f
+      val zig = Path().apply {
+        moveTo(rx - s * 1.3f, y); lineTo(rx - s * 0.7f, y)
+        for (k in 0 until 6) lineTo(rx - s * 0.7f + (k + 0.5f) * s * 1.4f / 6f, y + (if (k % 2 == 0) -1 else 1) * s * 0.45f)
+        lineTo(rx + s * 0.7f, y); lineTo(rx + s * 1.3f, y)
+      }
+      drawPath(zig, col, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+      // A stack.
+      val sx = w * 0.82f
+      drawRect(col, Offset(sx - s * 0.5f, y - s), Size(s, 2 * s), style = Stroke(sw))
+      for (k in 1..2) drawLine(col, Offset(sx - s * 0.5f, y - s + k * s * 2f / 3f), Offset(sx + s * 0.5f, y - s + k * s * 2f / 3f), 1.6.dp.toPx())
+    }
+  }
+}
+
+@Composable
+private fun RecordPicture(modifier: Modifier) {
+  val c = Tali.colors
+  val t = loop(5200)
+  Canvas(modifier) {
+    val w = size.width; val h = size.height
+    // A page; the mic is tapped, its bar records (a red Done and a moving wave), and on Add the memo
+    // pops in beside the page and plays.
+    drawRoundRect(Color.White, Offset(w * 0.04f, h * 0.06f), Size(w * 0.46f, h * 0.88f), CornerRadius(6.dp.toPx()))
+    drawRoundRect(c.line, Offset(w * 0.04f, h * 0.06f), Size(w * 0.46f, h * 0.88f), CornerRadius(6.dp.toPx()), style = Stroke(1.dp.toPx()))
+    for (k in 0 until 6) drawLine(c.line, Offset(w * 0.08f, h * (0.2f + k * 0.12f)), Offset(w * 0.46f, h * (0.2f + k * 0.12f)), 1.dp.toPx())
+    // Dark ink on the white page, in dark mode too.
+    ink(partial(cursive(w * 0.09f, w * 0.44f, h * 0.2f - 2.dp.toPx(), 7.dp.toPx(), seed = 1), 1f), Color(0xFF2B2640), 1.8.dp.toPx())
+    val mic = Offset(w * 0.8f, h * 0.13f)
+    drawCircle(c.surface, 15.dp.toPx(), mic)
+    drawCircle(c.line, 15.dp.toPx(), mic, style = Stroke(1.dp.toPx()))
+    drawRoundRect(c.ink, Offset(mic.x - 3.5.dp.toPx(), mic.y - 8.dp.toPx()), Size(7.dp.toPx(), 11.dp.toPx()), CornerRadius(3.5.dp.toPx()))
+    drawArc(c.ink, 0f, 180f, false, Offset(mic.x - 6.dp.toPx(), mic.y - 4.dp.toPx()), Size(12.dp.toPx(), 9.dp.toPx()), style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round))
+    drawLine(c.ink, Offset(mic.x, mic.y + 5.dp.toPx()), Offset(mic.x, mic.y + 8.dp.toPx()), 1.5.dp.toPx(), cap = StrokeCap.Round)
+    if (t in 0.04f..0.14f) finger(mic, c)
+    val bar = ease(phase(t, 0.12f, 0.2f)) * (1f - ease(phase(t, 0.56f, 0.62f)))
+    if (bar > 0f) {
+      val top = h * 0.3f
+      drawRoundRect(c.surface.copy(alpha = bar), Offset(w * 0.55f, top), Size(w * 0.42f, 34.dp.toPx()), CornerRadius(17.dp.toPx()))
+      drawRoundRect(c.line.copy(alpha = bar), Offset(w * 0.55f, top), Size(w * 0.42f, 34.dp.toPx()), CornerRadius(17.dp.toPx()), style = Stroke(1.dp.toPx()))
+      val dot = Offset(w * 0.55f + 17.dp.toPx(), top + 17.dp.toPx())
+      val breathe = sin(t * 40f) * 0.5f + 0.5f
+      drawCircle(Red.copy(alpha = 0.2f * bar), (10f + 3f * breathe).dp.toPx(), dot)
+      drawCircle(Red.copy(alpha = bar), 8.dp.toPx(), dot)
+      for (k in 0 until 7) {
+        val x = dot.x + 18.dp.toPx() + k * 6.dp.toPx()
+        val amp = (0.3f + 0.7f * (sin(k * 1.4f + t * 60f) * 0.5f + 0.5f)) * 16.dp.toPx() * bar
+        drawLine(c.accent.copy(alpha = bar), Offset(x, top + 17.dp.toPx() - amp / 2), Offset(x, top + 17.dp.toPx() + amp / 2), 3.dp.toPx(), cap = StrokeCap.Round)
+      }
+    }
+    if (t in 0.5f..0.57f) finger(Offset(w * 0.55f + 17.dp.toPx(), h * 0.3f + 17.dp.toPx()), c)
+    // The memo beside the page: a spring past full size, then a progress ring as it plays.
+    val pop = phase(t, 0.6f, 0.72f)
+    if (pop > 0f) {
+      val m = Offset(w * 0.6f, h * 0.6f)
+      val s = if (pop < 1f) ease(pop) * (1f + 0.25f * sin(pop * PI.toFloat())) else 1f
+      drawCircle(c.accent, 14.dp.toPx() * s, m)
+      val tri = Path().apply { moveTo(m.x - 3.dp.toPx(), m.y - 5.dp.toPx()); lineTo(m.x + 5.dp.toPx(), m.y); lineTo(m.x - 3.dp.toPx(), m.y + 5.dp.toPx()); close() }
+      drawPath(tri, c.onAccent)
+      val play = phase(t, 0.76f, 0.98f)
+      if (play > 0f) drawArc(c.accent, -90f, 360f * play, false, Offset(m.x - 19.dp.toPx(), m.y - 19.dp.toPx()), Size(38.dp.toPx(), 38.dp.toPx()), style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+    }
+  }
+}
+
+@Composable
+private fun FilesPicture(modifier: Modifier) {
+  val c = Tali.colors
+  val t = loop(4600)
+  Canvas(modifier) {
+    val w = size.width; val h = size.height
+    // The + button is tapped and a notebook, a PDF and a picture land in the library.
+    val plus = Offset(w * 0.86f, h * 0.84f)
+    val pressed = t in 0.04f..0.14f
+    drawRoundRect(c.accent, Offset(plus.x - 16.dp.toPx(), plus.y - 16.dp.toPx()), Size(32.dp.toPx(), 32.dp.toPx()), CornerRadius(11.dp.toPx()))
+    drawLine(c.onAccent, Offset(plus.x - 7.dp.toPx(), plus.y), Offset(plus.x + 7.dp.toPx(), plus.y), 2.2.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(c.onAccent, Offset(plus.x, plus.y - 7.dp.toPx()), Offset(plus.x, plus.y + 7.dp.toPx()), 2.2.dp.toPx(), cap = StrokeCap.Round)
+    if (pressed) finger(plus, c)
+    val cw = w * 0.25f; val ch = h * 0.5f
+    val pdfRed = Color(0xFFD64545)
+    val pink = Color(0xFFD9529A)
+    for (k in 0..2) {
+      val a = ease(phase(t, 0.16f + k * 0.1f, 0.32f + k * 0.1f)) * (1f - phase(t, 0.9f, 0.98f))
+      if (a <= 0f) continue
+      val x = w * (0.05f + k * 0.3f)
+      val y = h * 0.12f + 10.dp.toPx() * (1 - a)
+      val corner = 7.dp.toPx()
+      if (k == 0) {
+        // A notebook: a cover with a coloured spine and lines.
+        drawRoundRect(Color.White.copy(alpha = a), Offset(x, y), Size(cw, ch), CornerRadius(corner))
+        drawRoundRect(c.line.copy(alpha = a), Offset(x, y), Size(cw, ch), CornerRadius(corner), style = Stroke(1.dp.toPx()))
+        drawRoundRect(Color(0xFF7C5CE0).copy(alpha = a), Offset(x, y), Size(7.dp.toPx(), ch), CornerRadius(3.dp.toPx()))
+        for (l in 1..4) drawLine(c.line.copy(alpha = a), Offset(x + 12.dp.toPx(), y + ch * l / 5f), Offset(x + cw - 6.dp.toPx(), y + ch * l / 5f), 1.dp.toPx())
+      } else {
+        // A sheet with a folded corner and its kind's badge.
+        val fold = 12.dp.toPx()
+        val sheet = Path().apply { moveTo(x, y); lineTo(x + cw - fold, y); lineTo(x + cw, y + fold); lineTo(x + cw, y + ch); lineTo(x, y + ch); close() }
+        drawPath(sheet, Color.White.copy(alpha = a))
+        drawPath(sheet, c.line.copy(alpha = a), style = Stroke(1.dp.toPx()))
+        drawPath(Path().apply { moveTo(x + cw - fold, y); lineTo(x + cw - fold, y + fold); lineTo(x + cw, y + fold); close() }, c.sunken.copy(alpha = a))
+        val tint = if (k == 1) pdfRed else pink
+        if (k == 1) {
+          for (l in 1..3) drawLine(c.line.copy(alpha = a), Offset(x + 6.dp.toPx(), y + ch * (0.22f + l * 0.14f)), Offset(x + cw - 6.dp.toPx(), y + ch * (0.22f + l * 0.14f)), 1.5.dp.toPx())
+          pill("PDF", Offset(x + cw / 2, y + ch * 0.86f), tint, a)
+        } else {
+          // A little landscape.
+          val m = Path().apply { moveTo(x + 6.dp.toPx(), y + ch * 0.62f); lineTo(x + cw * 0.38f, y + ch * 0.32f); lineTo(x + cw * 0.6f, y + ch * 0.5f); lineTo(x + cw * 0.74f, y + ch * 0.4f); lineTo(x + cw - 6.dp.toPx(), y + ch * 0.62f); close() }
+          drawPath(m, tint.copy(alpha = 0.35f * a))
+          drawCircle(Gold.copy(alpha = a), 4.dp.toPx(), Offset(x + cw * 0.72f, y + ch * 0.22f))
+          drawRoundRect(tint.copy(alpha = a), Offset(x + cw / 2 - 12.dp.toPx(), y + ch * 0.86f - 9.dp.toPx()), Size(24.dp.toPx(), 18.dp.toPx()), CornerRadius(9.dp.toPx()))
+          drawCircle(Color.White.copy(alpha = a), 2.5.dp.toPx(), Offset(x + cw / 2, y + ch * 0.86f))
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun QuickOpenPicture(modifier: Modifier) {
+  val c = Tali.colors
+  val t = loop(3600)
+  // The button's own icon: a notebook with a rewind clock.
+  val icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(com.tali.notes.ui.components.TaliIcons.RecentNotebook)
+  Canvas(modifier) {
+    val w = size.width; val h = size.height
+    // The button beside Back, and recent notebooks drifting in under it.
+    val b = Offset(w * 0.18f, h * 0.14f)
+    drawCircle(c.accentSoft, 18.dp.toPx(), b)
+    val s = 24.dp.toPx()
+    translate(b.x - s / 2, b.y - s / 2) { with(icon) { draw(Size(s, s), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(c.accent)) } }
+    val spines = listOf(Color(0xFF7C5CE0), Color(0xFF2FA37A), Red, Blue)
+    spines.forEachIndexed { i, col ->
+      val k = ease(phase(t, 0.08f + i * 0.07f, 0.28f + i * 0.07f)) * (1f - phase(t, 0.85f, 0.95f))
+      if (k <= 0f) return@forEachIndexed
+      val y = h * (0.3f + i * 0.17f) + 8.dp.toPx() * (1 - k)
+      drawRoundRect(Color.White.copy(alpha = k), Offset(w * 0.12f, y), Size(w * 0.76f, h * 0.14f), CornerRadius(8.dp.toPx()))
+      drawRoundRect(col.copy(alpha = k), Offset(w * 0.14f, y + 4.dp.toPx()), Size(20.dp.toPx(), h * 0.14f - 8.dp.toPx()), CornerRadius(3.dp.toPx()))
+      drawLine(c.inkMuted.copy(alpha = k), Offset(w * 0.3f, y + h * 0.07f), Offset(w * (0.6f + 0.06f * (i % 2)), y + h * 0.07f), 3.dp.toPx(), cap = StrokeCap.Round)
+    }
+    if (t in 0.5f..0.62f) finger(Offset(w * 0.5f, h * 0.47f + h * 0.07f), c)
   }
 }

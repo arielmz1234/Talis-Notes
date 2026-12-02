@@ -51,6 +51,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
@@ -71,6 +73,7 @@ internal class TourStep(val title: Int, val body: Int, val picture: @Composable 
 private val steps =
   listOf(
     TourStep(R.string.tour_write_title, R.string.tour_write_body) { WritingPicture(it) },
+    TourStep(R.string.tour_pages_title, R.string.tour_pages_body) { NewPagePicture(it) },
     TourStep(R.string.tour_pens_title, R.string.tour_pens_body) { PensPicture(it) },
     TourStep(R.string.tour_hold_title, R.string.tour_hold_body) { HoldPicture(it) },
     TourStep(R.string.tour_subjects_title, R.string.tour_subjects_body) { StackPicture(it) },
@@ -78,15 +81,17 @@ private val steps =
     TourStep(R.string.tour_voice_title, R.string.tour_voice_body) { VoicePicture(it) },
     TourStep(R.string.tour_spen_title, R.string.tour_spen_body) { EraserPicture(it) },
     TourStep(R.string.tour_backup_title, R.string.tour_backup_body) { BackupPicture(it) },
+    TourStep(R.string.tour_look_title, R.string.tour_look_body) { ColoursPicture(it) },
   )
 
 /**
  * A short walk through the app for someone new: what it does and a few things worth knowing
- * (holding the pen to perfect a shape, subject shapes, the lasso, voice memos, the S Pen button,
- * backups). Skip is there at every step; Back and Next move along, and the dots show how far.
+ * (adding pages, holding the pen to perfect a shape, subject shapes, the lasso, voice memos, the
+ * S Pen button, backups), ending on the colour families. Skip is there at every step, the last one
+ * too; the last step's button opens Settings ([onSettings]) so the themes are right there.
  */
 @Composable
-fun TourCard(onDone: () -> Unit) = StepsCard(steps, onDone, finish = R.string.tour_start_writing)
+fun TourCard(onDone: () -> Unit, onSettings: () -> Unit) = StepsCard(steps, onDone, finish = R.string.settings, onFinish = onSettings)
 
 /**
  * A card that walks through [steps] one at a time, like the tour: a counter (after [heading], if
@@ -94,7 +99,7 @@ fun TourCard(onDone: () -> Unit) = StepsCard(steps, onDone, finish = R.string.to
  * the last step's button says [finish].
  */
 @Composable
-internal fun StepsCard(steps: List<TourStep>, onDone: () -> Unit, finish: Int, heading: String? = null) {
+internal fun StepsCard(steps: List<TourStep>, onDone: () -> Unit, finish: Int, heading: String? = null, onFinish: () -> Unit = onDone) {
   val c = Tali.colors
   var at by rememberSaveable { mutableIntStateOf(0) }
   val last = at == steps.lastIndex
@@ -104,7 +109,8 @@ internal fun StepsCard(steps: List<TourStep>, onDone: () -> Unit, finish: Int, h
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       val counter = stringResource(R.string.tour_step_n_of_n, at + 1, steps.size)
       Text(if (heading != null) "$heading  ·  $counter" else counter, style = MaterialTheme.typography.labelMedium, color = c.inkFaint, modifier = Modifier.weight(1f))
-      if (!last) Text(stringResource(R.string.tour_skip), style = MaterialTheme.typography.labelLarge, color = c.accent, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onDone).padding(horizontal = 10.dp, vertical = 6.dp))
+      // Skip stays on the last step when its button goes somewhere else (the tour's Settings).
+      if (!last || onFinish !== onDone) Text(stringResource(R.string.tour_skip), style = MaterialTheme.typography.labelLarge, color = c.accent, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onDone).padding(horizontal = 10.dp, vertical = 6.dp))
     }
     Spacer(Modifier.height(6.dp))
     // Forward slides in from the reading side's end: from the right in English, the left in Hebrew.
@@ -142,7 +148,7 @@ internal fun StepsCard(steps: List<TourStep>, onDone: () -> Unit, finish: Int, h
         QuietButton(stringResource(R.string.back)) { at-- }
         Spacer(Modifier.width(8.dp))
       }
-      PrimaryButton(stringResource(if (last) finish else R.string.tour_next)) { if (last) onDone() else at++ }
+      PrimaryButton(stringResource(if (last) finish else R.string.tour_next)) { if (last) onFinish() else at++ }
     }
   }
 }
@@ -489,6 +495,84 @@ private fun BackupPicture(modifier: Modifier) {
     if (tick > 0f) {
       val a = Offset(cx - 12.dp.toPx(), cy + 2.dp.toPx()); val m = Offset(cx - 3.dp.toPx(), cy + 11.dp.toPx()); val z = Offset(cx + 14.dp.toPx(), cy - 8.dp.toPx())
       ink(partial(listOf(a, m, z), tick), c.accent, 4.dp.toPx())
+    }
+  }
+}
+
+@Composable
+private fun NewPagePicture(modifier: Modifier) {
+  val c = Tali.colors
+  val t = loop(4200)
+  val release = stringResource(R.string.release_to_add_a_page)
+  Canvas(modifier) {
+    val w = size.width
+    val h = size.height
+    // The end of the last page; two fingers pull up past it, "Release to add a page" shows, and on
+    // letting go a fresh page slides into view below.
+    val pull = if (t < 0.5f) ease(phase(t, 0.08f, 0.42f)) else 1f - ease(phase(t, 0.5f, 0.62f))
+    val added = ease(phase(t, 0.5f, 0.72f))
+    val scroll = h * 0.22f * pull + h * 0.55f * added
+    val pw = w * 0.62f
+    val px = (w - pw) / 2
+    drawRoundRect(c.desk, Offset.Zero, size, CornerRadius(12.dp.toPx()))
+    // The last page, ending part way down.
+    val pageBottom = h * 0.6f - scroll
+    drawRoundRect(Color.White, Offset(px, -20f), Size(pw, pageBottom + 20f), CornerRadius(4.dp.toPx()))
+    var y = 18.dp.toPx() - scroll
+    while (y < pageBottom - 6.dp.toPx()) {
+      if (y > 0f) drawLine(c.line, Offset(px + 8.dp.toPx(), y), Offset(px + pw - 8.dp.toPx(), y), 1.dp.toPx())
+      y += 18.dp.toPx()
+    }
+    // Dark ink on the white page, in dark mode too.
+    ink(partial(cursive(px + 12.dp.toPx(), px + pw * 0.8f, 36.dp.toPx() - scroll, 9.dp.toPx(), seed = 2), 1f), Color(0xFF2B2640), 2.dp.toPx())
+    // The new page, once she lets go.
+    if (added > 0f) {
+      val top = pageBottom + 14.dp.toPx()
+      drawRoundRect(Color.White.copy(alpha = added), Offset(px, top), Size(pw, h), CornerRadius(4.dp.toPx()))
+    }
+    // While pulling: the sign in the gap, and the fingers sliding up.
+    if (t < 0.5f && pull > 0.05f) {
+      val p = phase(pull, 0.5f, 0.9f)
+      val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 12.dp.toPx()
+        color = c.accent.copy(alpha = 0.4f + 0.6f * p).toArgb()
+        textAlign = android.graphics.Paint.Align.CENTER
+        isFakeBoldText = p > 0.5f
+      }
+      drawContext.canvas.nativeCanvas.drawText(release, w / 2, pageBottom + h * 0.16f, paint)
+      val fy = h * 0.86f - h * 0.22f * pull
+      listOf(w * 0.42f, w * 0.58f).forEach {
+        drawCircle(c.accent.copy(alpha = 0.18f), 15.dp.toPx(), Offset(it, fy))
+        drawCircle(c.accent.copy(alpha = 0.55f), 15.dp.toPx(), Offset(it, fy), style = Stroke(1.5.dp.toPx()))
+      }
+    }
+  }
+}
+
+/** The colour families, the ring gliding from one to the next and the sky following. */
+@Composable
+internal fun ColoursPicture(modifier: Modifier) {
+  val c = Tali.colors
+  val t = loop(6000)
+  Canvas(modifier) {
+    val w = size.width
+    val h = size.height
+    // Lilac, Sky, Sage, Peach and Tangerine: each family's sky and its accent.
+    val skies = listOf(
+      Color(0xFFD9CCF7) to Color(0xFF8E6CF0),
+      Color(0xFFCFE2F7) to Color(0xFF3B82D6),
+      Color(0xFFD5EADB) to Color(0xFF2F9E73),
+      Color(0xFFFBDCCB) to Color(0xFFE07A5F),
+      Color(0xFFFFD9AE) to Color(0xFFC94A0A),
+    )
+    val i = (t * skies.size).toInt().coerceIn(0, skies.lastIndex)
+    drawRoundRect(skies[i].first, Offset(w * 0.06f, h * 0.06f), Size(w * 0.88f, h * 0.48f), CornerRadius(14.dp.toPx()))
+    val r = min(w, h) * 0.07f
+    listOf(Offset(w * 0.32f, h * 0.3f) to r, Offset(w * 0.42f, h * 0.24f) to r * 1.3f, Offset(w * 0.53f, h * 0.3f) to r).forEach { (o, rr) -> drawCircle(Color.White, rr, o) }
+    skies.forEachIndexed { k, (_, accent) ->
+      val o = Offset(w * (0.14f + k * 0.18f), h * 0.76f)
+      drawCircle(accent, 12.dp.toPx(), o)
+      if (k == i) drawCircle(c.accent, 17.dp.toPx(), o, style = Stroke(2.2.dp.toPx()))
     }
   }
 }
