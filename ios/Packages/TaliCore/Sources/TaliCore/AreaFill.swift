@@ -40,7 +40,8 @@ public enum AreaFill {
 
   /// [walls] is a [w] by [h] grid (row by row). Returns the filled grid, or nil when the tap is on a
   /// line or the area isn't closed. [bridge] is how many cells of gap to close.
-  public static func fill(_ walls: [Bool], _ w: Int, _ h: Int, _ x: Int, _ y: Int, bridge: Int) -> [Bool]? {
+  /// [growBack] off gives the bare flood (stopping short of the lines), for `underLines` to grow.
+  public static func fill(_ walls: [Bool], _ w: Int, _ h: Int, _ x: Int, _ y: Int, bridge: Int, growBack: Bool = true) -> [Bool]? {
     guard (0..<w).contains(x), (0..<h).contains(y) else { return nil }
     let thick = dilate(walls, w, h, bridge)
     if thick[y * w + x] { return nil }
@@ -67,7 +68,42 @@ public enum AreaFill {
         }
       }
     }
-    return grow(filled, w, h, bridge + 1)
+    return growBack ? grow(filled, w, h, bridge + 1) : filled
+  }
+
+  /// The bare flood [filled] grown up to and under the lines round it, never out past them
+  /// (Android's `fillPicture`, 2 Dec 2026). [alpha] is the mask's ink, 0-255 per cell. Three steps:
+  /// across the band the flood was kept out of (within [bridge] of a line) up to any ink at all,
+  /// one cell into the ink's soft edge, then on under solid ink only. Grown every way at once, the
+  /// colour came out the far side of thin lines; grown too little, the paper showed round a circle.
+  public static func underLines(_ filled: [Bool], _ w: Int, _ h: Int, alpha: [UInt8], bridge: Int) -> [Bool] {
+    let walls = alpha.map { $0 > 40 }
+    let inked = alpha.map { $0 > 6 }
+    let solid = alpha.map { $0 > 160 }
+    let band = dilate(walls, w, h, bridge)
+    var shown = filled
+    func grow(_ steps: Int, _ into: (Int) -> Bool) {
+      for _ in 0..<steps {
+        var grown = shown
+        var any = false
+        for y in 0..<h {
+          for x in 0..<w {
+            let i = y * w + x
+            if shown[i] || !into(i) { continue }
+            if (x > 0 && shown[i - 1]) || (x < w - 1 && shown[i + 1]) || (y > 0 && shown[i - w]) || (y < h - 1 && shown[i + w]) {
+              grown[i] = true
+              any = true
+            }
+          }
+        }
+        shown = grown
+        if !any { return }
+      }
+    }
+    grow(2 * bridge + 2) { band[$0] && !inked[$0] }
+    grow(1) { inked[$0] }
+    grow(bridge + 1) { solid[$0] }
+    return shown
   }
 
   /// Grows the true cells of [grid] one cell at a time to the four sides, [steps] times, as Android

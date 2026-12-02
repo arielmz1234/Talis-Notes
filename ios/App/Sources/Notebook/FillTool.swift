@@ -86,9 +86,9 @@ private struct FillWalls: @unchecked Sendable {
 
   var isEmpty: Bool { ink.strokes.isEmpty && shapes.isEmpty && texts.isEmpty }
 
-  /// The writing in the window drawn into a mask (Android's `fillPicture`): true where there's a line.
-  /// Shapes' own fills aren't walls: only their outlines close an area in.
-  func mask() -> [Bool] {
+  /// The writing in the window drawn into a mask (Android's `fillPicture`): how much ink covers each
+  /// cell, 0-255. Shapes' own fills aren't walls: only their outlines close an area in.
+  func mask() -> [UInt8] {
     let (k, w, h) = AreaFill.grid(for: window)
     guard let cg = FillPicture.bitmap(w, h) else { return [] }
     let rect = CGRect(window)
@@ -122,7 +122,7 @@ private struct FillWalls: @unchecked Sendable {
     }
     guard let data = cg.data else { return [] }
     let bytes = data.bindMemory(to: UInt8.self, capacity: w * h * 4)
-    return (0..<(w * h)).map { bytes[$0 * 4 + 3] > 40 }
+    return (0..<(w * h)).map { bytes[$0 * 4 + 3] }
   }
 }
 
@@ -219,7 +219,7 @@ extension NoteCanvas.Coordinator {
     let id = newId()
     let z = max(stored.map(\.stroke.z).max() ?? 0, shapeZ) + 1
     DispatchQueue.global(qos: .userInitiated).async {
-      let found = AreaFill.find(mask: walls.mask(), window: walls.window, at: p, walls: walls.lines, whole: whole)
+      let found = AreaFill.find(alpha: walls.mask(), window: walls.window, at: p, walls: walls.lines, whole: whole)
       let picture: FillPicture? = if case .area(let area) = found { FillPicture(area, colour: colour, id: id, z: z) } else { nil }
       DispatchQueue.main.async { [weak self] in self?.finishFill(found, picture, shape: shape, replacing: old, colour: colour, nothingToClose: walls.isEmpty) }
     }

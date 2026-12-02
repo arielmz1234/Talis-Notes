@@ -82,10 +82,17 @@ extension AreaFill {
   /// `grid(for: window)`, true where there's a line; [walls] are the same lines by id. [whole] is
   /// the area (world units) from which the fill counts as the whole shape the tap is in.
   public static func find(mask: [Bool], window: Rect, at p: Pt, walls: [Wall], whole: Float? = nil) -> Found {
+    find(alpha: mask.map { $0 ? 255 : 0 }, window: window, at: p, walls: walls, whole: whole)
+  }
+
+  /// [alpha]: the writing's ink in the window's mask, 0-255 per cell (how much of the cell it covers).
+  public static func find(alpha: [UInt8], window: Rect, at p: Pt, walls: [Wall], whole: Float? = nil) -> Found {
     let (k, w, h) = grid(for: window)
-    guard let filled = fill(mask, w, h, Int((p.x - window.left) * k), Int((p.y - window.top) * k), bridge: bridgeCells(k)),
-      let e = extent(filled, w, h)
+    let b = bridgeCells(k)
+    guard let flood = fill(alpha.map { $0 > 40 }, w, h, Int((p.x - window.left) * k), Int((p.y - window.top) * k), bridge: b, growBack: false)
     else { return .open }
+    let filled = underLines(flood, w, h, alpha: alpha, bridge: b)
+    guard let e = extent(filled, w, h) else { return .open }
     if let whole, Float(e.cells) / (k * k) >= whole { return .wholeShape }
     let bw = e.x1 - e.x0 + 1, bh = e.y1 - e.y0 + 1
     var cells = [Bool](repeating: false, count: bw * bh)

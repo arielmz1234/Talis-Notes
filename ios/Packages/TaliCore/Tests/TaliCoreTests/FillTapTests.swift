@@ -76,6 +76,37 @@ struct FillTapTests {
     #expect(area.outline == ["square"], "only the lines round it move with it")
   }
 
+  /// A thin, faint outline (no solid ink): the colour reaches it and stops there, never past it;
+  /// a square grow-back went out the far side (the owner, 2 Dec 2026).
+  @Test func aFillStaysInsideAThinFaintOutline() {
+    let window = Rect(0, 0, 600, 400)
+    let alpha = squareMask(window).map { $0 ? UInt8(110) : 0 }
+    guard case let .area(area) = AreaFill.find(alpha: alpha, window: window, at: Pt(200, 200), walls: squareWalls) else {
+      Issue.record("expected an area")
+      return
+    }
+    #expect(area.rect.left >= 100 && area.rect.right <= 301, "never out past the line")
+    #expect(area.rect.top >= 100 && area.rect.bottom <= 301)
+    #expect(area.rect.left <= 101 && area.rect.right >= 300, "right up to the line, no paper showing")
+  }
+
+  /// Both halves of a square split by a line meet under it.
+  @Test func twoFillsEitherSideOfALineMeetUnderIt() {
+    let window = Rect(0, 0, 600, 400)
+    let (k, w, _) = AreaFill.grid(for: window)
+    var mask = squareMask(window)
+    let mid = Int((200 - window.left) * k)
+    for y in Int(100 * k)...Int(300 * k) { mask[y * w + mid] = true }
+    guard case let .area(left) = AreaFill.find(mask: mask, window: window, at: Pt(150, 200), walls: squareWalls),
+      case let .area(right) = AreaFill.find(mask: mask, window: window, at: Pt(250, 200), walls: squareWalls)
+    else {
+      Issue.record("expected two areas")
+      return
+    }
+    #expect(left.rect.right >= right.rect.left, "no strip of paper between them")
+    #expect(left.rect.right <= 202 && right.rect.left >= 199, "neither crosses the line")
+  }
+
   @Test func outsideTheSquareNothingIsClosed() {
     let window = Rect(0, 0, 600, 400)
     #expect(AreaFill.find(mask: squareMask(window), window: window, at: Pt(450, 200), walls: squareWalls) == .open)

@@ -15,6 +15,11 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 2 Dec 2026: fills stay inside their outline, as on Android (written on Windows: compiled and tested only in CI)
+
+- The fill's mask keeps how much ink covers each cell (`FillTool.mask()` gives 0-255) and `AreaFill.find(alpha:)` grows the bare flood in Android's three steps (`AreaFill.underLines`): across the band it was kept out of, up to any ink; one cell into the ink's edge; then under solid ink only. Before, it either went out past thin lines or (with the four-sided grow) left paper showing round a circle.
+- Tests: a thin faint outline (the colour reaches it and stops), two fills either side of a line meeting under it.
+
 ## 2 Dec 2026: tour, tips and the ⋯ menu's papers, matching Android (written on Windows: compiled only in CI, not tried on an iPad)
 
 - Tangerine colour family (Android's palette, imported) and the five Settings previews shrunk to fit one row.
