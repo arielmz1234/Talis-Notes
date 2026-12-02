@@ -769,6 +769,7 @@
     <string name="colours_sky">Cielo</string>
     <string name="colours_sage">Salvia</string>
     <string name="colours_peach">Melocotón</string>
+    <string name="colours_tangerine">Mandarina</string>
     <string name="recommended">Recomendado</string>
     <string name="your_notebooks_aren_t_backed_up">Tus cuadernos no tienen copia de seguridad</string>
     <string name="connect_your_google_drive_to_back">Conecta tu Google Drive y se guardarán solos.</string>
@@ -816,7 +817,7 @@
     <string name="feat_star_title">Destaca tus cuadernos</string>
     <string name="feat_star_body">Mantén un cuaderno y elige Destacar. Los cuadernos destacados tienen su propio lugar en la barra lateral, bajo Todos los cuadernos.</string>
     <string name="feat_colours_title">Elige una familia de colores</string>
-    <string name="feat_colours_body">En Ajustes, elige Lila, Cielo, Salvia o Melocotón, en claro u oscuro, con estilo Nubes o Minimalista.</string>
+    <string name="feat_colours_body">En Ajustes, elige Lila, Cielo, Salvia, Melocotón o Mandarina, en claro u oscuro, con estilo Nubes o Minimalista.</string>
     <string name="scribble_to_delete">Garabatear para borrar</string>
     <string name="scribble_to_delete_detail">Con un bolígrafo, garabatea de un lado a otro sobre lo escrito para borrarlo</string>
     <string name="feat_scribble_title">Garabatear para borrar</string>

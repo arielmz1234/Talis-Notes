@@ -769,6 +769,7 @@
     <string name="colours_sky">Céu</string>
     <string name="colours_sage">Sálvia</string>
     <string name="colours_peach">Pêssego</string>
+    <string name="colours_tangerine">Tangerina</string>
     <string name="recommended">Recomendado</string>
     <string name="your_notebooks_aren_t_backed_up">Seus cadernos não têm backup</string>
     <string name="connect_your_google_drive_to_back">Conecte seu Google Drive e o backup será feito sozinho.</string>
@@ -816,7 +817,7 @@
     <string name="feat_star_title">Marque seus cadernos</string>
     <string name="feat_star_body">Segure um caderno e escolha Marcar com estrela. Os cadernos marcados ganham um lugar próprio na barra lateral, abaixo de Todos os cadernos.</string>
     <string name="feat_colours_title">Escolha uma família de cores</string>
-    <string name="feat_colours_body">Em Configurações, escolha Lilás, Céu, Sálvia ou Pêssego, no claro ou no escuro, com estilo Nuvens ou Minimalista.</string>
+    <string name="feat_colours_body">Em Configurações, escolha Lilás, Céu, Sálvia, Pêssego ou Tangerina, no claro ou no escuro, com estilo Nuvens ou Minimalista.</string>
     <string name="scribble_to_delete">Rabiscar para apagar</string>
     <string name="scribble_to_delete_detail">Com uma caneta, rabisque de um lado para o outro sobre a escrita para apagá-la</string>
     <string name="feat_scribble_title">Rabiscar para apagar</string>

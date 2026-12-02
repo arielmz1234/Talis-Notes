@@ -769,6 +769,7 @@
     <string name="colours_sky">سماوي</string>
     <string name="colours_sage">أخضر هادئ</string>
     <string name="colours_peach">خوخي</string>
+    <string name="colours_tangerine">يوسفي</string>
     <string name="recommended">مُستحسن</string>
     <string name="your_notebooks_aren_t_backed_up">دفاترك غير محفوظة احتياطيًا</string>
     <string name="connect_your_google_drive_to_back">اربط Google Drive وستُحفظ احتياطيًا تلقائيًا.</string>
@@ -816,7 +817,7 @@
     <string name="feat_star_title">ميّز دفاترك بنجمة</string>
     <string name="feat_star_body">اضغط مطولًا على دفتر واختر «تمييز بنجمة». للدفاتر المميزة مكان خاص في الشريط الجانبي، تحت كل الدفاتر.</string>
     <string name="feat_colours_title">اختر عائلة ألوان</string>
-    <string name="feat_colours_body">من الإعدادات، اختر ليلكي أو سماوي أو أخضر هادئ أو خوخي، بالوضع الفاتح أو الداكن، مع نمط غيوم أو بسيط.</string>
+    <string name="feat_colours_body">من الإعدادات، اختر ليلكي أو سماوي أو أخضر هادئ أو خوخي أو يوسفي، بالوضع الفاتح أو الداكن، مع نمط غيوم أو بسيط.</string>
     <string name="scribble_to_delete">الخربشة للحذف</string>
     <string name="scribble_to_delete_detail">بالقلم، اخربش ذهابًا وإيابًا فوق الكتابة لحذفها</string>
     <string name="feat_scribble_title">الخربشة للحذف</string>

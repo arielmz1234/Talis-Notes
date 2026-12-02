@@ -769,6 +769,7 @@
     <string name="colours_sky">Ciel</string>
     <string name="colours_sage">Sauge</string>
     <string name="colours_peach">Pêche</string>
+    <string name="colours_tangerine">Mandarine</string>
     <string name="recommended">Recommandé</string>
     <string name="your_notebooks_aren_t_backed_up">Vos carnets ne sont pas sauvegardés</string>
     <string name="connect_your_google_drive_to_back">Connectez votre Google Drive et ils se sauvegarderont tout seuls.</string>
@@ -816,7 +817,7 @@
     <string name="feat_star_title">Mettre vos cahiers en favoris</string>
     <string name="feat_star_body">Maintenez un cahier et choisissez Ajouter une étoile. Les cahiers favoris ont leur propre place dans la barre latérale, sous Tous les cahiers.</string>
     <string name="feat_colours_title">Choisir une famille de couleurs</string>
-    <string name="feat_colours_body">Dans Réglages, choisissez Lilas, Ciel, Sauge ou Pêche, en clair ou en sombre, avec le style Nuages ou Épuré.</string>
+    <string name="feat_colours_body">Dans Réglages, choisissez Lilas, Ciel, Sauge, Pêche ou Mandarine, en clair ou en sombre, avec le style Nuages ou Épuré.</string>
     <string name="scribble_to_delete">Gribouiller pour effacer</string>
     <string name="scribble_to_delete_detail">Avec un stylo, gribouillez d\'avant en arrière sur l\'écriture pour l\'effacer</string>
     <string name="feat_scribble_title">Gribouiller pour effacer</string>

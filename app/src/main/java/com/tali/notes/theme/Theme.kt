@@ -194,6 +194,8 @@ enum class ColorTheme(val light: TaliColors, val dark: TaliColors, val mist: Tal
   SAGE(SageLight, SageDark, SageMist),
   /** A warm sunset: peach, rose and apricot. */
   PEACH(PeachLight, PeachDark, PeachMist),
+  /** A clear, sunny orange with honey gold. */
+  TANGERINE(TangerineLight, TangerineDark, TangerineMist),
 }
 
 /** The family chosen in Settings, for the few places that pick a palette themselves. */

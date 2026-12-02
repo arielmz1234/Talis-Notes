@@ -769,6 +769,7 @@
     <string name="colours_sky">Sky</string>
     <string name="colours_sage">Sage</string>
     <string name="colours_peach">Peach</string>
+    <string name="colours_tangerine">Tangerine</string>
     <string name="recommended">Recommended</string>
     <string name="your_notebooks_aren_t_backed_up">Your notebooks aren\'t backed up</string>
     <string name="connect_your_google_drive_to_back">Connect your Google Drive and they\'ll back up by themselves.</string>
@@ -816,7 +817,7 @@
     <string name="feat_star_title">Star your notebooks</string>
     <string name="feat_star_body">Hold a notebook and choose Star. Starred notebooks get their own place in the sidebar, under All notebooks.</string>
     <string name="feat_colours_title">Pick a colour family</string>
-    <string name="feat_colours_body">In Settings, choose Lilac, Sky, Sage or Peach, in light or dark, with a Cloudy or Minimal style.</string>
+    <string name="feat_colours_body">In Settings, choose Lilac, Sky, Sage, Peach or Tangerine, in light or dark, with a Cloudy or Minimal style.</string>
     <string name="scribble_to_delete">Scribble to delete</string>
     <string name="scribble_to_delete_detail">With a pen, scribble back and forth over writing to delete it</string>
     <string name="feat_scribble_title">Scribble to delete</string>
