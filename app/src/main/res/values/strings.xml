@@ -738,6 +738,9 @@
     <string name="add_scan">Scan</string>
     <string name="add_photo">Photo</string>
     <string name="from_your_gallery">From your gallery</string>
+    <string name="all_folders">All folders</string>
+    <string name="one_folder_count">1 folder</string>
+    <string name="n_folders_count">%1$s folders</string>
     <string name="n_restored">“%1$s” restored</string>
     <string name="adding_n">Adding “%1$s”…</string>
     <string name="adding_n_page_n_of_n">Adding “%1$s”, page %2$s of %3$s…</string>

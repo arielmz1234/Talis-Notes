@@ -37,6 +37,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
         val source =
           when (folder) {
             TRASH -> trash
+            ALL_FOLDERS -> emptyList()
             STARRED -> sortNotebooks(list.filter { it.id in s.starredNotebooks }, s.librarySort, s.librarySortReversed, s.recentNotebooks)
             else -> sortNotebooks(list.filter { folder == null || it.folderId == folder }, s.librarySort, s.librarySortReversed, s.recentNotebooks)
           }
@@ -131,6 +132,9 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The "folder" id that shows the starred notebooks. */
     const val STARRED = "starred"
+
+    /** The "folder" id that shows every top-level folder as tiles, like a folder holding them all. */
+    const val ALL_FOLDERS = "all-folders"
   }
 
   /** What the + menu is adding, shown in a pill at the bottom of the library: words (`later`), and whether it went wrong. */
@@ -201,7 +205,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     adding.value = null
   }
 
-  private fun folder(): String? = selectedFolder.value?.takeIf { it != TRASH && it != STARRED }
+  private fun folder(): String? = selectedFolder.value?.takeIf { it != TRASH && it != STARRED && it != ALL_FOLDERS }
 
   /** Runs one adding job at a time; [block] returns what was made (for "Added …" and Open), or null. */
   private fun run(block: suspend () -> NotebookMeta?) {

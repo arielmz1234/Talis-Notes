@@ -1960,8 +1960,9 @@ private fun ToolbarPuffs(tick: Int, showing: Boolean, bars: () -> List<androidx.
         com.tali.notes.ui.components.CloudPuff(
           { p.value },
           Modifier.offset { IntOffset((r.left - origin.x).roundToInt(), (r.top - origin.y).roundToInt()) }.size(r.width.toDp(), r.height.toDp()),
-          // Light mode's mist is 30% stronger (the owner, 2 Dec 2026: white on pale paper hardly showed).
-          strength = (if (showing) 0.5f else 0.85f) * (if (lightMist) 1.3f else 1f),
+          // Light mode's mist is 1.56× (the owner, 2 Dec 2026: white on pale paper hardly showed; 30%
+          // more, then another 20%).
+          strength = (if (showing) 0.5f else 0.85f) * (if (lightMist) 1.56f else 1f),
           // Each bar's mist as thick as the main toolbar's, whatever its size (as on the iPad).
           even = true,
         )

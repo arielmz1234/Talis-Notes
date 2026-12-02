@@ -183,9 +183,13 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   var movingFolder by remember { mutableStateOf<Folder?>(null) }
   // Notebooks and folders on their way out (puffing away), and a folder that has just been made.
   var vanishing by remember { mutableStateOf(emptySet<String>()) }
+  // Leaving the grid only (moved to another folder): a folder moved stays in the sidebar's tree.
+  var leavingGrid by remember { mutableStateOf(emptySet<String>()) }
+  // Notebooks and folders moved into a folder, by where they went: they arrive on a puff when it's opened.
+  var arrived by remember { mutableStateOf(emptyMap<String, String>()) }
   val puffScope = rememberCoroutineScope()
-  fun vanish(id: String, then: () -> Unit) {
-    vanishing = vanishing + id
+  fun vanish(id: String, gridOnly: Boolean = false, then: () -> Unit) {
+    if (gridOnly) leavingGrid = leavingGrid + id else vanishing = vanishing + id
     puffScope.launch {
       kotlinx.coroutines.delay(com.tali.notes.ui.components.PUFF_LEAVE_MS.toLong())
       then()
@@ -193,6 +197,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       // background), or it showed again for a frame before going.
       kotlinx.coroutines.delay(1500)
       vanishing = vanishing - id
+      leavingGrid = leavingGrid - id
     }
   }
   var knownFolders by remember { mutableStateOf<Set<String>?>(null) }
@@ -210,9 +215,19 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   val currentFolder = folders.firstOrNull { it.id == selected }
   val inTrash = selected == LibraryViewModel.TRASH
   val inStarred = selected == LibraryViewModel.STARRED
-  // Moved out of the folder on screen, a notebook puffs away (under All notebooks and Starred it stays).
+  // Every top-level folder as tiles, as if one folder held them all.
+  val inAllFolders = selected == LibraryViewModel.ALL_FOLDERS
+  // Moved out of the folder on screen, a notebook puffs away (under All notebooks and Starred it
+  // stays); opening the folder it went to, it arrives on a puff of mist there.
   fun moveTo(id: String, folder: String?) {
-    if (currentFolder != null && folder != currentFolder.id) vanish(id) { vm.moveToFolder(id, folder) } else vm.moveToFolder(id, folder)
+    if (folder != null) arrived = arrived + (id to folder)
+    if (currentFolder != null && folder != currentFolder.id) vanish(id, gridOnly = true) { vm.moveToFolder(id, folder) } else vm.moveToFolder(id, folder)
+  }
+  LaunchedEffect(selected) {
+    // Arrivals play once, when their folder is opened.
+    val here = selected
+    kotlinx.coroutines.delay(1200)
+    arrived = arrived.filterValues { it != here }
   }
   // Picking several notebooks at once (to move, duplicate or delete them together).
   var picked by remember { mutableStateOf<Set<String>?>(null) }
@@ -284,7 +299,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
             Breadcrumb(path, onSelect = { vm.selectedFolder.value = it })
             Spacer(Modifier.height(4.dp))
           }
-          com.tali.notes.ui.components.FitText(if (inTrash) stringResource(R.string.recently_deleted) else if (inStarred) stringResource(R.string.starred_notebooks) else currentFolder?.name ?: stringResource(R.string.all_notebooks), style = MaterialTheme.typography.displayLarge, color = c.ink)
+          com.tali.notes.ui.components.FitText(if (inTrash) stringResource(R.string.recently_deleted) else if (inStarred) stringResource(R.string.starred_notebooks) else if (inAllFolders) stringResource(R.string.all_folders) else currentFolder?.name ?: stringResource(R.string.all_notebooks), style = MaterialTheme.typography.displayLarge, color = c.ink)
           Spacer(Modifier.height(6.dp))
           val today = remember { com.tali.notes.appLocale().let { SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(it, "EEEEdMMMM"), it) }.format(Date()) }
           val count = if (inStarred) all.count { it.id in settings.starredNotebooks } else if (currentFolder == null) all.size else all.count { it.folderId == currentFolder.id }
@@ -294,8 +309,10 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
             1 -> stringResource(R.string.t_1_folder)
             else -> stringResource(R.string.n_folders, inside)
           }
+          val mainFolders = folders.count { it.parentId == null }
           Text(
             if (inTrash) stringResource(R.string.notebooks_stay_here_for_n_days, NotesRepository.TRASH_DAYS)
+            else if (inAllFolders) stringResource(R.string.n_n_2, if (mainFolders == 1) stringResource(R.string.one_folder_count) else stringResource(R.string.n_folders_count, mainFolders), today)
             else stringResource(R.string.n_n_2, counts, today),
             style = MaterialTheme.typography.bodyLarge,
             color = c.inkMuted,
@@ -413,13 +430,17 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       Spacer(Modifier.height(22.dp))
 
       // Folders inside the open folder show as tiles above its notebooks.
-      val subfolders = if (currentFolder == null || query.isNotBlank()) emptyList() else folders.filter { it.parentId == currentFolder.id }
+      val subfolders =
+        if (query.isNotBlank()) emptyList()
+        else if (inAllFolders) folders.filter { it.parentId == null }
+        else if (currentFolder == null) emptyList()
+        else folders.filter { it.parentId == currentFolder.id }
       when {
         all.isEmpty() && !inTrash && folders.isEmpty() -> EmptyLibrary(onCreate = { creating = true })
         notebooks.isEmpty() && query.isNotBlank() -> Text(stringResource(R.string.no_notebooks_match_n, query), style = MaterialTheme.typography.bodyLarge, color = c.inkMuted)
         notebooks.isEmpty() && inStarred -> EmptyStarred()
-        notebooks.isEmpty() && subfolders.isEmpty() && currentFolder != null -> EmptyFolder(onCreate = { creating = true }, onNewFolder = { newFolder = NewFolderRequest(currentFolder.id) })
-        notebooks.isEmpty() && subfolders.isEmpty() -> EmptyLibrary(onCreate = { creating = true })
+        notebooks.isEmpty() && subfolders.isEmpty() && currentFolder != null && !inAllFolders -> EmptyFolder(onCreate = { creating = true }, onNewFolder = { newFolder = NewFolderRequest(currentFolder.id) })
+        notebooks.isEmpty() && subfolders.isEmpty() && !inAllFolders -> EmptyLibrary(onCreate = { creating = true })
         else -> {
           LazyVerticalGrid(
             columns = GridCells.Adaptive(if (phone) 150.dp else 210.dp),
@@ -427,10 +448,10 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(28.dp),
             contentPadding = PaddingValues(bottom = 40.dp),
           ) {
-            if (currentFolder != null && !inTrash && query.isBlank()) {
+            if ((currentFolder != null || inAllFolders) && !inTrash && query.isBlank()) {
               item(key = "folders-label", span = { GridItemSpan(maxLineSpan) }) { SectionLabel(stringResource(R.string.folders)) }
               items(subfolders, key = { "folder-" + it.id }) { f ->
-                PuffBox(leaving = f.id in vanishing, appearing = f.id in freshFolders) {
+                PuffBox(leaving = f.id in vanishing || f.id in leavingGrid, appearing = f.id in freshFolders || arrived[f.id] == selected) {
                 FolderTile(
                   f,
                   folders = folders,
@@ -444,7 +465,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                 )
                 }
               }
-              item(key = "new-folder") { NewFolderTile { newFolder = NewFolderRequest(currentFolder.id) } }
+              item(key = "new-folder") { NewFolderTile { newFolder = NewFolderRequest(currentFolder?.id) } }
             }
             if (notebooks.isNotEmpty()) {
               item(key = "notebooks-label", span = { GridItemSpan(maxLineSpan) }) { SectionLabel(
@@ -459,7 +480,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
               }
             }
             items(notebooks, key = { it.id }) { nb ->
-              PuffBox(leaving = nb.id in vanishing, appearing = nb.id == adding?.added) {
+              PuffBox(leaving = nb.id in vanishing || nb.id in leavingGrid, appearing = nb.id == adding?.added || (currentFolder != null && arrived[nb.id] == currentFolder.id)) {
               val chosen = picked
               NotebookCard(
                 nb,
@@ -646,8 +667,14 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   }
   movingFolder?.let { f ->
     MoveFolderDialog(f, folders, onDismiss = { movingFolder = null }) { parent ->
-      vm.moveFolder(f.id, parent)
       movingFolder = null
+      // Moved to the top level, it arrives on a puff in All folders.
+      arrived = arrived + (f.id to (parent ?: LibraryViewModel.ALL_FOLDERS))
+      // Moved out of the folder on screen (or out of the top level, in All folders), its tile puffs
+      // away; it stays in the sidebar's tree.
+      val leaves = (currentFolder != null && f.parentId == currentFolder.id && parent != currentFolder.id) || (inAllFolders && f.parentId == null && parent != null)
+      if (leaves) vanish(f.id, gridOnly = true) { vm.moveFolder(f.id, parent) }
+      else vm.moveFolder(f.id, parent)
     }
   }
   renamingFolder?.let { f ->
@@ -747,7 +774,21 @@ private fun Sidebar(
     )
     Spacer(Modifier.height(22.dp))
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 10.dp)) {
-      SectionLabel(stringResource(R.string.folders), Modifier.weight(1f))
+      // The word itself opens All folders: every top-level folder as tiles, like a folder holding
+      // them all (the owner, 2 Dec 2026). Lit in the accent while it's open.
+      val allOpen = selected == LibraryViewModel.ALL_FOLDERS
+      Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+        Text(
+          stringResource(R.string.folders).uppercase(),
+          style = MaterialTheme.typography.labelSmall,
+          color = if (allOpen) c.accent else c.inkFaint,
+          modifier = Modifier.offset(x = (-8).dp)
+            .clip(CircleShape)
+            .background(if (allOpen) c.accentSoft else Color.Transparent)
+            .clickable(onClickLabel = stringResource(R.string.all_folders)) { onSelect(LibraryViewModel.ALL_FOLDERS) }
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        )
+      }
       Box(
         Modifier.size(30.dp).clip(CircleShape).clickable(onClickLabel = stringResource(R.string.new_folder)) { onNewFolder(null) },
         contentAlignment = Alignment.Center,

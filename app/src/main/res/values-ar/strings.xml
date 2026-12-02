@@ -738,6 +738,9 @@
     <string name="add_scan">مسح ضوئي</string>
     <string name="add_photo">صورة</string>
     <string name="from_your_gallery">من معرض الصور</string>
+    <string name="all_folders">كل المجلدات</string>
+    <string name="one_folder_count">مجلد واحد</string>
+    <string name="n_folders_count">%1$s مجلدات</string>
     <string name="n_restored">تمت استعادة «%1$s»</string>
     <string name="adding_n">جارٍ إضافة «%1$s»…</string>
     <string name="adding_n_page_n_of_n">جارٍ إضافة «%1$s»، الصفحة %2$s من %3$s…</string>

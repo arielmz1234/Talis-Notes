@@ -109,11 +109,11 @@ fun TextEditorOverlay(
   // Read on every camera move (the tick changes), so the field stays over its block.
   val scale = if (cameraTick >= 0) canvas.pixelsPerUnit else 1f
   // How tall the typed text is, in screen pixels.
-  var textHeight by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+  var textHeight by remember(edit.id) { androidx.compose.runtime.mutableIntStateOf(0) }
   // Where the words are across the field (screen pixels from its text's left edge). A box she
   // hasn't sized wraps them: it grows with what she types, up to its width, then the text wraps.
-  var wordsLeft by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-  var wordsRight by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+  var wordsLeft by remember(edit.id) { androidx.compose.runtime.mutableFloatStateOf(0f) }
+  var wordsRight by remember(edit.id) { androidx.compose.runtime.mutableFloatStateOf(-1f) }
   // Drags outlive recompositions: they work on the box as it is now.
   val editNow by androidx.compose.runtime.rememberUpdatedState(edit)
   val onChangeNow by androidx.compose.runtime.rememberUpdatedState(onChange)
@@ -126,6 +126,7 @@ fun TextEditorOverlay(
   // The smallest box: about one letter wide, so an empty box still shows where she's typing.
   val least = edit.fontSize * scale * 0.9f
   val fitLeft = if (edit.sized) 0f else wordsLeft.coerceIn(0f, maxOf(0f, w - least))
+  val ready = edit.sized || wordsRight >= 0f || value.text.isEmpty()
   val fitWidth = if (edit.sized) w else (wordsRight - wordsLeft).coerceIn(least, maxOf(least, w - fitLeft))
   // The box as she sees and sizes it: an unsized one is taken to its words when she starts sizing it.
   val latest by androidx.compose.runtime.rememberUpdatedState(
@@ -157,7 +158,11 @@ fun TextEditorOverlay(
   val boxW = fitWidth + 2 * pad
   val boxH = maxOf(textHeight.toFloat(), minH, edit.fontSize * scale * TextItem.LINE) + 2 * pad
   Box(
-    Modifier.fillMaxSize().pointerInput(canvas) {
+    Modifier.fillMaxSize()
+      // Unseen until it's laid out with its words measured: its first frame was about two letters
+      // wide, then jumped to the box (the owner's video, 2 Dec 2026). The page draws the words meanwhile.
+      .graphicsLayer { alpha = if (ready) 1f else 0f }
+      .pointerInput(canvas) {
       detectTapGestures { tap ->
         finish()
         // Tapping another text box goes straight on to that one.
@@ -304,7 +309,8 @@ fun TextEditorOverlay(
         SizeButton("A+") { onChange(edit.copy(fontSize = (edit.fontSize * 1.15f).coerceAtMost(MAX_TEXT_SIZE))) }
         Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(24.dp).background(c.line))
         val ring = rememberSlidingSelection()
-        Row(Modifier.colorRing(ring, Color(edit.color)), verticalAlignment = Alignment.CenterVertically) {
+        // There from the first frame, with the bar (it popped in a moment later, the owner's video).
+        Row(Modifier.colorRing(ring, Color(edit.color), popIn = false), verticalAlignment = Alignment.CenterVertically) {
           colors.take(6).forEach { col -> ColorDot(Color(col), selected = col == edit.color, size = 24.dp, selection = ring) { onChange(edit.copy(color = col)) } }
         }
         Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(24.dp).background(c.line))
