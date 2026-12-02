@@ -58,9 +58,13 @@ struct SelectionHandleTests {
     #expect(twice.apply(Pt(100, 100)) == Pt(100, 100))
     #expect(twice.apply(Pt(300, 200)).dist(Pt(500, 300)) < 0.01)
     #expect(abs(SelectionHandles.scale(b, from: grab, to: Pt(9000, 9000)).scaleFactor - 10) < 1e-4)
-    #expect(abs(SelectionHandles.scale(b, from: grab, to: Pt(101, 100)).scaleFactor - 0.1) < 1e-4)
-    // Something small is never scaled down to nothing.
-    #expect(SelectionHandles.scale(Rect(0, 0, 20, 10), from: Pt(20, 10), to: Pt(1, 0)) == .identity)
+    // Dragged right into its corner, it shrinks to the smallest size, not back to where it started.
+    let diagonal = Pt(100, 100).dist(Pt(300, 200))
+    #expect(abs(SelectionHandles.scale(b, from: grab, to: Pt(101, 100)).scaleFactor - SelectionHandles.minSize / diagonal) < 1e-4)
+    // Something small is never scaled down to nothing, and one quick drag shrinks it as far as small steps would.
+    let small = SelectionHandles.scale(Rect(0, 0, 20, 10), from: Pt(20, 10), to: Pt(1, 0))
+    #expect(small != .identity)
+    #expect(abs(small.apply(Pt(20, 10)).dist(Pt(0, 0)) - SelectionHandles.minSize) < 1e-3)
   }
 
   @Test func turningSnapsToFortyFivesByTheWayItFaces() {
