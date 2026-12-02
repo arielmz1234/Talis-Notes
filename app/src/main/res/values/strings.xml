@@ -738,6 +738,9 @@
     <string name="add_scan">Scan</string>
     <string name="add_photo">Photo</string>
     <string name="from_your_gallery">From your gallery</string>
+    <string name="delete_n_folders">Delete %1$s folders?</string>
+    <string name="delete_n_items">Delete %1$s items?</string>
+    <string name="folders_contents_move_up">Nothing inside a folder is deleted: its notebooks and folders move up a level.</string>
     <string name="all_folders">All folders</string>
     <string name="one_folder_count">1 folder</string>
     <string name="n_folders_count">%1$s folders</string>

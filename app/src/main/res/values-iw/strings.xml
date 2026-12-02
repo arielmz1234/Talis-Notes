@@ -739,6 +739,9 @@
     <string name="add_scan">סריקה</string>
     <string name="add_photo">תמונה</string>
     <string name="from_your_gallery">מהגלריה</string>
+    <string name="delete_n_folders">למחוק %1$s תיקיות?</string>
+    <string name="delete_n_items">למחוק %1$s פריטים?</string>
+    <string name="folders_contents_move_up">שום דבר בתוך תיקייה לא נמחק: המחברות והתיקיות שבה עולות רמה אחת.</string>
     <string name="all_folders">כל התיקיות</string>
     <string name="one_folder_count">תיקייה אחת</string>
     <string name="n_folders_count">%1$s תיקיות</string>

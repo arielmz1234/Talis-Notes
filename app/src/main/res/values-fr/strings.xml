@@ -738,6 +738,9 @@
     <string name="add_scan">Scan</string>
     <string name="add_photo">Photo</string>
     <string name="from_your_gallery">Depuis votre galerie</string>
+    <string name="delete_n_folders">Supprimer %1$s dossiers ?</string>
+    <string name="delete_n_items">Supprimer %1$s éléments ?</string>
+    <string name="folders_contents_move_up">Rien de ce qui est dans un dossier n\'est supprimé : ses carnets et dossiers remontent d\'un niveau.</string>
     <string name="all_folders">Tous les dossiers</string>
     <string name="one_folder_count">1 dossier</string>
     <string name="n_folders_count">%1$s dossiers</string>

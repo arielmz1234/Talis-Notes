@@ -544,7 +544,8 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     val stripBar = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
     val stripWanted = (meta?.kind ?: com.tali.notes.data.DocKind.NOTEBOOK) != com.tali.notes.data.DocKind.NOTEBOOK && (vm.pageCount ?: 0) >= 2
     val stripLine = with(LocalDensity.current) { MAIN_TOOLBAR_HEIGHT.toPx() }
-    ToolbarPuffs(puffs, showing = !vm.focus) {
+    // Just looking, only the small bar at the top puffs: stronger, so it shows as the toolbars' does.
+    ToolbarPuffs(puffs, showing = !vm.focus, boost = if (viewing) 1.5f else 1f) {
       // The page strip's mist is a line along the screen's edge, as thick as a toolbar, beside
       // what shows of it (the strip, or the little tab while it's folded): quiet, like the bars'.
       (if (viewing) viewerBars.values.toList() else bars.values.toList()) +
@@ -826,7 +827,9 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     PdfViewerBar(
       // The eye hides it all, as it hides the toolbars when writing.
       visible = ready && viewing && !vm.focus,
-      onBar = { key, at -> if (ready && viewing && !vm.focus) viewerBars[key] = at.boundsInRoot() },
+      // Recorded whenever it's on screen (only once the canvas was ready, a notebook opened straight
+      // into view only never recorded its bar, and hiding it puffed nothing, the owner, 2 Dec 2026).
+      onBar = { key, at -> if (viewing && !vm.focus && at.isAttached) viewerBars[key] = at.boundsInRoot() },
       onHide = { vm.focus = true },
       title = meta?.title ?: "",
       saved = !unsaved,
@@ -1938,7 +1941,7 @@ private fun ShowToolbarsButton(visible: Boolean, modifier: Modifier = Modifier, 
  * never recomposes the screen while it plays.
  */
 @Composable
-private fun ToolbarPuffs(tick: Int, showing: Boolean, bars: () -> List<androidx.compose.ui.geometry.Rect>) {
+private fun ToolbarPuffs(tick: Int, showing: Boolean, boost: Float = 1f, bars: () -> List<androidx.compose.ui.geometry.Rect>) {
   val p = remember { androidx.compose.animation.core.Animatable(1f) }
   var playing by remember { mutableStateOf(false) }
   var spots by remember { mutableStateOf(emptyList<androidx.compose.ui.geometry.Rect>()) }
@@ -1962,7 +1965,7 @@ private fun ToolbarPuffs(tick: Int, showing: Boolean, bars: () -> List<androidx.
           Modifier.offset { IntOffset((r.left - origin.x).roundToInt(), (r.top - origin.y).roundToInt()) }.size(r.width.toDp(), r.height.toDp()),
           // Light mode's mist is 1.56× (the owner, 2 Dec 2026: white on pale paper hardly showed; 30%
           // more, then another 20%).
-          strength = (if (showing) 0.5f else 0.85f) * (if (lightMist) 1.56f else 1f),
+          strength = (if (showing) 0.5f else 0.85f) * (if (lightMist) 1.56f else 1f) * boost,
           // Each bar's mist as thick as the main toolbar's, whatever its size (as on the iPad).
           even = true,
         )

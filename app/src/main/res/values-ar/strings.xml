@@ -738,6 +738,9 @@
     <string name="add_scan">مسح ضوئي</string>
     <string name="add_photo">صورة</string>
     <string name="from_your_gallery">من معرض الصور</string>
+    <string name="delete_n_folders">حذف %1$s مجلدات؟</string>
+    <string name="delete_n_items">حذف %1$s عناصر؟</string>
+    <string name="folders_contents_move_up">لا يُحذف شيء داخل المجلد: تنتقل دفاتره ومجلداته مستوى واحدًا للأعلى.</string>
     <string name="all_folders">كل المجلدات</string>
     <string name="one_folder_count">مجلد واحد</string>
     <string name="n_folders_count">%1$s مجلدات</string>

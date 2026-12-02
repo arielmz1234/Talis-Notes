@@ -738,6 +738,9 @@
     <string name="add_scan">Digitalizar</string>
     <string name="add_photo">Foto</string>
     <string name="from_your_gallery">Da sua galeria</string>
+    <string name="delete_n_folders">Excluir %1$s pastas?</string>
+    <string name="delete_n_items">Excluir %1$s itens?</string>
+    <string name="folders_contents_move_up">Nada dentro de uma pasta é excluído: seus cadernos e pastas sobem um nível.</string>
     <string name="all_folders">Todas as pastas</string>
     <string name="one_folder_count">1 pasta</string>
     <string name="n_folders_count">%1$s pastas</string>

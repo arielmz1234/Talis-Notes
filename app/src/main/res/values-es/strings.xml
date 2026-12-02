@@ -738,6 +738,9 @@
     <string name="add_scan">Escanear</string>
     <string name="add_photo">Foto</string>
     <string name="from_your_gallery">De tu galería</string>
+    <string name="delete_n_folders">¿Eliminar %1$s carpetas?</string>
+    <string name="delete_n_items">¿Eliminar %1$s elementos?</string>
+    <string name="folders_contents_move_up">No se elimina nada de dentro de una carpeta: sus cuadernos y carpetas suben un nivel.</string>
     <string name="all_folders">Todas las carpetas</string>
     <string name="one_folder_count">1 carpeta</string>
     <string name="n_folders_count">%1$s carpetas</string>
