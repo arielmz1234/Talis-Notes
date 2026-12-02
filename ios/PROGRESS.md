@@ -15,6 +15,14 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 2 Dec 2026, past midnight: back to the steady menu, holds that don't block scrolling, a Folders row (written on Windows: compiled in CI, not tried on an iPad)
+
+- The owner: selecting got stuck, and scrolling was still blocked. The selection menu is back to how it was before the shaking fixes (`SelectionMenu.swift`, `NoteCanvas.swift` as at f66f047); the menu-in-UIKit and the PencilKit text-feature switch-off are gone (the switch-off didn't remove the line anyway).
+- Holding a card or a sidebar folder is now one UIKit long press on the list's own scroll view (`HoldSpots`, `holdsCards`, `holdSpot`, `HoldSink` in `HoldMenu.swift`): it finds the card under the finger by the cards' frames. A hold gesture on every card (SwiftUI's or UIKit's) stopped the lists scrolling.
+- The sidebar's Folders row (`NavRow` with no count, Material's FolderCopy icon, the + where a count would be) opens All folders and is part of the gliding highlight, as on Android.
+- A card already on screen that's marked as arriving plays its arrival puff (`PuffBox`'s `onChange(of: appearing)`): a notebook moved from All notebooks into a folder is the same card when the folder opens, so it never "appeared".
+- Still open: the thin line in the pen's colour when the pen rests mid-stroke (the owner's video). Not found in code yet.
+
 ## 2 Dec 2026, late night: scrolling back, All folders (written on Windows: compiled in CI, not tried on an iPad)
 
 - Scrolling everywhere again: the cards' and sidebar rows' hold is UIKit's long press with its real 0.45 s wait (`HoldRecognizer`); the press that began at once (to sink the card) took every touch from the scroll views. The card now sinks as the hold is recognized.

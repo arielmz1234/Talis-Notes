@@ -115,6 +115,18 @@ private struct PuffBox: ViewModifier {
         if !reduceMotion { play(0.52, strength: 0.55, vivid: false) }
         withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.26).delay(0.04)) { arrive = 1 }
       }
+      // Already on screen when it's marked as arriving (a notebook shown under All notebooks, then
+      // its folder opened, is the same card): it arrives again from the mist.
+      .onChange(of: appearing) { _, now in
+        guard now, !reduceMotion else { return }
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) { arrive = 0 }
+        play(0.52, strength: 0.55, vivid: false)
+        DispatchQueue.main.async {
+          withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.26).delay(0.04)) { arrive = 1 }
+        }
+      }
   }
 
   private func play(_ duration: Double, strength: Double, vivid: Bool) {

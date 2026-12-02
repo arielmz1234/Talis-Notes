@@ -23,6 +23,9 @@ struct Sidebar: View {
   @State private var collapsed: Set<String> = []
   /// The folder whose hold menu is open.
   @State private var holdingFolder: String?
+  /// Where the folder rows are, for the list's hold, and the one sinking as it's held.
+  @State private var holdSpots = HoldSpots()
+  @State private var sinking: String?
   @Namespace private var nav
 
   var body: some View {
@@ -43,21 +46,13 @@ struct Sidebar: View {
       } action: { pick(.starred) }
       .accessibilityIdentifier("shelf-starred")
       Spacer().frame(height: 22)
-      HStack(spacing: 0) {
-        // The word itself opens All folders: every top-level folder as tiles, like a folder holding
-        // them all (the owner, 2 Dec 2026). Lit in the accent while it's open.
-        let allOpen = lib.shelf == .allFolders
-        Button { pick(.allFolders) } label: {
-          Text(L("folders").uppercased()).font(TaliType.labelSmall).tracking(0.66).foregroundStyle(allOpen ? c.accent : c.inkFaint)
-            .padding(.horizontal, 8).padding(.vertical, 6)
-            .background(Capsule().fill(allOpen ? c.accentSoft : .clear))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle(scale: 0.95))
-        .padding(.leading, -8)
-        .accessibilityLabel(L("all_folders"))
-        .accessibilityIdentifier("sidebar-all-folders")
-        Spacer(minLength: 0)
+      // Folders: a row like All notebooks that opens All folders (every top-level folder as tiles),
+      // with the + to make one where a count would be (the owner, 2 Dec 2026).
+      NavRow(label: L("folders"), count: nil, selected: lib.shelf == .allFolders, nav: nav, key: Shelf.allFolders, trailing: true) {
+        MaterialIconView(icon: .folderCopy, color: lib.shelf == .allFolders ? c.blue : c.inkMuted, size: 19)
+      } action: {
+        pick(.allFolders)
+      } more: {
         Button { onNewFolder(nil) } label: {
           Image(systemName: "plus").font(.system(size: 15)).foregroundStyle(c.inkMuted).frame(width: 30, height: 30).contentShape(Circle())
         }
@@ -65,7 +60,7 @@ struct Sidebar: View {
         .accessibilityLabel(L("new_folder"))
         .accessibilityIdentifier("sidebar-new-folder")
       }
-      .padding(.leading, 10)
+      .accessibilityIdentifier("sidebar-all-folders")
       Spacer().frame(height: 6)
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
@@ -76,6 +71,12 @@ struct Sidebar: View {
               .padding(.horizontal, 10).padding(.vertical, 6)
           }
           ForEach(tree, id: \.folder.id) { f, depth in folderRow(f).padding(.leading, CGFloat(depth) * 16) }
+        }
+        .holdsCards(holdSpots) { key in
+          guard let id = key.base as? String else { return }
+          sinking = id
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { if sinking == id { sinking = nil } }
+          holdingFolder = id
         }
       }
       .scrollIndicators(.hidden)
@@ -152,9 +153,10 @@ struct Sidebar: View {
       .buttonStyle(.plain).contentShape(Rectangle())
       .accessibilityLabel(expanded ? L("fold") : L("unfold"))
     }
-    // The app's own hold menu, as on the folder tiles: the row sinks while held, with no
-    // rectangle round it (the system's menu drew one, the owner, 2 Dec 2026).
-    .modifier(HoldPress { holdingFolder = f.id })
+    // The app's own hold menu, as on the folder tiles: the row sinks as it's held, with no
+    // rectangle round it (the system's menu drew one, the owner, 2 Dec 2026). The hold is the list's own.
+    .modifier(HoldSink(sinking: sinking == f.id))
+    .holdSpot(f.id, in: holdSpots)
     .popover(isPresented: Binding(get: { holdingFolder == f.id }, set: { if !$0, holdingFolder == f.id { holdingFolder = nil } })) {
       HoldMenu {
         FolderHoldMenu(
@@ -238,7 +240,8 @@ struct Wordmark: View {
 /// one picked.
 struct NavRow<Icon: View, More: View>: View {
   var label: String
-  var count: Int
+  /// Nil shows none (the Folders row has its + there).
+  var count: Int?
   var selected: Bool
   var nav: Namespace.ID
   var key: Shelf
@@ -257,7 +260,7 @@ struct NavRow<Icon: View, More: View>: View {
       Text(label).font(TaliType.titleSmall).foregroundStyle(selected ? c.ink : c.inkMuted).lineLimit(1)
         .animation(.easeOut(duration: 0.22), value: selected)
       Spacer(minLength: 4)
-      Text("\(count)").font(TaliType.labelMedium).foregroundStyle(c.inkFaint)
+      if let count { Text("\(count)").font(TaliType.labelMedium).foregroundStyle(c.inkFaint) }
       if trailing {
         Spacer().frame(width: 2)
         more

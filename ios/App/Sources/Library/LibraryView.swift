@@ -53,6 +53,9 @@ struct LibraryView: View {
   @State private var holding: String?
   /// The folder tile whose hold menu is open.
   @State private var holdingFolder: String?
+  /// Where the cards are, for the list's hold, and the one sinking as it's held.
+  @State private var holdSpots = HoldSpots()
+  @State private var sinking: String?
   /// Notebooks and folders on their way out (puffing away), and a folder that has just been made.
   @State private var vanishing: Set<String> = []
   /// Leaving the grid only (moved to another folder): a folder moved stays in the sidebar's tree.
@@ -407,6 +410,7 @@ struct LibraryView: View {
       }
       ScrollView {
         content(phone: phone).padding(.bottom, 40)
+          .holdsCards(holdSpots) { held($0) }
       }
       .scrollIndicators(.hidden)
       // Cut along the top only, as Compose's grid is: cards slide under the ruler, not over the
@@ -542,9 +546,10 @@ struct LibraryView: View {
                   if HoldTracker.takeHold() { return }
                   lib.shelf = .folder(f.id)
                 }
-                // Its menu as a notebook's: the tile sinks while held, with no rectangle round it
-                // (the system's menu drew one, the owner, 2 Dec 2026).
-                .modifier(HoldPress { holdingFolder = f.id })
+                // Its menu as a notebook's: the tile sinks as it's held, with no rectangle round it
+                // (the system's menu drew one, the owner, 2 Dec 2026). The hold is the list's own.
+                .modifier(HoldSink(sinking: sinking == "folder:" + f.id))
+                .holdSpot("folder:" + f.id, in: holdSpots)
                 .popover(isPresented: Binding(get: { holdingFolder == f.id }, set: { if !$0, holdingFolder == f.id { holdingFolder = nil } })) {
                   HoldMenu { folderMenu(f) }.environment(\.tali, c)
                 }
@@ -573,16 +578,9 @@ struct LibraryView: View {
                   onOpen(n)
                 }
               }
-              // Holding picks it while picking, opens it in Recently deleted, and otherwise opens its menu.
-              .modifier(HoldPress {
-                if let chosen = picked {
-                  togglePick(n.id, in: chosen)
-                } else if lib.shelf == .trash {
-                  show(.trash(n))
-                } else {
-                  holding = n.id
-                }
-              })
+              // Held (the list's own hold, `held`): it sinks as its menu opens.
+              .modifier(HoldSink(sinking: sinking == n.id))
+              .holdSpot(n.id, in: holdSpots)
               .popover(isPresented: holdBinding(n.id)) {
                 HoldMenu { menu(for: n) }.environment(\.tali, c)
               }
@@ -593,6 +591,26 @@ struct LibraryView: View {
           }
         }
       }
+    }
+  }
+
+  /// A card held in the list: a folder tile opens its menu; a notebook is picked while picking,
+  /// opened in Recently deleted, and otherwise opens its menu.
+  private func held(_ key: AnyHashable) {
+    guard let id = key.base as? String else { return }
+    sinking = id
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { if sinking == id { sinking = nil } }
+    if id.hasPrefix("folder:") {
+      holdingFolder = String(id.dropFirst("folder:".count))
+      return
+    }
+    guard let n = lib.shown.first(where: { $0.id == id }) else { return }
+    if let chosen = picked {
+      togglePick(n.id, in: chosen)
+    } else if lib.shelf == .trash {
+      show(.trash(n))
+    } else {
+      holding = n.id
     }
   }
 

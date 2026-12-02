@@ -17,11 +17,13 @@ enum MaterialIcon {
   /// The more menu's (Android's `MoreMenu`): `AutoStories` (Pages), `DarkMode` (Dark paper),
   /// `AllInclusive` (Endless canvas), `TouchApp` (Draw with finger), `Visibility` (View only).
   case pages, darkPaper, endless, finger, viewOnly
+  /// `Icons.Outlined.FolderCopy`: two folders, one behind the other (the sidebar's Folders row).
+  case folderCopy
 
   /// Google's own files, made for the nonzero rule; the first ones were drawn even-odd and stay so.
   var evenOdd: Bool {
     switch self {
-    case .pages, .darkPaper, .endless, .finger, .viewOnly: false
+    case .pages, .darkPaper, .endless, .finger, .viewOnly, .folderCopy: false
     default: true
     }
   }
@@ -30,6 +32,8 @@ enum MaterialIcon {
     switch self {
     case .flipToFront:
       "M3 13h2v-2H3v2zm0 4h2v-2H3v2zm2 4v-2H3c0 1.1.89 2 2 2zM3 9h2V7H3v2zm12 12h2v-2h-2v2zm4-18H9c-1.11 0-2 .9-2 2v10c0 1.1.89 2 2 2h10c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 12H9V5h10v10zm-8 6h2v-2h-2v2zm-4 0h2v-2H7v2z"
+    case .folderCopy:
+      "M3 6H1v13c0 1.1.9 2 2 2h17v-2H3V6zm18-2h-7l-2-2H7c-1.1 0-1.99.9-1.99 2L5 15c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 11H7V4h4.17l2 2H21v9z"
     case .back: "M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"
     case .undo: "M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"
     case .redo: "M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z"

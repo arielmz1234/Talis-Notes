@@ -205,12 +205,11 @@ struct NotebookView: View {
         if let sel = selection, !hidden, !viewing {
           GeometryReader { safe in
             SelectionMenuLayer(
-              info: sel, place: selectionPlace, bridge: bridge, narrow: narrow, bottomInset: safe.safeAreaInsets.bottom, onSaveShape: saveShape,
+              info: sel, place: selectionPlace, narrow: narrow, bottomInset: safe.safeAreaInsets.bottom, onSaveShape: saveShape,
               onCrop: { if let p = bridge.coordinator?.pickedItems.first?.picture { crop.start(p) } }
             ) { command = $0 }
             .ignoresSafeArea()
           }
-          .transition(.opacity)
         }
         VStack(spacing: narrow ? 18 : 0) {
           if viewing && draft && !hidden {
