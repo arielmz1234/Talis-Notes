@@ -738,6 +738,7 @@
     <string name="add_scan">Digitalizar</string>
     <string name="add_photo">Foto</string>
     <string name="from_your_gallery">Da sua galeria</string>
+    <string name="n_restored">“%1$s” restaurado</string>
     <string name="adding_n">Adicionando “%1$s”…</string>
     <string name="adding_n_page_n_of_n">Adicionando “%1$s”, página %2$s de %3$s…</string>
     <string name="adding_pictures">Adicionando as imagens…</string>

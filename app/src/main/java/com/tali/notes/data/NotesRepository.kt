@@ -270,6 +270,15 @@ class NotesRepository(private val context: Context) {
     return numberedName(title, taken)
   }
 
+  /** A duplicate's name: "Lecture 3 (copy)", then "(copy 2)"… among the notebooks in [folderId]. */
+  private fun copyTitle(title: String, folderId: String?): String {
+    val taken =
+      db.readableDatabase.rawQuery("SELECT title FROM notebooks WHERE deleted IS NULL AND draft = 0 AND IFNULL(folder_id, '') = ?", arrayOf(folderId ?: "")).use { c ->
+        buildList { while (c.moveToNext()) add(c.getString(0)) }
+      }
+    return copyName(title, taken)
+  }
+
   /** The same for a folder among the folders beside it, in [parentId]. */
   private fun freeFolderName(name: String, parentId: String?, except: String?): String {
     val taken =
@@ -506,7 +515,7 @@ class NotesRepository(private val context: Context) {
       try {
         w.execSQL(
           "INSERT INTO notebooks(id,title,created,updated,cover,paper,viewport,thumb,folder_id,pages,dark,landscape,kind,page_aspect) SELECT ?,?,?,?,cover,paper,viewport,0,folder_id,pages,dark,landscape,kind,page_aspect FROM notebooks WHERE id=?",
-          arrayOf<Any>(newId, freeTitle(src.title, src.folderId, except = null), now, now, id),
+          arrayOf<Any>(newId, copyTitle(src.title, src.folderId), now, now, id),
         )
         readRows(id).forEach { w.insertOrThrow("items", null, it.toValues(newId).apply { put("id", UUID.randomUUID().toString()) }) }
         w.setTransactionSuccessful()
@@ -814,6 +823,20 @@ private object SQLiteConflict {
  * [name], or "[name] (1)", "(2)"… whichever is first free among [taken] (ignoring case and spaces
  * at the ends). A name that already ends in a number in brackets counts on from its stem.
  */
+/**
+ * A copy's name (English, like every name the app makes up): "Lecture 3 (copy)", or "(copy 2)",
+ * "(copy 3)"… when that's taken. A copy of a copy counts on from the original's name.
+ */
+fun copyName(name: String, taken: Collection<String>): String {
+  val used = taken.map { it.trim().lowercase() }.toSet()
+  val base = name.trim().ifEmpty { com.tali.notes.english(R.string.untitled) }
+  val stem = Regex("""^(.*\S)\s*\(copy(?: \d+)?\)$""").find(base)?.groupValues?.get(1) ?: base
+  if ("$stem (copy)".lowercase() !in used) return "$stem (copy)"
+  var n = 2
+  while ("${stem.lowercase()} (copy $n)" in used) n++
+  return "$stem (copy $n)"
+}
+
 fun numberedName(name: String, taken: Collection<String>): String {
   val used = taken.map { it.trim().lowercase() }.toSet()
   val base = name.trim().ifEmpty { com.tali.notes.english(R.string.untitled) }

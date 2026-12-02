@@ -738,6 +738,7 @@
     <string name="add_scan">Scan</string>
     <string name="add_photo">Photo</string>
     <string name="from_your_gallery">Depuis votre galerie</string>
+    <string name="n_restored">« %1$s » restauré</string>
     <string name="adding_n">Ajout de « %1$s »…</string>
     <string name="adding_n_page_n_of_n">Ajout de « %1$s », page %2$s sur %3$s…</string>
     <string name="adding_pictures">Ajout des images…</string>

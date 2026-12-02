@@ -112,6 +112,12 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
 
   fun restoreFromTrash(id: String) = repo.restoreFromTrash(id)
 
+  /** "“Lecture 3” restored", for a moment at the bottom of the library. */
+  fun restored(title: String) {
+    adding.value = Adding(com.tali.notes.later(R.string.n_restored, title), busy = false)
+    finishSoon()
+  }
+
   fun deleteForever(id: String) = repo.deleteForever(id)
 
   fun emptyTrash() {
@@ -226,7 +232,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
   private fun finishSoon() {
     val shown = adding.value
     viewModelScope.launch {
-      kotlinx.coroutines.delay(if (shown?.added != null) 9000 else 6000)
+      kotlinx.coroutines.delay(if (shown?.added != null) 9000 else if (shown?.busy == false && !shown.failed) 3500 else 6000)
       if (adding.value == shown) adding.value = null
     }
   }

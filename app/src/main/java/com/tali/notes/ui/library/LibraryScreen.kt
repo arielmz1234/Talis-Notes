@@ -189,6 +189,9 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     puffScope.launch {
       kotlinx.coroutines.delay(com.tali.notes.ui.components.PUFF_LEAVE_MS.toLong())
       then()
+      // Kept hidden until the change has reached the list (erasing and restoring finish in the
+      // background), or it showed again for a frame before going.
+      kotlinx.coroutines.delay(1500)
       vanishing = vanishing - id
     }
   }
@@ -207,6 +210,10 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   val currentFolder = folders.firstOrNull { it.id == selected }
   val inTrash = selected == LibraryViewModel.TRASH
   val inStarred = selected == LibraryViewModel.STARRED
+  // Moved out of the folder on screen, a notebook puffs away (under All notebooks and Starred it stays).
+  fun moveTo(id: String, folder: String?) {
+    if (currentFolder != null && folder != currentFolder.id) vanish(id) { vm.moveToFolder(id, folder) } else vm.moveToFolder(id, folder)
+  }
   // Picking several notebooks at once (to move, duplicate or delete them together).
   var picked by remember { mutableStateOf<Set<String>?>(null) }
   var deletingPicked by remember { mutableStateOf(false) }
@@ -309,7 +316,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                 allPicked = notebooks.isNotEmpty() && notebooks.all { it.id in chosen },
                 folders = folders,
                 onAll = { picked = if (notebooks.all { it.id in chosen }) emptySet() else notebooks.map { it.id }.toSet() },
-                onMove = { folder -> chosen.forEach { vm.moveToFolder(it, folder) }; picked = null },
+                onMove = { folder -> chosen.forEach { moveTo(it, folder) }; picked = null },
                 onDuplicate = { chosen.forEach { vm.duplicate(it) }; picked = null },
                 onDelete = { deletingPicked = true },
                 onDone = { picked = null },
@@ -467,7 +474,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                 onCover = { vm.setCover(nb.id, it) },
                 starred = nb.id in settings.starredNotebooks,
                 onStar = { vm.setStarred(nb.id, it) },
-                onMove = { vm.moveToFolder(nb.id, it) },
+                onMove = { moveTo(nb.id, it) },
                 onDelete = { deleting = nb },
                 inTrash = inTrash,
               )
@@ -598,11 +605,14 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       Spacer(Modifier.height(24.dp))
       ButtonRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
         QuietButton(stringResource(R.string.delete_forever), color = c.danger) {
-          vm.deleteForever(nb.id)
+          vanish(nb.id) { vm.deleteForever(nb.id) }
           trashAction = null
         }
         PrimaryButton(stringResource(R.string.restore)) {
-          vm.restoreFromTrash(nb.id)
+          vanish(nb.id) {
+            vm.restoreFromTrash(nb.id)
+            vm.restored(nb.title)
+          }
           trashAction = null
         }
       }
@@ -616,8 +626,9 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       destructive = true,
       onDismiss = { emptyingTrash = false },
     ) {
-      vm.emptyTrash()
+      val ids = trash.map { it.id }
       emptyingTrash = false
+      ids.forEachIndexed { i, id -> vanish(id) { if (i == ids.lastIndex) vm.emptyTrash() } }
     }
   }
   newFolder?.let { request ->

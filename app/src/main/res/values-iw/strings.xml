@@ -739,6 +739,7 @@
     <string name="add_scan">סריקה</string>
     <string name="add_photo">תמונה</string>
     <string name="from_your_gallery">מהגלריה</string>
+    <string name="n_restored">\"%1$s\" שוחזר</string>
     <string name="adding_n">מוסיפים את \"%1$s\"…</string>
     <string name="adding_n_page_n_of_n">מוסיפים את \"%1$s\", עמוד %2$s מתוך %3$s…</string>
     <string name="adding_pictures">מוסיפים את התמונות…</string>

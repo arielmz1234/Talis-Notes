@@ -36,7 +36,7 @@ class NotebookNamesTest {
     repo.moveToFolder(b.id, folder.id)
     assertEquals("$tag (1)", title(b.id))
     val copy = repo.duplicate(a.id)
-    assertEquals("$tag (1)", title(copy))
+    assertEquals("$tag (copy)", title(copy))
     repo.delete(a.id)
     delay(400)
     val d = repo.create(tag, PaperStyle.LINES)
