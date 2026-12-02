@@ -1956,9 +1956,8 @@ private fun ToolbarPuffs(tick: Int, showing: Boolean, bars: () -> List<androidx.
           { p.value },
           Modifier.offset { IntOffset((r.left - origin.x).roundToInt(), (r.top - origin.y).roundToInt()) }.size(r.width.toDp(), r.height.toDp()),
           strength = if (showing) 0.5f else 0.85f,
-          // One line of wisps along each bar, as along the main toolbar: smaller bars (the title,
-          // the corner, the chips) got stacked rows that made their mist thicker than the toolbar's.
-          flat = true,
+          // Each bar's mist as thick as the main toolbar's, whatever its size (as on the iPad).
+          even = true,
         )
       }
     }

@@ -1731,11 +1731,25 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     // Close gaps of about 1 mm in hand-drawn outlines.
     val bridge = (FILL_BRIDGE * k).toInt().coerceAtLeast(1)
     val filled = AreaFill.fill(wallGrid, w, h, ((p.x - window.left) * k).toInt(), ((p.y - window.top) * k).toInt(), bridge) ?: return null
+    // The flood stops short of the lines round it (by the gap it bridges). Drawn like that, the paper
+    // showed between the colour and the line, and two fills either side of one line left a white
+    // strip along it (the owner, zoomed in, 1 Dec 2026). The picture goes on under the lines' inner
+    // edge instead; the lines are drawn over it, so that part never shows.
+    val shown = filled.copyOf()
+    repeat(bridge + 1) {
+      val grown = shown.copyOf()
+      for (y in 0 until h) for (x in 0 until w) {
+        val i = y * w + x
+        if (shown[i]) continue
+        if ((x > 0 && shown[i - 1]) || (x < w - 1 && shown[i + 1]) || (y > 0 && shown[i - w]) || (y < h - 1 && shown[i + w])) grown[i] = true
+      }
+      System.arraycopy(grown, 0, shown, 0, shown.size)
+    }
     var x0 = w
     var y0 = h
     var x1 = -1
     var y1 = -1
-    for (y in 0 until h) for (x in 0 until w) if (filled[y * w + x]) {
+    for (y in 0 until h) for (x in 0 until w) if (shown[y * w + x]) {
       if (x < x0) x0 = x
       if (x > x1) x1 = x
       if (y < y0) y0 = y
@@ -1747,7 +1761,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val bw = x1 - x0 + 1
     val bh = y1 - y0 + 1
     val out = IntArray(bw * bh)
-    for (y in 0 until bh) for (x in 0 until bw) if (filled[(y + y0) * w + (x + x0)]) out[y * bw + x] = colour
+    for (y in 0 until bh) for (x in 0 until bw) if (shown[(y + y0) * w + (x + x0)]) out[y * bw + x] = colour
     val bmp = android.graphics.Bitmap.createBitmap(out, bw, bh, android.graphics.Bitmap.Config.ARGB_8888)
     // The colour goes in the name, in case a fill ever needs to be recognised by colour.
     val file = images.save(bmp, FILL_PREFIX + "%08x-".format(colour))
@@ -6354,8 +6368,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     private val WHOLE_SHAPE = Triple("", Rect(0f, 0f, 0f, 0f), emptySet<String>())
     /** How far from the tap a fill looks for the edges of its area, in world units. */
     private const val FILL_REACH = 1100f
-    /** The largest mask side, in pixels. */
-    private const val FILL_PIXELS = 1400f
+    /** The largest mask side, in pixels: about 0.9 pixels per world unit, so fills stay crisp zoomed in. */
+    private const val FILL_PIXELS = 2000f
     /** Gaps up to about this wide (world units, ~1 mm) in an outline still count as closed. */
     private const val FILL_BRIDGE = 3f
     private const val HANDLE_HIT_DP = 24f
