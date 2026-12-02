@@ -317,6 +317,8 @@ extension NoteCanvas.Coordinator {
     pages.tiles.hide(
       Self.outlines(gone, goneShapes, dark: dark),
       pictures: goneFills.map { (CGRect($0.row.rect), $0.image, $0.row.flipX, $0.row.flipY) },
+      fillsUnder: fills.filter { f in !goneFills.contains(where: { $0.row.id == f.row.id }) && CGRect(f.row.rect).intersects(box) }
+        .map { (CGRect($0.row.rect), $0.image, $0.row.flipX, $0.row.flipY) },
       keep: Self.drawnShapes(shapes, dark: dark).map { ($0, nil) } + drawn(ink.filter { !HighlightLook.drawnByNotebook($0) }, dark: dark), only: allowed, in: pages.layer)
   }
 

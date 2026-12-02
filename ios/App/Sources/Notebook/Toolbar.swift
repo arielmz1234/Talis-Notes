@@ -11,7 +11,7 @@ enum PanelKind { case pen, eraser, lasso, shapes, fill }
 
 /// How the lasso is set, which its toolbar button shows (Android: the lasso drawn dotted, a dotted
 /// circle for free form, a screenshot sign for the screenshot lasso).
-enum LassoKind { case lasso, freeForm, screenshot }
+enum LassoKind { case lasso, freeForm, rectangle, screenshot }
 
 /// A pen drawn like a real tool standing in a tray (Android's `PenGlyph`): neutral body, a coloured
 /// band, and a tip shaped by its style. 26 × 56 pt, the tip pointing up.
@@ -279,7 +279,7 @@ struct MainToolbar: View {
       ToolStrip.Item(id: "eraser", view: AnyView(toolButton(.eraser, icon: "eraser", label: L("eraser"), id: "eraser"))),
       ToolStrip.Item(
         id: "lasso",
-        view: AnyView(toolButton(.lasso, icon: "lasso", label: lasso == .screenshot ? L("screenshot_lasso") : lasso == .freeForm ? L("free_form_select") : L("lasso"), id: "lasso"))),
+        view: AnyView(toolButton(.lasso, icon: "lasso", label: lasso == .screenshot ? L("screenshot_lasso") : lasso == .freeForm ? L("free_form_select") : lasso == .rectangle ? L("lasso_rectangle") : L("lasso"), id: "lasso"))),
       ToolStrip.Item(id: "fill", view: AnyView(toolButton(.fill, icon: "", label: L("fill"), id: "fill"))),
       ToolStrip.Item(id: "laser", view: AnyView(toolButton(.laser, icon: "laser.burst", label: L("laser"), id: "laser"))),
       ToolStrip.Item(id: "shapes", view: AnyView(toolButton(.shape, icon: "square.on.circle", label: L("shapes"), id: "shapes"))),
@@ -321,6 +321,7 @@ struct MainToolbar: View {
     switch lasso {
     case .screenshot: Image(systemName: "camera.viewfinder").font(.system(size: 19)).foregroundStyle(color)
     case .freeForm: SelectIcon(kind: .freeForm, color: color)
+    case .rectangle: SelectIcon(kind: .rectangle, color: color)
     case .lasso: SelectIcon(kind: .lasso, color: color)
     }
   }

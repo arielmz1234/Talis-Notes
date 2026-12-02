@@ -73,7 +73,9 @@ final class TileStack {
   /// [kept]: each with the page it's kept to (nil: none), so a stroke run off its page stays hidden
   /// past the edge here too.
   /// [only]: where it may be let through at all (page units; nil: anywhere).
-  func hide(_ outlines: [CAShapeLayer], pictures: [(rect: CGRect, image: CGImage, flipX: Bool, flipY: Bool)] = [], keep kept: [(layer: CAShapeLayer, clip: CGRect?)] = [], only: CGPath? = nil, in host: CALayer) -> Int {
+  /// [fillsUnder]: fills that stay, drawn back over the paper first (before [kept]): the patch is
+  /// the paper's, and an erased line over a fill showed a white line through it for a moment.
+  func hide(_ outlines: [CAShapeLayer], pictures: [(rect: CGRect, image: CGImage, flipX: Bool, flipY: Bool)] = [], fillsUnder: [(rect: CGRect, image: CGImage, flipX: Bool, flipY: Bool)] = [], keep kept: [(layer: CAShapeLayer, clip: CGRect?)] = [], only: CGPath? = nil, in host: CALayer) -> Int {
     holeCount += 1
     guard !(outlines.isEmpty && pictures.isEmpty) else { return holeCount }
     var box = outlines.reduce(CGRect.null) { $0.union($1.path?.boundingBoxOfPath.insetBy(dx: -$1.lineWidth, dy: -$1.lineWidth) ?? .null) }
@@ -130,6 +132,19 @@ final class TileStack {
         gone.addSublayer(holder)
       }
       patch.mask = mask
+      if !fillsUnder.isEmpty {
+        let holder = CALayer()
+        place(holder)
+        for p in fillsUnder {
+          let l = CALayer()
+          l.frame = p.rect
+          l.contents = p.image
+          l.contentsGravity = .resize
+          l.setAffineTransform(CGAffineTransform(scaleX: p.flipX ? -1 : 1, y: p.flipY ? -1 : 1))
+          holder.addSublayer(l)
+        }
+        patch.addSublayer(holder)
+      }
       for k in kept {
         let l = Self.copy(k.layer)
         if let clip = k.clip {

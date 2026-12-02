@@ -223,6 +223,9 @@ struct SelectionMenu: View {
 /// they were and grows to the right.
 struct SelectionMenuLayer: View {
   var info: SelectionInfo
+  /// Where it is on screen now: follows scrolling and zooming each frame without the rest of the
+  /// notebook screen laying itself out again (Android's menu does the same, smoothly).
+  @ObservedObject var place: SelectionPlace
   var narrow: Bool
   /// The safe area under the screen's content, which this layer reaches past.
   var bottomInset: CGFloat = 0
@@ -235,7 +238,7 @@ struct SelectionMenuLayer: View {
   var body: some View {
     GeometryReader { geo in
       let origin = geo.frame(in: .global).origin
-      let rect = info.rect.offsetBy(dx: -origin.x, dy: -origin.y)
+      let rect = (place.rect.isEmpty ? info.rect : place.rect).offsetBy(dx: -origin.x, dy: -origin.y)
       let gap: CGFloat = 14
       let width = SelectionMenu.shownWidth(info, more: more, maxWidth: geo.size.width - 2 * gap) + 2 * SelectionMenu.padding
       let topLimit: CGFloat = narrow ? 196 : 128
@@ -297,4 +300,9 @@ struct HintPill: View {
       .cloudSurface(radius: 20, crown: .center, shadowDepth: 5)
       .transition(.opacity.combined(with: .offset(y: 10)))
   }
+}
+
+/// Where what's picked up is on screen, updated every frame the page scrolls or zooms.
+final class SelectionPlace: ObservableObject {
+  @Published var rect: CGRect = .zero
 }

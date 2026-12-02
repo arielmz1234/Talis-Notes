@@ -51,6 +51,8 @@ struct LibraryView: View {
   @State private var picked: Set<String>?
   /// The notebook whose hold menu is open.
   @State private var holding: String?
+  /// The folder tile whose hold menu is open.
+  @State private var holdingFolder: String?
   /// Notebooks and folders on their way out (puffing away), and a folder that has just been made.
   @State private var vanishing: Set<String> = []
   @State private var fresh: Set<String> = []
@@ -480,11 +482,15 @@ struct LibraryView: View {
           Section {
             ForEach(subfolders) { f in
               FolderTile(folder: f, count: lib.count(in: f.id), inner: lib.folders.filter { $0.parentId == f.id }.count)
-                .onTapGesture { lib.shelf = .folder(f.id) }
-                .contextMenu {
-                  FolderMenu(
-                    folder: f, onNewFolder: { show(.newFolder(parent: f.id)) }, onRename: { show(.renameFolder(f)) }, onMove: { show(.moveFolder(f)) },
-                    onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { show(.deleteFolder(f)) })
+                .onTapGesture {
+                  if HoldTracker.takeHold() { return }
+                  lib.shelf = .folder(f.id)
+                }
+                // Its menu as a notebook's: the tile sinks while held, with no rectangle round it
+                // (the system's menu drew one, the owner, 2 Dec 2026).
+                .modifier(HoldPress { holdingFolder = f.id })
+                .popover(isPresented: Binding(get: { holdingFolder == f.id }, set: { if !$0, holdingFolder == f.id { holdingFolder = nil } })) {
+                  HoldMenu { folderMenu(f) }.environment(\.tali, c)
                 }
                 .puffBox(leaving: vanishing.contains(f.id), appearing: fresh.contains(f.id))
             }
@@ -560,6 +566,21 @@ struct LibraryView: View {
   /// Closes the hold menu, then does [action] once it has gone (a card or dialog opened from it comes after).
   private func fromMenu(_ action: @escaping () -> Void) {
     holding = nil
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: action)
+  }
+
+  /// A folder tile's hold menu (the same as its menu in the sidebar).
+  @ViewBuilder private func folderMenu(_ f: Folder) -> some View {
+    HoldMenuRow(icon: "folder.badge.plus", label: L("new_folder_inside")) { fromFolderMenu { show(.newFolder(parent: f.id)) } }
+    HoldMenuRow(icon: "pencil", label: L("rename")) { fromFolderMenu { show(.renameFolder(f)) } }
+    HoldMenuRow(icon: "folder", label: L("move_to_2")) { fromFolderMenu { show(.moveFolder(f)) } }.accessibilityIdentifier("menu-move-folder")
+    HoldMenuColours(current: f.color) { lib.recolorFolder(f.id, $0) }
+    Divider().overlay(c.line).padding(.vertical, 4)
+    HoldMenuRow(icon: "trash", label: L("delete_folder"), warning: true) { fromFolderMenu { show(.deleteFolder(f)) } }.accessibilityIdentifier("menu-delete-folder")
+  }
+
+  private func fromFolderMenu(_ action: @escaping () -> Void) {
+    holdingFolder = nil
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: action)
   }
 

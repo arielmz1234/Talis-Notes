@@ -133,6 +133,7 @@ extension NoteCanvas.Coordinator {
       handle.dragged = { [weak self] state, by in
         guard let self, let canvas = self.canvas else { return }
         if state == .began {
+          self.takeOverText()
           let z0 = Float(max(canvas.zoomScale, 0.01))
           shownWidth = Float(self.textEdit.view?.frame.width ?? 0) / z0
           wrapAt = self.textEdit.wrapAt
@@ -229,6 +230,7 @@ extension NoteCanvas.Coordinator {
 
   @objc func typeInTextBox() {
     guard let v = textEdit.view, !textEdit.typing else { return }
+    takeOverText()
     textEdit.typing = true
     v.isEditable = true
     v.isSelectable = true
@@ -239,6 +241,7 @@ extension NoteCanvas.Coordinator {
 
   @objc func carryTextBox(_ g: UIPanGestureRecognizer) {
     guard let canvas, !textEdit.typing, var t = textEdit.editing else { return }
+    takeOverText()
     let by = g.translation(in: nil)
     g.setTranslation(.zero, in: nil)
     let z = Float(max(canvas.zoomScale, 0.01))

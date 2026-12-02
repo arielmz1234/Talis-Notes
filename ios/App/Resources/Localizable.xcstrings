@@ -6930,6 +6930,47 @@
         }
       }
     },
+    "drag_a_box_over_anything": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag out a box from one corner: everything inside it, or touched by its edges, is picked up."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrastra un rectángulo desde una esquina: se selecciona todo lo que quede dentro o toquen sus bordes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tracez un rectangle depuis un coin : tout ce qui est dedans, ou touché par ses bords, est sélectionné."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arraste um retângulo a partir de um canto: tudo o que ficar dentro, ou tocar nas bordas, é selecionado."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسحب مستطيلًا من أحد أركانه: يُحدَّد كل ما بداخله أو ما تلمسه حوافه."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "גוררים מלבן מאחת הפינות: כל מה שבתוכו, או שהצלעות שלו נוגעות בו, נבחר."
+          }
+        }
+      }
+    },
     "drag_a_dot_to_reshape_it": {
       "extractionState": "manual",
       "localizations": {
@@ -8740,37 +8781,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap + in the library for a new notebook, a PDF or pictures from your files, a photo from your gallery, or the camera. PDFs and pictures open just for looking: tap Write to write on them. A PDF opened from another app opens here too."
+            "value": "Tap + in the library for a new notebook, a PDF, PowerPoint slides or pictures from your files, a photo from your gallery, or the camera. PDFs, slides and pictures open just for looking: tap Write to write on them. One opened from another app opens here too."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toca + en la biblioteca para un cuaderno nuevo, un PDF o imágenes de tus archivos, una foto de tu galería o la cámara. Los PDF y las imágenes se abren solo para ver: toca Escribir para escribir en ellos. Un PDF abierto desde otra app también se abre aquí."
+            "value": "Toca + en la biblioteca para un cuaderno nuevo, un PDF, diapositivas de PowerPoint o imágenes de tus archivos, una foto de tu galería o la cámara. Los PDF, las diapositivas y las imágenes se abren solo para ver: toca Escribir para escribir en ellos. Lo que abras desde otra app también se abre aquí."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touchez + dans la bibliothèque pour un nouveau carnet, un PDF ou des images de vos fichiers, une photo de votre galerie ou l\\'appareil photo. Les PDF et les images s\\'ouvrent pour être lus : touchez Écrire pour écrire dessus. Un PDF ouvert depuis une autre app s\\'ouvre ici aussi."
+            "value": "Touchez + dans la bibliothèque pour un nouveau carnet, un PDF, des diapositives PowerPoint ou des images de vos fichiers, une photo de votre galerie ou l'appareil photo. Les PDF, les diapositives et les images s'ouvrent pour être lus : touchez Écrire pour écrire dessus. Ce que vous ouvrez depuis une autre app s'ouvre ici aussi."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toque em + na biblioteca para um caderno novo, um PDF ou imagens dos seus arquivos, uma foto da galeria ou a câmera. PDFs e imagens abrem só para ver: toque em Escrever para escrever neles. Um PDF aberto em outro app também abre aqui."
+            "value": "Toque em + na biblioteca para um caderno novo, um PDF, slides do PowerPoint ou imagens dos seus arquivos, uma foto da galeria ou a câmera. PDFs, slides e imagens abrem só para ver: toque em Escrever para escrever neles. O que você abre em outro app também abre aqui."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اضغط + في المكتبة لدفتر جديد، أو ملف PDF أو صور من ملفاتك، أو صورة من معرضك، أو الكاميرا. تُفتح ملفات PDF والصور للعرض فقط: اضغط كتابة لتكتب عليها. ملف PDF يُفتح من تطبيق آخر يُفتح هنا أيضًا."
+            "value": "اضغط + في المكتبة لدفتر جديد، أو ملف PDF، أو شرائح PowerPoint، أو صور من ملفاتك، أو صورة من معرضك، أو الكاميرا. تُفتح ملفات PDF والشرائح والصور للعرض فقط: اضغط كتابة لتكتب عليها. ما تفتحه من تطبيق آخر يُفتح هنا أيضًا."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "נוגעים ב-+ בספרייה למחברת חדשה, ל-PDF או לתמונות מהקבצים, לתמונה מהגלריה או למצלמה. קובצי PDF ותמונות נפתחים לצפייה: נוגעים בכתיבה כדי לכתוב עליהם. PDF שנפתח מאפליקציה אחרת נפתח כאן גם כן."
+            "value": "נוגעים ב-+ בספרייה למחברת חדשה, ל-PDF, למצגת PowerPoint או לתמונות מהקבצים, לתמונה מהגלריה או למצלמה. קובצי PDF, מצגות ותמונות נפתחים לצפייה: נוגעים בכתיבה כדי לכתוב עליהם. מה שנפתח מאפליקציה אחרת נפתח כאן גם כן."
           }
         }
       }
@@ -8781,37 +8822,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notebooks, PDFs and pictures"
+            "value": "Notebooks, PDFs, slides and pictures"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuadernos, PDF e imágenes"
+            "value": "Cuadernos, PDF, diapositivas e imágenes"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Carnets, PDF et images"
+            "value": "Carnets, PDF, diapositives et images"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cadernos, PDFs e imagens"
+            "value": "Cadernos, PDFs, slides e imagens"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "دفاتر وملفات PDF وصور"
+            "value": "دفاتر وملفات PDF وشرائح وصور"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "מחברות, קובצי PDF ותמונות"
+            "value": "מחברות, PDF, מצגות ותמונות"
           }
         }
       }
@@ -12584,6 +12625,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "לאסו"
+          }
+        }
+      }
+    },
+    "lasso_rectangle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rectangle"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rectángulo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rectangle"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retângulo"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مستطيل"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מלבן"
           }
         }
       }
@@ -17918,6 +18000,47 @@
         }
       }
     },
+    "paper_cornell_right": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cornell ⇄"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cornell ⇄"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cornell ⇄"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cornell ⇄"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كورنيل ⇄"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "קורנל ⇄"
+          }
+        }
+      }
+    },
     "paper_dots": {
       "extractionState": "manual",
       "localizations": {
@@ -18160,6 +18283,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "מחברת"
+          }
+        }
+      }
+    },
+    "paper_ruled_right": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ruled ⇄"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pautado ⇄"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seyès ⇄"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pauta escolar ⇄"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مسطّر بهامش ⇄"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מחברת ⇄"
           }
         }
       }

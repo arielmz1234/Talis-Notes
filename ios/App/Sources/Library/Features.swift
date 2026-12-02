@@ -382,17 +382,37 @@ private struct CircleSelectPicture: View {
   }
 }
 
-/// A hand's scribble: quick slanted loops travelling along from [x0] to [x1] around [y], each a
-/// little bigger or smaller than the last, as a pen scrubbing over a word goes (not a ruled zigzag).
+/// A hand's scribble, as Tali scribbles (Android's `scribble`): tall, narrow strokes up and down,
+/// leaning forward, reaching above and below the word, each a little different, travelling along from
+/// [x0] to [x1] around [y] ([r] about half the word's height), with soft rounded turns.
 private func scribble(_ x0: CGFloat, _ x1: CGFloat, _ y: CGFloat, _ r: CGFloat) -> [CGPoint] {
-  let n = 220
-  return (0...n).map { i in
-    let s = CGFloat(i) / CGFloat(n)
-    let a = s * 2 * .pi * 7.5
-    let size = r * (0.78 + 0.22 * sin(s * 11 + 1) + 0.1 * sin(s * 29))
-    let dy = size * 1.15 * sin(a) + r * 0.22 * sin(s * 5)
-    return CGPoint(x: x0 + (x1 - x0) * s + size * 0.85 * cos(a) - dy * 0.35, y: y + dy)
+  let legs = 13
+  let lean = r * 0.45
+  var corners: [CGPoint] = []
+  for k in 0...legs {
+    let f = CGFloat(k) / CGFloat(legs)
+    // Bunched at the start, then travelling faster, as a hand speeds up.
+    let x = x0 + (x1 - x0) * (f * 0.75 + f * f * 0.25) + sin(CGFloat(k) * 2.3) * r * 0.12
+    let up = k % 2 == 1
+    let reach = r * (up ? 1.5 + 0.25 * sin(CGFloat(k) * 1.7) : 1.4 + 0.2 * cos(CGFloat(k) * 1.3))
+    corners.append(CGPoint(x: x + (up ? lean : -lean * 0.4), y: y + (up ? -reach : reach)))
   }
+  // Soft, rounded turns as a hand makes them: each corner cut well short and joined by a curve.
+  var out = [corners[0]]
+  for k in 1..<(corners.count - 1) {
+    let a = corners[k - 1], c = corners[k], b = corners[k + 1]
+    let inA = CGPoint(x: c.x + (a.x - c.x) * 0.32, y: c.y + (a.y - c.y) * 0.32)
+    let outB = CGPoint(x: c.x + (b.x - c.x) * 0.32, y: c.y + (b.y - c.y) * 0.32)
+    for t in 0...10 {
+      let u = CGFloat(t) / 10
+      let p = CGPoint(
+        x: inA.x * (1 - u) * (1 - u) + c.x * 2 * u * (1 - u) + outB.x * u * u,
+        y: inA.y * (1 - u) * (1 - u) + c.y * 2 * u * (1 - u) + outB.y * u * u)
+      out.append(p)
+    }
+  }
+  out.append(corners[corners.count - 1])
+  return out
 }
 
 /// Scribble to delete: a word is scribbled over and goes with the scribble; the line below stays.
@@ -407,7 +427,7 @@ private struct ScribblePicture: View {
         if gone > 0 { ink(ctx, partial(cursive(w * 0.2, w * 0.62, h * 0.4, 13, seed: 5), ease(phase(t, 0, 0.22))), c.ink.opacity(gone), 2.4) }
         ink(ctx, partial(cursive(w * 0.2, w * 0.78, h * 0.72, 13, seed: 6), 1), c.ink, 2.4)
         let drawn = phase(t, 0.28, 0.58)
-        if drawn > 0 && gone > 0 { ink(ctx, partial(scribble(w * 0.18, w * 0.64, h * 0.34, 11), drawn), blue.opacity(gone), 2.2) }
+        if drawn > 0 && gone > 0 { ink(ctx, partial(scribble(w * 0.17, w * 0.62, h * 0.36, 13), drawn), blue.opacity(gone), 2.2) }
       }
     }
   }
@@ -429,8 +449,9 @@ private struct HoldCirclePicture: View {
         let snap = ease(phase(t, 0.58, 0.68))
         let pts = (0...n).map { k -> CGPoint in
           let a = start + turn * Double(k) / Double(n)
-          let wob = 1 + (0.09 * sin(a * 3 + 0.6) + 0.05 * cos(a * 5)) * (1 - snap)
-          let sx = 1 + 0.1 * (1 - snap)
+          // Nearly round already, as a careful hand circle is; holding makes it exact.
+          let wob = 1 + (0.035 * sin(a * 3 + 0.6) + 0.02 * cos(a * 5)) * (1 - snap)
+          let sx = 1 + 0.03 * (1 - snap)
           return CGPoint(x: o.x + cos(a) * rr * wob * sx, y: o.y + sin(a) * rr * wob)
         }
         if snap < 1 {
@@ -611,12 +632,14 @@ private struct FilesPicture: View {
         line(ctx, CGPoint(x: plus.x - 7, y: plus.y), CGPoint(x: plus.x + 7, y: plus.y), c.onAccent, 2.2, round: true)
         line(ctx, CGPoint(x: plus.x, y: plus.y - 7), CGPoint(x: plus.x, y: plus.y + 7), c.onAccent, 2.2, round: true)
         if t >= 0.04 && t <= 0.14 { finger(ctx, plus, c) }
-        let cw = w * 0.25, ch = h * 0.5
+        let cw = w * 0.2, ch = h * 0.46
         let pdfRed = Color(argb: 0xFFD6_4545), pink = Color(argb: 0xFFD9_529A)
-        for k in 0...2 {
-          let a = ease(phase(t, 0.16 + Double(k) * 0.1, 0.32 + Double(k) * 0.1)) * (1 - phase(t, 0.9, 0.98))
+        let slideOrange = Color(argb: 0xFFD9_622B)
+        // A notebook, a PDF, PowerPoint slides and a picture.
+        for k in 0...3 {
+          let a = ease(phase(t, 0.16 + Double(k) * 0.08, 0.32 + Double(k) * 0.08)) * (1 - phase(t, 0.9, 0.98))
           guard a > 0 else { continue }
-          let x = w * (0.05 + CGFloat(k) * 0.3)
+          let x = w * (0.03 + CGFloat(k) * 0.245)
           let y = h * 0.12 + 10 * (1 - a)
           if k == 0 {
             let r = CGRect(x: x, y: y, width: cw, height: ch)
@@ -644,7 +667,15 @@ private struct FilesPicture: View {
             corner.addLine(to: CGPoint(x: x + cw, y: y + fold))
             corner.closeSubpath()
             ctx.fill(corner, with: .color(c.sunken.opacity(a)))
-            if k == 1 {
+            if k == 2 {
+              // A slide: a title bar and a little chart.
+              ctx.fill(Path(CGRect(x: x + 5, y: y + ch * 0.2, width: cw - 10, height: ch * 0.12)), with: .color(slideOrange.opacity(0.3 * a)))
+              for b in 0...2 {
+                let bh = ch * (0.12 + 0.08 * CGFloat(b))
+                ctx.fill(Path(CGRect(x: x + 8 + CGFloat(b) * 9, y: y + ch * 0.68 - bh, width: 6, height: bh)), with: .color(slideOrange.opacity(0.55 * a)))
+              }
+              pill(ctx, "PPT", at: CGPoint(x: x + cw / 2, y: y + ch * 0.86), slideOrange, alpha: a)
+            } else if k == 1 {
               for l in 1...3 {
                 let ly = y + ch * (0.22 + CGFloat(l) * 0.14)
                 line(ctx, CGPoint(x: x + 6, y: ly), CGPoint(x: x + cw - 6, y: ly), c.line.opacity(a), 1.5)
@@ -726,8 +757,8 @@ private struct ErasesPicture: View {
         }
         ctx.fill(Path(roundedRect: CGRect(x: w * 0.08, y: h * 0.3, width: w * 0.84, height: h * 0.24), cornerRadius: 14), with: .color(Color(argb: 0xFF8B_C4F0)))
         ctx.fill(Path(roundedRect: CGRect(x: w * 0.1, y: h * 0.68, width: w * 0.8, height: h * 0.14), cornerRadius: 3), with: .color(Color(argb: 0xFFFF_D43B).opacity(0.75)))
-        let e = phase(t, 0.2, 0.7)
-        let cut = w * 0.08 + w * 0.86 * ease(e)
+        let sweep = ease(phase(t, 0.2, 0.7))
+        let cut = w * 0.08 + w * 0.86 * sweep
         if t > 0 && t < 0.92 {
           var words = ctx
           words.clip(to: Path(CGRect(x: cut, y: 0, width: max(w - cut, 0), height: h)))
@@ -735,8 +766,9 @@ private struct ErasesPicture: View {
           ink(words, partial(cursive(w * 0.14, w * 0.86, h * 0.48, 11, seed: 2), 1), pageInk, 2.4)
           ink(words, partial(cursive(w * 0.14, w * 0.86, h * 0.8, 11, seed: 4), 1), pageInk, 2.4)
         }
-        if e > 0 && e < 1 {
-          let y = h * (0.42 + 0.32 * CGFloat((e * 6).truncatingRemainder(dividingBy: 1)))
+        // Down and up across both lines as it goes, following the sweep, and gone once it's across.
+        if sweep > 0 && sweep < 0.97 {
+          let y = h * (0.42 + 0.32 * CGFloat(0.5 - 0.5 * cos(sweep * 6 * .pi)))
           ctx.fill(circle(CGPoint(x: cut, y: y), 12), with: .color(c.accent.opacity(0.14)))
           ctx.stroke(circle(CGPoint(x: cut, y: y), 12), with: .color(c.accent), lineWidth: 2)
         }

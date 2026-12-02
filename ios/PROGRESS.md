@@ -15,6 +15,16 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 2 Dec 2026, later: the owner's videos (written on Windows: compiled and tested only in CI, not tried on an iPad)
+
+- Fill: narrow corners where a line meets an outline fill to their tip (`AreaFill.underLines` grows through the band as far as it goes, ignoring specks; `smallParts`, `growWithin`); test `aNarrowCornerFillsToItsTip`.
+- Erasing a line over a fill no longer flashes a white line: the erase patch draws the fills that stay back over the paper (`TileStack.hide(fillsUnder:)`).
+- A text box only touched is still drawn by the page (`TextEditState.pageShows`; the editor's text is clear until it's typed in, moved, sized or recoloured: `takeOverText`), so it doesn't shift; zooming sets the editor's font before measuring (no tall box for a frame).
+- The object menu follows scrolling and zooming through its own `SelectionPlace` (`onSelectionMoved`), so the notebook screen isn't laid out again every frame while something is picked up.
+- Folder tiles: the notebook-style hold menu (no system rectangle).
+- Tips: rounder hand circle, a hand-like scribble, the eraser sweep ending cleanly, PowerPoint in the files card.
+- Mirrored Cornell and Ruled papers (`CORNELL_RIGHT`, `RULED_RIGHT`), the rectangle lasso (`lassoRect`), and the carried writing drawn finer while a resize grows it (`sharpenCarriedInk`).
+
 ## 2 Dec 2026: fills stay inside their outline, as on Android (written on Windows: compiled and tested only in CI)
 
 - The fill's mask keeps how much ink covers each cell (`FillTool.mask()` gives 0-255) and `AreaFill.find(alpha:)` grows the bare flood in Android's three steps (`AreaFill.underLines`): across the band it was kept out of, up to any ink; one cell into the ink's edge; then under solid ink only. Before, it either went out past thin lines or (with the four-sided grow) left paper showing round a circle.

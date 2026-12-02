@@ -285,6 +285,8 @@ extension NoteCanvas.Coordinator {
       }
       up.append(stored[i].stroke)
     }
+    lasso.carriedStrokes = up
+    lasso.carriedDetail = 1
     guard let l = carriedInkLayer(up) else { return }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
@@ -316,6 +318,7 @@ extension NoteCanvas.Coordinator {
         showSnap(snapped.guides)
         return snapped.scale
       }
+      sharpenCarriedInk(for: lasso.transform.scaleFactor)
     case let .turn(from, pivot, facing, _):
       let angle = SelectionHandles.turn(about: pivot, from: from, to: p, facing: facing)
       lasso.drag = .turn(from: from, pivot: pivot, facing: facing, angle: angle)

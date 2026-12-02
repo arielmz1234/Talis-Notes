@@ -7,18 +7,21 @@ import TaliCore
 enum LassoSettings {
   enum Key {
     static let free = "lassoFree"
+    static let rect = "lassoRect"
     static let shot = "lassoShot"
     static let locked = "lassoLocked"
     static let images = "lassoSelectsImages"
     static let affects = "lassoAffects"
 
-    static let all = [free, shot, locked, images, affects]
+    static let all = [free, rect, shot, locked, images, affects]
   }
 
   private static var store: UserDefaults { .standard }
 
   /// Free form: trace over or touch things, instead of circling them.
   static var free: Bool { store.bool(forKey: Key.free) }
+  /// A rectangle dragged out from a corner: what's inside it or touched by its edges (Android's `lassoRect`).
+  static var rect: Bool { store.bool(forKey: Key.rect) }
   /// The lasso takes a picture of the rectangle around what's drawn, instead of picking it up.
   static var shot: Bool { store.bool(forKey: Key.shot) }
   /// The lasso picks locked things up too (to move them or unlock them).
@@ -37,6 +40,7 @@ enum LassoSettings {
 /// screenshot lasso, what it picks up, and whether locked things come too.
 struct LassoPanel: View {
   @AppStorage(LassoSettings.Key.free) private var free = false
+  @AppStorage(LassoSettings.Key.rect) private var rect = false
   @AppStorage(LassoSettings.Key.shot) private var shot = false
   @AppStorage(LassoSettings.Key.locked) private var pickLocked = false
   @AppStorage(LassoSettings.Key.images) private var images = true
@@ -48,9 +52,16 @@ struct LassoPanel: View {
       VStack(alignment: .leading, spacing: 0) {
         Text(L("select")).font(TaliType.titleLarge).foregroundStyle(c.ink)
         Spacer().frame(height: 14)
-        Segmented(options: [false, true], selected: $free) { $0 ? L("free_form") : L("lasso") }
+        // The loop, free form, or a rectangle dragged out from a corner.
+        Segmented(
+          options: [0, 1, 2],
+          selected: Binding(get: { rect ? 2 : free ? 1 : 0 }, set: { k in
+            free = k == 1
+            rect = k == 2
+          })
+        ) { k in k == 1 ? L("free_form") : k == 2 ? L("lasso_rectangle") : L("lasso") }
         Spacer().frame(height: 10)
-        Text(shot ? L("draw_around_anything_to_take_a") : free ? L("trace_over_or_touch_anything_to") : L("circle_anything_to_move_resize_recolour"))
+        Text(shot ? L("draw_around_anything_to_take_a") : rect ? L("drag_a_box_over_anything") : free ? L("trace_over_or_touch_anything_to") : L("circle_anything_to_move_resize_recolour"))
           .font(TaliType.bodyMedium).foregroundStyle(c.inkMuted).fixedSize(horizontal: false, vertical: true)
         Spacer().frame(height: 6)
         ToggleRow(label: L("screenshot"), on: $shot, detail: L("the_lasso_takes_a_picture_of")).accessibilityIdentifier("lasso-screenshot")
@@ -69,7 +80,7 @@ struct LassoPanel: View {
 /// The lasso's icons drawn as Android's `TaliIcons` draws them, in a 24-unit box: the lasso dotted
 /// with its tail, free form as a dotted circle, and the two mirrors.
 struct SelectIcon: View {
-  enum Kind { case lasso, freeForm, mirrorLeftRight, mirrorUpsideDown }
+  enum Kind { case lasso, freeForm, rectangle, mirrorLeftRight, mirrorUpsideDown }
   var kind: Kind
   var color: Color
   var size: CGFloat = 24
@@ -110,6 +121,23 @@ struct SelectIcon: View {
         ctx.stroke(tail, with: .color(color), style: line)
       case .freeForm:
         ctx.stroke(dotted(12, 12, 8.4, 8.4, dashes: 12, start: 0.13), with: .color(color), style: line)
+      case .rectangle:
+        // A dotted rectangle with its corner being pulled out (Android's `TaliIcons.RectSelect`).
+        var box = Path()
+        for (a, b) in [((4.5, 5.5), (6.5, 5.5)), ((9, 5.5), (11, 5.5)), ((13.5, 5.5), (15.5, 5.5)), ((18, 5.5), (19.5, 5.5)), ((19.5, 5.5), (19.5, 7)),
+          ((19.5, 9.5), (19.5, 11.5)), ((19.5, 14), (19.5, 15.5)), ((4.5, 5.5), (4.5, 7)), ((4.5, 9.5), (4.5, 11.5)), ((4.5, 14), (4.5, 16)),
+          ((4.5, 18.5), (6, 18.5)), ((8.5, 18.5), (10.5, 18.5)), ((13, 18.5), (14, 18.5))] as [((CGFloat, CGFloat), (CGFloat, CGFloat))] {
+          box.move(to: pt(a.0, a.1))
+          box.addLine(to: pt(b.0, b.1))
+        }
+        var corner = Path()
+        corner.move(to: pt(16.4, 15.4))
+        corner.addLine(to: pt(20.6, 19.6))
+        corner.move(to: pt(20.6, 16.6))
+        corner.addLine(to: pt(20.6, 19.6))
+        corner.addLine(to: pt(17.6, 19.6))
+        ctx.stroke(box, with: .color(color), style: line)
+        ctx.stroke(corner, with: .color(color), style: line)
       case .mirrorLeftRight, .mirrorUpsideDown:
         // A wedge filled on one side of a gap, its reflection outlined on the other.
         let filled: [(CGFloat, CGFloat)] = [(10.4, 4.6), (10.4, 19.4), (4.2, 16.6), (5.6, 7.2)]

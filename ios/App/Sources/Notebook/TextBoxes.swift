@@ -11,6 +11,9 @@ struct TextEditState {
   var view: UITextView?
   /// The box being edited (its place, width and size), and how it was before (nil for a new one).
   var editing: TextRow?
+  /// Only touched so far: the page still draws the words (the editor's copy is hidden), so they
+  /// don't move by a hair until she types, moves, sizes or recolours the box (Android, 2 Dec 2026).
+  var pageShows = false
   var original: TextRow?
   var tap: UITapGestureRecognizer?
   /// A new box opens for typing; one opened from the page is first just picked up (to move or size
@@ -218,10 +221,23 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     // text (its width is its longest line) and opened at full width on one line (2 Dec 2026).
     textEdit.hugs = !t.sized && TextLook.hugs(t)
     textEdit.wrapAt = max(t.width, widestText(at: t))
-    // It's drawn by the editor meanwhile, not by the page.
+    // The page goes on drawing it until something changes (takeOverText); the editor's copy waits hidden.
+    textEdit.pageShows = true
+    beginEditing(t, typing: false)
+  }
+
+  /// The editor takes the box over from the page: it's about to change (typed in, moved, sized,
+  /// recoloured), so from here the editor draws it.
+  func takeOverText() {
+    guard textEdit.pageShows, let t = textEdit.original else { return }
+    textEdit.pageShows = false
     pages?.pages.under.texts.removeAll { $0.id == t.id }
     redrawPage(TextLook.frame(t), writingOnly: true)
-    beginEditing(t, typing: false)
+    if let v = textEdit.view, let e = textEdit.editing {
+      v.textStorage.setAttributes(editorAttributes(e), range: NSRange(location: 0, length: v.textStorage.length))
+      TextLook.setDirections(v.textStorage)
+      v.typingAttributes = editorAttributes(e)
+    }
   }
 
   private func beginEditing(_ t: TextRow, typing: Bool) {
@@ -262,7 +278,10 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
   /// On dark paper the text shows in the colour it's drawn in there, as on the page.
   private func editorAttributes(_ t: TextRow) -> [NSAttributedString.Key: Any] {
     let z = canvas?.zoomScale ?? 1
-    var a = TextLook.attributes(size: CGFloat(t.fontSize) * z, color: parent.settings.dark ? DarkInk.onDarkPaper(t.color) : t.color)
+    // While the page still draws it (only touched), the editor's copy is there but clear: still
+    // taking taps, which a hidden view wouldn't.
+    let ink: Int32 = textEdit.pageShows ? 0 : (parent.settings.dark ? DarkInk.onDarkPaper(t.color) : t.color)
+    var a = TextLook.attributes(size: CGFloat(t.fontSize) * z, color: ink)
     a[.kern] = Self.spacingToMatch(size: CGFloat(t.fontSize), zoom: z)
     return a
   }
@@ -294,17 +313,19 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
       shown.width = TextLook.fittedWidth(shown, wrapAt: textEdit.wrapAt)
       shown.height = 0
     }
-    let w = CGFloat(shown.width) * z
-    let fit = v.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height
-    let h = max(fit, CGFloat(max(shown.fontSize * TextRow.line, shown.height)) * z)
-    v.frame = CGRect(x: CGFloat(t.x) * z, y: CGFloat(t.y) * z, width: w, height: h)
-    layoutTextBoxHandles(around: v.frame)
+    // The text at the new zoom's size first, then measured: measured first, at the old size, the
+    // box showed the wrong height for a moment on every zoom (the owner, 2 Dec 2026).
     let attrs = editorAttributes(t)
     v.typingAttributes = attrs
     if let text = v.attributedText, text.length > 0, (text.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)?.pointSize != (attrs[.font] as? UIFont)?.pointSize {
       v.attributedText = NSAttributedString(string: text.string, attributes: attrs)
       TextLook.setDirections(v.textStorage)
     }
+    let w = CGFloat(shown.width) * z
+    let fit = v.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height
+    let h = max(fit, CGFloat(max(shown.fontSize * TextRow.line, shown.height)) * z)
+    v.frame = CGRect(x: CGFloat(t.x) * z, y: CGFloat(t.y) * z, width: w, height: h)
+    layoutTextBoxHandles(around: v.frame)
     reportTextBar()
   }
 
@@ -324,12 +345,14 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
 
   /// A− / A+: the text 15% smaller or bigger, between 10 and 160 (Android's limits).
   func resizeText(_ grow: Bool) {
+    takeOverText()
     guard var t = textEdit.editing else { return }
     t.fontSize = min(max(grow ? t.fontSize * 1.15 : t.fontSize / 1.15, 10), 160)
     restyleEditor(t)
   }
 
   func recolourText(_ color: UInt32) {
+    takeOverText()
     guard var t = textEdit.editing else { return }
     t.color = Int32(bitPattern: color | 0xFF00_0000)
     restyleEditor(t)
@@ -354,6 +377,22 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
   /// replaced; one undo step.
   func finishText() {
     guard let v = textEdit.view, var t = textEdit.editing else { return }
+    if textEdit.pageShows {
+      if t == textEdit.original, v.text == textEdit.original?.text {
+        // Only touched: the page has shown it all along, so there's nothing to save or redraw.
+        textEdit.pageShows = false
+        textEdit.view = nil
+        textEdit.editing = nil
+        textEdit.original = nil
+        v.resignFirstResponder()
+        removeTextBoxHandles()
+        parent.onTextBar(nil)
+        (canvas as? NoteCanvasView)?.typing = []
+        v.removeFromSuperview()
+        return
+      }
+      takeOverText()
+    }
     if textEdit.hugs {
       // Fitted to its text: a box with one letter in it is one letter wide.
       var fitted = t

@@ -24,7 +24,14 @@ public enum DocKind: String, CaseIterable, Sendable {
 
 /// Paper backgrounds, stored by their Android enum names.
 public enum PaperStyle: String, CaseIterable, Codable, Sendable {
-  case BLANK, DOTS, GRID, LINES, ENGINEERING, ISOMETRIC, CORNELL, RULED
+  /// CORNELL_RIGHT and RULED_RIGHT: Cornell and Ruled mirrored, their cue column or margin on the
+  /// right (Android's, 2 Dec 2026).
+  case BLANK, DOTS, GRID, LINES, ENGINEERING, ISOMETRIC, CORNELL, RULED, CORNELL_RIGHT, RULED_RIGHT
+
+  /// Cornell, either way round.
+  public var cornell: Bool { self == .CORNELL || self == .CORNELL_RIGHT }
+  /// Its cue column or margin on the right.
+  public var mirrored: Bool { self == .CORNELL_RIGHT || self == .RULED_RIGHT }
 }
 
 public struct NotebookMeta: Hashable, Identifiable, Sendable {

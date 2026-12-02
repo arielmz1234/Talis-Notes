@@ -77,33 +77,85 @@ public enum AreaFill {
   /// one cell into the ink's soft edge, then on under solid ink only. Grown every way at once, the
   /// colour came out the far side of thin lines; grown too little, the paper showed round a circle.
   public static func underLines(_ filled: [Bool], _ w: Int, _ h: Int, alpha: [UInt8], bridge: Int) -> [Bool] {
+    let n = w * h
     let walls = alpha.map { $0 > 40 }
     let inked = alpha.map { $0 > 6 }
     let solid = alpha.map { $0 > 160 }
     let band = dilate(walls, w, h, bridge)
+    // Everything open that isn't this area: the outside, the other side of a line. Tiny islands of it
+    // don't count: in a narrow corner the open strip down its middle breaks into specks of a few
+    // cells, and keeping clear of those left a white notch near the tip (Android, 2 Dec 2026).
+    var open = [Bool](repeating: false, count: n)
+    for i in 0..<n { open[i] = !band[i] && !filled[i] }
+    let island = smallParts(open, w, h, limit: 4 * (bridge + 1) * (bridge + 1))
+    var elsewhere = open
+    for i in 0..<n where island[i] { elsewhere[i] = false }
+    let nearElsewhere = dilate(elsewhere, w, h, bridge)
     var shown = filled
-    func grow(_ steps: Int, _ into: (Int) -> Bool) {
-      for _ in 0..<steps {
-        var grown = shown
-        var any = false
-        for y in 0..<h {
-          for x in 0..<w {
-            let i = y * w + x
-            if shown[i] || !into(i) { continue }
-            if (x > 0 && shown[i - 1]) || (x < w - 1 && shown[i + 1]) || (y > 0 && shown[i - w]) || (y < h - 1 && shown[i + w]) {
-              grown[i] = true
-              any = true
-            }
-          }
+    var first = [Bool](repeating: false, count: n)
+    for i in 0..<n { first[i] = (band[i] && !inked[i] && !nearElsewhere[i]) || island[i] }
+    // Through the band, as far as it goes: narrow corners where two lines meet fill to their tip.
+    growWithin(&shown, w, h, Int.max, first)
+    growWithin(&shown, w, h, 1, inked)
+    growWithin(&shown, w, h, bridge + 1, solid)
+    return shown
+  }
+
+  /// The true cells of [grid] in connected parts (four sides) of fewer than [limit] cells.
+  public static func smallParts(_ grid: [Bool], _ w: Int, _ h: Int, limit: Int) -> [Bool] {
+    var seen = [Bool](repeating: false, count: w * h)
+    var out = [Bool](repeating: false, count: w * h)
+    var stack: [Int] = []
+    var part: [Int] = []
+    for start in 0..<(w * h) where grid[start] && !seen[start] {
+      stack.removeAll(keepingCapacity: true)
+      part.removeAll(keepingCapacity: true)
+      var size = 0
+      stack.append(start)
+      seen[start] = true
+      while let i = stack.popLast() {
+        if size < limit { part.append(i) }
+        size += 1
+        let x = i % w
+        for j in [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w] where j >= 0 && j < w * h && grid[j] && !seen[j] {
+          seen[j] = true
+          stack.append(j)
         }
-        shown = grown
-        if !any { return }
+      }
+      if size < limit { for k in part { out[k] = true } }
+    }
+    return out
+  }
+
+  /// Grows the true cells of [grid] (in place) one cell at a time to the four sides, into [allowed]
+  /// cells only, [steps] times at most or until nothing more can be reached; layer by layer from the
+  /// edge, so it costs about one look at each cell however far it goes (Android's `growWithin`).
+  public static func growWithin(_ grid: inout [Bool], _ w: Int, _ h: Int, _ steps: Int, _ allowed: [Bool]) {
+    var frontier: [Int] = []
+    for y in 0..<h {
+      for x in 0..<w {
+        let i = y * w + x
+        guard grid[i] else { continue }
+        if (x > 0 && !grid[i - 1] && allowed[i - 1]) || (x < w - 1 && !grid[i + 1] && allowed[i + 1])
+          || (y > 0 && !grid[i - w] && allowed[i - w]) || (y < h - 1 && !grid[i + w] && allowed[i + w]) {
+          frontier.append(i)
+        }
       }
     }
-    grow(2 * bridge + 2) { band[$0] && !inked[$0] }
-    grow(1) { inked[$0] }
-    grow(bridge + 1) { solid[$0] }
-    return shown
+    var step = 0
+    var next: [Int] = []
+    while !frontier.isEmpty && step < steps {
+      next.removeAll(keepingCapacity: true)
+      for i in frontier {
+        let x = i % w, y = i / w
+        if x > 0 && !grid[i - 1] && allowed[i - 1] { grid[i - 1] = true; next.append(i - 1) }
+        if x < w - 1 && !grid[i + 1] && allowed[i + 1] { grid[i + 1] = true; next.append(i + 1) }
+        if y > 0 && !grid[i - w] && allowed[i - w] { grid[i - w] = true; next.append(i - w) }
+        if y < h - 1 && !grid[i + w] && allowed[i + w] { grid[i + w] = true; next.append(i + w) }
+      }
+      swap(&frontier, &next)
+      step += 1
+    }
   }
 
   /// Grows the true cells of [grid] one cell at a time to the four sides, [steps] times, as Android

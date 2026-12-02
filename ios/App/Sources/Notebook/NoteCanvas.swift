@@ -512,6 +512,8 @@ struct NoteCanvas: UIViewRepresentable {
   var onPageCount: (Int) -> Void
   /// Where what's picked up is on screen, or nil; for the selection menu.
   var onSelection: (SelectionInfo?) -> Void = { _ in }
+  /// Only where what's picked up is on screen, every frame the page scrolls or zooms: for the menu alone.
+  var onSelectionMoved: (CGRect) -> Void = { _ in }
   /// A short message at the bottom ("Copied — hold anywhere to paste it").
   var onHint: (String) -> Void = { _ in }
   /// The text box being typed in, for the bar above it, or nil.
@@ -1153,7 +1155,9 @@ struct NoteCanvas: UIViewRepresentable {
       zoomEndsPull()
       updateContent()
       layoutTextEditor()
-      redrawSelection()
+      if !lasso.loop.isEmpty { drawLoop() }
+      drawChrome()
+      reportSelection(moved: true)
       reportView()
     }
 
@@ -1186,7 +1190,7 @@ struct NoteCanvas: UIViewRepresentable {
       // The selection's frame and dots lie on the page and scroll with it: drawn again only for a
       // new zoom (drawn every frame of a scroll, they cost the scroll its smoothness).
       if lasso.bounds != nil, let canvas, canvas.zoomScale != chromeZoom || !lasso.chrome.covers(over: canvas) { drawChrome() }
-      reportSelection()
+      reportSelection(moved: true)
       if textEdit.view != nil { reportTextBar() }
     }
 

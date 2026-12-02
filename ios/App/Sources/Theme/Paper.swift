@@ -136,7 +136,9 @@ enum PaperPainter {
 
     /// Ruled: a header line, a red margin and 8 mm lines. Cornell: a title strip, a cue column,
     /// ruled notes beside it and a summary box across the bottom.
-    func laidOut(_ r: CGRect, cornell: Bool, _ t: PaperTones) {
+    func laidOut(_ r: CGRect, cornell: Bool, mirrored: Bool = false, _ t: PaperTones) {
+      // The cue column or margin this far in from the left, or from the right when mirrored.
+      func inFrom(_ d: CGFloat) -> CGFloat { mirrored ? r.maxX - d : r.minX + d }
       let spacing = 8 * mm
       let a = fade(spacing * scale, from: 5)
       let header = r.minY + 28 * mm
@@ -155,16 +157,16 @@ enum PaperPainter {
       s.move(to: CGPoint(x: sx(r.minX), y: sy(header)))
       s.addLine(to: CGPoint(x: sx(r.maxX), y: sy(header)))
       if cornell {
-        s.move(to: CGPoint(x: sx(r.minX + 60 * mm), y: sy(header)))
-        s.addLine(to: CGPoint(x: sx(r.minX + 60 * mm), y: sy(linesEnd)))
+        s.move(to: CGPoint(x: sx(inFrom(60 * mm)), y: sy(header)))
+        s.addLine(to: CGPoint(x: sx(inFrom(60 * mm)), y: sy(linesEnd)))
         s.move(to: CGPoint(x: sx(r.minX), y: sy(linesEnd)))
         s.addLine(to: CGPoint(x: sx(r.maxX), y: sy(linesEnd)))
       }
       out.append(.stroke(s, color(t.major), px(1.6 * k)))
       if !cornell {
         let m = CGMutablePath()
-        m.move(to: CGPoint(x: sx(r.minX + 25 * mm), y: sy(r.minY)))
-        m.addLine(to: CGPoint(x: sx(r.minX + 25 * mm), y: sy(r.maxY)))
+        m.move(to: CGPoint(x: sx(inFrom(25 * mm)), y: sy(r.minY)))
+        m.addLine(to: CGPoint(x: sx(inFrom(25 * mm)), y: sy(r.maxY)))
         out.append(.stroke(m, color(t.margin), px(1.6 * k)))
       }
     }
@@ -208,6 +210,8 @@ enum PaperPainter {
     case .ISOMETRIC: isometric(6 * mm, t.blueLine, 1 * k)
     case .CORNELL: for r in pages { laidOut(r, cornell: true, t) }
     case .RULED: for r in pages { laidOut(r, cornell: false, t) }
+    case .CORNELL_RIGHT: for r in pages { laidOut(r, cornell: true, mirrored: true, t) }
+    case .RULED_RIGHT: for r in pages { laidOut(r, cornell: false, mirrored: true, t) }
     }
     return out
   }
@@ -423,9 +427,10 @@ struct PaperSwatch: View {
             k += side
           }
           stroke(p, ink(0xFFDA_DADA), w)
-        case .CORNELL, .RULED:
+        case .CORNELL, .RULED, .CORNELL_RIGHT, .RULED_RIGHT:
           let header = size.height * 0.2
-          let end = style == .CORNELL ? size.height * 0.74 : size.height
+          let end = style.cornell ? size.height * 0.74 : size.height
+          func across(_ f: CGFloat) -> CGFloat { style.mirrored ? size.width * (1 - f) : size.width * f }
           var p = Path()
           var y = header + step
           while y < end - step * 0.4 {
@@ -437,17 +442,17 @@ struct PaperSwatch: View {
           var s = Path()
           s.move(to: CGPoint(x: 0, y: header))
           s.addLine(to: CGPoint(x: size.width, y: header))
-          if style == .CORNELL {
-            s.move(to: CGPoint(x: size.width * 0.3, y: header))
-            s.addLine(to: CGPoint(x: size.width * 0.3, y: end))
+          if style.cornell {
+            s.move(to: CGPoint(x: across(0.3), y: header))
+            s.addLine(to: CGPoint(x: across(0.3), y: end))
             s.move(to: CGPoint(x: 0, y: end))
             s.addLine(to: CGPoint(x: size.width, y: end))
           }
           stroke(s, ink(0xFFBD_BDBD), 1.3 * w)
-          if style == .RULED {
+          if !style.cornell {
             var m = Path()
-            m.move(to: CGPoint(x: size.width * 0.18, y: 0))
-            m.addLine(to: CGPoint(x: size.width * 0.18, y: size.height))
+            m.move(to: CGPoint(x: across(0.18), y: 0))
+            m.addLine(to: CGPoint(x: across(0.18), y: size.height))
             stroke(m, ink(0xFFF0_A0B4), 1.2 * w)
           }
         }

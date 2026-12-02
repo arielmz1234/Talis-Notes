@@ -5,6 +5,11 @@ import UIKit
 /// What's picked up (by the lasso's loop, a tap, or a shape just drawn) and what the touch on it is doing.
 @MainActor
 struct LassoState {
+  /// The writing being carried, and how much finer than the screen its picture is drawn: a resize
+  /// that grows it well past that has it drawn again finer, so a tiny stroke pulled big in one go
+  /// doesn't show blocky while it's dragged (the owner, 2 Dec 2026). Only the carried picture.
+  var carriedStrokes: [InkStroke] = []
+  var carriedDetail: CGFloat = 1
   /// The touches that draw the lasso's loop or take hold of the selection (a watcher like
   /// hold-to-shape's: a pan recogniser was allowed to begin on PKCanvasView but never began).
   var pan: StrokeWatcher?
@@ -202,11 +207,21 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
   /// The loop is done (Android's `finishLasso`): the screenshot lasso takes its picture; a tap picks
   /// up what's under it; the lasso whatever its loop touches; free form whatever the path passes
   /// over, plus everything in the loop if it comes back round. A fill and its outline come together.
+  /// The rectangle lasso's box as a loop (from where she started to where she is), or nil when it
+  /// isn't the rectangle (Android's `lassoRectOf`). The lasso takes what a loop goes round or touches.
+  private func lassoRect(_ pts: [Pt]) -> [Pt]? {
+    guard LassoSettings.rect, !LassoSettings.shot, let a = pts.first, let b = pts.last, pts.count >= 2 else { return nil }
+    return [a, Pt(b.x, a.y), b, Pt(a.x, b.y), a]
+  }
+
   private func finishLasso() {
-    let path = lasso.loop
+    let traced = lasso.loop
     lasso.loop = []
     lasso.loopLayer.path = nil
-    let length = Geo.pathLength(path) * zoom
+    let box = lassoRect(traced)
+    let path = box ?? traced
+    // A rectangle counts as dragged once its corner has gone a little way (not by its path).
+    let length = box != nil ? traced[0].dist(traced[traced.count - 1]) * zoom : Geo.pathLength(path) * zoom
     if LassoSettings.shot {
       if length >= Lasso.tapLength { takeScreenshot(path) }
       return
@@ -290,7 +305,7 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
     let z = canvas.zoomScale
     // Free form closes up (round the rest of its circle) once it goes far enough round.
     let freeShape = LassoSettings.free ? Lasso.freeLoop(lasso.loop, zoom: Float(z)) : nil
-    let points = freeShape ?? lasso.loop
+    let points = freeShape ?? lassoRect(lasso.loop) ?? lasso.loop
     let path = CGMutablePath()
     path.move(to: CGPoint(x: CGFloat(points[0].x) * z, y: CGFloat(points[0].y) * z))
     for p in points.dropFirst() { path.addLine(to: CGPoint(x: CGFloat(p.x) * z, y: CGFloat(p.y) * z)) }
@@ -311,10 +326,17 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
   }
 
   /// Tells the screen what's picked up and where, for the selection menu (Android's `publishSelection`).
-  func reportSelection() {
+  /// [moved]: only the page scrolled or zoomed under it: just its place goes, to the menu alone.
+  /// Everything about it, every frame, made the whole notebook screen lay itself out again each
+  /// frame, and scrolling and zooming with something picked up dropped frames (the owner, 2 Dec 2026).
+  func reportSelection(moved: Bool = false) {
     guard let canvas, let b = lasso.bounds, lasso.drag == nil, !lasso.menuClosed else { return }
     let z = canvas.zoomScale
     let content = CGRect(x: b.minX * z, y: b.minY * z, width: b.width * z, height: b.height * z).insetBy(dx: -8, dy: -8)
+    if moved {
+      parent.onSelectionMoved(canvas.convert(content, to: nil))
+      return
+    }
     let items = pickedItems
     var info = SelectionInfo(rect: canvas.convert(content, to: nil), count: items.count, rotatable: canRotate)
     for item in items {

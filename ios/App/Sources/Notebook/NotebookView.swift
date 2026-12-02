@@ -78,12 +78,15 @@ struct NotebookView: View {
   @State private var moreOpen = false
   /// What the lasso picked up (window coordinates), a held spot offering Paste, and a hint line.
   @State private var selection: SelectionInfo?
+  /// Where it is on screen, watched by the menu alone (it changes every frame of a scroll or zoom).
+  @StateObject private var selectionPlace = SelectionPlace()
   @State private var pasteOffer: CGPoint?
   /// The text box being typed in, for the small bar above it.
   @State private var textBar: TextBarInfo?
   /// A picture just taken with the screenshot lasso, waiting to be saved, shared or copied.
   @State private var screenshot: URL?
   @AppStorage(LassoSettings.Key.free) private var lassoFree = false
+  @AppStorage(LassoSettings.Key.rect) private var lassoRect = false
   @AppStorage(LassoSettings.Key.shot) private var lassoShot = false
   @State private var hint: String?
   @State private var hintTask: Task<Void, Never>?
@@ -142,6 +145,7 @@ struct NotebookView: View {
           },
           onPageCount: { pageCount = $0 },
           onSelection: { r in
+            if let r { selectionPlace.rect = r.rect }
             // Only moved (the page scrolled or zoomed under it): the menu goes with it at once, as
             // on Android. Eased each frame, it trailed the selection and caught up, and shook.
             if let r, var was = selection {
@@ -155,6 +159,7 @@ struct NotebookView: View {
             }
             withAnimation(.easeOut(duration: 0.14)) { selection = r }
           },
+          onSelectionMoved: { selectionPlace.rect = $0 },
           onHint: { show($0) },
           onTextBar: { textBar = $0 },
           onPasteOffer: { p in withAnimation(.easeOut(duration: 0.16)) { pasteOffer = p } },
@@ -200,7 +205,7 @@ struct NotebookView: View {
         if let sel = selection, !hidden, !viewing {
           GeometryReader { safe in
             SelectionMenuLayer(
-              info: sel, narrow: narrow, bottomInset: safe.safeAreaInsets.bottom, onSaveShape: saveShape,
+              info: sel, place: selectionPlace, narrow: narrow, bottomInset: safe.safeAreaInsets.bottom, onSaveShape: saveShape,
               onCrop: { if let p = bridge.coordinator?.pickedItems.first?.picture { crop.start(p) } }
             ) { command = $0 }
             .ignoresSafeArea()
@@ -594,7 +599,7 @@ struct NotebookView: View {
   /// [toolsRoom]: how wide the phone's folded tools may be (the screen less the bar's margins and padding).
   private func mainToolbar(showColors: Bool, toolsRoom: CGFloat = .infinity) -> some View {
     MainToolbar(
-      pens: $pens, tool: $tool, panel: $panel, shape: shapeSource, lasso: lassoShot ? .screenshot : lassoFree ? .freeForm : .lasso,
+      pens: $pens, tool: $tool, panel: $panel, shape: shapeSource, lasso: lassoShot ? .screenshot : lassoRect ? .rectangle : lassoFree ? .freeForm : .lasso,
       onKeyboard: { panel = nil; command = .newText }, onInsert: { panel = nil; inserting = $0 }, memos: memos,
       onVoice: { panel = nil; memos.mic(hint: show) }, showColors: showColors, compactTools: PhoneWriting.onPhone,
       toolsRoom: PhoneWriting.narrowerForTests ?? toolsRoom, darkPaper: dark, onStripWidth: { rowWidths.strip = $0 })

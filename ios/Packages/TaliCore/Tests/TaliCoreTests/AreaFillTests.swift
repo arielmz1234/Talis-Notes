@@ -71,6 +71,26 @@ struct AreaFillTests {
     #expect(AreaFill.outline(of: [box, label, passing], f, w, h, window: window, k: 1) == ["box"])
   }
 
+  /// A narrow corner where two lines meet fills right into its tip (it used to stay white there).
+  @Test func aNarrowCornerFillsToItsTip() throws {
+    var alpha = [UInt8](repeating: 0, count: w * h)
+    func ink(_ x: Int, _ y: Int) { if (0..<w).contains(x) && (0..<h).contains(y) { alpha[y * w + x] = 255 } }
+    for x in 10...90 {
+      ink(x, 50)
+      // A line rising gently from the corner at (10, 50) to (90, 30).
+      let y = 50 - Double(x - 10) * 20 / 80
+      ink(x, Int(y.rounded()))
+    }
+    for y in 30...50 { ink(90, y) }
+    let walls = alpha.map { $0 > 40 }
+    let flood = try #require(AreaFill.fill(walls, w, h, 80, 45, bridge: 2, growBack: false))
+    let shown = AreaFill.underLines(flood, w, h, alpha: alpha, bridge: 2)
+    #expect(shown[49 * w + 20], "the corner fills near its tip")
+    #expect(shown[49 * w + 24], "and along it")
+    #expect(!shown[52 * w + 40], "and nothing below the line")
+    #expect(!shown[20 * w + 40], "or above the other one")
+  }
+
   @Test func aPolygonsAreaIsSignedByItsDirection() {
     let sq = [Pt(0, 0), Pt(10, 0), Pt(10, 10), Pt(0, 10)]
     #expect(Geo.polygonArea(sq) == 100)
