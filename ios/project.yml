@@ -86,10 +86,24 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tali.notes.uitests
         TEST_TARGET_NAME: TalisNotes
+  # Tests run inside the app, on its own views (the erase patch's look and speed).
+  TalisNotesTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [AppTests]
+    dependencies:
+      - target: TalisNotes
+      - package: TaliCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tali.notes.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/TalisNotes.app/TalisNotes"
+        BUNDLE_LOADER: "$(TEST_HOST)"
 schemes:
   TalisNotes:
     build:
       targets:
         TalisNotes: all
     test:
-      targets: [TalisNotesUITests]
+      targets: [TalisNotesUITests, TalisNotesTests]

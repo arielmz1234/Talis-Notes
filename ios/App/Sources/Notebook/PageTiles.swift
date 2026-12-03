@@ -96,7 +96,7 @@ final class PageTiles {
     didSet { if oldValue, !onScreenOnly { schedule() } }
   }
   private var world = CGSize(width: 1, height: 1)
-  private var visible = CGRect.null
+  private(set) var visible = CGRect.null
   private var screen: CGFloat = 2
   private(set) var target = 0
   private var keep: Set<Key> = []

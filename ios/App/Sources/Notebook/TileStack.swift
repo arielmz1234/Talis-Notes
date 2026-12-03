@@ -59,119 +59,94 @@ final class TileStack {
     }
   }
 
+  /// What's on screen now (page units).
+  var onScreen: CGRect { front.visible }
+
   // MARK: Letting through
 
   private var holes: [(n: Int, layers: [CALayer])] = []
   private var holeCount = 0
 
-  /// What's at [outlines] (shape layers in page units: the outlines of what went) stops showing in
-  /// this frame: the back's pictures are put over the front's there, cut to those outlines, and
-  /// [kept] (what stays of it, the precise eraser's pieces) drawn back over them. Returns a number
-  /// for `unhide`, once the front's own pictures show the change.
-  /// [pictures]: fills that went, as their pictures (page units), whose own coloured part is let through.
-  @discardableResult
-  /// [kept]: each with the page it's kept to (nil: none), so a stroke run off its page stays hidden
-  /// past the edge here too.
-  /// [only]: where it may be let through at all (page units; nil: anywhere).
-  /// [fillsUnder]: fills that stay, drawn back over the paper first (before [kept]): the patch is
-  /// the paper's, and an erased line over a fill showed a white line through it for a moment.
-  func hide(_ outlines: [CAShapeLayer], pictures: [(rect: CGRect, image: CGImage, flipX: Bool, flipY: Bool)] = [], fillsUnder: [(rect: CGRect, image: CGImage, flipX: Bool, flipY: Bool)] = [], keep kept: [(layer: CAShapeLayer, clip: CGRect?)] = [], only: CGPath? = nil, in host: CALayer) -> Int {
+  /// What's at [outlines] (shape layers) and [pictures] (fills that went) stops showing in this frame:
+  /// the back's pictures are put over the front's there, cut to them, and [kept] (what stays there,
+  /// bottom first, each with the page it's kept to, if any) drawn back over. All in page units.
+  /// [pages]: what went only shows on these (nil: anywhere). [area]: where all this is, on screen.
+  ///
+  /// One group holding everything once (see ErasePatch.swift): see-through ink drawn back more than
+  /// once came out darker.
+  func hide(_ outlines: [CAShapeLayer], pictures: [CALayer] = [], keep kept: [(layer: CALayer, clip: CGRect?)] = [], pages: [CGRect]? = nil, area: CGRect, in host: CALayer) {
     holeCount += 1
-    guard !(outlines.isEmpty && pictures.isEmpty) else { return holeCount }
-    var box = outlines.reduce(CGRect.null) { $0.union($1.path?.boundingBoxOfPath.insetBy(dx: -$1.lineWidth, dy: -$1.lineWidth) ?? .null) }
-    for p in pictures { box = box.union(p.rect) }
-    guard !box.isNull else { return holeCount }
-    var made: [CALayer] = []
+    guard !(outlines.isEmpty && pictures.isEmpty), !area.isEmpty else { return }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    for (rect, image) in back.shown(over: box) {
-      // In page units, no transforms (Core Animation applies a sublayerTransform to the mask too):
-      // each layer's bounds start where the tile does.
-      func place(_ l: CALayer) {
-        l.anchorPoint = .zero
-        l.bounds = rect
-        l.position = .zero
-      }
-      let patch = CALayer()
-      patch.anchorPoint = .zero
-      patch.frame = rect
-      patch.zPosition = 1
-      patch.contents = image
-      patch.contentsGravity = .resize
-      let mask = CALayer()
-      mask.anchorPoint = .zero
-      mask.frame = CGRect(origin: .zero, size: rect.size)
-      // What went, kept to [only] (a mask of its own on the layer holding it).
-      let gone = CALayer()
-      gone.anchorPoint = .zero
-      gone.frame = CGRect(origin: .zero, size: rect.size)
-      if let only {
-        let limit = CAShapeLayer()
-        place(limit)
-        limit.path = only
-        limit.fillColor = UIColor.black.cgColor
-        gone.mask = limit
-      }
-      mask.addSublayer(gone)
-      for o in outlines {
-        let l = Self.copy(o)
-        place(l)
-        gone.addSublayer(l)
-      }
-      if !pictures.isEmpty {
-        let holder = CALayer()
-        place(holder)
-        for p in pictures {
-          let l = CALayer()
-          l.frame = p.rect
-          l.contents = p.image
-          l.contentsGravity = .resize
-          l.setAffineTransform(CGAffineTransform(scaleX: p.flipX ? -1 : 1, y: p.flipY ? -1 : 1))
-          holder.addSublayer(l)
-        }
-        gone.addSublayer(holder)
-      }
-      patch.mask = mask
-      if !fillsUnder.isEmpty {
-        let holder = CALayer()
-        place(holder)
-        for p in fillsUnder {
-          let l = CALayer()
-          l.frame = p.rect
-          l.contents = p.image
-          l.contentsGravity = .resize
-          l.setAffineTransform(CGAffineTransform(scaleX: p.flipX ? -1 : 1, y: p.flipY ? -1 : 1))
-          holder.addSublayer(l)
-        }
-        patch.addSublayer(holder)
-      }
-      for k in kept {
-        let l = Self.copy(k.layer)
-        if let clip = k.clip {
-          // A window onto its page, in page units like everything else here.
-          let holder = CALayer()
-          place(holder)
-          let window = CALayer()
-          window.anchorPoint = .zero
-          window.position = clip.origin
-          window.bounds = clip
-          window.masksToBounds = true
-          l.frame = clip
-          l.bounds = clip
-          window.addSublayer(l)
-          holder.addSublayer(window)
-          patch.addSublayer(holder)
-        } else {
-          place(l)
-          patch.addSublayer(l)
-        }
-      }
-      host.addSublayer(patch)
-      made.append(patch)
+    // Page units come from each holder's bounds, no transforms (Core Animation applies a
+    // sublayerTransform to the mask too).
+    func holder() -> CALayer {
+      let l = CALayer()
+      l.anchorPoint = .zero
+      l.bounds = area
+      l.position = .zero
+      return l
     }
+    func put(_ l: CALayer, in parent: CALayer, clip: CGRect? = nil) {
+      let box = clip ?? area
+      if l is CAShapeLayer {
+        l.anchorPoint = .zero
+        l.bounds = box
+        l.position = box.origin
+      }
+      guard let clip else { return parent.addSublayer(l) }
+      let window = CALayer()
+      window.anchorPoint = .zero
+      window.bounds = clip
+      window.position = clip.origin
+      window.masksToBounds = true
+      window.addSublayer(l)
+      parent.addSublayer(window)
+    }
+    let patch = CALayer()
+    patch.anchorPoint = .zero
+    patch.frame = area
+    patch.zPosition = 1
+    patch.masksToBounds = true
+    let content = holder()
+    for (rect, image) in back.shown(over: area) {
+      let l = CALayer()
+      l.frame = rect
+      l.contents = image
+      l.contentsGravity = .resize
+      l.edgeAntialiasingMask = []
+      content.addSublayer(l)
+    }
+    for k in kept { put(k.layer, in: content, clip: k.clip.flatMap { $0.contains(area) ? nil : $0 }) }
+    patch.addSublayer(content)
+
+    let mask = CALayer()
+    mask.anchorPoint = .zero
+    mask.frame = CGRect(origin: .zero, size: area.size)
+    let gone = CALayer()
+    gone.anchorPoint = .zero
+    gone.frame = mask.frame
+    if let pages, !pages.contains(where: { $0.contains(area) }) {
+      let limit = CAShapeLayer()
+      limit.anchorPoint = .zero
+      limit.bounds = area
+      limit.position = .zero
+      let path = CGMutablePath()
+      path.addRects(pages.map { $0.intersection(area) }.filter { !$0.isNull })
+      limit.path = path
+      limit.fillColor = UIColor.black.cgColor
+      gone.mask = limit
+    }
+    let what = holder()
+    for o in outlines { put(o, in: what) }
+    for p in pictures { put(p, in: what) }
+    gone.addSublayer(what)
+    mask.addSublayer(gone)
+    patch.mask = mask
+    host.addSublayer(patch)
     CATransaction.commit()
-    holes.append((holeCount, made))
-    return holeCount
+    holes.append((holeCount, [patch]))
   }
 
   /// The holes up to [upTo] go in the frame the front's pictures show what they hid gone.
@@ -189,17 +164,5 @@ final class TileStack {
     }
     CATransaction.commit()
     holes.removeAll { $0.n <= upTo }
-  }
-
-  private static func copy(_ s: CAShapeLayer) -> CAShapeLayer {
-    let l = CAShapeLayer()
-    l.path = s.path
-    l.fillColor = s.fillColor
-    l.strokeColor = s.strokeColor
-    l.lineWidth = s.lineWidth
-    l.lineCap = s.lineCap
-    l.lineJoin = s.lineJoin
-    l.miterLimit = s.miterLimit
-    return l
   }
 }
