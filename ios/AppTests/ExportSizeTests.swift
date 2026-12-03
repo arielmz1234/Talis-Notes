@@ -184,4 +184,25 @@ final class ExportSizeTests: XCTestCase {
     try lib.db.put(PictureRow(id: "see-through", z: 1, file: file, rect: Rect(200, 300, 1100, 900)).itemRow, in: n.id)
     try await check("png", n, paper: .GRID)
   }
+
+  /// An ordinary notebook: writing, highlighter, a shape, typed text and a filled area (a small picture).
+  func testNotebook() async throws {
+    let n = try note(pages: 2)
+    let side = 500
+    let cg = try XCTUnwrap(FillPicture.bitmap(side, side))
+    let colour = Int32(bitPattern: 0xB0E0_4040)
+    cg.setFillColor(UIColor(argb: colour).cgColor)
+    cg.fillEllipse(in: CGRect(x: 0, y: 0, width: side, height: side))
+    let file = FillRow.fileName(colour: colour, unique: UUID().uuidString.lowercased())
+    XCTAssertTrue(FillPicture.write(try XCTUnwrap(cg.makeImage()), to: file))
+    try lib.db.put(FillRow(id: "f", z: 1, file: file, rect: Rect(150, 900, 950, 1700), walls: []).row, in: n.id)
+    for k in 0..<12 { try lib.db.put(stroke("w\(k)", 150 + Float(k) * 60, 10 + Int64(k)), in: n.id) }
+    let marks = InkInputs(points: (0...40).map { InkInput(x: 100 + Float($0) * 20, y: 300, t: Float($0) * 0.004, pressure: 0.5) })
+    try lib.db.put(InkStroke(id: "h", z: 5, pen: .HIGHLIGHTER, color: Int32(bitPattern: 0x66FF_E040), size: 30, inputs: marks).row, in: n.id)
+    try lib.db.put(
+      ShapeRow(id: "s", geometry: .poly(points: [Pt(300, 1000), Pt(1100, 1000), Pt(1100, 1300), Pt(300, 1300)], closed: true), pen: "FINELINER", color: colour, size: 4, fill: nil).itemRow,
+      in: n.id)
+    try lib.db.put(TextRow(id: "t", z: 60, text: "Moment of inertia", x: 200, y: 1400, width: 460, fontSize: 34, color: Int32(bitPattern: 0xFF70_2090)).row(textHeight: 50), in: n.id)
+    try await check("notebook", n, paper: .GRID)
+  }
 }
