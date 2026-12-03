@@ -299,6 +299,8 @@ enum PaperPicture {
     let crop = w / h > aspect
       ? CGRect(x: ((w - h * aspect) / 2).rounded(), y: 0, width: (h * aspect).rounded(), height: h)
       : CGRect(x: 0, y: ((h - w / aspect) / 2).rounded(), width: w, height: (w / aspect).rounded())
+    // Already that shape (a PDF's, packed): cutting it would unpack it.
+    if !dim, crop.width >= w - 1, crop.height >= h - 1 { return img }
     guard var out = img.cropping(to: crop) else { return nil }
     if dim, let ctx = CGContext(data: nil, width: out.width, height: out.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
       let r = CGRect(x: 0, y: 0, width: out.width, height: out.height)

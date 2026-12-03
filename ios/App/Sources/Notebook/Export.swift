@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 import TaliCore
 import UniformTypeIdentifiers
@@ -28,6 +29,65 @@ enum PdfQuality: CaseIterable {
     case .light: 75 / 160
     }
   }
+  /// How hard pictures are packed (JPEG).
+  var packing: CGFloat {
+    switch self {
+    case .best: 0.92
+    case .balanced: 0.8
+    case .light: 0.6
+    }
+  }
+}
+
+/// Pictures as an exported PDF holds them: packed as JPEG, which the PDF keeps as they are. A plain
+/// picture goes in unpacked, many times bigger. See-through ones stay as they are (JPEG can't be).
+enum ExportPicture {
+  static func of(_ p: PictureRow, _ quality: PdfQuality) -> CGImage? {
+    let file = p.file.contains("/") ? nil : try? Data(contentsOf: AppFiles.folders.images.appendingPathComponent(p.file))
+    let original = p.crop == nil ? file.flatMap(untouched) : nil
+    if quality == .best, let original { return original }
+    guard let image = pictureImage(p, pixelsPerUnit: quality.picturePixelsPerUnit) else { return nil }
+    guard let data = packed(image, quality) else { return image }
+    // Never bigger than the picture it was made from.
+    if p.crop == nil, let file, data.count >= file.count { return original ?? pictureImage(p, pixelsPerUnit: nil) }
+    return jpeg(data) ?? image
+  }
+
+  /// A picture paper's picture, its middle cut to a page of [size].
+  static func paper(_ picture: CGImage, size: CGSize, _ quality: PdfQuality) -> CGImage {
+    guard var image = PaperPicture.cropped(picture, to: size, dim: false) else { return picture }
+    if let limit = quality.picturePixelsPerUnit, CGFloat(image.width) > size.width * limit {
+      let w = (size.width * limit).rounded(), h = (size.height * limit).rounded()
+      if let cg = SharpPage.bitmap(Int(w), Int(h)) {
+        cg.interpolationQuality = .high
+        cg.setFillColor(UIColor.white.cgColor)
+        cg.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        cg.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        image = cg.makeImage() ?? image
+      }
+    }
+    return UIImage(cgImage: image).jpegData(compressionQuality: quality.packing).flatMap(jpeg) ?? image
+  }
+
+  private static func packed(_ image: CGImage, _ quality: PdfQuality) -> Data? {
+    switch image.alphaInfo {
+    case .none, .noneSkipFirst, .noneSkipLast: UIImage(cgImage: image).jpegData(compressionQuality: quality.packing)
+    default: nil
+    }
+  }
+
+  private static func jpeg(_ data: Data) -> CGImage? {
+    CGDataProvider(data: data as CFData).flatMap { CGImage(jpegDataProviderSource: $0, decode: nil, shouldInterpolate: true, intent: .defaultIntent) }
+  }
+
+  /// The picture's own file, if it's an ordinary upright JPEG.
+  private static func untouched(_ data: Data) -> CGImage? {
+    guard data.starts(with: [0xFF, 0xD8]), let src = CGImageSourceCreateWithData(data as CFData, nil),
+      let about = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+      (about[kCGImagePropertyOrientation] as? Int ?? 1) == 1, about[kCGImagePropertyColorModel] as? String == kCGImagePropertyColorModelRGB as String
+    else { return nil }
+    return jpeg(data)
+  }
 }
 
 /// The export dialog's main choice (Android's `ExportChoice`): a quality, or one long page.
@@ -48,8 +108,8 @@ enum ExportChoice: CaseIterable {
 /// Everything an export needs, read from the canvas on the main thread so the PDF can be made off it.
 struct ExportSource: @unchecked Sendable {
   var rows: [ItemRow]
-  /// The writing, highlighter first as on the page, each with the page it shows on (nil: anywhere).
-  var ink: [(stroke: InkStroke, page: CGRect?)]
+  /// The writing, as the page draws it.
+  var ink: [PageInk]
   var layout: Pages
   /// Set for a paged notebook.
   var pageCount: Int?
@@ -59,9 +119,18 @@ struct ExportSource: @unchecked Sendable {
   var hasPdfPages: Bool { rows.contains { PictureRow($0)?.pdfPage == true } }
 
   /// The PDF (Android's `Exporter.pdf`): pages cut by [layout], each exactly its size in points (A4 is
-  /// 595 × 842), the paper, pictures at [quality]'s resolution (Best draws slides from the PDF itself),
-  /// shapes, typed text as real text, then the writing as lines.
+  /// 595 × 842), the paper, pictures at [quality]'s resolution, shapes, typed text as real text and the
+  /// writing as lines. Best draws an imported PDF's pages from the PDF itself. Balanced and Light put in
+  /// pictures of them only when that makes a smaller file: a page of text is far smaller as it is.
   func pdf(_ layout: PdfLayout, _ quality: PdfQuality) -> Data {
+    if quality != .best, rows.contains(where: { SharpPage.of($0) != nil }), let pictures = make(layout, quality, pagesAsPictures: true) {
+      return make(layout, quality, pagesAsPictures: false, under: pictures.count) ?? pictures
+    }
+    return make(layout, quality, pagesAsPictures: false) ?? Data()
+  }
+
+  /// [limit]: gives up (nil) once the file is this big.
+  private func make(_ layout: PdfLayout, _ quality: PdfQuality, pagesAsPictures: Bool, under limit: Int = .max) -> Data? {
     let drawn = rows.filter { $0.kind != MemoRow.kind }
     let items = drawn.map { ExportPages.Item(Rect($0.l, $0.t, $0.r, $0.b), pdfPage: PictureRow($0)?.pdfPage ?? false) }
     let rects = ExportPages.pages(layout, items: items, pages: self.layout, pageCount: pageCount, fixedGrid: UserDefaults.standard.bool(forKey: "pageGuides"))
@@ -69,7 +138,9 @@ struct ExportSource: @unchecked Sendable {
     layer.layout = self.layout
     layer.count = pageCount ?? 1
     layer.paper = paper
-    layer.picture = paper.picture
+    // Dark paper dims its picture as it's drawn, which unpacks it: left as it is.
+    let page = CGSize(width: CGFloat(self.layout.width), height: CGFloat(self.layout.height))
+    layer.picture = paper.dark ? paper.picture : paper.picture.map { ExportPicture.paper($0, size: page, quality) }
     // A paged notebook's own pages carry their paper; anything else is painted as one sheet.
     let ownPages = pageCount != nil && layout == .a4Pages
     layer.drawsPaper = ownPages
@@ -79,16 +150,19 @@ struct ExportSource: @unchecked Sendable {
         under.texts.append(t)
       } else if let s = ShapeRow(row) {
         under.shapes.append(s)
-      } else if quality == .best, let sharp = SharpPage.of(row) {
+      } else if FillRow(row) != nil {
+        if let f = FillPicture(row) { under.fills.append(f) }
+      } else if !pagesAsPictures, let sharp = SharpPage.of(row) {
         under.pdfPages.append(sharp)
-      } else if let p = PictureRow(row), let image = pictureImage(p, pixelsPerUnit: quality.picturePixelsPerUnit) {
+      } else if let p = PictureRow(row), let image = ExportPicture.of(p, quality) {
         under.pictures.append(PlacedPicture(row: p, image: image))
       }
     }
+    under.ink = ink
     layer.under = under
     let data = NSMutableData()
     UIGraphicsBeginPDFContextToData(data, .zero, nil)
-    for r in rects {
+    for r in rects where data.length < limit {
       let pts = ExportPages.points(r)
       let size = CGSize(width: pts.width, height: pts.height)
       let world = CGRect(r)
@@ -101,16 +175,10 @@ struct ExportSource: @unchecked Sendable {
       cg.clip(to: world)
       if !ownPages { PaperPainter.draw(paper, area: world, endless: pageCount == nil, in: cg, scale: scale, print: true, picture: layer.picture) }
       layer.paint(in: cg, scale: scale, print: true)
-      for (stroke, page) in ink where CGRect(stroke.bounds).intersects(world) {
-        cg.saveGState()
-        if let page { cg.clip(to: page) }
-        stroke.draw(in: cg, dark: paper.dark)
-        cg.restoreGState()
-      }
       cg.restoreGState()
     }
     UIGraphicsEndPDFContext()
-    return data as Data
+    return data.length < limit ? data as Data : nil
   }
 }
 
@@ -118,7 +186,7 @@ extension NoteCanvas.Coordinator {
   var exportSource: ExportSource? {
     guard canvas != nil else { return nil }
     let rows = (try? parent.db.items(of: parent.notebook.id)) ?? []
-    let ink = Self.highlighterFirst(rows.compactMap { InkStroke(row: $0) }) { $0 }.map { ($0, mask(for: $0)?.bounds) }
+    let ink = rows.compactMap { InkStroke(row: $0) }.map { PageInk($0, mask: mask(for: $0)) }
     return ExportSource(rows: rows, ink: ink, layout: layout, pageCount: paged ? pageCount : nil, paper: parent.settings.paper)
   }
 }
