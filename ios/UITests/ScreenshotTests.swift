@@ -320,9 +320,13 @@ final class ScreenshotTests: ShotCase {
     shot("4d-lasso")
     app.buttons["pen-p1"].firstMatch.tap()
     settle()
-    // The Shapes tool: its panel opens, an ellipse is chosen and dragged out.
+    // The Shapes tool: picked, then tapped again for its panel; an ellipse is chosen and dragged out.
     tapTool(app, "tool-shapes")
     settle()
+    if !app.buttons["more-shapes"].exists {
+      tapTool(app, "tool-shapes")
+      settle()
+    }
     shot("4e-shapes-panel")
     if app.buttons["shape-ELLIPSE"].exists {
       app.buttons["shape-ELLIPSE"].firstMatch.tap()

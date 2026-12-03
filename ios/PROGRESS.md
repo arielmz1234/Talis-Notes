@@ -15,6 +15,27 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 3 Dec 2026, midday: the owner's list after trying 1.0.61 (written on Windows: compiled in CI, not tried on an iPad)
+
+- **Pen panel colours:** the chosen colour's ring is drawn inside its dot's frame (`strokeBorder`), so
+  the first colour's ring is no longer cut off at the panel's side.
+- **Switching notebooks from Recent:** the earlier fix (keeping the old notebook under the new one)
+  still let the library show on her iPad. Now `ScreenFade.cover()` lays a snapshot of the window over
+  everything, the new notebook replaces the old one under it with no animation, and the snapshot fades
+  out (0.26 s after 0.08 s), so nothing in between is ever on screen.
+- **Pages overview:** dropping a dragged page no longer stalls. The tiles take their new order with no
+  animation (the pictures handed on first), and the notebook's rearranging (saving and loading every
+  item) runs on the next turn of the run loop, after the drop is on screen. Before, the page slid back
+  to where it came from and the screen stood still until the save finished.
+  Deleting pages asks with our own `ConfirmCard`, not iOS's pop-over.
+- **Folder hold menu:** *Select* first, which starts picking with that folder picked (as on Android).
+- **Triangle corners:** only the dragged corner's own angle locks (`TriangleShape.cornerLock`: 90° within
+  3°, 15° steps within 2.5°, 5° steps within 1°), moving the corner onto the arc with exactly that angle.
+  Anywhere else it follows the finger. The old rule locked all three angles to whole degrees, so the
+  corner moved in steps. Tests updated (`TriangleShapeTests`).
+- **Shapes tool:** the first tap only picks it (with the shape used last); a second tap opens the panel,
+  like the other tools. The *Save as shape* name hint is just "Shape name".
+
 ## 3 Dec 2026: holds in the library after scrolling (Mac: reproduced and checked on simulators)
 
 - The owner: since the library scrolls again, a hold often did nothing or opened another card's menu, while taps were right. Reproduced on an iPad simulator: scroll the list, hold Lab report, and Exam revision's menu opened; other holds did nothing. Without scrolling, every hold was right.

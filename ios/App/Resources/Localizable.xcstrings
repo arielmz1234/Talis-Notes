@@ -15874,37 +15874,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Name, e.g. I-beam"
+            "value": "Shape name"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nombre, p. ej. Viga en I"
+            "value": "Nombre de la forma"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nom, par ex. Poutre en I"
+            "value": "Nom de la forme"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nome, ex.: Viga I"
+            "value": "Nome da forma"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الاسم، مثل: عارضة I"
+            "value": "اسم الشكل"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "שם, למשל: קורת I"
+            "value": "שם הצורה"
           }
         }
       }

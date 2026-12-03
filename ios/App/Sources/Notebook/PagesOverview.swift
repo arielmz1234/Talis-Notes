@@ -177,9 +177,15 @@ struct PagesOverview: View {
             onGo(i)
             onClose()
           },
-          onDelete: { confirming = i }
+          onDelete: { withAnimation(Ease.outStrong(duration: 0.22)) { confirming = i } }
         )
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
+      }
+      // Our own card, as on Android, not iOS's pop-over (the owner, 3 Dec 2026). No tint of its own:
+      // the overview's stays as it is.
+      if confirming != nil || deletingPicked {
+        DialogOverlay(dim: false, onClose: closeConfirm) { confirmCard }
+          .zIndex(5)
       }
     }
     .puffLayerHost()
@@ -191,25 +197,38 @@ struct PagesOverview: View {
     }
     .onAppear { bridge.pagesChanged = { version += 1 } }
     .onDisappear { bridge.pagesChanged = {} }
-    .confirmationDialog(
-      count == 1 ? L("clear_this_page") : L("delete_page_n", (confirming ?? 0) + 1),
-      isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible
-    ) {
-      Button(count == 1 ? L("clear_page") : L("delete_page"), role: .destructive) {
-        if let i = confirming { puffAway([i], L("page_n_deleted_undo_brings_the", i + 1)) }
-      }
-    } message: {
-      Text(count == 1 ? L("everything_on_it_is_removed_undo") : L("the_page_and_everything_on_it"))
+  }
+
+  private func closeConfirm() {
+    withAnimation(.easeOut(duration: 0.16)) {
+      confirming = nil
+      deletingPicked = false
     }
-    .confirmationDialog(pickedTitle, isPresented: $deletingPicked, titleVisibility: .visible) {
-      Button(picked?.count == count ? L("clear_pages") : L("delete"), role: .destructive) {
+  }
+
+  /// Are you sure? for the page being looked at, or for the pages picked.
+  @ViewBuilder private var confirmCard: some View {
+    if let i = confirming {
+      ConfirmCard(
+        title: count == 1 ? L("clear_this_page") : L("delete_page_n", i + 1),
+        message: count == 1 ? L("everything_on_it_is_removed_undo") : L("the_page_and_everything_on_it"),
+        confirm: count == 1 ? L("clear_page") : L("delete_page"), destructive: true, onClose: closeConfirm
+      ) {
+        closeConfirm()
+        puffAway([i], L("page_n_deleted_undo_brings_the", i + 1))
+      }
+    } else {
+      ConfirmCard(
+        title: pickedTitle,
+        message: picked?.count == count ? L("everything_on_them_is_removed_and") : L("they_go_with_everything_on_them"),
+        confirm: picked?.count == count ? L("clear_pages") : L("delete"), destructive: true, onClose: closeConfirm
+      ) {
         let gone = picked ?? []
         let all = gone.count == count
+        closeConfirm()
         picked = nil
         puffAway(gone, all ? L("pages_cleared_undo_brings_them_back") : gone.count == 1 ? L("page_deleted_undo_brings_it_back") : L("n_pages_deleted_undo_brings_them", gone.count))
       }
-    } message: {
-      Text(picked?.count == count ? L("everything_on_them_is_removed_and") : L("they_go_with_everything_on_them"))
     }
   }
 
@@ -279,7 +298,7 @@ struct PagesOverview: View {
           picked = nil
           onRearrange(Pages.withCopies(count, chosen), chosen.count == 1 ? L("page_duplicated") : L("n_pages_duplicated", chosen.count))
         }
-        ToolIcon(system: "trash", label: L("delete"), enabled: !chosen.isEmpty) { deletingPicked = true }
+        ToolIcon(system: "trash", label: L("delete"), enabled: !chosen.isEmpty) { withAnimation(Ease.outStrong(duration: 0.22)) { deletingPicked = true } }
       }
       .padding(.horizontal, 4)
       .background(RoundedRectangle(cornerRadius: 16).fill(c.sunken.opacity(0.7)))
@@ -392,15 +411,34 @@ struct PagesOverview: View {
   }
 
   /// Let go: the held pages and everything on them move to where they were dropped.
+  ///
+  /// The tiles are keyed by page number, so once the new order is the pages' own, each tile takes
+  /// the place of the page now at its number: done with no animation (the pictures were handed on
+  /// first), nothing slides back. The notebook's own rearranging (saving and loading every item)
+  /// waits for the next turn of the run loop, after the drop is on screen: done at once, the
+  /// screen stood still with the page back where it came from until it finished (the owner's
+  /// video, 3 Dec 2026).
   private func finishMove() {
-    defer {
+    guard let o = order, let h = held, o != Array(0..<count), let to = o.firstIndex(of: h) else {
+      order = nil
+      held = nil
+      carried = []
+      return
+    }
+    let message = carried.count > 1 ? L("n_pages_moved", carried.count) : L("page_n_moved_to_n", h + 1, to + 1)
+    var still = Transaction()
+    still.disablesAnimations = true
+    withTransaction(still) {
+      thumbs = Dictionary(uniqueKeysWithValues: o.enumerated().compactMap { at, page in thumbs[page].map { (at, $0) } })
+      picked = nil
       order = nil
       held = nil
       carried = []
     }
-    guard let o = order, let h = held, o != Array(0..<count), let to = o.firstIndex(of: h) else { return }
-    picked = nil
-    relay(o, carried.count > 1 ? L("n_pages_moved", carried.count) : L("page_n_moved_to_n", h + 1, to + 1))
+    DispatchQueue.main.async {
+      onRearrange(o, message)
+      version += 1
+    }
   }
 }
 

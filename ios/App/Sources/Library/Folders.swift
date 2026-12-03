@@ -164,9 +164,12 @@ struct FolderHoldMenu: View {
   var onMove: () -> Void
   var onRecolor: (UInt32) -> Void
   var onDelete: () -> Void
+  /// Starts picking with this folder picked, as a notebook's hold menu does.
+  var onSelect: (() -> Void)?
   @Environment(\.tali) private var c
 
   var body: some View {
+    if let onSelect { HoldMenuRow(icon: "checkmark.circle", label: L("select"), action: onSelect) }
     HoldMenuRow(icon: "folder.badge.plus", label: L("new_folder_inside"), action: onNewFolder)
     HoldMenuRow(icon: "pencil", label: L("rename"), action: onRename)
     HoldMenuRow(icon: "folder", label: L("move_to_2"), action: onMove).accessibilityIdentifier("menu-move-folder")

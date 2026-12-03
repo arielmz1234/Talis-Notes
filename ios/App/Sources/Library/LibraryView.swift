@@ -711,7 +711,8 @@ struct LibraryView: View {
   @ViewBuilder private func folderMenu(_ f: Folder) -> some View {
     FolderHoldMenu(
       folder: f, onNewFolder: { fromFolderMenu { show(.newFolder(parent: f.id)) } }, onRename: { fromFolderMenu { show(.renameFolder(f)) } },
-      onMove: { fromFolderMenu { show(.moveFolder(f)) } }, onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { fromFolderMenu { show(.deleteFolder(f)) } })
+      onMove: { fromFolderMenu { show(.moveFolder(f)) } }, onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { fromFolderMenu { show(.deleteFolder(f)) } },
+      onSelect: { fromFolderMenu { withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { picked = ["folder:" + f.id] } } })
   }
 
   private func fromFolderMenu(_ action: @escaping () -> Void) {

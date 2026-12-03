@@ -361,8 +361,9 @@ struct MainToolbar: View {
       } else {
         // The bar shrinks (colours and sizes go) or grows back calmly, the pens gliding with it.
         withAnimation(.spring(response: 0.36, dampingFraction: 0.94)) { tool = t }
-        // The Shapes tool opens its panel straight away, to choose what to draw.
-        withAnimation(.easeOut(duration: 0.12)) { panel = t == .shape ? .shapes : nil }
+        // Like the others, the first tap only picks the tool (the Shapes tool with the shape used
+        // last); a second tap opens its panel (the owner, 3 Dec 2026).
+        withAnimation(.easeOut(duration: 0.12)) { panel = nil }
       }
     } label: {
       Group {

@@ -46,13 +46,27 @@ enum Appearance {
   }
 }
 
+/// A still picture of the whole window laid over it, fading away: what was on screen dissolves into
+/// what's now under it, with nothing in between showing (Android's `ThemeFade` does the same).
+@MainActor
+enum ScreenFade {
+  static func cover(wait: Double = 0.08, duration: Double = 0.26) {
+    let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
+    guard let w = windows.first, let shot = w.snapshotView(afterScreenUpdates: false) else { return }
+    shot.frame = w.bounds
+    shot.isUserInteractionEnabled = false
+    w.addSubview(shot)
+    // A moment for the new page to draw under it first.
+    UIView.animate(withDuration: duration, delay: wait, options: [.curveEaseInOut, .allowUserInteraction]) {
+      shot.alpha = 0
+    } completion: { _ in shot.removeFromSuperview() }
+  }
+}
+
 struct RootView: View {
   @Environment(Library.self) private var lib
   @AppStorage("themeMode") private var themeMode = "LIGHT"
   @State private var open: NotebookMeta?
-  /// The notebook just switched away from (Quick open): kept, whole, under the one fading in, so the
-  /// library never shows between the two (they used to cross-fade over it, the owner, 3 Dec 2026).
-  @State private var behind: NotebookMeta?
   @State private var incoming = Incoming()
 
   var body: some View {
@@ -63,9 +77,8 @@ struct RootView: View {
         // reordered itself in front of her as the notebook faded in (the owner, 2 Dec 2026).
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { lib.noteOpened(n.id) }
       }
-      // The open notebook last, on top; the one it replaced (if any) under it until it has faded in.
-      // One list keyed by id, so the notebook switched away from stays the same view as it moves under.
-      ForEach([behind, open].compactMap { $0 }, id: \.id) { n in
+      // Keyed by id: another notebook from Quick open is a new view, not this one refilled.
+      ForEach([open].compactMap { $0 }, id: \.id) { n in
         // A notebook never mirrors in Hebrew or Arabic: only its words change.
         NotebookView(
           notebook: n,
@@ -74,22 +87,24 @@ struct RootView: View {
             // while the notebook still covers the library, so the list is in its new order before
             // it shows, then once more after the canvas has saved its last changes as it closes.
             lib.reload()
-            behind = nil
             withAnimation(.easeInOut(duration: 0.42)) { open = nil }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { withAnimation(.easeInOut(duration: 0.3)) { lib.reload() } }
           },
           onSwitch: { next in
             guard next.id != open?.id else { return }
             lib.noteOpened(next.id)
-            behind = open
-            withAnimation(.easeInOut(duration: 0.3)) { open = next }
-            // Gone once the new one covers it (nothing shows it leaving).
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if behind?.id != open?.id { behind = nil } }
+            // A picture of the notebook being left covers the screen, the new one takes its place
+            // under it at once, and the picture fades away: the library is never on screen between
+            // them. (Fading one notebook view over the other still let the library show through on
+            // her iPad, the owner, 3 Dec 2026.)
+            ScreenFade.cover()
+            var now = Transaction()
+            now.disablesAnimations = true
+            withTransaction(now) { open = next }
           }
         )
         .environment(\.layoutDirection, .leftToRight)
           .transition(.opacity)
-          .zIndex(n.id == open?.id ? 2 : 1)
       }
     }
     .overlay(alignment: .bottom) { OpeningPill(text: incoming.opening) }
