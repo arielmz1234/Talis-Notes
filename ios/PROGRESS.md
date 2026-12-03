@@ -15,6 +15,22 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 3 Dec 2026, evening: erasing across highlights and fills no longer freezes (Windows: tested on CI's simulator, not tried on an iPad)
+
+- **The freeze** (the owner's video: a line crossing highlights and fills took longer to erase the more
+  it crossed). What's erased is covered by a patch until the page is drawn again (`TileStack.hide`). The
+  patch was made once per paper tile, each copy drawing everything near the line again, so see-through
+  ink came out darker. To hide that, highlights had been left out and the page under them drawn again on
+  the main thread: that was the freeze. Now the patch is **one** group (`ErasePatch.swift`) holding what
+  stays, highlights included, exactly once in the page's own order, and only what's at the erased spots.
+- **A see-through fill the eraser takes** goes completely at once (it stayed faintly there until the page
+  was drawn, before too).
+- **Checked** with `AppTests/ErasePatchTests.swift` (target `TalisNotesTests`): real canvas, eraser sweep,
+  the screen straight after against the page once drawn, in 8 cases (line, dark paper, highlight, plain,
+  precise, fill, page edge, a sweep through many). Same tests on the old code, time on the main thread:
+  line 587 → 64 ms, dark 489 → 32, highlight 513 → 45, precise 561 → 78, many 576 → 152. Run them after
+  any change to the eraser or the tiles: they're in the full CI run.
+
 ## 3 Dec 2026, midday: the owner's list after trying 1.0.61 (written on Windows: compiled in CI, not tried on an iPad)
 
 - **Pen panel colours:** the chosen colour's ring is drawn inside its dot's frame (`strokeBorder`), so

@@ -1,5 +1,4 @@
 import ImageIO
-import PDFKit
 import PencilKit
 import SwiftUI
 import TaliCore
@@ -135,6 +134,10 @@ final class PagesLayer: CALayer, @unchecked Sendable {
     get { read(\.under) }
     set { write { $0.under = newValue } }
   }
+  /// The imported PDF pages here.
+  var pdfPages: [(id: String, rect: CGRect, page: SharpPage)] { read(\.under.pdfPages) }
+  /// Something a tile draws from got better (a PDF page's sharp picture is in): tiles drawn before are older.
+  func touch() { write { _ in } }
   /// Off when the paper is already painted (a PDF export painting it over a whole long page).
   var drawsPaper: Bool {
     get { read(\.drawsPaper) }
@@ -1443,139 +1446,6 @@ enum CrashNote {
     } else {
       try? Data(line.utf8).write(to: url)
     }
-  }
-}
-
-/// An imported PDF's page drawn from the PDF kept beside its picture (Android's `SharpPdf` draws
-/// patches at screen resolution; here the tiled page layer simply draws the page as vectors at every
-/// zoom). The picture's name says which PDF and page it is: `pdf-<pdf>-p<page>-<uuid>.jpg`.
-final class SharpPage: @unchecked Sendable {
-  /// How a page is drawn. On screen it's cut into many tiles, and drawing the PDF's own lines for
-  /// each tile meant reading the whole page once per tile, one tile at a time (PDFKit can't draw two
-  /// at once): the page loaded square by square. So for tiles the page is drawn once as a picture at
-  /// the tiles' sharpness, and each tile is cut from it.
-  enum Way: Sendable {
-    /// Its own lines, every time: PDF export, page pictures, anything that isn't a tile.
-    case lines
-    /// A picture of the whole page at the sharpness asked for, made once and kept (tiles). Zoomed in
-    /// so far that the picture would be too big, its lines are drawn after all.
-    case picture
-    /// A picture already kept, at whatever sharpness, else its lines: for drawing now, on the main
-    /// thread, without stopping to make one.
-    case kept
-  }
-
-  private let page: PDFPage
-  /// Which PDF and page it is, for the pictures kept of it.
-  private let name: String
-  /// PDFKit isn't safe to draw from several tile threads at once.
-  private static let lock = NSLock()
-  nonisolated(unsafe) private static var docs: [String: PDFDocument] = [:]
-  /// Pages drawn as pictures, by page and size; and each page's latest one. A few screens' worth:
-  /// the least recently used go first, and all of them when memory runs short.
-  nonisolated(unsafe) private static let pictures: NSCache<NSString, CGImage> = {
-    let cache = NSCache<NSString, CGImage>()
-    cache.totalCostLimit = 192 << 20
-    return cache
-  }()
-  private static let latestLock = NSLock()
-  nonisolated(unsafe) private static var latest: [String: NSString] = [:]
-  /// A page's picture is never bigger than this many pixels (an A4 page at twice the screen's sharpness).
-  private static let mostPixels: CGFloat = 12_000_000
-
-  private init(_ page: PDFPage, name: String) {
-    self.page = page
-    self.name = name
-  }
-
-  /// Whether a page could be drawn right now without waiting for another to finish.
-  static var free: Bool {
-    guard lock.`try`() else { return false }
-    lock.unlock()
-    return true
-  }
-
-  /// The page a picture item shows, when it's an imported PDF page whose PDF is here.
-  static func of(_ row: ItemRow) -> (id: String, rect: CGRect, page: SharpPage)? {
-    guard let p = PictureRow(row), p.crop == nil, let (id, index) = p.pdfSource, p.rect.width > 0, p.rect.height > 0 else { return nil }
-    lock.lock()
-    defer { lock.unlock() }
-    let doc: PDFDocument
-    if let d = docs[id] {
-      doc = d
-    } else {
-      guard let d = PDFDocument(url: AppFiles.folders.images.appendingPathComponent("pdf-\(id).pdf")) else { return nil }
-      docs[id] = d
-      doc = d
-    }
-    guard let page = doc.page(at: index) else { return nil }
-    return (row.id, CGRect(p.rect), SharpPage(page, name: "\(id)#\(index)"))
-  }
-
-  /// The whole page as a picture for [rect] at the sharpness [cg] draws at, kept once made. Nil
-  /// when it would be too big, or with [make] off when none is kept.
-  private func picture(for rect: CGRect, in cg: CGContext, make: Bool) -> CGImage? {
-    if !make {
-      Self.latestLock.lock()
-      let key = Self.latest[name]
-      Self.latestLock.unlock()
-      return key.flatMap { Self.pictures.object(forKey: $0) }
-    }
-    let t = cg.ctm
-    let px = (t.a * t.a + t.b * t.b).squareRoot()
-    let w = (rect.width * px).rounded(.up), h = (rect.height * px).rounded(.up)
-    guard w >= 1, h >= 1, w * h <= Self.mostPixels else { return nil }
-    let key = "\(name)@\(Int(w))x\(Int(h))" as NSString
-    if let hit = Self.pictures.object(forKey: key) { return hit }
-    Self.lock.lock()
-    defer { Self.lock.unlock() }
-    // Another tile of this page may have made it while this one waited.
-    if let hit = Self.pictures.object(forKey: key) { return hit }
-    let box = page.bounds(for: .mediaBox)
-    let across = page.rotation % 180 != 0 ? box.height : box.width
-    guard across > 0,
-      let ctx = CGContext(
-        data: nil, width: Int(w), height: Int(h), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
-        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-    else { return nil }
-    ctx.setFillColor(CGColor(gray: 1, alpha: 1))
-    ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
-    ctx.scaleBy(x: w / across, y: w / across)
-    page.draw(with: .mediaBox, to: ctx)
-    guard let image = ctx.makeImage() else { return nil }
-    Self.pictures.setObject(image, forKey: key, cost: Int(w * h) * 4)
-    Self.latestLock.lock()
-    Self.latest[name] = key
-    Self.latestLock.unlock()
-    return image
-  }
-
-  /// Draws the page filling [rect] (world units, y down) on white.
-  func draw(in rect: CGRect, _ cg: CGContext, _ way: Way = .lines) {
-    if way != .lines, let image = picture(for: rect, in: cg, make: way == .picture) {
-      cg.saveGState()
-      cg.translateBy(x: rect.minX, y: rect.maxY)
-      cg.scaleBy(x: 1, y: -1)
-      cg.interpolationQuality = .high
-      cg.draw(image, in: CGRect(origin: .zero, size: rect.size))
-      cg.restoreGState()
-      return
-    }
-    Self.lock.lock()
-    defer { Self.lock.unlock() }
-    let box = page.bounds(for: .mediaBox)
-    let turned = page.rotation % 180 != 0
-    let w = turned ? box.height : box.width
-    guard w > 0 else { return }
-    cg.saveGState()
-    cg.setFillColor(UIColor.white.cgColor)
-    cg.fill(rect)
-    cg.clip(to: rect)
-    let s = rect.width / w
-    cg.translateBy(x: rect.minX, y: rect.maxY)
-    cg.scaleBy(x: s, y: -s)
-    page.draw(with: .mediaBox, to: cg)
-    cg.restoreGState()
   }
 }
 

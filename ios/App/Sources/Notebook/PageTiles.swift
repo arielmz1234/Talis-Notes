@@ -438,6 +438,7 @@ final class PageTiles {
   private func schedule() {
     let mid = CGPoint(x: visible.midX, y: visible.midY)
     let waiting = Set(groups.flatMap(\.waits.keys))
+    let pdf = layer == .backdrop && !painter.pdfPages.isEmpty
     func rank(_ k: Key) -> CGFloat {
       let r = rect(k)
       let d = hypot(r.midX - mid.x, r.midY - mid.y) / max(visible.width, 1)
@@ -445,6 +446,9 @@ final class PageTiles {
       if k.level != target { base += 100 }
       if !r.intersects(visible) { base += 10 }
       if waiting.contains(k) { base -= 50 }
+      // A quick scroll through a PDF: where nothing shows yet, the coarse tile comes first (one or two
+      // cover the screen), so there's never white to wait on.
+      if pdf, k.level != target, r.intersects(visible), tiles[k]?.shown == -1 { base = -200 }
       return base + d
     }
     queue = tiles.compactMap { k, t in

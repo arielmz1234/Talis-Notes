@@ -11,8 +11,8 @@ import UIKit
 @MainActor
 extension Library {
   /// About 190 dpi for an A4 page; long sides capped so each page stays light (Android's numbers).
-  static let pdfRenderWidth: CGFloat = 1600
-  static let pdfRenderMaxSide: CGFloat = 2400
+  nonisolated static let pdfRenderWidth: CGFloat = 1600
+  nonisolated static let pdfRenderMaxSide: CGFloat = 2400
   static let maxPdfPages = 300
 
   struct ImportedPage {

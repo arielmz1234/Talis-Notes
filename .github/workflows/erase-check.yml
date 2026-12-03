@@ -12,16 +12,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        code: [new]
+        code: [new, old]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - name: The eraser as it was
         if: matrix.code == 'old'
         run: |
-          git checkout origin/master -- App/Sources/Notebook/Eraser.swift App/Sources/Notebook/TileStack.swift App/Sources/Notebook/PageTiles.swift
-          rm App/Sources/Notebook/ErasePatch.swift
-          sed -i '' -e 's/private func showErased/func showErased/' -e 's/private func erase(to/func erase(to/' -e 's/private func eraseEnded/func eraseEnded/' App/Sources/Notebook/Eraser.swift
+          git checkout 1bcf94ff158330e25b4427ec8f5531863668e14b -- App/Sources
+          rm App/Sources/Notebook/SharpPage.swift App/Sources/Notebook/PdfSharpener.swift AppTests/ArrivalTests.swift AppTests/ErasePatchTests.swift
       - run: brew install xcodegen >/dev/null && xcodegen generate
       - name: Test
         run: |
@@ -31,7 +30,7 @@ jobs:
           xcrun simctl bootstatus "$dev" -b >/dev/null
           TEST_RUNNER_SHOT_DIR="$PWD/shots" xcodebuild test -project TalisNotes.xcodeproj -scheme TalisNotes -destination "id=$dev" \
             -derivedDataPath build/dd -only-testing:TalisNotesTests CODE_SIGNING_ALLOWED=NO > log.txt 2>&1 || true
-          grep -E "error:|ERASE |Test Case.*(passed|failed)|Executed" log.txt | sort -u | head -80
+          grep -E "error:|ERASE |PDF [0-9]|Test Case.*(passed|failed)|Executed" log.txt | sort -u | head -80
           tail -15 log.txt
       - uses: actions/upload-artifact@v4
         if: always()

@@ -597,7 +597,7 @@ struct LibraryView: View {
                 .popover(isPresented: Binding(get: { holdingFolder == f.id }, set: { if !$0, holdingFolder == f.id { holdingFolder = nil } })) {
                   HoldMenu { folderMenu(f) }.environment(\.tali, c)
                 }
-                .puffBox(leaving: vanishing.contains(f.id) || leavingGrid.contains(f.id), appearing: fresh.contains(f.id) || arrives(f.id))
+                .puffBox(leaving: vanishing.contains(f.id) || leavingGrid.contains(f.id), appearing: fresh.contains(f.id), arriving: arrives(f.id))
             }
             NewFolderTile { show(.newFolder(parent: open?.id)) }
           } header: {
@@ -628,7 +628,7 @@ struct LibraryView: View {
               .popover(isPresented: holdBinding(n.id)) {
                 HoldMenu { menu(for: n) }.environment(\.tali, c)
               }
-              .puffBox(leaving: vanishing.contains(n.id) || leavingGrid.contains(n.id), appearing: arrives(n.id))
+              .puffBox(leaving: vanishing.contains(n.id) || leavingGrid.contains(n.id), arriving: arrives(n.id))
             }
           } header: {
             SectionLabel(text: sectionTitle)

@@ -30,8 +30,11 @@ extension View {
 
   /// Lets this come and go on a cloud (Android's `PuffBox`): [leaving] dissolves it into a puff of
   /// mist (the caller removes it `PuffTiming.leave` later); [appearing] lets it settle in as a
-  /// lighter puff dissipates around it.
-  func puffBox(leaving: Bool, appearing: Bool = false) -> some View { modifier(PuffBox(leaving: leaving, appearing: appearing)) }
+  /// lighter puff dissipates around it; [arriving] (moved here from elsewhere) brings the full mist of
+  /// deleting first, and it comes out of that.
+  func puffBox(leaving: Bool, appearing: Bool = false, arriving: Bool = false) -> some View {
+    modifier(PuffBox(leaving: leaving, appearing: appearing, arriving: arriving))
+  }
 }
 
 private struct PuffLayerHost: ViewModifier {
@@ -64,6 +67,7 @@ private struct PuffLayerHost: ViewModifier {
 private struct PuffBox: ViewModifier {
   var leaving: Bool
   var appearing: Bool
+  var arriving: Bool
   @Environment(\.puffLayer) private var layer
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var leave: CGFloat = 0
@@ -71,10 +75,11 @@ private struct PuffBox: ViewModifier {
   @State private var localPuff: (start: Date, duration: Double, strength: Double, vivid: Bool)?
   @State private var frame = FrameBox()
 
-  init(leaving: Bool, appearing: Bool) {
+  init(leaving: Bool, appearing: Bool, arriving: Bool) {
     self.leaving = leaving
     self.appearing = appearing
-    _arrive = State(initialValue: appearing ? 0 : 1)
+    self.arriving = arriving
+    _arrive = State(initialValue: appearing || arriving ? 0 : 1)
   }
 
   func body(content: Content) -> some View {
@@ -111,14 +116,16 @@ private struct PuffBox: ViewModifier {
         withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.22)) { leave = 1 }
       }
       .onAppear {
-        guard appearing, arrive < 1 else { return }
+        guard arrive < 1 else { return }
+        if arriving { return comeOut() }
+        guard appearing else { return }
         if !reduceMotion { play(0.52, strength: 0.55, vivid: false) }
         withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.26).delay(0.04)) { arrive = 1 }
       }
       // Already on screen when it's marked as arriving (a notebook shown under All notebooks, then
       // its folder opened, is the same card): it arrives again from the mist.
       .onChange(of: appearing) { _, now in
-        guard now, !reduceMotion else { return }
+        guard now, !arriving, !reduceMotion else { return }
         var t = Transaction()
         t.disablesAnimations = true
         withTransaction(t) { arrive = 0 }
@@ -127,6 +134,24 @@ private struct PuffBox: ViewModifier {
           withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.26).delay(0.04)) { arrive = 1 }
         }
       }
+      .onChange(of: arriving) { _, now in
+        guard now else { return }
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) { arrive = 0 }
+        comeOut()
+      }
+  }
+
+  /// The mist gathers where it will be, then it comes out of it. A moment after the folder has opened:
+  /// begun with it, the mist's fullest part was over before the folder was on screen.
+  private func comeOut() {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+      if !reduceMotion {
+        if let layer, let r = frame.rect { layer.play(r) } else { play(PuffTiming.leave, strength: 1, vivid: true) }
+      }
+      withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.36).delay(reduceMotion ? 0 : 0.2)) { arrive = 1 }
+    }
   }
 
   private func play(_ duration: Double, strength: Double, vivid: Bool) {

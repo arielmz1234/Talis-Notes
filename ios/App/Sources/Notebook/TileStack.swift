@@ -15,26 +15,39 @@ import UIKit
 final class TileStack {
   let back: PageTiles
   let front: PageTiles
+  private let sharp: PdfSharpener
 
   init(host: CALayer, painter: PagesLayer) {
-    back = PageTiles(host: host, painter: painter, layer: .backdrop)
+    let back = PageTiles(host: host, painter: painter, layer: .backdrop)
+    self.back = back
+    sharp = PdfSharpener(host: host, painter: painter) { [weak back] area in
+      painter.touch()
+      back?.invalidate(area)
+    }
     front = PageTiles(host: host, painter: painter, layer: .content)
   }
 
   func setView(world: CGSize, visible: CGRect, zoom: CGFloat, screen: CGFloat) {
     back.setView(world: world, visible: visible, zoom: zoom, screen: screen)
     front.setView(world: world, visible: visible, zoom: zoom, screen: screen)
+    sharp.look(visible: visible, pixels: zoom * screen, scale: PageTiles.scale(back.target), screen: screen)
   }
 
   /// What's under [area] is drawn again: only the writing's tiles when [writingOnly] (writing,
   /// shapes and text changed; the paper and PDF under them didn't).
   func invalidate(_ area: CGRect?, writingOnly: Bool = false) {
-    if !writingOnly { back.invalidate(area) }
+    if !writingOnly {
+      back.invalidate(area)
+      sharp.changed(area)
+    }
     front.invalidate(area)
   }
 
   func drawNow(_ area: CGRect, writingOnly: Bool = false) {
-    if !writingOnly { back.drawNow(area) }
+    if !writingOnly {
+      back.drawNow(area)
+      sharp.changed(area)
+    }
     front.drawNow(area)
   }
 
@@ -47,6 +60,7 @@ final class TileStack {
   }
 
   func reset(shift: CGVector = .zero) {
+    sharp.changed(nil)
     back.reset(shift: shift)
     front.reset(shift: shift)
   }
@@ -110,7 +124,10 @@ final class TileStack {
     patch.zPosition = 1
     patch.masksToBounds = true
     let content = holder()
-    for (rect, image) in back.shown(over: area) {
+    var paper = back.shown(over: area)
+    // A PDF drawn sharp over its tiles (zoomed in).
+    if let p = sharp.patch, p.rect.intersects(area) { paper.append((p.rect, p.image)) }
+    for (rect, image) in paper {
       let l = CALayer()
       l.frame = rect
       l.contents = image
