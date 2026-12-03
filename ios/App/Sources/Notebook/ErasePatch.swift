@@ -27,7 +27,7 @@ extension NoteCanvas.Coordinator {
     for f in fills where !goneIds.contains(f.row.id) && spots.touch(CGRect(f.row.rect)) { kept.append((Self.fillLayer(f), nil)) }
     kept += staying(ink: crossingInk, shapes: crossingShapes, at: spots, dark: dark)
     pages.tiles.hide(
-      Self.outlines(gone, goneShapes, dark: dark), pictures: goneFills.map { Self.fillLayer($0) }, keep: kept,
+      Self.outlines(gone, goneShapes, dark: dark), pictures: goneFills.flatMap { Self.cutOut($0) }, keep: kept,
       // Only on the paper: past a page's edge nothing of it showed, and the patch there drew the
       // outline in the wrong colour (white lines past the edge, 1 Dec 2026).
       pages: paged ? (0..<max(pageCount, 1)).map { CGRect(layout.rect($0)) } : nil,
@@ -110,6 +110,14 @@ extension NoteCanvas.Coordinator {
     l.contentsGravity = .resize
     l.setAffineTransform(CGAffineTransform(scaleX: f.row.flipX ? -1 : 1, y: f.row.flipY ? -1 : 1))
     return l
+  }
+
+  /// What cuts the patch to a fill that went. A see-through one only cut it partly, so the fill stayed
+  /// faintly there until the page was drawn: it's laid over itself until it's solid.
+  private static func cutOut(_ f: FillPicture) -> [CALayer] {
+    let alpha = Double(UInt8(f.row.file.dropFirst(FillRow.prefix.count).prefix(2), radix: 16) ?? 255) / 255
+    let times = alpha > 0.95 ? 2 : Int((log(0.002) / log(1 - max(alpha, 0.1))).rounded(.up))
+    return (0..<times).map { _ in fillLayer(f) }
   }
 
   /// [shapes] drawn as the page draws them (fill, then outline), as shape layers in page units.
