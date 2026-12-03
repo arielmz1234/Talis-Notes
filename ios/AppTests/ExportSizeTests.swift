@@ -158,4 +158,30 @@ final class ExportSizeTests: XCTestCase {
     XCTAssertLessThan(s[1], s[0] * 3 / 4)
     XCTAssertLessThan(s[2], s[1] * 3 / 4)
   }
+
+  /// A PowerPoint presentation, opened as slides.
+  func testSlides() async throws {
+    let n = try await lib.importSlides(XCTUnwrap(Library.sampleDeck()))
+    try lib.db.put(stroke("w", 300, 50), in: n.id)
+    try await check("slides", n)
+  }
+
+  /// Pictures of their own: photos, and a see-through PNG.
+  func testPictures() async throws {
+    let photos = try (0..<3).map { try XCTUnwrap(photo(3000, 2000, seed: $0).jpegData(compressionQuality: 0.95)) }
+    let imported = await lib.importPictures(data: photos)
+    let s = try await check("pictures", XCTUnwrap(imported))
+    XCTAssertLessThan(s[1], s[0] * 3 / 4)
+    XCTAssertLessThan(s[2], s[1] * 3 / 4)
+
+    let drawing = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 400)).image { _ in
+      UIColor.systemBlue.setFill()
+      UIBezierPath(ovalIn: CGRect(x: 60, y: 60, width: 480, height: 280)).fill()
+    }
+    let file = "\(newId()).png"
+    try XCTUnwrap(drawing.pngData()).write(to: AppFiles.folders.images.appendingPathComponent(file))
+    let n = try note()
+    try lib.db.put(PictureRow(id: "see-through", z: 1, file: file, rect: Rect(200, 300, 1100, 900)).itemRow, in: n.id)
+    try await check("png", n, paper: .GRID)
+  }
 }
