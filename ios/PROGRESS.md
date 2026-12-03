@@ -15,6 +15,17 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 3 Dec 2026, night: PDFs never white while moving; the mist a moved notebook arrives in (Windows: tested on CI's simulator, not tried on an iPad)
+
+- **PDFs** (the owner's video: white while zooming and scrolling): above about 110% zoom every tile read the
+  whole PDF page again, one at a time. Now nothing on screen waits for the PDF, as on Android. Tiles draw the best
+  picture of the page there is (`SharpPage`), sharper ones are made in the background and the part on screen is
+  drawn sharp 0.14 s after the view rests (`PdfSharpener`), and small copies of the 20 nearest pages always lie
+  under the tiles (`PdfUnderlay`). `AppTests/ScrollPdfTests.swift` flicks through a heavy PDF at ten screens a
+  second: at least 90% of the screen drawn at 1x (the rest is the gap between pages) and 100% at 3x; 0% before.
+- **Moved to another folder:** the mist starts 0.12 s after the folder opens, at the delete's full strength, and
+  the card comes out of it (`PuffBox(arriving:)`, `AppTests/ArrivalTests.swift`). It used to play unseen.
+
 ## 3 Dec 2026, evening: erasing across highlights and fills no longer freezes (Windows: tested on CI's simulator, not tried on an iPad)
 
 - **The freeze** (the owner's video: a line crossing highlights and fills took longer to erase the more
