@@ -31,6 +31,11 @@
   line 587 → 64 ms, dark 489 → 32, highlight 513 → 45, precise 561 → 78, many 576 → 152. Run them after
   any change to the eraser or the tiles: they're in the full CI run.
 
+## 3 Dec 2026, afternoon: the tour's new-page card (written on Windows: not compiled or run yet)
+
+- *Add pages as you go* shows the notebook's own pull sign (arrow, then plus), as on Android 1.0.63. The two
+  dots that stood for fingers are gone. Pushed without CI at the owner's request.
+
 ## 3 Dec 2026, midday: the owner's list after trying 1.0.61 (written on Windows: compiled in CI, not tried on an iPad)
 
 - **Pen panel colours:** the chosen colour's ring is drawn inside its dot's frame (`strokeBorder`), so
