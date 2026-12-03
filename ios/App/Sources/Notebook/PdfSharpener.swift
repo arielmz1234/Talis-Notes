@@ -32,11 +32,13 @@ final class PdfSharpener {
   private(set) var patch: (rect: CGRect, scale: CGFloat, image: CGImage)?
   private let layer = CALayer()
   private var turn = 0
+  private let under: PdfUnderlay
 
   init(host: CALayer, painter: PagesLayer, repaint: @escaping (CGRect) -> Void) {
     self.host = host
     self.painter = painter
     self.repaint = repaint
+    under = PdfUnderlay(host: host)
     // Between the paper's tiles and the writing's (see `PageTiles.put`).
     layer.zPosition = -150
     layer.edgeAntialiasingMask = []
@@ -51,9 +53,10 @@ final class PdfSharpener {
     self.screen = screen
     rest()
     let now = CACurrentMediaTime()
-    if !zooming, now - looked > 0.1 {
+    if now - looked > 0.1 {
       looked = now
-      next()
+      under.look(painter.pdfPages, at: visible.midY)
+      if !zooming { next() }
     }
   }
 
@@ -72,6 +75,7 @@ final class PdfSharpener {
       guard let self, self.moves == n else { return }
       self.settled = true
       self.zooming = false
+      self.under.look(self.painter.pdfPages, at: self.visible.midY)
       self.next()
     }
   }
@@ -165,5 +169,74 @@ final class PdfSharpener {
     layer.contents = image
     if layer.superlayer == nil { host?.addSublayer(layer) }
     CATransaction.commit()
+  }
+}
+
+/// Small copies of the PDF pages round the screen, always up under the tiles: however quick the scroll,
+/// a page shows (soft for a moment), never white.
+@MainActor
+private final class PdfUnderlay {
+  /// How many pages are kept, nearest first (about 1 MB each).
+  static let most = 20
+
+  private weak var host: CALayer?
+  private var up: [String: CALayer] = [:]
+  private var wanted: [(id: String, rect: CGRect, page: SharpPage)] = []
+  private var failed: Set<String> = []
+  private var loading = false
+
+  init(host: CALayer) {
+    self.host = host
+  }
+
+  func look(_ pages: [(id: String, rect: CGRect, page: SharpPage)], at y: CGFloat) {
+    guard !(pages.isEmpty && up.isEmpty), !y.isNaN, y.isFinite else { return }
+    func gap(_ r: CGRect) -> CGFloat { abs(r.midY - y) }
+    wanted = Array(pages.sorted { gap($0.rect) < gap($1.rect) }.prefix(Self.most))
+    let ids = Set(wanted.map(\.id))
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    for (id, l) in up where !ids.contains(id) {
+      l.removeFromSuperlayer()
+      up[id] = nil
+    }
+    for p in wanted {
+      if let l = up[p.id], l.frame != p.rect { l.frame = p.rect }
+    }
+    CATransaction.commit()
+    load()
+  }
+
+  private func load() {
+    guard !loading, let p = wanted.first(where: { up[$0.id] == nil && !failed.contains($0.id) }) else { return }
+    loading = true
+    let page = p.page, id = p.id
+    DispatchQueue.global(qos: .userInitiated).async {
+      nonisolated(unsafe) let image = page.small()
+      DispatchQueue.main.async { [weak self] in
+        guard let self else { return }
+        self.loading = false
+        if let image {
+          if let now = self.wanted.first(where: { $0.id == id }) { self.show(image, id, now.rect) }
+        } else {
+          self.failed.insert(id)
+        }
+        self.load()
+      }
+    }
+  }
+
+  private func show(_ image: CGImage, _ id: String, _ rect: CGRect) {
+    let l = CALayer()
+    l.contents = image
+    // Under every tile (see `PageTiles.put`).
+    l.zPosition = -250
+    l.edgeAntialiasingMask = []
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    l.frame = rect
+    host?.addSublayer(l)
+    CATransaction.commit()
+    up[id] = l
   }
 }

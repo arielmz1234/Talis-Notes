@@ -137,6 +137,15 @@ final class SharpPage: @unchecked Sendable {
     return image
   }
 
+  /// A small copy of the page, quick to unpack: what shows before its tiles do (`PdfUnderlay`).
+  func small() -> CGImage? {
+    guard let src = CGImageSourceCreateWithURL(AppFiles.folders.images.appendingPathComponent(file) as CFURL, nil) else { return nil }
+    return CGImageSourceCreateThumbnailAtIndex(src, 0, [
+      kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 600,
+      kCGImageSourceShouldCacheImmediately: true,
+    ] as CFDictionary)
+  }
+
   /// The best picture of the page there is now for drawing at [scale] pixels a unit.
   private func atHand(_ rect: CGRect, _ scale: CGFloat) -> CGImage? {
     if scale > Self.importedScale(rect) * 1.1 {
