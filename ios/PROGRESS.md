@@ -15,6 +15,11 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 3 Dec 2026, afternoon: the tour's new-page card (written on Windows: not compiled or run yet)
+
+- *Add pages as you go* shows the notebook's own pull sign (arrow, then plus), as on Android 1.0.63. The two
+  dots that stood for fingers are gone. Pushed without CI at the owner's request.
+
 ## 3 Dec 2026, midday: the owner's list after trying 1.0.61 (written on Windows: compiled in CI, not tried on an iPad)
 
 - **Pen panel colours:** the chosen colour's ring is drawn inside its dot's frame (`strokeBorder`), so

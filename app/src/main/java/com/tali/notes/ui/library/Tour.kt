@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -500,52 +501,70 @@ private fun BackupPicture(modifier: Modifier) {
 }
 
 @Composable
-private fun NewPagePicture(modifier: Modifier) {
+internal fun NewPagePicture(modifier: Modifier, at: Float? = null) {
   val c = Tali.colors
-  val t = loop(4200)
+  val t = at ?: loop(5200)
+  val drag = stringResource(R.string.drag_for_a_new_page)
   val release = stringResource(R.string.release_to_add_a_page)
   Canvas(modifier) {
+    // As in a notebook (`NoteCanvasView.drawPullIndicator`): pulled up past the last page, the sign in
+    // the space under it turns from an arrow into a plus; let go, the new page is there, and the page
+    // scrolls on to it. It ends as it began, so the loop has no jump.
     val w = size.width
     val h = size.height
-    // The end of the last page; two fingers pull up past it, "Release to add a page" shows, and on
-    // letting go a fresh page slides into view below.
-    val pull = if (t < 0.5f) ease(phase(t, 0.08f, 0.42f)) else 1f - ease(phase(t, 0.5f, 0.62f))
-    val added = ease(phase(t, 0.5f, 0.72f))
-    val scroll = h * 0.22f * pull + h * 0.55f * added
+    val rest = 32.dp.toPx()
+    val gap = 14.dp.toPx()
+    val pull = ease(phase(t, 0.2f, 0.5f))
+    val added = t >= 0.62f
+    val on = phase(t, 0.7f, 0.94f).let { it * it * (3f - 2f * it) }
+    val pulled = h * 0.66f
+    val space = rest + (pulled - rest) * pull
+    // Each page is as tall as the picture.
+    val bottom = h - space - (h + gap + rest - pulled) * on
     val pw = w * 0.62f
     val px = (w - pw) / 2
-    drawRoundRect(c.desk, Offset.Zero, size, CornerRadius(12.dp.toPx()))
-    // The last page, ending part way down.
-    val pageBottom = h * 0.6f - scroll
-    drawRoundRect(Color.White, Offset(px, -20f), Size(pw, pageBottom + 20f), CornerRadius(4.dp.toPx()))
-    var y = 18.dp.toPx() - scroll
-    while (y < pageBottom - 6.dp.toPx()) {
-      if (y > 0f) drawLine(c.line, Offset(px + 8.dp.toPx(), y), Offset(px + pw - 8.dp.toPx(), y), 1.dp.toPx())
-      y += 18.dp.toPx()
-    }
-    // Dark ink on the white page, in dark mode too.
-    ink(partial(cursive(px + 12.dp.toPx(), px + pw * 0.8f, 36.dp.toPx() - scroll, 9.dp.toPx(), seed = 2), 1f), Color(0xFF2B2640), 2.dp.toPx())
-    // The new page, once she lets go.
-    if (added > 0f) {
-      val top = pageBottom + 14.dp.toPx()
-      drawRoundRect(Color.White.copy(alpha = added), Offset(px, top), Size(pw, h), CornerRadius(4.dp.toPx()))
-    }
-    // While pulling: the sign in the gap, and the fingers sliding up.
-    if (t < 0.5f && pull > 0.05f) {
-      val p = phase(pull, 0.5f, 0.9f)
-      val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = 12.dp.toPx()
-        color = c.accent.copy(alpha = 0.4f + 0.6f * p).toArgb()
-        textAlign = android.graphics.Paint.Align.CENTER
-        isFakeBoldText = p > 0.5f
+    clipRect {
+      drawRoundRect(c.desk, Offset.Zero, size, CornerRadius(12.dp.toPx()))
+      fun page(top: Float) {
+        drawRoundRect(Color.White, Offset(px, top), Size(pw, h), CornerRadius(4.dp.toPx()))
+        var y = top + 18.dp.toPx()
+        while (y < top + h - 6.dp.toPx()) {
+          drawLine(Color(0xFFE2DDF0), Offset(px + 8.dp.toPx(), y), Offset(px + pw - 8.dp.toPx(), y), 1.dp.toPx())
+          y += 18.dp.toPx()
+        }
       }
-      drawContext.canvas.nativeCanvas.drawText(release, w / 2, pageBottom + h * 0.16f, paint)
-      val fy = h * 0.86f - h * 0.22f * pull
-      listOf(w * 0.42f, w * 0.58f).forEach {
-        drawCircle(c.accent.copy(alpha = 0.18f), 15.dp.toPx(), Offset(it, fy))
-        drawCircle(c.accent.copy(alpha = 0.55f), 15.dp.toPx(), Offset(it, fy), style = Stroke(1.5.dp.toPx()))
+      page(bottom - h)
+      // Dark ink on the white page's lines, in dark mode too.
+      repeat(3) { i ->
+        val line = cursive(px + 12.dp.toPx(), px + pw * (if (i == 2) 0.6f else 0.86f), bottom - h + (90 + 36 * i).dp.toPx(), 9.dp.toPx(), seed = i + 2)
+        ink(partial(line, phase(t, 0.02f + i * 0.05f, 0.07f + i * 0.05f)), Color(0xFF2B2640), 2.dp.toPx())
       }
+      if (added) page(bottom + gap)
     }
+    val show = ((space - rest - 6.dp.toPx()) / 40.dp.toPx()).coerceIn(0f, 1f)
+    if (added || show <= 0f) return@Canvas
+    val ready = pull >= 0.85f
+    val tone = (if (c.isDark) Color(0xFFC9C3D6) else Color(0xFF77718A)).copy(alpha = show)
+    val o = Offset(w / 2, (bottom + h) / 2 - 10.dp.toPx())
+    val r = 13.dp.toPx()
+    val s = 6.dp.toPx()
+    val wide = 1.6.dp.toPx()
+    fun stroke(x0: Float, y0: Float, x1: Float, y1: Float) = drawLine(tone, o + Offset(x0, y0), o + Offset(x1, y1), wide, StrokeCap.Round)
+    drawCircle(tone, r, o, style = Stroke(wide))
+    if (ready) {
+      stroke(-s, 0f, s, 0f)
+      stroke(0f, -s, 0f, s)
+    } else {
+      stroke(0f, s, 0f, -s)
+      stroke(0f, -s, -s * 0.7f, -s * 0.3f)
+      stroke(0f, -s, s * 0.7f, -s * 0.3f)
+    }
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+      textSize = 12.dp.toPx()
+      color = tone.toArgb()
+      textAlign = android.graphics.Paint.Align.CENTER
+    }
+    drawContext.canvas.nativeCanvas.drawText(if (ready) release else drag, o.x, o.y + r + 18.dp.toPx(), paint)
   }
 }
 

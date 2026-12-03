@@ -481,43 +481,68 @@ private struct PencilPicture: View {
   }
 }
 
-/// Two fingers pull up past the last page, "Release to add a page" shows, and on letting go a
-/// fresh page slides into view (Android's `NewPagePicture`).
+/// As in a notebook (`PageChrome.showSign`): pulled up past the last page, the sign in the space under
+/// it turns from an arrow into a plus; let go, the new page is there, and the page scrolls on to it. It
+/// ends as it began, so the loop has no jump (Android's `NewPagePicture`).
 private struct NewPagePicture: View {
   @Environment(\.tali) private var c
   var body: some View {
-    Loop(seconds: 4.2, still: 0.4) { t in
-      Canvas { ctx, size in
-        let w = size.width, h = size.height
-        let pull = t < 0.5 ? ease(phase(t, 0.08, 0.42)) : 1 - ease(phase(t, 0.5, 0.62))
-        let added = ease(phase(t, 0.5, 0.72))
-        let scroll = h * 0.22 * pull + h * 0.55 * added
-        let pw = w * 0.62, px = (w - pw) / 2
-        ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 12), with: .color(c.desk))
-        let pageBottom = h * 0.6 - scroll
-        ctx.fill(Path(roundedRect: CGRect(x: px, y: -20, width: pw, height: pageBottom + 20), cornerRadius: 4), with: .color(.white))
-        var y: CGFloat = 18 - scroll
-        while y < pageBottom - 6 {
-          if y > 0 { line(ctx, CGPoint(x: px + 8, y: y), CGPoint(x: px + pw - 8, y: y), c.line, 1) }
-          y += 18
-        }
-        // Dark ink on the white page, in dark mode too.
-        ink(ctx, partial(cursive(px + 12, px + pw * 0.8, 36 - scroll, 9, seed: 2), 1), Color(argb: 0xFF2B_2640), 2)
-        if added > 0 {
-          ctx.fill(Path(roundedRect: CGRect(x: px, y: pageBottom + 14, width: pw, height: h), cornerRadius: 4), with: .color(.white.opacity(added)))
-        }
-        if t < 0.5 && pull > 0.05 {
-          let p = phase(pull, 0.5, 0.9)
-          let word = ctx.resolve(Text(L("release_to_add_a_page")).font(.system(size: 12, weight: p > 0.5 ? .bold : .medium)).foregroundStyle(c.accent.opacity(0.4 + 0.6 * p)))
-          ctx.draw(word, at: CGPoint(x: w / 2, y: pageBottom + h * 0.16 - 4))
-          let fy = h * 0.86 - h * 0.22 * pull
-          for x in [w * 0.42, w * 0.58] {
-            ctx.fill(circle(CGPoint(x: x, y: fy), 15), with: .color(c.accent.opacity(0.18)))
-            ctx.stroke(circle(CGPoint(x: x, y: fy), 15), with: .color(c.accent.opacity(0.55)), lineWidth: 1.5)
-          }
-        }
+    Loop(seconds: 5.2, still: 0.55) { t in
+      Canvas { ctx, size in draw(ctx, size, t) }
+    }
+  }
+
+  private func draw(_ ctx: GraphicsContext, _ size: CGSize, _ t: Double) {
+    let w = size.width, h = size.height
+    let rest: CGFloat = 32, gap: CGFloat = 14
+    let pull = CGFloat(ease(phase(t, 0.2, 0.5)))
+    let added = t >= 0.62
+    let scrolled = phase(t, 0.7, 0.94)
+    let on = CGFloat(scrolled * scrolled * (3 - 2 * scrolled))
+    let pulled = h * 0.66
+    let space = rest + (pulled - rest) * pull
+    // Each page is as tall as the picture.
+    let bottom = h - space - (h + gap + rest - pulled) * on
+    let pw = w * 0.62, px = (w - pw) / 2
+    ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 12), with: .color(c.desk))
+    func page(_ top: CGFloat) {
+      ctx.fill(Path(roundedRect: CGRect(x: px, y: top, width: pw, height: h), cornerRadius: 4), with: .color(.white))
+      var y = top + 18
+      while y < top + h - 6 {
+        line(ctx, CGPoint(x: px + 8, y: y), CGPoint(x: px + pw - 8, y: y), Color(argb: 0xFFE2_DDF0), 1)
+        y += 18
       }
     }
+    page(bottom - h)
+    // Dark ink on the white page's lines, in dark mode too.
+    for i in 0..<3 {
+      let words = cursive(px + 12, px + pw * (i == 2 ? 0.6 : 0.86), bottom - h + 90 + 36 * CGFloat(i), 9, seed: i + 2)
+      let from = 0.02 + Double(i) * 0.05
+      ink(ctx, partial(words, phase(t, from, from + 0.05)), Color(argb: 0xFF2B_2640), 2)
+    }
+    if added { page(bottom + gap) }
+    let show = min(max((space - rest - 6) / 40, 0), 1)
+    guard !added, show > 0 else { return }
+    let ready = pull >= 0.85
+    let tone = Color(argb: c.isDark ? 0xFFC9_C3D6 : 0xFF77_718A).opacity(Double(show))
+    let o = CGPoint(x: w / 2, y: (bottom + h) / 2 - 10)
+    let r: CGFloat = 13, s: CGFloat = 6
+    var sign = circle(o, r)
+    if ready {
+      sign.move(to: CGPoint(x: o.x - s, y: o.y))
+      sign.addLine(to: CGPoint(x: o.x + s, y: o.y))
+      sign.move(to: CGPoint(x: o.x, y: o.y - s))
+      sign.addLine(to: CGPoint(x: o.x, y: o.y + s))
+    } else {
+      sign.move(to: CGPoint(x: o.x, y: o.y + s))
+      sign.addLine(to: CGPoint(x: o.x, y: o.y - s))
+      sign.addLine(to: CGPoint(x: o.x - s * 0.7, y: o.y - s * 0.3))
+      sign.move(to: CGPoint(x: o.x, y: o.y - s))
+      sign.addLine(to: CGPoint(x: o.x + s * 0.7, y: o.y - s * 0.3))
+    }
+    ink(ctx, sign, tone, 1.6)
+    let words = ctx.resolve(Text(ready ? L("release_to_add_a_page") : L("drag_for_a_new_page")).font(.system(size: 12)).foregroundStyle(tone))
+    ctx.draw(words, at: CGPoint(x: o.x, y: o.y + r + 14))
   }
 }
 
