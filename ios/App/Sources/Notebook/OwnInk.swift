@@ -29,6 +29,12 @@ struct OwnInkState {
   var handedIn: [CALayer] = []
   /// Strokes kept from here and when they began, so a scribble or a caught loop can take them back.
   var kept: [(id: String, began: Date)] = []
+  /// Test builds: what's over the live stroke on the page's right side was logged for this stroke.
+  var probed = false
+  /// Test builds: where the live picture's stroke last ended, and when the pen last moved.
+  var liveEnd: Pt?
+  var movedAt: CFTimeInterval = 0
+  var edgeLogged = false
 }
 
 extension NoteCanvas.Coordinator {
@@ -52,7 +58,7 @@ extension NoteCanvas.Coordinator {
   func installOwnInk(on v: PKCanvasView) {
     let w = StrokeWatcher(target: nil, action: nil)
     w.delegate = self
-    w.accepts = { [weak self] t in self.map { $0.ownInk != nil && $0.draws(t) && $0.claim(t) == nil } ?? false }
+    w.accepts = { [weak self] t in self.map { $0.ownInk != nil && $0.draws(t) && $0.claim(t) == nil && !$0.dismisses(t) } ?? false }
     w.began = { [weak self] t, _ in self?.ownBegan(t) }
     w.moved = { [weak self] t, e in self?.ownMoved(t, e) }
     w.ended = { [weak self] cancelled in self?.ownEnded(cancelled) }
@@ -84,6 +90,10 @@ extension NoteCanvas.Coordinator {
       own.end = StraightLine.end(from: own.start, to: own.start)
       showLive(pen, StraightLine.inputs(own.start, own.end))
     case .trace(let pen):
+      own.probed = false
+      own.edgeLogged = false
+      own.liveEnd = nil
+      own.movedAt = CACurrentMediaTime()
       own.startTime = t.timestamp
       own.began = Date()
       own.samples = [sample(t)]
@@ -116,6 +126,19 @@ extension NoteCanvas.Coordinator {
       let tail = ahead.isEmpty ? [] : PredictionGuard.tame(
         Array(smoothed(pen, own.samples + ahead).suffix(ahead.count)), after: real, raw: own.samples, zoom: Float(canvas?.zoomScale ?? 1))
       showLive(pen, InkInputs(points: real, tool: .stylus), tail: tail)
+      if FrameMeter.enabled, let canvas, let window = canvas.window {
+        let now = CACurrentMediaTime()
+        let w = t.location(in: window)
+        if !own.edgeLogged, w.x > window.bounds.width - 70 || w.y > window.bounds.height - 70 {
+          own.edgeLogged = true
+          FrameMeter.shared.event("pen near screen edge at \(Int(w.x)),\(Int(w.y)): \(Int((now - own.movedAt) * 1000))ms since last move, \(touches.count) samples")
+        }
+        own.movedAt = now
+      }
+      if FrameMeter.enabled, !own.probed, let canvas, t.location(in: canvas).x - canvas.bounds.minX > canvas.bounds.width * 0.55 {
+        own.probed = true
+        probeAbove(t)
+      }
     case nil: break
     }
   }
@@ -131,6 +154,14 @@ extension NoteCanvas.Coordinator {
     case .trace(let pen):
       let inputs = InkInputs(points: smoothed(pen, own.samples), tool: .stylus)
       let began = own.began
+      if FrameMeter.enabled, !cancelled, let end = inputs.points.last, let live = own.liveEnd {
+        let gap = hypot(end.x - live.x, end.y - live.y)
+        if gap > 4 {
+          let m = mask(for: stroke(pen, inputs))
+          let page = m?.bounds ?? .zero
+          FrameMeter.shared.event("live ended \(Int(gap)) short at \(Int(end.x)),\(Int(end.y)) (live \(Int(live.x)),\(Int(live.y))); page right \(Int(page.maxX - CGFloat(end.x))) bottom \(Int(page.maxY - CGFloat(end.y))) mask-has-end \(m?.contains(CGPoint(x: CGFloat(end.x), y: CGFloat(end.y))) ?? true) samples \(own.samples.count)")
+        }
+      }
       own.samples = []
       if cancelled || hold.live != nil {
         forgetArrowLine()
@@ -180,21 +211,37 @@ extension NoteCanvas.Coordinator {
     let t0 = CACurrentMediaTime()
     let dark = canvas.overrideUserInterfaceStyle == .dark
     let pieces = s.livePieces(drawn: drawn, dark: dark)
+    if let e = (drawn ?? s.drawnPoints).last { own.liveEnd = Pt(e.x, e.y) }
     let z = canvas.zoomScale
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     own.live.contents = nil
-    // Scaled about the page's corner: about its own middle (the default), the live stroke sat a few
-    // points off the kept one when zoomed in, and jumped as the pen lifted (the owner, 30 Nov 2026).
+    // Just the stroke's own box (page units, a pen's width round it), not the page column: a layer
+    // and mask as big as the whole notebook, zoomed in, ran past what Core Animation draws, and the
+    // live stroke was cut on the page's right side until the kept one showed (the owner, 30 Nov 2026).
+    var box = CGRect.null
+    if let fill = pieces.fill { box = fill.boundingBoxOfPath }
+    var widest: CGFloat = 0
+    for (path, width) in pieces.lines {
+      box = box.union(path.boundingBoxOfPath)
+      widest = max(widest, width)
+    }
+    guard !box.isNull, box.width.isFinite, box.height.isFinite else {
+      CATransaction.commit()
+      return clearLive()
+    }
+    box = box.insetBy(dx: -(widest + 2), dy: -(widest + 2)).integral
+    // Scaled about its own corner, which sits at the box's corner on the page (about its middle,
+    // the live stroke sat a few points off the kept one when zoomed in).
     own.live.anchorPoint = .zero
-    // As big as the page column, and its pieces too: with no size, at the page's corner, Core
-    // Animation could take them for off screen when that corner was, and the live stroke didn't
-    // show on the page's right side until the pen lifted (the owner, 30 Nov 2026).
-    let content = canvas.contentSize
-    own.live.frame = CGRect(origin: .zero, size: content)
-    let world = CGRect(x: 0, y: 0, width: content.width / max(z, 0.0001), height: content.height / max(z, 0.0001))
+    own.live.frame = CGRect(x: box.minX * z, y: box.minY * z, width: box.width * z, height: box.height * z)
     own.live.masksToBounds = false
-    own.live.sublayerTransform = CATransform3DMakeScale(z, z, 1)
+    // Each piece is scaled by the zoom itself, not through the live layer's sublayerTransform: Core
+    // Animation applies that to the mask as well, so the page's edge was scaled twice (inside the
+    // page zoomed out, past it zoomed in), and the live stroke was cut near the page's right and
+    // bottom edges, or ran past them (the owner, 29-30 Nov 2026).
+    own.live.sublayerTransform = CATransform3DIdentity
+    let scaled = CATransform3DMakeScale(z, z, 1)
     let wanted = pieces.fill != nil ? 1 : pieces.lines.count
     var layers = (own.live.sublayers ?? []).compactMap { $0 as? CAShapeLayer }
     while layers.count < wanted {
@@ -206,7 +253,13 @@ extension NoteCanvas.Coordinator {
       layers.append(l)
     }
     for extra in layers[wanted...] { extra.removeFromSuperlayer() }
-    for l in layers.prefix(wanted) { l.frame = world }
+    // Each piece's own space is page units (its bounds start at the box's corner), placed at the
+    // live layer's corner.
+    for l in layers.prefix(wanted) {
+      l.bounds = box
+      l.position = .zero
+      l.transform = scaled
+    }
     if let fill = pieces.fill {
       layers[0].path = fill
       layers[0].fillColor = pieces.colour
@@ -220,18 +273,53 @@ extension NoteCanvas.Coordinator {
         layers[k].lineWidth = width
       }
     }
-    // Kept to its page, as the kept stroke is (the mask is in page units; the layer's own space isn't scaled).
-    if let m = mask(for: s) {
-      let ml = (own.live.mask as? CAShapeLayer) ?? CAShapeLayer()
-      ml.frame = own.live.bounds
-      var k = CGAffineTransform(scaleX: z, y: z)
-      ml.path = m.cgPath.copy(using: &k)
-      own.live.mask = ml
+    // Kept to its page, as the kept stroke is: the page's edge, cut to the stroke's own box. The
+    // whole page as the mask (mostly far up and left of a stroke near its right or bottom edge) was
+    // drawn by Core Animation only so far, and the live stroke was cut near those two edges until the
+    // kept one showed (the owner, 30 Nov 2026); near the top and left edges it was fine.
+    if let page = mask(for: s)?.bounds {
+      let inside = page.intersection(box)
+      if inside == box {
+        own.live.mask = nil
+      } else {
+        let ml = (own.live.mask as? CAShapeLayer) ?? CAShapeLayer()
+        ml.frame = own.live.bounds
+        let r = inside.isNull ? CGRect.zero : inside.offsetBy(dx: -box.minX, dy: -box.minY)
+        ml.path = CGPath(rect: CGRect(x: r.minX * z, y: r.minY * z, width: r.width * z, height: r.height * z), transform: nil)
+        own.live.mask = ml
+      }
     } else {
       own.live.mask = nil
     }
     FrameMeter.shared.noteWork("live ink", since: t0)
     CATransaction.commit()
+  }
+
+  /// Test builds: logs what could hide the live stroke where the pen is (the owner, 30 Nov 2026:
+  /// on the page's right side it showed cut, then whole once the page drew the kept stroke).
+  private func probeAbove(_ t: UITouch) {
+    guard let canvas, let window = canvas.window else { return }
+    let wp = t.location(in: window)
+    var notes: [String] = []
+    var v: UIView = canvas
+    while let sup = v.superview {
+      if let i = sup.subviews.firstIndex(of: v), i + 1 < sup.subviews.count {
+        for s in sup.subviews[(i + 1)...] where !s.isHidden && s.alpha > 0.01 && s.bounds.contains(s.convert(wp, from: window)) {
+          notes.append("view \(type(of: s)) \(Int(s.frame.minX)),\(Int(s.frame.minY)) \(Int(s.frame.width))x\(Int(s.frame.height)) bg=\(s.backgroundColor == nil ? "-" : "set")")
+        }
+      }
+      v = sup
+    }
+    let cp = t.location(in: canvas)
+    for l in canvas.layer.sublayers ?? [] where l !== own.live && l.zPosition >= own.live.zPosition && !l.isHidden && l.frame.contains(cp) {
+      notes.append("layer \(type(of: l)) z=\(l.zPosition)")
+    }
+    let lf = own.live.frame
+    let local = CGPoint(x: cp.x - lf.minX, y: cp.y - lf.minY)
+    let maskPath = (own.live.mask as? CAShapeLayer)?.path
+    notes.append("live \(Int(lf.minX)),\(Int(lf.minY)) \(Int(lf.width))x\(Int(lf.height)) pen \(Int(cp.x)),\(Int(cp.y)) canvas \(Int(canvas.bounds.minX)),\(Int(canvas.bounds.minY)) \(Int(canvas.bounds.width))x\(Int(canvas.bounds.height)) content \(Int(canvas.contentSize.width))x\(Int(canvas.contentSize.height)) zoom \(canvas.zoomScale)")
+    notes.append("mask \(maskPath.map { "\($0.boundingBox.integral) has-pen=\($0.contains(local))" } ?? "none") pieces \(own.live.sublayers?.count ?? 0) attached \(own.live.superlayer === canvas.layer) clips \(canvas.clipsToBounds)")
+    FrameMeter.shared.event("probe right: " + notes.joined(separator: " | "))
   }
 
   func clearLive() {

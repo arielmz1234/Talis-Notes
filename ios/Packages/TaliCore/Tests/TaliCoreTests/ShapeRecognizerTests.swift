@@ -92,6 +92,12 @@ struct ShapeRecognizerTests {
     #expect(abs(rx - 78) < 4)
   }
 
+  @Test func aSlightlyFlatHandCircleIsStillACircle() {
+    // 80 across, 60 high: a circle drawn quickly, not an ellipse she meant.
+    guard case let .ellipse(_, rx, ry, _, _)? = ShapeRecognizer.recognize(wobblyEllipse(100, 100, 80, 60)) else { Issue.record("not an ellipse"); return }
+    #expect(abs(rx - ry) < 0.01)
+  }
+
   @Test func flatLoopBecomesEllipse() {
     guard case let .ellipse(_, rx, ry, _, _)? = ShapeRecognizer.recognize(wobblyEllipse(0, 0, 150, 60)) else { Issue.record("not an ellipse"); return }
     #expect(abs(max(rx, ry) - 150) < 6)

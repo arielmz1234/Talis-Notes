@@ -29,8 +29,15 @@ extension NoteCanvas.Coordinator {
     // The scribble leaves the page without an undo step of its own; what it covered goes in one,
     // with the fills it outlines, as a selection's Delete takes them.
     dropInk(since: since)
-    let ids = Set(withFills(gone, pickLocked: false))
+    let ids = Set(parent.eraser.fills ? withFills(gone, pickLocked: false) : gone)
+    // Off the screen in this frame, as the eraser takes things (see `letThrough`); the page's own
+    // tiles follow (the owner, 1 Dec 2026: a slight delay where the other deletes are instant).
+    let left = stored.map(\.stroke).filter { !ids.contains($0.id) }
+    letThrough(
+      ink: stored.map(\.stroke).filter { ids.contains($0.id) }, shapes: shapes.filter { ids.contains($0.id) },
+      fills: fills.filter { ids.contains($0.row.id) }, crossingInk: left, crossingShapes: shapes.filter { !ids.contains($0.id) })
     commit(remove: pageItems.filter { ids.contains($0.id) }, add: [])
+    pages?.tiles.unhideWhenShown()
     UIImpactFeedbackGenerator(style: .light).impactOccurred()
     return true
   }

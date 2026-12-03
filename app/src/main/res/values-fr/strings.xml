@@ -284,7 +284,7 @@
     <string name="n_saved_to_your_papers">« %1$s » enregistré dans vos papiers</string>
     <string name="n_selected">%1$s sélectionnés</string>
     <string name="n_tap_again_to_turn_it">%1$s · touchez à nouveau pour inverser</string>
-    <string name="name_e_g_i_beam">Nom, par ex. Poutre en I</string>
+    <string name="name_e_g_i_beam">Nom de la forme</string>
     <string name="name_e_g_weekly_planner">Nom, par ex. Planning hebdo</string>
     <string name="name_e_g_wide_lines">Nom, par ex. Lignes larges</string>
     <string name="name_this_memo">Nommer ce mémo</string>
@@ -344,6 +344,8 @@
     <string name="paper_isometric">Isométrique</string>
     <string name="paper_lines">Lignes</string>
     <string name="paper_ruled">Seyès</string>
+    <string name="paper_cornell_right">Cornell ⇄</string>
+    <string name="paper_ruled_right">Seyès ⇄</string>
     <string name="part_circle_drag_from_the_centre" formatted="false">Secteur : faites glisser du centre vers l\'extérieur ; il commence en demi-cercle. Puis faites glisser un point d\'extrémité pour en faire n\'importe quel % d\'un cercle.</string>
     <string name="paste">Coller</string>
     <string name="paste_n_items">Coller %1$s éléments</string>
@@ -677,6 +679,8 @@
     <string name="too_short_to_keep">Trop court pour être gardé</string>
     <string name="top_level">Premier niveau</string>
     <string name="trace_over_or_touch_anything_to">Passez sur n\'importe quoi ou touchez-le pour le prendre, ou entourez un groupe. Puis déplacez-le, redimensionnez-le, changez sa couleur ou copiez-le.</string>
+    <string name="lasso_rectangle">Rectangle</string>
+    <string name="drag_a_box_over_anything">Tracez un rectangle depuis un coin : tout ce qui est dedans, ou touché par ses bords, est sélectionné.</string>
     <string name="turn_off">Désactiver</string>
     <string name="type_text">Saisir du texte</string>
     <string name="undo">Annuler</string>
@@ -706,7 +710,6 @@
     <string name="tour_step_n_of_n">%1$s sur %2$s</string>
     <string name="tour_skip">Passer</string>
     <string name="tour_next">Suivant</string>
-    <string name="tour_start_writing">Commencer à écrire</string>
     <string name="take_the_tour">Faire la visite</string>
     <string name="tour_write_title">Écrivez comme sur papier</string>
     <string name="tour_write_body">Des pages A4 qui s\'ajoutent au fil de l\'écriture. Pincez pour zoomer, faites glisser avec deux doigts, et tout est enregistré dès que vous l\'écrivez.</string>
@@ -724,6 +727,10 @@
     <string name="tour_spen_body">Maintenez le bouton du S Pen pour effacer avec n\'importe quel outil. Mettez une étoile à vos stylos préférés, puis appuyez deux fois sur le bouton pour passer de l\'un à l\'autre. Touchez avec deux doigts pour annuler.</string>
     <string name="tour_backup_title">Toujours sauvegardé</string>
     <string name="tour_backup_body">Tout est enregistré sur la tablette pendant que vous écrivez. Activez Google Drive ou la sauvegarde automatique dans Sauvegardes, en bas à gauche, et vos notes sont à l\'abri même si la tablette ne l\'est pas.</string>
+    <string name="tour_pages_title">Ajoutez des pages au fil de l\'eau</string>
+    <string name="tour_pages_body">À la fin de la dernière page, glissez vers le haut avec deux doigts et relâchez pour en ajouter une autre. Touchez le numéro de page en bas pour voir toutes les pages.</string>
+    <string name="tour_look_title">À votre goût</string>
+    <string name="tour_look_body">Dans Réglages, choisissez une famille de couleurs, en clair ou en sombre, et le style Nuages ou Épuré. Vous pouvez les changer à tout moment.</string>
     <string name="follows_the_tablet_n">Langue de la tablette : %1$s</string>
     <string name="blank_pages_to_write_on">Des pages vierges où écrire</string>
     <string name="add_file">Fichier</string>
@@ -731,6 +738,13 @@
     <string name="add_scan">Scan</string>
     <string name="add_photo">Photo</string>
     <string name="from_your_gallery">Depuis votre galerie</string>
+    <string name="delete_n_folders">Supprimer %1$s dossiers ?</string>
+    <string name="delete_n_items">Supprimer %1$s éléments ?</string>
+    <string name="folders_contents_move_up">Rien de ce qui est dans un dossier n\'est supprimé : ses carnets et dossiers remontent d\'un niveau.</string>
+    <string name="all_folders">Tous les dossiers</string>
+    <string name="one_folder_count">1 dossier</string>
+    <string name="n_folders_count">%1$s dossiers</string>
+    <string name="n_restored">« %1$s » restauré</string>
     <string name="adding_n">Ajout de « %1$s »…</string>
     <string name="adding_n_page_n_of_n">Ajout de « %1$s », page %2$s sur %3$s…</string>
     <string name="adding_pictures">Ajout des images…</string>
@@ -769,6 +783,7 @@
     <string name="colours_sky">Ciel</string>
     <string name="colours_sage">Sauge</string>
     <string name="colours_peach">Pêche</string>
+    <string name="colours_tangerine">Mandarine</string>
     <string name="recommended">Recommandé</string>
     <string name="your_notebooks_aren_t_backed_up">Vos carnets ne sont pas sauvegardés</string>
     <string name="connect_your_google_drive_to_back">Connectez votre Google Drive et ils se sauvegarderont tout seuls.</string>
@@ -785,8 +800,6 @@
     <string name="drag_the_corners_or_sides_to_crop">Faites glisser les coins ou les côtés pour rogner</string>
     <string name="draw_a_box_around_it">Dessiner un cadre autour</string>
     <string name="tips_and_tricks">Astuces</string>
-    <string name="feat_paste_title">Maintenir pour coller</string>
-    <string name="feat_paste_body">Copiez ou coupez quelque chose, puis gardez le stylet ou un doigt immobile n’importe où sur la page : une bulle Coller apparaît juste là. Les images et le texte copiés dans d’autres applis se collent de la même façon.</string>
     <string name="feat_circle_title">Entourer pour sélectionner</string>
     <string name="feat_circle_body">Activez Entourer pour sélectionner dans les réglages d’un stylo. Tracez une boucle autour de quelque chose, puis appuyez le stylet sur la boucle et maintenez : elle s’illumine et prend ce qu’elle entoure, sans changer d’outil.</string>
     <string name="feat_box_title">Un cadre autour de tout</string>
@@ -795,10 +808,6 @@
     <string name="feat_starpens_body">Touchez l’étoile dans les réglages d’un stylo. Le S Pen près de l’écran, appuyez deux fois sur son bouton pour passer au stylo favori suivant, ou trois fois pour revenir. Maintenez le bouton pour gommer.</string>
     <string name="feat_fingers_title">Annuler avec les doigts</string>
     <string name="feat_fingers_body">Touchez la page avec deux doigts pour annuler, et avec trois pour rétablir. Vous pouvez le désactiver dans le menu ⋯.</string>
-    <string name="feat_tidy_title">Traits nets et aimantation</string>
-    <string name="feat_tidy_body">Les traits se calent à l’horizontale, à la verticale et à 45° quand vous les tracez ou les tournez, et les formes s’aimantent aux bords, coins et milieux des autres. Désactivez l’aimantation dans Formes › Style.</string>
-    <string name="feat_dots_title">Modifier une forme par ses points</string>
-    <string name="feat_dots_body">Prenez une forme au lasso, ou touchez-la avec l’outil Formes, pour voir ses points. Faites glisser le point d’un cercle pour changer son rayon, les bouts d’un secteur pour choisir la part du cercle, les coins d’un triangle pour ses angles. L’étiquette indique centimètres et degrés.</string>
     <string name="feat_fill_title">Remplir une forme</string>
     <string name="feat_fill_body">Choisissez l’outil de remplissage et touchez l’intérieur de n’importe quelle forme fermée, même un contour tracé à la main. Choisissez la couleur et sa transparence dans le panneau de l’outil.</string>
     <string name="feat_shot_title">Capturer une partie de la page</string>
@@ -815,12 +824,20 @@
     <string name="feat_room_body">L’œil masque les barres d’outils. Dans le menu ⋯, Plein écran masque aussi les barres de la tablette, et Écrire entre les pages laisse un trait passer d’une page à la suivante.</string>
     <string name="feat_star_title">Mettre vos cahiers en favoris</string>
     <string name="feat_star_body">Maintenez un cahier et choisissez Ajouter une étoile. Les cahiers favoris ont leur propre place dans la barre latérale, sous Tous les cahiers.</string>
-    <string name="feat_colours_title">Choisir une famille de couleurs</string>
-    <string name="feat_colours_body">Dans Réglages, choisissez Lilas, Ciel, Sauge ou Pêche, en clair ou en sombre, avec le style Nuages ou Épuré.</string>
     <string name="scribble_to_delete">Gribouiller pour effacer</string>
     <string name="scribble_to_delete_detail">Avec un stylo, gribouillez d\'avant en arrière sur l\'écriture pour l\'effacer</string>
     <string name="feat_scribble_title">Gribouiller pour effacer</string>
     <string name="feat_scribble_body">Activez Gribouiller pour effacer dans le panneau de la gomme. Gribouillez ensuite d\'avant en arrière sur l\'écriture avec le stylo : elle s\'efface avec le gribouillis. Annuler la fait revenir.</string>
+    <string name="feat_erases_title">Choisissez ce que la gomme efface</string>
+    <string name="feat_erases_body">Touchez la gomme à nouveau pour ses réglages. Sous Efface, décochez ce qu\'elle doit laisser : un stylo, le Surligneur ou le Remplissage. Vous effacez alors votre écriture sans toucher à ce que vous avez surligné ou colorié.</string>
+    <string name="feat_hold_title">Maintenez pour faire une forme</string>
+    <string name="feat_hold_body">Tracez une ligne, une flèche, un cercle, un rectangle, un triangle ou une courbe ondulée et gardez le stylet immobile à la fin : elle devient une forme nette, et continuer à bouger avant de lever le stylet la redimensionne. Avec Flèche automatique activée dans le panneau Formes, une flèche tracée devient nette dès que vous levez le stylet.</string>
+    <string name="feat_shapes_title">Toutes les formes</string>
+    <string name="feat_shapes_body">L\'outil Formes propose des lignes, des flèches, des courbes, des cercles, des rectangles, des triangles, des étoiles et plus encore. Touchez Plus de formes pour des formes par matière : ingénierie, informatique, droit, santé, économie, design et d\'autres. Mettez une étoile à une matière pour garder ses formes dans le panneau.</string>
+    <string name="feat_record_title">Enregistrez un cours</string>
+    <string name="feat_record_body">Touchez le micro dans la barre d\'outils pour enregistrer. Touchez OK pour réécouter, puis Ajouter le place à côté de la page. Touchez un mémo pour l\'écouter, maintenez-le et glissez-le vers le haut ou le bas, ou donnez-lui un titre.</string>
+    <string name="feat_files_title">Carnets, PDF, diapositives et images</string>
+    <string name="feat_files_body">Touchez + dans la bibliothèque pour un nouveau carnet, un PDF, des diapositives PowerPoint ou des images de vos fichiers, une photo de votre galerie ou l\'appareil photo. Les PDF, les diapositives et les images s\'ouvrent pour être lus : touchez Écrire pour écrire dessus. Ce que vous ouvrez depuis une autre app s\'ouvre ici aussi.</string>
     <string name="auto_arrow">Flèche automatique</string>
     <string name="auto_arrow_detail">Tracez un trait, puis sa pointe.</string>
     <string name="slides">Diapositives</string>

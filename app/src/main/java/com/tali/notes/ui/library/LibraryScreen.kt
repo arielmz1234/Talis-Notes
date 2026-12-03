@@ -38,8 +38,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.exclude
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -69,12 +70,12 @@ import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.animation.core.spring
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenu
@@ -183,13 +184,21 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   var movingFolder by remember { mutableStateOf<Folder?>(null) }
   // Notebooks and folders on their way out (puffing away), and a folder that has just been made.
   var vanishing by remember { mutableStateOf(emptySet<String>()) }
+  // Leaving the grid only (moved to another folder): a folder moved stays in the sidebar's tree.
+  var leavingGrid by remember { mutableStateOf(emptySet<String>()) }
+  // Notebooks and folders moved into a folder, by where they went: they arrive on a puff when it's opened.
+  var arrived by remember { mutableStateOf(emptyMap<String, String>()) }
   val puffScope = rememberCoroutineScope()
-  fun vanish(id: String, then: () -> Unit) {
-    vanishing = vanishing + id
+  fun vanish(id: String, gridOnly: Boolean = false, then: () -> Unit) {
+    if (gridOnly) leavingGrid = leavingGrid + id else vanishing = vanishing + id
     puffScope.launch {
       kotlinx.coroutines.delay(com.tali.notes.ui.components.PUFF_LEAVE_MS.toLong())
       then()
+      // Kept hidden until the change has reached the list (erasing and restoring finish in the
+      // background), or it showed again for a frame before going.
+      kotlinx.coroutines.delay(1500)
       vanishing = vanishing - id
+      leavingGrid = leavingGrid - id
     }
   }
   var knownFolders by remember { mutableStateOf<Set<String>?>(null) }
@@ -207,9 +216,42 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   val currentFolder = folders.firstOrNull { it.id == selected }
   val inTrash = selected == LibraryViewModel.TRASH
   val inStarred = selected == LibraryViewModel.STARRED
+  // Every top-level folder as tiles, as if one folder held them all.
+  val inAllFolders = selected == LibraryViewModel.ALL_FOLDERS
+  // The folder tiles on screen (in a folder, or All folders), which can be picked like notebooks.
+  val tileFolders =
+    if (query.isNotBlank()) emptyList()
+    else if (inAllFolders) folders.filter { it.parentId == null }
+    else if (currentFolder == null) emptyList()
+    else folders.filter { it.parentId == currentFolder.id }
+  // Picked folders sit in [picked] beside notebooks, by this mark.
+  fun folderPick(id: String) = PICKED_FOLDER + id
+  // Moved out of the folder on screen, a notebook puffs away (under All notebooks and Starred it
+  // stays); opening the folder it went to, it arrives on a puff of mist there.
+  fun moveTo(id: String, folder: String?) {
+    if (folder != null) arrived = arrived + (id to folder)
+    if (currentFolder != null && folder != currentFolder.id) vanish(id, gridOnly = true) { vm.moveToFolder(id, folder) } else vm.moveToFolder(id, folder)
+  }
+  fun moveFolderTo(f: Folder, parent: String?) {
+    if (f.parentId == parent) return
+    // Moved to the top level, it arrives on a puff in All folders.
+    arrived = arrived + (f.id to (parent ?: LibraryViewModel.ALL_FOLDERS))
+    // Moved out of the folder on screen (or out of the top level, in All folders), its tile puffs
+    // away; it stays in the sidebar's tree.
+    val leaves = (currentFolder != null && f.parentId == currentFolder.id && parent != currentFolder.id) || (inAllFolders && f.parentId == null && parent != null)
+    if (leaves) vanish(f.id, gridOnly = true) { vm.moveFolder(f.id, parent) } else vm.moveFolder(f.id, parent)
+  }
+  LaunchedEffect(selected) {
+    // Arrivals play once, when their folder is opened.
+    val here = selected
+    kotlinx.coroutines.delay(1200)
+    arrived = arrived.filterValues { it != here }
+  }
   // Picking several notebooks at once (to move, duplicate or delete them together).
   var picked by remember { mutableStateOf<Set<String>?>(null) }
   var deletingPicked by remember { mutableStateOf(false) }
+  val pickedFolders = picked.orEmpty().filter { it.startsWith(PICKED_FOLDER) }.map { it.removePrefix(PICKED_FOLDER) }
+  val pickedNotebooks = picked.orEmpty().filterNot { it.startsWith(PICKED_FOLDER) }
   // Changing folder or opening Recently deleted ends picking (and so does unticking the last one).
   LaunchedEffect(selected) { picked = null }
   androidx.activity.compose.BackHandler(enabled = picked != null) { picked = null }
@@ -255,7 +297,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     if (!phone) sidebar()
     Box(Modifier.weight(1f).fillMaxHeight()) {
     // The keyboard (search, a name being typed) moves nothing in the library: it covers what's below.
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime)).padding(start = if (phone) 16.dp else 36.dp, end = if (phone) 16.dp else 36.dp)) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)).padding(start = if (phone) 16.dp else 36.dp, end = if (phone) 16.dp else 36.dp)) {
       if (phone) {
         // Room for the sky, with the way to the folders at the top.
         Spacer(Modifier.height(if (minimal) 8.dp else 64.dp))
@@ -277,7 +319,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
             Breadcrumb(path, onSelect = { vm.selectedFolder.value = it })
             Spacer(Modifier.height(4.dp))
           }
-          com.tali.notes.ui.components.FitText(if (inTrash) stringResource(R.string.recently_deleted) else if (inStarred) stringResource(R.string.starred_notebooks) else currentFolder?.name ?: stringResource(R.string.all_notebooks), style = MaterialTheme.typography.displayLarge, color = c.ink)
+          com.tali.notes.ui.components.FitText(if (inTrash) stringResource(R.string.recently_deleted) else if (inStarred) stringResource(R.string.starred_notebooks) else if (inAllFolders) stringResource(R.string.all_folders) else currentFolder?.name ?: stringResource(R.string.all_notebooks), style = MaterialTheme.typography.displayLarge, color = c.ink)
           Spacer(Modifier.height(6.dp))
           val today = remember { com.tali.notes.appLocale().let { SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(it, "EEEEdMMMM"), it) }.format(Date()) }
           val count = if (inStarred) all.count { it.id in settings.starredNotebooks } else if (currentFolder == null) all.size else all.count { it.folderId == currentFolder.id }
@@ -287,8 +329,10 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
             1 -> stringResource(R.string.t_1_folder)
             else -> stringResource(R.string.n_folders, inside)
           }
+          val mainFolders = folders.count { it.parentId == null }
           Text(
             if (inTrash) stringResource(R.string.notebooks_stay_here_for_n_days, NotesRepository.TRASH_DAYS)
+            else if (inAllFolders) stringResource(R.string.n_n_2, if (mainFolders == 1) stringResource(R.string.one_folder_count) else stringResource(R.string.n_folders_count, mainFolders), today)
             else stringResource(R.string.n_n_2, counts, today),
             style = MaterialTheme.typography.bodyLarge,
             color = c.inkMuted,
@@ -306,11 +350,22 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
               val chosen = picked.orEmpty()
               PickBar(
                 count = chosen.size,
-                allPicked = notebooks.isNotEmpty() && notebooks.all { it.id in chosen },
+                allPicked = (notebooks.isNotEmpty() || tileFolders.isNotEmpty()) && notebooks.all { it.id in chosen } && tileFolders.all { folderPick(it.id) in chosen },
                 folders = folders,
-                onAll = { picked = if (notebooks.all { it.id in chosen }) emptySet() else notebooks.map { it.id }.toSet() },
-                onMove = { folder -> chosen.forEach { vm.moveToFolder(it, folder) }; picked = null },
-                onDuplicate = { chosen.forEach { vm.duplicate(it) }; picked = null },
+                canDuplicate = pickedNotebooks.isNotEmpty(),
+                onAll = {
+                  val everything = notebooks.map { it.id }.toSet() + tileFolders.map { folderPick(it.id) }
+                  picked = if (everything.all { it in chosen }) emptySet() else everything
+                },
+                onMove = { folder ->
+                  pickedNotebooks.forEach { moveTo(it, folder) }
+                  // A folder can't go into itself or a folder inside it: those stay where they are.
+                  pickedFolders.mapNotNull { id -> folders.firstOrNull { it.id == id } }
+                    .filter { f -> folder == null || (folder != f.id && folder !in descendants(folders, f.id)) }
+                    .forEach { f -> moveFolderTo(f, folder) }
+                  picked = null
+                },
+                onDuplicate = { pickedNotebooks.forEach { vm.duplicate(it) }; picked = null },
                 onDelete = { deletingPicked = true },
                 onDone = { picked = null },
               )
@@ -324,7 +379,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
               Spacer(Modifier.width(12.dp))
               if (inTrash) QuietButton(stringResource(R.string.empty), color = c.danger) { emptyingTrash = true }
               else {
-                if (notebooks.isNotEmpty()) {
+                if (notebooks.isNotEmpty() || tileFolders.isNotEmpty()) {
                   QuietButton(stringResource(R.string.select)) { picked = emptySet() }
                   Spacer(Modifier.width(8.dp))
                 }
@@ -406,13 +461,13 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       Spacer(Modifier.height(22.dp))
 
       // Folders inside the open folder show as tiles above its notebooks.
-      val subfolders = if (currentFolder == null || query.isNotBlank()) emptyList() else folders.filter { it.parentId == currentFolder.id }
+      val subfolders = tileFolders
       when {
         all.isEmpty() && !inTrash && folders.isEmpty() -> EmptyLibrary(onCreate = { creating = true })
         notebooks.isEmpty() && query.isNotBlank() -> Text(stringResource(R.string.no_notebooks_match_n, query), style = MaterialTheme.typography.bodyLarge, color = c.inkMuted)
         notebooks.isEmpty() && inStarred -> EmptyStarred()
-        notebooks.isEmpty() && subfolders.isEmpty() && currentFolder != null -> EmptyFolder(onCreate = { creating = true }, onNewFolder = { newFolder = NewFolderRequest(currentFolder.id) })
-        notebooks.isEmpty() && subfolders.isEmpty() -> EmptyLibrary(onCreate = { creating = true })
+        notebooks.isEmpty() && subfolders.isEmpty() && currentFolder != null && !inAllFolders -> EmptyFolder(onCreate = { creating = true }, onNewFolder = { newFolder = NewFolderRequest(currentFolder.id) })
+        notebooks.isEmpty() && subfolders.isEmpty() && !inAllFolders -> EmptyLibrary(onCreate = { creating = true })
         else -> {
           LazyVerticalGrid(
             columns = GridCells.Adaptive(if (phone) 150.dp else 210.dp),
@@ -420,14 +475,18 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(28.dp),
             contentPadding = PaddingValues(bottom = 40.dp),
           ) {
-            if (currentFolder != null && !inTrash && query.isBlank()) {
+            if ((currentFolder != null || inAllFolders) && !inTrash && query.isBlank()) {
               item(key = "folders-label", span = { GridItemSpan(maxLineSpan) }) { SectionLabel(stringResource(R.string.folders)) }
               items(subfolders, key = { "folder-" + it.id }) { f ->
-                PuffBox(leaving = f.id in vanishing, appearing = f.id in freshFolders) {
+                PuffBox(leaving = f.id in vanishing || f.id in leavingGrid, appearing = f.id in freshFolders || arrived[f.id] == selected) {
+                val key = folderPick(f.id)
                 FolderTile(
                   f,
                   folders = folders,
                   notebooks = all,
+                  picking = picked != null,
+                  picked = picked?.contains(key) == true,
+                  onPick = { picked = (picked ?: emptySet()).let { if (key in it) it - key else it + key }.takeIf { it.isNotEmpty() } },
                   onOpen = { vm.selectedFolder.value = f.id },
                   onNewFolder = { newFolder = NewFolderRequest(f.id) },
                   onRename = { renamingFolder = f },
@@ -437,7 +496,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                 )
                 }
               }
-              item(key = "new-folder") { NewFolderTile { newFolder = NewFolderRequest(currentFolder.id) } }
+              item(key = "new-folder") { NewFolderTile { newFolder = NewFolderRequest(currentFolder?.id) } }
             }
             if (notebooks.isNotEmpty()) {
               item(key = "notebooks-label", span = { GridItemSpan(maxLineSpan) }) { SectionLabel(
@@ -452,7 +511,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
               }
             }
             items(notebooks, key = { it.id }) { nb ->
-              PuffBox(leaving = nb.id in vanishing, appearing = nb.id == adding?.added) {
+              PuffBox(leaving = nb.id in vanishing || nb.id in leavingGrid, appearing = nb.id == adding?.added || (currentFolder != null && arrived[nb.id] == currentFolder.id)) {
               val chosen = picked
               NotebookCard(
                 nb,
@@ -467,7 +526,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                 onCover = { vm.setCover(nb.id, it) },
                 starred = nb.id in settings.starredNotebooks,
                 onStar = { vm.setStarred(nb.id, it) },
-                onMove = { vm.moveToFolder(nb.id, it) },
+                onMove = { moveTo(nb.id, it) },
                 onDelete = { deleting = nb },
                 inTrash = inTrash,
               )
@@ -525,10 +584,20 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     }
   }
   if (deletingPicked) {
-    val ids = picked.orEmpty()
+    val ids = pickedNotebooks
+    val gone = pickedFolders.mapNotNull { id -> folders.firstOrNull { it.id == id } }
     ConfirmDialog(
-      title = if (ids.size == 1) stringResource(R.string.delete_1_notebook) else stringResource(R.string.delete_n_notebooks, ids.size),
-      body = stringResource(R.string.they_move_to_recently_deleted_where, NotesRepository.TRASH_DAYS),
+      title =
+        when {
+          gone.isEmpty() -> if (ids.size == 1) stringResource(R.string.delete_1_notebook) else stringResource(R.string.delete_n_notebooks, ids.size)
+          ids.isEmpty() -> if (gone.size == 1) stringResource(R.string.delete_the_n_folder, gone[0].name) else stringResource(R.string.delete_n_folders, gone.size)
+          else -> stringResource(R.string.delete_n_items, ids.size + gone.size)
+        },
+      body =
+        listOfNotNull(
+          if (ids.isNotEmpty()) stringResource(R.string.they_move_to_recently_deleted_where, NotesRepository.TRASH_DAYS) else null,
+          if (gone.isNotEmpty()) stringResource(R.string.folders_contents_move_up) else null,
+        ).joinToString(" "),
       confirm = stringResource(R.string.delete),
       destructive = true,
       onDismiss = { deletingPicked = false },
@@ -536,6 +605,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       deletingPicked = false
       picked = null
       ids.forEach { id -> vanish(id) { vm.delete(id) } }
+      gone.forEach { f -> vanish(f.id) { vm.deleteFolder(f.id) } }
     }
   }
   deleting?.let { nb ->
@@ -570,7 +640,10 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       app.settings.update { it.copy(seenTips = it.seenTips + TOUR) }
     }
   })
-  if (tour) TourCard(onDone = { tour = false })
+  if (tour) TourCard(onDone = { tour = false }, onSettings = {
+    tour = false
+    showSettings = true
+  })
   var features by remember { mutableStateOf(false) }
   if (features) FeaturesCard(onDone = { features = false })
   if (showSettings) SettingsDialog(settings, onTheme = vm::setThemeMode, onColors = vm::setColorTheme, onMinimal = vm::setMinimal, onPdfsToLibrary = { on -> app.settings.update { it.copy(pdfsToLibrary = on) } }, onTour = {
@@ -595,11 +668,14 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       Spacer(Modifier.height(24.dp))
       ButtonRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
         QuietButton(stringResource(R.string.delete_forever), color = c.danger) {
-          vm.deleteForever(nb.id)
+          vanish(nb.id) { vm.deleteForever(nb.id) }
           trashAction = null
         }
         PrimaryButton(stringResource(R.string.restore)) {
-          vm.restoreFromTrash(nb.id)
+          vanish(nb.id) {
+            vm.restoreFromTrash(nb.id)
+            vm.restored(nb.title)
+          }
           trashAction = null
         }
       }
@@ -613,8 +689,9 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       destructive = true,
       onDismiss = { emptyingTrash = false },
     ) {
-      vm.emptyTrash()
+      val ids = trash.map { it.id }
       emptyingTrash = false
+      ids.forEachIndexed { i, id -> vanish(id) { if (i == ids.lastIndex) vm.emptyTrash() } }
     }
   }
   newFolder?.let { request ->
@@ -632,8 +709,8 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   }
   movingFolder?.let { f ->
     MoveFolderDialog(f, folders, onDismiss = { movingFolder = null }) { parent ->
-      vm.moveFolder(f.id, parent)
       movingFolder = null
+      moveFolderTo(f, parent)
     }
   }
   renamingFolder?.let { f ->
@@ -705,14 +782,15 @@ private fun Sidebar(
     Modifier.fillMaxSize()
       .slidingHighlight(nav, selected ?: ALL_NOTEBOOKS, c.washBrush, 14.dp)
       // Not the keyboard's: Settings and Recently deleted stay where they are while she types.
-      .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))
+      // (safeDrawing minus the keyboard isn't it: that also takes the navigation bar's gap away while it's up.)
+      .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
       .padding(horizontal = 18.dp)
   ) {
     Spacer(Modifier.height(if (com.tali.notes.theme.LocalMinimal.current) 44.dp else 120.dp))
     Wordmark(Modifier.padding(start = 8.dp))
     Spacer(Modifier.height(30.dp))
     NavRow(
-      icon = { Icon(Icons.Outlined.AutoStories, null, tint = if (selected == null) c.blue else c.inkMuted, modifier = Modifier.size(20.dp)) },
+      icon = { Icon(com.tali.notes.ui.components.TaliIcons.AllNotebooks, null, tint = if (selected == null) c.blue else c.inkMuted, modifier = Modifier.size(20.dp)) },
       label = stringResource(R.string.all_notebooks),
       count = notebooks.size,
       selected = selected == null,
@@ -731,15 +809,26 @@ private fun Sidebar(
       onClick = { onSelect(LibraryViewModel.STARRED) },
     )
     Spacer(Modifier.height(22.dp))
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 10.dp)) {
-      SectionLabel(stringResource(R.string.folders), Modifier.weight(1f))
-      Box(
-        Modifier.size(30.dp).clip(CircleShape).clickable(onClickLabel = stringResource(R.string.new_folder)) { onNewFolder(null) },
-        contentAlignment = Alignment.Center,
-      ) {
-        Icon(Icons.Outlined.Add, stringResource(R.string.new_folder), tint = c.inkMuted, modifier = Modifier.size(18.dp))
-      }
-    }
+    // Folders: a row like All notebooks that opens All folders (every top-level folder as tiles),
+    // with the + to make one where a count would be (the owner, 2 Dec 2026).
+    val allOpen = selected == LibraryViewModel.ALL_FOLDERS
+    NavRow(
+      icon = { Icon(Icons.Outlined.FolderCopy, null, tint = if (allOpen) c.blue else c.inkMuted, modifier = Modifier.size(19.dp)) },
+      label = stringResource(R.string.folders),
+      count = null,
+      selected = allOpen,
+      nav = nav,
+      key = LibraryViewModel.ALL_FOLDERS,
+      onClick = { onSelect(LibraryViewModel.ALL_FOLDERS) },
+      trailing = {
+        Box(
+          Modifier.size(30.dp).clip(CircleShape).clickable(onClickLabel = stringResource(R.string.new_folder)) { onNewFolder(null) },
+          contentAlignment = Alignment.Center,
+        ) {
+          Icon(Icons.Outlined.Add, stringResource(R.string.new_folder), tint = c.inkMuted, modifier = Modifier.size(18.dp))
+        }
+      },
+    )
     Spacer(Modifier.height(6.dp))
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
       if (folders.isEmpty()) {
@@ -933,7 +1022,7 @@ private fun NewFolderDialog(title: String, placeholder: String, initialColor: In
 private const val ALL_NOTEBOOKS = "\u0000all"
 
 @Composable
-private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int, selected: Boolean, nav: SlidingSelection, key: Any, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, wash: Brush? = null) {
+private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int?, selected: Boolean, nav: SlidingSelection, key: Any, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, wash: Brush? = null) {
   val c = Tali.colors
   val ink by animateColorAsState(if (selected) c.ink else c.inkMuted, tween(220), label = "navInk")
   Row(
@@ -948,7 +1037,7 @@ private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int, sele
     icon()
     Spacer(Modifier.width(12.dp))
     Text(label, style = MaterialTheme.typography.titleSmall, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-    Text(count.toString(), style = MaterialTheme.typography.labelMedium, color = c.inkFaint)
+    if (count != null) Text(count.toString(), style = MaterialTheme.typography.labelMedium, color = c.inkFaint)
     if (trailing != null) {
       Spacer(Modifier.width(2.dp))
       trailing()
@@ -1178,7 +1267,7 @@ private fun NotebookCard(
           Text(stringResource(R.string.move_to), style = MaterialTheme.typography.labelSmall, color = c.inkFaint, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
           DropdownMenuItem(
             text = { Text(stringResource(R.string.no_folder)) },
-            leadingIcon = { Icon(Icons.Outlined.AutoStories, null, tint = c.inkMuted) },
+            leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.AllNotebooks, null, tint = c.inkMuted) },
             onClick = { onMove(null); menu = false; moving = false },
           )
           folderTree(folders).forEach { (f, depth) ->
@@ -1298,9 +1387,17 @@ private fun FolderMenu(
   onRecolor: (Int) -> Unit,
   onMove: () -> Unit,
   onDelete: () -> Unit,
+  /** Starts picking with this folder picked, as a notebook's hold menu does (where folders can be picked). */
+  onSelect: (() -> Unit)? = null,
 ) {
   val c = Tali.colors
   DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(16.dp), containerColor = c.surface) {
+    if (onSelect != null) {
+      DropdownMenuItem(text = { Text(stringResource(R.string.select)) }, leadingIcon = { Icon(Icons.Outlined.CheckCircle, null) }, onClick = {
+        onDismiss()
+        onSelect()
+      })
+    }
     DropdownMenuItem(text = { Text(stringResource(R.string.new_folder_inside)) }, leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) }, onClick = {
       onDismiss()
       onNewFolder()
@@ -1331,6 +1428,9 @@ private fun FolderTile(
   f: Folder,
   folders: List<Folder>,
   notebooks: List<NotebookMeta>,
+  picking: Boolean = false,
+  picked: Boolean = false,
+  onPick: () -> Unit = {},
   onOpen: () -> Unit,
   onNewFolder: () -> Unit,
   onRename: () -> Unit,
@@ -1342,7 +1442,9 @@ private fun FolderTile(
   var menu by remember { mutableStateOf(false) }
   val interaction = remember { MutableInteractionSource() }
   val pressed by interaction.collectIsPressedAsState()
-  val scale by animateFloatAsState(if (pressed) 0.97f else 1f, label = "press")
+  // Picked, it sits a little lower with an accent outline, as a picked notebook does.
+  val scale by animateFloatAsState(if (pressed) 0.97f else if (picked) 0.955f else 1f, label = "press")
+  val edge by androidx.compose.animation.animateColorAsState(if (picked) c.accent else c.line, tween(160), label = "pickEdge")
   val shape = RoundedCornerShape(18.dp)
   val tint = Color(f.color)
   val count = notebooks.count { it.folderId == f.id }
@@ -1356,8 +1458,8 @@ private fun FolderTile(
         .clip(shape)
         .background(c.surface)
         .background(Brush.horizontalGradient(listOf(tint.copy(alpha = 0.22f), tint.copy(alpha = 0.06f))))
-        .border(1.dp, c.line, shape)
-        .combinedClickable(interactionSource = interaction, indication = null, onClick = onOpen, onLongClick = { menu = true })
+        .border(if (picked) 2.5.dp else 1.dp, edge, shape)
+        .combinedClickable(interactionSource = interaction, indication = null, onClick = { if (picking) onPick() else onOpen() }, onLongClick = { if (picking) onPick() else menu = true })
         .padding(horizontal = 16.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1380,7 +1482,17 @@ private fun FolderTile(
         )
       }
     }
-    FolderMenu(f, menu, { menu = false }, onNewFolder, onRename, onRecolor, onMove, onDelete)
+    if (picking) {
+      // While picking, a check circle in the corner: filled when picked.
+      val fill by androidx.compose.animation.animateColorAsState(if (picked) c.accent else Color.White.copy(alpha = 0.85f), tween(150), label = "pickFill")
+      Box(
+        Modifier.align(Alignment.CenterEnd).padding(end = 14.dp).size(28.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(fill).border(1.5.dp, if (picked) c.accent else c.inkFaint, CircleShape),
+        contentAlignment = Alignment.Center,
+      ) {
+        if (picked) Icon(Icons.Outlined.Check, stringResource(R.string.picked), tint = Color.White, modifier = Modifier.size(18.dp))
+      }
+    }
+    FolderMenu(f, menu, { menu = false }, onNewFolder, onRename, onRecolor, onMove, onDelete, onSelect = onPick)
   }
 }
 
@@ -1418,7 +1530,7 @@ private fun MoveFolderDialog(f: Folder, folders: List<Folder>, onDismiss: () -> 
     Text(stringResource(R.string.move_n, f.name), style = MaterialTheme.typography.titleLarge, color = c.ink)
     Spacer(Modifier.height(12.dp))
     Column(Modifier.weight(1f, fill = false).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-      MoveTarget(stringResource(R.string.top_level), Icons.Outlined.AutoStories, c.inkMuted, depth = 0, current = f.parentId == null) { onMove(null) }
+      MoveTarget(stringResource(R.string.top_level), com.tali.notes.ui.components.TaliIcons.AllNotebooks, c.inkMuted, depth = 0, current = f.parentId == null) { onMove(null) }
       folderTree(folders).filter { it.first.id !in blocked }.forEach { (target, depth) ->
         MoveTarget(target.name, Icons.Outlined.Folder, Color(target.color), depth = depth + 1, current = target.id == f.parentId) { onMove(target.id) }
       }
@@ -1456,6 +1568,7 @@ private fun PickBar(
   count: Int,
   allPicked: Boolean,
   folders: List<Folder>,
+  canDuplicate: Boolean = true,
   onAll: () -> Unit,
   onMove: (String?) -> Unit,
   onDuplicate: () -> Unit,
@@ -1478,7 +1591,7 @@ private fun PickBar(
       com.tali.notes.ui.components.ToolButton(Icons.AutoMirrored.Outlined.DriveFileMove, stringResource(R.string.move_to_folder), enabled = count > 0) { moving = true }
       DropdownMenu(expanded = moving, onDismissRequest = { moving = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surface) {
         Text(stringResource(R.string.move_to), style = MaterialTheme.typography.labelSmall, color = c.inkFaint, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-        DropdownMenuItem(text = { Text(stringResource(R.string.no_folder)) }, leadingIcon = { Icon(Icons.Outlined.AutoStories, null, tint = c.inkMuted) }, onClick = { moving = false; onMove(null) })
+        DropdownMenuItem(text = { Text(stringResource(R.string.no_folder)) }, leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.AllNotebooks, null, tint = c.inkMuted) }, onClick = { moving = false; onMove(null) })
         folderTree(folders).forEach { (f, depth) ->
           DropdownMenuItem(
             text = { Text(f.name) },
@@ -1489,7 +1602,7 @@ private fun PickBar(
         }
       }
     }
-    com.tali.notes.ui.components.ToolButton(Icons.Outlined.ContentCopy, stringResource(R.string.duplicate), enabled = count > 0, onClick = onDuplicate)
+    com.tali.notes.ui.components.ToolButton(Icons.Outlined.ContentCopy, stringResource(R.string.duplicate), enabled = count > 0 && canDuplicate, onClick = onDuplicate)
     com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete), enabled = count > 0, onClick = onDelete)
     }
     Spacer(Modifier.width(10.dp))
@@ -1616,6 +1729,9 @@ private fun AddingPill(adding: LibraryViewModel.Adding?, onOpen: (String) -> Uni
     }
   }
 }
+
+/** Marks a folder's id among the picked notebooks' ids. */
+private const val PICKED_FOLDER = "folder:"
 
 /** Narrower than this (a phone): the folders become a drawer. */
 internal const val PHONE_DP = 600

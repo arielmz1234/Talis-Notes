@@ -179,10 +179,10 @@ enum TaliType {
   static let labelSmall = TaliFont.body(11, .semibold)
 }
 
-/// The colour families (Settings › Colours), as on Android: Lilac (the original), Sky, Sage, Peach.
+/// The colour families (Settings › Colours), as on Android: Lilac (the original), Sky, Sage, Peach, Tangerine.
 /// Each has a light and a dark look, and a soft mist for a notebook's bars in dark mode on white paper.
 enum ColorTheme: String, CaseIterable, Identifiable {
-  case LILAC, SKY, SAGE, PEACH
+  case LILAC, SKY, SAGE, PEACH, TANGERINE
   var id: String { rawValue }
 
   var light: TaliColors {
@@ -191,6 +191,7 @@ enum ColorTheme: String, CaseIterable, Identifiable {
     case .SKY: .skyLight
     case .SAGE: .sageLight
     case .PEACH: .peachLight
+    case .TANGERINE: .tangerineLight
     }
   }
   var dark: TaliColors {
@@ -199,6 +200,7 @@ enum ColorTheme: String, CaseIterable, Identifiable {
     case .SKY: .skyDark
     case .SAGE: .sageDark
     case .PEACH: .peachDark
+    case .TANGERINE: .tangerineDark
     }
   }
   var mist: TaliColors {
@@ -207,6 +209,7 @@ enum ColorTheme: String, CaseIterable, Identifiable {
     case .SKY: .skyMist
     case .SAGE: .sageMist
     case .PEACH: .peachMist
+    case .TANGERINE: .tangerineMist
     }
   }
   var nameKey: String { "colours_" + rawValue.lowercased() }

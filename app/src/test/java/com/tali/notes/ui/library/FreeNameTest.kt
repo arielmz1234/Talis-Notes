@@ -1,5 +1,6 @@
 package com.tali.notes.ui.library
 
+import com.tali.notes.data.copyName
 import com.tali.notes.data.numberedName
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -19,4 +20,13 @@ class FreeNameTest {
 
   @Test
   fun caseAndSpacesDontMakeANameDifferent() = assertEquals("Statics (1)", numberedName(" Statics ", listOf("statics")))
+
+  @Test
+  fun aDuplicateIsNamedACopy() = assertEquals("Statics (copy)", copyName("Statics", listOf("Statics")))
+
+  @Test
+  fun aSecondCopyIsNumbered() = assertEquals("Statics (copy 3)", copyName("Statics", listOf("Statics", "statics (copy)", "Statics (copy 2)")))
+
+  @Test
+  fun aCopyOfACopyCountsOnFromTheOriginal() = assertEquals("Statics (copy 2)", copyName("Statics (copy)", listOf("Statics", "Statics (copy)")))
 }

@@ -11,6 +11,9 @@ struct TextEditState {
   var view: UITextView?
   /// The box being edited (its place, width and size), and how it was before (nil for a new one).
   var editing: TextRow?
+  /// Only touched so far: the page still draws the words (the editor's copy is hidden), so they
+  /// don't move by a hair until she types, moves, sizes or recolours the box (Android, 2 Dec 2026).
+  var pageShows = false
   var original: TextRow?
   var tap: UITapGestureRecognizer?
   /// A new box opens for typing; one opened from the page is first just picked up (to move or size
@@ -19,6 +22,11 @@ struct TextEditState {
   /// The dots on its sides and the chips at its corners (see TextBoxHandles.swift), and its dashed frame.
   var handles: [TextBoxHandle] = []
   let frame = CAShapeLayer()
+  /// The box hugs its text (the owner, 1 Dec 2026): it grows as she types, wrapping at [wrapAt]
+  /// (world units), and is fitted to the text when she's done, unless she sized it by hand (then it
+  /// keeps the size she gave it, from then on too).
+  var hugs = false
+  var wrapAt: Float = 0
   /// Where the on-screen keyboard is (screen coordinates), while it's up.
   var keyboard: CGRect?
 
@@ -160,59 +168,93 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     editText(t)
   }
 
-  /// A new box where typing would go (Android's `startText`).
+  /// A new box at the top-left of the screen, just below the toolbars and the box's own bar, at the
+  /// zoom she's at: nothing scrolls or jumps, and she moves it where she wants (Android's
+  /// `startText`, the owner, 2 Dec 2026; before, it went to a free spot lower on the page). On A4
+  /// pages it's kept on the page when the page's edge is in view (text is hidden off its page).
   func startNewText() {
     guard let canvas else { return }
     finishText()
     clearSelection()
-    let mm: Float = 160 / 25.4
     let z = Float(max(canvas.zoomScale, 0.01))
     let pen = shapePen
     let color = pen.color | Int32(bitPattern: 0xFF00_0000)
-    var t: TextRow
+    let viewLeft = Float(canvas.contentOffset.x) / z, viewRight = Float(canvas.contentOffset.x + canvas.bounds.width) / z
+    var left = viewLeft + Self.startLeft / z
+    var right = viewRight - Self.startLeft / z
+    var top = Float(canvas.contentOffset.y + parent.topClearance + CGFloat(Self.startBelow)) / z
     if paged {
-      let midY = Float((canvas.contentOffset.y + canvas.bounds.height / 2) / CGFloat(z))
-      let r = layout.rect(min(max(layout.indexAt(midY), 0), pageCount - 1))
-      // Where she is now: nothing scrolls. Below what's written in the part of the page on screen,
-      // or at the top of that part (under the toolbars), and always above where the keyboard comes.
-      let viewTop = Float(canvas.contentOffset.y / CGFloat(z)), viewBottom = Float((canvas.contentOffset.y + canvas.bounds.height) / CGFloat(z))
-      let seenTop = max(r.top + 22 * mm, Float((canvas.contentOffset.y + parent.topClearance + 40) / CGFloat(z)))
-      let keyboardTop = Float((canvas.contentOffset.y + canvas.bounds.height - expectedKeyboard) / CGFloat(z))
-      let seenBottom = min(r.bottom - 30 * mm, keyboardTop - TextRow.defaultSize * TextRow.line * 2)
-      let shownTop = max(r.top, viewTop), shownBottom = min(r.bottom, viewBottom)
-      func onScreen(_ y: Float) -> Bool { y > shownTop && y < shownBottom }
-      var bottoms = stored.compactMap { s -> Float? in
-        let b = s.stroke.bounds
-        return onScreen(b.center.y) ? b.bottom : nil
-      }
-      bottoms += shapes.compactMap { s -> Float? in
-        guard let b = s.geometry.bounds(s.size), onScreen(b.center.y) else { return nil }
-        return b.bottom
-      }
-      bottoms += texts.compactMap { t -> Float? in
-        let b = TextLook.frame(t)
-        return onScreen(Float(b.midY)) ? Float(b.maxY) : nil
-      }
-      let below = bottoms.max().map { $0 + 6 * mm }
-      let top = below.flatMap { $0 >= seenTop && $0 <= seenBottom ? $0 : nil } ?? min(seenTop, max(seenBottom, r.top))
-      t = TextRow(text: "", x: r.left + 20 * mm, y: top, width: r.width - 40 * mm, fontSize: TextRow.defaultSize, color: color)
-    } else {
-      let left = Float((canvas.contentOffset.x + 48) / CGFloat(z))
-      let top = Float((canvas.contentOffset.y + parent.topClearance + 32) / CGFloat(z))
-      t = TextRow(text: "", x: left, y: top, width: min(Float(canvas.bounds.width) / z * 0.7, 1100), fontSize: TextRow.defaultSize, color: color)
+      let r = layout.rect(min(max(layout.indexAt(top), 0), pageCount - 1))
+      let inset: Float = 8
+      left = min(max(left, r.left + inset), max(r.left + inset, r.right - inset - 40))
+      right = min(right, r.right - inset)
+      top = min(max(top, r.top + inset), max(r.top + inset, r.bottom - TextRow.defaultSize * TextRow.line - inset))
     }
+    top = clearOfText(left: left, top: top, fontSize: TextRow.defaultSize, barRoom: Self.startBelow / z)
+    var t = TextRow(text: "", x: left, y: top, width: min(max(right - left, 200), 1100), fontSize: TextRow.defaultSize, color: color)
     t.id = newId()
     textEdit.original = nil
+    textEdit.hugs = true
+    textEdit.wrapAt = t.width
     beginEditing(t, typing: true)
+  }
+
+  /// Where a new box can start at [left], from [top] down, without landing on a box already there, or
+  /// its bar (the [barRoom] above it) covering one (the owner, 2 Dec 2026; Android's `clearOfText`):
+  /// it steps down below each one it would meet. Checked over the first line and a few letters' width,
+  /// the part of the box that's there at once.
+  private func clearOfText(left: Float, top: Float, fontSize: Float, barRoom: Float) -> Float {
+    let lineH = fontSize * TextRow.line
+    let gap = fontSize * 0.5
+    var y = top
+    for _ in 0...texts.count {
+      let probe = CGRect(x: CGFloat(left - gap), y: CGFloat(y - barRoom), width: CGFloat(fontSize * 6 + gap), height: CGFloat(barRoom + lineH + gap))
+      guard let bottom = texts.map({ TextLook.frame($0) }).filter({ $0.intersects(probe) }).map({ $0.maxY }).max() else { return y }
+      y = Float(bottom) + barRoom
+    }
+    return y
+  }
+
+  /// A new box's place on screen (points): in from the left, and below the toolbars by its bar's room.
+  static let startLeft: Float = 28
+  static let startBelow: Float = 64
+
+  /// How wide a box at [t]'s place may grow as she types: to the page's right margin (as wide as a
+  /// new box there would be), or 70% of the screen on an endless canvas.
+  private func widestText(at t: TextRow) -> Float {
+    guard let canvas else { return t.width }
+    if paged {
+      let mm: Float = 160 / 25.4
+      let r = layout.rect(min(max(layout.indexAt(t.y), 0), max(pageCount - 1, 0)))
+      return max(r.right - 20 * mm - t.x, TextRow.minWidth)
+    }
+    return min(Float(canvas.bounds.width / max(canvas.zoomScale, 0.01)) * 0.7, 1100)
   }
 
   /// Opens an existing box to type in.
   func editText(_ t: TextRow) {
     textEdit.original = t
-    // It's drawn by the editor meanwhile, not by the page.
-    pages?.pages.under.texts.removeAll { $0.id == t.id }
-    redrawPage(TextLook.frame(t))
+    // Sized by hand, it keeps its size: a box narrowed to wrap used to look as if it hugged its
+    // text (its width is its longest line) and opened at full width on one line (2 Dec 2026).
+    textEdit.hugs = !t.sized && TextLook.hugs(t)
+    textEdit.wrapAt = max(t.width, widestText(at: t))
+    // The page goes on drawing it until something changes (takeOverText); the editor's copy waits hidden.
+    textEdit.pageShows = true
     beginEditing(t, typing: false)
+  }
+
+  /// The editor takes the box over from the page: it's about to change (typed in, moved, sized,
+  /// recoloured), so from here the editor draws it.
+  func takeOverText() {
+    guard textEdit.pageShows, let t = textEdit.original else { return }
+    textEdit.pageShows = false
+    pages?.pages.under.texts.removeAll { $0.id == t.id }
+    redrawPage(TextLook.frame(t), writingOnly: true)
+    if let v = textEdit.view, let e = textEdit.editing {
+      v.textStorage.setAttributes(editorAttributes(e), range: NSRange(location: 0, length: v.textStorage.length))
+      TextLook.setDirections(v.textStorage)
+      v.typingAttributes = editorAttributes(e)
+    }
   }
 
   private func beginEditing(_ t: TextRow, typing: Bool) {
@@ -245,31 +287,67 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     // Comfortably below the toolbars and above the keyboard (Android's `showForTyping`).
     showForTyping(opening: true)
     // Once it's on screen: a text view added and focused in the same moment can miss the keyboard.
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak v] in
-      if let v, v.superview != nil, !v.isFirstResponder { v.becomeFirstResponder() }
+    // Tried again a little later as well: a panel or menu closing in the same moment can keep the
+    // keyboard from coming the first two times.
+    for wait in [0.25, 0.6] {
+      DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self, weak v] in
+        guard let self, let v, v.superview != nil, self.textEdit.view === v, self.textEdit.typing, !v.isFirstResponder else { return }
+        v.becomeFirstResponder()
+      }
     }
   }
 
   /// On dark paper the text shows in the colour it's drawn in there, as on the page.
   private func editorAttributes(_ t: TextRow) -> [NSAttributedString.Key: Any] {
-    TextLook.attributes(size: CGFloat(t.fontSize) * (canvas?.zoomScale ?? 1), color: parent.settings.dark ? DarkInk.onDarkPaper(t.color) : t.color)
+    let z = canvas?.zoomScale ?? 1
+    // While the page still draws it (only touched), the editor's copy is there but clear: still
+    // taking taps, which a hidden view wouldn't.
+    let ink: Int32 = textEdit.pageShows ? 0 : (parent.settings.dark ? DarkInk.onDarkPaper(t.color) : t.color)
+    var a = TextLook.attributes(size: CGFloat(t.fontSize) * z, color: ink)
+    a[.kern] = Self.spacingToMatch(size: CGFloat(t.fontSize), zoom: z)
+    return a
   }
+
+  /// The letter spacing that makes text typed at [size]×[zoom] as wide as the page's text at [size]
+  /// zoomed: the system font spaces its letters by their size, so the editor's line was shorter
+  /// than the page's and the text jumped each time the box was touched (the owner, 2 Dec 2026).
+  static func spacingToMatch(size: CGFloat, zoom: CGFloat) -> CGFloat {
+    guard abs(zoom - 1) > 0.001, size > 0 else { return 0 }
+    let key = "\(size)|\(zoom)"
+    if let k = spacingCache[key] { return k }
+    let sample = "abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789"
+    func width(_ s: CGFloat) -> CGFloat { (sample as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: s)]).width }
+    let k = (width(size) * zoom - width(size * zoom)) / CGFloat(sample.count)
+    if spacingCache.count > 64 { spacingCache = [:] }
+    spacingCache[key] = k
+    return k
+  }
+  private static var spacingCache: [String: CGFloat] = [:]
 
   /// Keeps the editor over its box as the zoom changes.
   func layoutTextEditor() {
     guard let canvas, let v = textEdit.view, let t = textEdit.editing else { return }
     let z = canvas.zoomScale
-    let w = CGFloat(t.width) * z
-    let fit = v.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height
-    let h = max(fit, CGFloat(max(t.fontSize * TextRow.line, t.height)) * z)
-    v.frame = CGRect(x: CGFloat(t.x) * z, y: CGFloat(t.y) * z, width: w, height: h)
-    layoutTextBoxHandles(around: v.frame)
+    var shown = t
+    if textEdit.hugs {
+      // As wide as what's typed, up to where it wraps.
+      shown.text = v.text ?? ""
+      shown.width = TextLook.fittedWidth(shown, wrapAt: textEdit.wrapAt)
+      shown.height = 0
+    }
+    // The text at the new zoom's size first, then measured: measured first, at the old size, the
+    // box showed the wrong height for a moment on every zoom (the owner, 2 Dec 2026).
     let attrs = editorAttributes(t)
     v.typingAttributes = attrs
     if let text = v.attributedText, text.length > 0, (text.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)?.pointSize != (attrs[.font] as? UIFont)?.pointSize {
       v.attributedText = NSAttributedString(string: text.string, attributes: attrs)
       TextLook.setDirections(v.textStorage)
     }
+    let w = CGFloat(shown.width) * z
+    let fit = v.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height
+    let h = max(fit, CGFloat(max(shown.fontSize * TextRow.line, shown.height)) * z)
+    v.frame = CGRect(x: CGFloat(t.x) * z, y: CGFloat(t.y) * z, width: w, height: h)
+    layoutTextBoxHandles(around: v.frame)
     reportTextBar()
   }
 
@@ -289,12 +367,14 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
 
   /// A− / A+: the text 15% smaller or bigger, between 10 and 160 (Android's limits).
   func resizeText(_ grow: Bool) {
+    takeOverText()
     guard var t = textEdit.editing else { return }
     t.fontSize = min(max(grow ? t.fontSize * 1.15 : t.fontSize / 1.15, 10), 160)
     restyleEditor(t)
   }
 
   func recolourText(_ color: UInt32) {
+    takeOverText()
     guard var t = textEdit.editing else { return }
     t.color = Int32(bitPattern: color | 0xFF00_0000)
     restyleEditor(t)
@@ -319,8 +399,30 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
   /// replaced; one undo step.
   func finishText() {
     guard let v = textEdit.view, var t = textEdit.editing else { return }
-    // The box keeps the height it grew to while typing (it showed that tall), not only its text's.
-    if let canvas, canvas.zoomScale > 0, v.text != textEdit.original?.text {
+    if textEdit.pageShows {
+      if t == textEdit.original, v.text == textEdit.original?.text {
+        // Only touched: the page has shown it all along, so there's nothing to save or redraw.
+        textEdit.pageShows = false
+        textEdit.view = nil
+        textEdit.editing = nil
+        textEdit.original = nil
+        v.resignFirstResponder()
+        removeTextBoxHandles()
+        parent.onTextBar(nil)
+        (canvas as? NoteCanvasView)?.typing = []
+        v.removeFromSuperview()
+        return
+      }
+      takeOverText()
+    }
+    if textEdit.hugs {
+      // Fitted to its text: a box with one letter in it is one letter wide.
+      var fitted = t
+      fitted.text = v.text.replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression)
+      t.width = TextLook.fittedWidth(fitted, wrapAt: textEdit.wrapAt)
+      t.height = 0
+    } else if let canvas, canvas.zoomScale > 0, v.text != textEdit.original?.text {
+      // The box keeps the height it grew to while typing (it showed that tall), not only its text's.
       t.height = min(max(t.height, Float((v.frame.height / canvas.zoomScale).rounded(.up))), TextRow.maxHeight)
     }
     textEdit.view = nil
@@ -349,7 +451,7 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
       setTexts(after)
       registerTextsChange(from: before, to: after)
     } else if let original {
-      redrawPage(TextLook.frame(original))
+      redrawPage(TextLook.frame(original), writingOnly: true)
     }
     afterRender { v.removeFromSuperview() }
   }
@@ -371,7 +473,7 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     let after = Dictionary(new.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     var area: CGRect?
     for t in old.filter({ after[$0.id] != $0 }) + new.filter({ before[$0.id] != $0 }) { area = joined(area, TextLook.frame(t)) }
-    redrawPage(area)
+    redrawPage(area, writingOnly: true)
     touch()
   }
 

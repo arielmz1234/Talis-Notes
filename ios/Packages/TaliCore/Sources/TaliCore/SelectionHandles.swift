@@ -58,12 +58,17 @@ public enum SelectionHandles {
     return i
   }
 
+  /// The smallest a selection can be resized to, corner to corner, in world units (about a millimetre).
+  public static let minSize: Float = 6
+
   /// [adjust] may nudge the scale (snapping its far side or middle onto other shapes).
   public static func scale(_ bounds: Rect, from start: Pt, to now: Pt, adjust: (Float) -> Float = { $0 }) -> Affine {
     let anchor = Pt(bounds.left, bounds.top), corner = Pt(bounds.right, bounds.bottom)
-    let s = min(max(adjust(min(max(now.dist(anchor) / max(1, start.dist(anchor)), 0.1), 10)), 0.1), 10)
-    // Never down to nothing.
-    if corner.dist(anchor) * s < 4 { return .identity }
+    // Down to a smallest size and no further (Android's `MIN_SCALED_SIZE`). It used to drop the whole
+    // resize, back to the size it started at, once it would be under 4 units, and a quick drag to
+    // make a small stroke smaller got there in one go while small steps didn't (Tali, 2 Dec 2026).
+    let least = min(minSize / max(corner.dist(anchor), 0.001), 1)
+    let s = min(max(adjust(min(max(now.dist(anchor) / max(1, start.dist(anchor)), least), 10)), least), 10)
     return .scaleAround(anchor, s)
   }
 

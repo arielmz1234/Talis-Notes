@@ -41,6 +41,11 @@ object TaliIcons {
     outline("Lasso", dottedEllipse(12f, 9.3f, 8.2f, 5.5f, 12), "M8.2 14.2 C6.9 15.4 7.2 17.1 8.8 17.5 C10.2 17.9 10.4 19.2 9.4 20.4")
   }
 
+  /** Rectangle selection: a dotted rectangle with a corner being pulled out. */
+  val RectSelect: ImageVector by lazy {
+    outline("Rectangle select", "M4.5 5.5 H6.5 M9 5.5 H11 M13.5 5.5 H15.5 M18 5.5 H19.5 V7 M19.5 9.5 V11.5 M19.5 14 V15.5 M4.5 5.5 V7 M4.5 9.5 V11.5 M4.5 14 V16 M4.5 18.5 H6 M8.5 18.5 H10.5 M13 18.5 H14", "M16.4 15.4 L20.6 19.6 M20.6 16.6 V19.6 H17.6")
+  }
+
   /** Free-form selection (trace over or touch things): a dotted circle. */
   val FreeSelect: ImageVector by lazy {
     outline("Free form", dottedEllipse(12f, 12f, 8.4f, 8.4f, 12, 0.13f))
@@ -123,25 +128,127 @@ object TaliIcons {
     )
   }
 
-  /** The iPad app's eraser (SF Symbols' `eraser`): a rounded block tilted up to the right, its rubber end set off by a line, on a short baseline. */
+  /** The iPad app's eraser (SF Symbols' `eraser`): a rounded block tilted up to the right, its rubber end set off by a line. */
   val Eraser: ImageVector by lazy {
     outline(
       "Eraser",
-      "M4.18 12.65 L13.65 3.18 Q14.92 1.90 16.20 3.18 L19.02 6.00 Q20.30 7.28 19.02 8.55 L9.55 18.02 Q8.28 19.30 7.00 18.02 L4.18 15.20 Q2.90 13.92 4.18 12.65 Z",
-      "M7.07 9.75 L12.45 15.13",
-      "M12.6 21 H20.6",
+      "M4.58 14.05 L14.05 4.58 Q15.32 3.30 16.60 4.58 L19.42 7.40 Q20.70 8.68 19.42 9.95 L9.95 19.42 Q8.68 20.70 7.40 19.42 L4.58 16.60 Q3.30 15.32 4.58 14.05 Z",
+      "M7.47 11.15 L12.85 16.53",
     )
   }
 
-  /** The iPad app's bin (SF Symbols' `trash`): a lid with its handle over a can narrowing a touch to rounded feet. */
+  /** The iPad app's bin (SF Symbols' `trash`): a lid with its handle over a can with three upright lines, narrowing a touch to rounded feet. Spans y 3-21 (with its stroke 2.1-21.9), like Material's icons beside it, so its base lines up with theirs. */
   val Trash: ImageVector by lazy {
-    outline(
+    outlineWithDetail(
       "Trash",
-      "M4 6.5 H20",
-      "M9 6.5 V4.9 Q9 3.5 10.4 3.5 H13.6 Q15 3.5 15 4.9 V6.5",
-      "M6 6.5 L6.9 18.9 Q7.05 20.5 8.6 20.5 H15.4 Q16.95 20.5 17.1 18.9 L18 6.5",
+      listOf(
+        "M3.6 6 H20.4",
+        "M9 6 V4.4 Q9 3 10.4 3 H13.6 Q15 3 15 4.4 V6",
+        "M5.4 6 L6.3 19.4 Q6.45 21 8 21 H16 Q17.55 21 17.7 19.4 L18.6 6",
+      ),
+      // The can's three lines.
+      listOf("M9.2 9.4 V17.8", "M12 9.4 V17.8", "M14.8 9.4 V17.8"),
     )
   }
+
+  /**
+   * The iPad app's All notebooks (SF Symbols' `book.pages`), traced from its screenshot: a page
+   * tilted a little as if being turned (top and bottom rise to the right), four lines of writing
+   * following it, and the edge of the page behind on the right, its bottom line fading out leftwards.
+   */
+  val AllNotebooks: ImageVector by lazy {
+    ImageVector.Builder("AllNotebooks", 24.dp, 24.dp, 24f, 24f)
+      .apply {
+        fun line(d: String, brush: androidx.compose.ui.graphics.Brush = SolidColor(Color.Black)) = addPath(
+          pathData = addPathNodes(d),
+          fill = null,
+          stroke = brush,
+          strokeLineWidth = 1.35f,
+          strokeLineCap = StrokeCap.Round,
+          strokeLineJoin = StrokeJoin.Round,
+        )
+        line("M4.38 5.1 Q4.38 3.55 5.9 3.45 C10 3.35 12.4 2.4 15 2.3 Q16.52 2.25 16.52 3.8 L16.52 17.9 Q16.52 19.4 15 19.5 L5.9 20.3 Q4.38 20.43 4.38 18.9 Z")
+        line("M7.6 6.95 Q11 6.95 14.1 6.35")
+        line("M7.3 9.92 Q11 9.92 14 9.3")
+        line("M7.2 12.9 Q10.8 12.85 13.8 12.18")
+        line("M7.2 15.87 Q8.8 15.85 10.2 15.63")
+        // The page behind: its right edge, then its bottom running left and fading away.
+        line("M19.5 4.4 V19.2 Q19.5 20.7 18 20.82 L16.5 20.95")
+        line(
+          "M16.5 20.95 L7.8 21.7",
+          androidx.compose.ui.graphics.Brush.linearGradient(
+            listOf(Color.Black, Color.Transparent),
+            start = androidx.compose.ui.geometry.Offset(16.5f, 20.95f),
+            end = androidx.compose.ui.geometry.Offset(7.8f, 21.7f),
+          ),
+        )
+      }
+      .build()
+  }
+
+  /** [outline], plus inner detail lines a touch thinner so they stay apart at 20 dp. */
+  /**
+   * The iPad app's Whole page (SF Symbols' `arrow.up.left.and.arrow.down.right`, traced from its
+   * screenshot): two arrows on one diagonal, a small gap between them in the middle, each with a
+   * square head at its corner.
+   */
+  val WholePage: ImageVector by lazy {
+    outlineWithDetail(
+      "WholePage",
+      listOf("M5.2 10.6 V5.2 H10.6", "M18.8 13.4 V18.8 H13.4", "M5.6 5.6 L10.8 10.8", "M13.2 13.2 L18.4 18.4"),
+      emptyList(),
+      width = 1.4f,
+    )
+  }
+
+  /**
+   * The iPad app's Write between pages (SF Symbols' `arrow.up.and.down.text.horizontal`, traced from
+   * its screenshot): an up-and-down arrow with solid heads beside four lines of text, the last shorter.
+   */
+  val WriteBetweenPages: ImageVector by lazy {
+    ImageVector.Builder("WriteBetweenPages", 24.dp, 24.dp, 24f, 24f)
+      .apply {
+        fun line(d: String) = addPath(
+          pathData = addPathNodes(d),
+          fill = null,
+          stroke = SolidColor(Color.Black),
+          strokeLineWidth = 1.35f,
+          strokeLineCap = StrokeCap.Round,
+          strokeLineJoin = StrokeJoin.Round,
+        )
+        fun solid(d: String) = addPath(
+          pathData = addPathNodes(d),
+          fill = SolidColor(Color.Black),
+          stroke = SolidColor(Color.Black),
+          strokeLineWidth = 0.6f,
+          strokeLineJoin = StrokeJoin.Round,
+        )
+        line("M4.6 7 V17")
+        solid("M4.6 4.6 L6.6 7.6 H2.6 Z")
+        solid("M4.6 19.4 L6.6 16.4 H2.6 Z")
+        line("M10 5.8 H21")
+        line("M10 9.8 H21")
+        line("M10 13.8 H21")
+        line("M10 17.8 H16.4")
+      }
+      .build()
+  }
+
+  private fun outlineWithDetail(name: String, paths: List<String>, detail: List<String>, width: Float = 1.8f, detailWidth: Float = 1.4f): ImageVector =
+    ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+      .apply {
+        fun line(d: String, width: Float) = addPath(
+          pathData = addPathNodes(d),
+          fill = null,
+          stroke = SolidColor(Color.Black),
+          strokeLineWidth = width,
+          strokeLineCap = StrokeCap.Round,
+          strokeLineJoin = StrokeJoin.Round,
+        )
+        paths.forEach { line(it, width) }
+        detail.forEach { line(it, detailWidth) }
+      }
+      .build()
 
   val Lasso: ImageVector by lazy {
     outline(

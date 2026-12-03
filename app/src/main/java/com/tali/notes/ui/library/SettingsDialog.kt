@@ -61,6 +61,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -268,7 +269,7 @@ private fun ColorThemePicker(selected: ColorTheme, onPick: (ColorTheme) -> Unit)
   val glide = com.tali.notes.ui.components.rememberSlidingSelection()
   Row(
     Modifier.fillMaxWidth().slidingHighlight(glide, selected, SolidColor(c.accent), 20.dp, ring = 2.5.dp),
-    horizontalArrangement = Arrangement.spacedBy(10.dp),
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     ColorTheme.entries.forEach { theme ->
       val p = if (c.isDark) theme.dark else theme.light
@@ -282,10 +283,11 @@ private fun ColorThemePicker(selected: ColorTheme, onPick: (ColorTheme) -> Unit)
           .graphicsLayer { scaleX = sink; scaleY = sink }
           .clip(RoundedCornerShape(20.dp))
           .clickable(interactionSource = press, indication = null, role = Role.RadioButton) { onPick(theme) }
-          .padding(5.dp),
+          .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
-        ThemePreview(p, Modifier.fillMaxWidth().height(78.dp))
+        // Five side by side where four were: each a smaller copy of the same little drawing.
+        ThemePreview(p, Modifier.fillMaxWidth().height(62.dp))
         Spacer(Modifier.height(6.dp))
         // Shrinks rather than cut off ("Peac") on a narrow phone or with large text.
         com.tali.notes.ui.components.FitText(stringResource(themeName(theme)), style = MaterialTheme.typography.labelLarge, color = if (on) c.accent else c.inkMuted)
@@ -302,16 +304,20 @@ private fun themeName(t: ColorTheme) =
     ColorTheme.SKY -> R.string.colours_sky
     ColorTheme.SAGE -> R.string.colours_sage
     ColorTheme.PEACH -> R.string.colours_peach
+    ColorTheme.TANGERINE -> R.string.colours_tangerine
   }
 
 /** A tiny library in [p]'s colours: sky and a cloud above, a notebook card, the + button. */
 @Composable
 private fun ThemePreview(p: TaliColors, modifier: Modifier) {
   Canvas(modifier.clip(RoundedCornerShape(15.dp)).border(1.dp, p.line, RoundedCornerShape(15.dp))) {
-    val w = size.width
-    val h = size.height
+    // Drawn at the size it was made for (125 dp across) and scaled down to fit, so nothing crowds.
+    val k = minOf(1f, size.width / (125f * density))
+    scale(k, pivot = Offset.Zero) {
+    val w = size.width / k
+    val h = size.height / k
     val d = density
-    drawRect(p.background)
+    drawRect(p.background, size = Size(w, h))
     // The sky band, fading into the page.
     drawRect(Brush.linearGradient(listOf(p.skyFrom, p.skyTo), end = Offset(w, h * 0.5f)), size = Size(w, h * 0.55f))
     drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to p.background, startY = h * 0.25f, endY = h * 0.55f), size = Size(w, h * 0.55f))
@@ -338,5 +344,6 @@ private fun ThemePreview(p: TaliColors, modifier: Modifier) {
     val m = bo + Offset(b / 2, b / 2)
     drawLine(p.onAccent, m - Offset(4.5f * d, 0f), m + Offset(4.5f * d, 0f), 1.8f * d, cap = StrokeCap.Round)
     drawLine(p.onAccent, m - Offset(0f, 4.5f * d), m + Offset(0f, 4.5f * d), 1.8f * d, cap = StrokeCap.Round)
+    }
   }
 }

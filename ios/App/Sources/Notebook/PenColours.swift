@@ -167,7 +167,9 @@ struct ColorDotFace: View {
     Circle().fill(color).overlay(Circle().stroke(Color.black.opacity(0.13), lineWidth: 1))
       .frame(width: size, height: size)
       .padding(4)
-      .overlay(Circle().stroke(c.accent, lineWidth: 2).opacity(selected ? 1 : 0))
+      // Drawn inside the dot's frame: stroked on its edge, half the ring stuck out, and the first
+      // colour's was cut off at the panel's side (the owner, 3 Dec 2026).
+      .overlay(Circle().strokeBorder(c.accent, lineWidth: 2).opacity(selected ? 1 : 0))
       .animation(.spring(response: 0.25, dampingFraction: 0.8), value: selected)
       .contentShape(Circle())
   }

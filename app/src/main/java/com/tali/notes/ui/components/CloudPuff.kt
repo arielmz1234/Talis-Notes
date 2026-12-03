@@ -98,7 +98,7 @@ private const val PUFF_ARRIVE_MS = 520
  * holds its density a moment longer, so it reads against white cards and pages.
  */
 @Composable
-fun CloudPuff(progress: () -> Float, modifier: Modifier = Modifier, strength: Float = 1f, vivid: Boolean = false) {
+fun CloudPuff(progress: () -> Float, modifier: Modifier = Modifier, strength: Float = 1f, vivid: Boolean = false, even: Boolean = false) {
   val c = Tali.colors
   // Light: white (or for [vivid], faintly lilac) wisps, the lower ones lilac like the clouds' bellies.
   // Dark: pale, thin mist.
@@ -106,7 +106,8 @@ fun CloudPuff(progress: () -> Float, modifier: Modifier = Modifier, strength: Fl
   // One even tone in the dark: varied tints there read as blotches.
   val low = if (c.isDark) top else lerp(Color.White, c.cloudBelly, if (vivid) 0.85f else 0.7f)
   val belly = lerp(c.cloudBelly, c.accent, if (vivid) 0.38f else 0.22f)
-  val peak = (if (c.isDark) (if (vivid) 0.38f else 0.26f) else if (vivid) 1f else 0.95f) * strength
+  // Dark mode's mist is fainter: pale wisps stand out on the dark (as on the iPad, 1 Dec 2026).
+  val peak = (if (c.isDark) (if (vivid) 0.304f else 0.208f) else if (vivid) 1f else 0.95f) * strength
   val hold = if (vivid) 0.18f else 0f
   val underside = if (vivid) 0.7f else 0.4f
   Spacer(
@@ -117,6 +118,7 @@ fun CloudPuff(progress: () -> Float, modifier: Modifier = Modifier, strength: Fl
         val w = size.width - 2 * m
         val h = size.height - 2 * m
         val wisps = if (w > 0f && h > 0f) mist(w, h, density, smooth = c.isDark) else emptyList()
+        val evenBy = if (even && w > 0f && h > 0f) evenFactor(w / density, h / density) else 1f
         // A handful of tints, made once per size: wisps low in the cloud lean lilac.
         val tints = List(TONES) { i -> ColorFilter.tint(lerp(top, low, i / (TONES - 1f))) }
         // In the light a soft lilac underside gives the cloud volume against the pale page.
@@ -140,7 +142,7 @@ fun CloudPuff(progress: () -> Float, modifier: Modifier = Modifier, strength: Fl
             if (local <= 0f) continue
             val go = EaseOutStrong.transform(local)
             // Thick at once, holding for a moment so the cloud is seen, then thinning out evenly.
-            val a = peak * p.weight * EaseOutStrong.transform((local / 0.12f).coerceAtMost(1f)) * (1f - EaseInOutSoft.transform(((local - hold) / (1f - hold)).coerceIn(0f, 1f)))
+            val a = peak * evenBy * p.weight * EaseOutStrong.transform((local / 0.12f).coerceAtMost(1f)) * (1f - EaseInOutSoft.transform(((local - hold) / (1f - hold)).coerceIn(0f, 1f)))
             if (a <= 0.004f) continue
             val x = cx + p.x * swell + p.dx * go
             val y = cy + p.y * swell + p.dy * go + lift + if (pass == 0) p.r * 0.3f else 0f
@@ -368,6 +370,51 @@ private fun mist(w: Float, h: Float, density: Float, smooth: Boolean): List<Wisp
     }
   }
   return out
+}
+
+/** How much of a [w] by [h] dp area the mist covers on average at its fullest, with wisps of [peak]. */
+private fun cover(w: Float, h: Float, peak: Float): Float {
+  val wisps = mist(w, h, 1f, smooth = false)
+  var total = 0f
+  for (a in 0..20) for (b in 0..8) {
+    val px = (a / 20f - 0.5f) * w
+    val py = (b / 8f - 0.5f) * h
+    var clear = 1f
+    for (p in wisps) {
+      val s = hypot(px - p.x, py - p.y) / (p.r * 0.9f)
+      if (s >= 1f) continue
+      val g = exp(-(s * s) / (2 * 0.44f * 0.44f)) * (1 - s * s * s)
+      clear *= 1 - minOf(peak * p.weight * g, 1f)
+    }
+    total += 1 - clear
+  }
+  return total / (21 * 9)
+}
+
+private val evened = HashMap<Long, Float>()
+
+/**
+ * What a [w] by [h] dp area's mist is multiplied by to cover it as thickly as a toolbar's covers its
+ * bar: a small or tall area (the undo bar, the eye, the viewer's Write, the strip) packs its wisps
+ * closer and looked far stronger. Never made stronger than it is. (The iPad's `evenFactor`.)
+ */
+internal fun evenFactor(w: Float, h: Float): Float = synchronized(evened) {
+  val key = w.roundToInt().toLong() * 100_000 + h.roundToInt()
+  evened[key]?.let { return it }
+  val target = cover(640f, 60f, 0.95f)
+  var f = 1f
+  if (cover(w, h, 0.95f) > target) {
+    var lo = 0.05f
+    var hi = 1f
+    repeat(10) {
+      val mid = (lo + hi) / 2
+      if (cover(w, h, 0.95f * mid) > target) hi = mid else lo = mid
+    }
+    f = (lo + hi) / 2
+  }
+  if (evened.size > 64) evened.clear()
+  evened[key] = f
+  f
 }
 
 /** A soft Gaussian dot, white, made once: wisps are tinted and scaled copies of it. */

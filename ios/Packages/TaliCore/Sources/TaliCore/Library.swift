@@ -24,7 +24,14 @@ public enum DocKind: String, CaseIterable, Sendable {
 
 /// Paper backgrounds, stored by their Android enum names.
 public enum PaperStyle: String, CaseIterable, Codable, Sendable {
-  case BLANK, DOTS, GRID, LINES, ENGINEERING, ISOMETRIC, CORNELL, RULED
+  /// CORNELL_RIGHT and RULED_RIGHT: Cornell and Ruled mirrored, their cue column or margin on the
+  /// right (Android's, 2 Dec 2026).
+  case BLANK, DOTS, GRID, LINES, ENGINEERING, ISOMETRIC, CORNELL, RULED, CORNELL_RIGHT, RULED_RIGHT
+
+  /// Cornell, either way round.
+  public var cornell: Bool { self == .CORNELL || self == .CORNELL_RIGHT }
+  /// Its cue column or margin on the right.
+  public var mirrored: Bool { self == .CORNELL_RIGHT || self == .RULED_RIGHT }
 }
 
 public struct NotebookMeta: Hashable, Identifiable, Sendable {
@@ -129,6 +136,21 @@ public enum Names {
     var n = 1
     while used.contains("\(stem.lowercased()) (\(n))") { n += 1 }
     return "\(stem) (\(n))"
+  }
+
+  /// A duplicate's name (Android's `copyName`): "[name] (copy)", or "(copy 2)", "(copy 3)"… when
+  /// that's taken among [taken]. A copy of a copy counts on from the original's name.
+  public static func copy(_ name: String, taken: some Collection<String>, untitled: String = "Untitled") -> String {
+    let used = Set(taken.map { $0.trimmingCharacters(in: .whitespaces).lowercased() })
+    var stem = name.trimmingCharacters(in: .whitespaces)
+    if stem.isEmpty { stem = untitled }
+    if let m = stem.range(of: #"\s*\(copy( \d+)?\)$"#, options: .regularExpression), m.lowerBound > stem.startIndex {
+      stem = String(stem[..<m.lowerBound])
+    }
+    if !used.contains("\(stem.lowercased()) (copy)") { return "\(stem) (copy)" }
+    var n = 2
+    while used.contains("\(stem.lowercased()) (copy \(n))") { n += 1 }
+    return "\(stem) (copy \(n))"
   }
 
   /// Compares names the way people read them: ignoring case, and "Notebook 2" before "Notebook 10".

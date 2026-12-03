@@ -10,6 +10,9 @@ name: iOS
 # The full UI suite (about 3½ hours of tapping, split across six jobs) runs only when asked:
 #   - Actions → iOS → Run workflow, with "full" ticked; or
 #   - a `full-ci` label on the pull request.
+#
+# Just the .ipa (no tests, no screenshots): Actions → iOS → Run workflow with "ipa_only" ticked
+# (`gh workflow run iOS --ref <branch> -f ipa_only=true`).
 on:
   push:
     branches: [master]
@@ -21,6 +24,10 @@ on:
     inputs:
       full:
         description: Run the full UI suite (all six jobs, about 45 minutes each)
+        type: boolean
+        default: false
+      ipa_only:
+        description: Only build the .ipa (no tests, no screenshots)
         type: boolean
         default: false
 
@@ -38,6 +45,7 @@ env:
 jobs:
   check:
     name: Core tests, build, iPad screenshots
+    if: inputs.ipa_only != true
     runs-on: macos-26
     timeout-minutes: 40
     steps:
@@ -108,7 +116,7 @@ jobs:
   # shots are what it's for): read the job's log for "failed".
   full:
     name: ${{ matrix.name }}
-    if: inputs.full == true || contains(github.event.pull_request.labels.*.name, 'full-ci')
+    if: inputs.ipa_only != true && (inputs.full == true || contains(github.event.pull_request.labels.*.name, 'full-ci'))
     runs-on: macos-26
     timeout-minutes: 75
     strategy:

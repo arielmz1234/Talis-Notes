@@ -23,8 +23,9 @@ extension Geo {
 public enum AreaFill {
   /// How far round the tap the writing is looked at, in world units each way.
   public static let reach: Float = 1100
-  /// The longest side of the mask, in cells.
-  public static let pixels: Float = 1400
+  /// The longest side of the mask, in cells: about 0.9 cells per world unit, so fills stay crisp
+  /// zoomed in (Android's `FILL_PIXELS`, 2000 since 2 Dec 2026).
+  public static let pixels: Float = 2000
   /// Gaps this wide in world units (about 1 mm) are closed.
   public static let bridge: Float = 3
 
@@ -39,7 +40,8 @@ public enum AreaFill {
 
   /// [walls] is a [w] by [h] grid (row by row). Returns the filled grid, or nil when the tap is on a
   /// line or the area isn't closed. [bridge] is how many cells of gap to close.
-  public static func fill(_ walls: [Bool], _ w: Int, _ h: Int, _ x: Int, _ y: Int, bridge: Int) -> [Bool]? {
+  /// [growBack] off gives the bare flood (stopping short of the lines), for `underLines` to grow.
+  public static func fill(_ walls: [Bool], _ w: Int, _ h: Int, _ x: Int, _ y: Int, bridge: Int, growBack: Bool = true) -> [Bool]? {
     guard (0..<w).contains(x), (0..<h).contains(y) else { return nil }
     let thick = dilate(walls, w, h, bridge)
     if thick[y * w + x] { return nil }
@@ -66,7 +68,113 @@ public enum AreaFill {
         }
       }
     }
-    return dilate(filled, w, h, bridge + 2)
+    return growBack ? grow(filled, w, h, bridge + 1) : filled
+  }
+
+  /// The bare flood [filled] grown up to and under the lines round it, never out past them
+  /// (Android's `fillPicture`, 2 Dec 2026). [alpha] is the mask's ink, 0-255 per cell. Three steps:
+  /// across the band the flood was kept out of (within [bridge] of a line) up to any ink at all,
+  /// one cell into the ink's soft edge, then on under solid ink only. Grown every way at once, the
+  /// colour came out the far side of thin lines; grown too little, the paper showed round a circle.
+  public static func underLines(_ filled: [Bool], _ w: Int, _ h: Int, alpha: [UInt8], bridge: Int) -> [Bool] {
+    let n = w * h
+    let walls = alpha.map { $0 > 40 }
+    let inked = alpha.map { $0 > 6 }
+    let solid = alpha.map { $0 > 160 }
+    let band = dilate(walls, w, h, bridge)
+    // Everything open that isn't this area: the outside, the other side of a line. Tiny islands of it
+    // don't count: in a narrow corner the open strip down its middle breaks into specks of a few
+    // cells, and keeping clear of those left a white notch near the tip (Android, 2 Dec 2026).
+    var open = [Bool](repeating: false, count: n)
+    for i in 0..<n { open[i] = !band[i] && !filled[i] }
+    let island = smallParts(open, w, h, limit: 4 * (bridge + 1) * (bridge + 1))
+    var elsewhere = open
+    for i in 0..<n where island[i] { elsewhere[i] = false }
+    let nearElsewhere = dilate(elsewhere, w, h, bridge)
+    var shown = filled
+    var first = [Bool](repeating: false, count: n)
+    for i in 0..<n { first[i] = (band[i] && !inked[i] && !nearElsewhere[i]) || island[i] }
+    // Through the band, as far as it goes: narrow corners where two lines meet fill to their tip.
+    growWithin(&shown, w, h, Int.max, first)
+    growWithin(&shown, w, h, 1, inked)
+    growWithin(&shown, w, h, bridge + 1, solid)
+    return shown
+  }
+
+  /// The true cells of [grid] in connected parts (four sides) of fewer than [limit] cells.
+  public static func smallParts(_ grid: [Bool], _ w: Int, _ h: Int, limit: Int) -> [Bool] {
+    var seen = [Bool](repeating: false, count: w * h)
+    var out = [Bool](repeating: false, count: w * h)
+    var stack: [Int] = []
+    var part: [Int] = []
+    for start in 0..<(w * h) where grid[start] && !seen[start] {
+      stack.removeAll(keepingCapacity: true)
+      part.removeAll(keepingCapacity: true)
+      var size = 0
+      stack.append(start)
+      seen[start] = true
+      while let i = stack.popLast() {
+        if size < limit { part.append(i) }
+        size += 1
+        let x = i % w
+        for j in [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w] where j >= 0 && j < w * h && grid[j] && !seen[j] {
+          seen[j] = true
+          stack.append(j)
+        }
+      }
+      if size < limit { for k in part { out[k] = true } }
+    }
+    return out
+  }
+
+  /// Grows the true cells of [grid] (in place) one cell at a time to the four sides, into [allowed]
+  /// cells only, [steps] times at most or until nothing more can be reached; layer by layer from the
+  /// edge, so it costs about one look at each cell however far it goes (Android's `growWithin`).
+  public static func growWithin(_ grid: inout [Bool], _ w: Int, _ h: Int, _ steps: Int, _ allowed: [Bool]) {
+    var frontier: [Int] = []
+    for y in 0..<h {
+      for x in 0..<w {
+        let i = y * w + x
+        guard grid[i] else { continue }
+        if (x > 0 && !grid[i - 1] && allowed[i - 1]) || (x < w - 1 && !grid[i + 1] && allowed[i + 1])
+          || (y > 0 && !grid[i - w] && allowed[i - w]) || (y < h - 1 && !grid[i + w] && allowed[i + w]) {
+          frontier.append(i)
+        }
+      }
+    }
+    var step = 0
+    var next: [Int] = []
+    while !frontier.isEmpty && step < steps {
+      next.removeAll(keepingCapacity: true)
+      for i in frontier {
+        let x = i % w, y = i / w
+        if x > 0 && !grid[i - 1] && allowed[i - 1] { grid[i - 1] = true; next.append(i - 1) }
+        if x < w - 1 && !grid[i + 1] && allowed[i + 1] { grid[i + 1] = true; next.append(i + 1) }
+        if y > 0 && !grid[i - w] && allowed[i - w] { grid[i - w] = true; next.append(i - w) }
+        if y < h - 1 && !grid[i + w] && allowed[i + w] { grid[i + w] = true; next.append(i + w) }
+      }
+      swap(&frontier, &next)
+      step += 1
+    }
+  }
+
+  /// Grows the true cells of [grid] one cell at a time to the four sides, [steps] times, as Android
+  /// does: just under the lines round the fill. A square brush pushed out half as far again on the
+  /// diagonals, past a round shape's outline (blocky blue outside a circle, the owner, 2 Dec 2026).
+  public static func grow(_ grid: [Bool], _ w: Int, _ h: Int, _ steps: Int) -> [Bool] {
+    var shown = grid
+    for _ in 0..<max(steps, 0) {
+      var grown = shown
+      for y in 0..<h {
+        for x in 0..<w {
+          let i = y * w + x
+          if shown[i] { continue }
+          if (x > 0 && shown[i - 1]) || (x < w - 1 && shown[i + 1]) || (y > 0 && shown[i - w]) || (y < h - 1 && shown[i + w]) { grown[i] = true }
+        }
+      }
+      shown = grown
+    }
+    return shown
   }
 
   /// Grows the true cells of [grid] by [r] cells in every direction (a square brush, two passes).

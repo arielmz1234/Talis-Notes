@@ -42,6 +42,7 @@ struct NotebookView: View {
   @AppStorage("eraserPrecise") private var eraserPrecise = false
   @AppStorage("eraserSize") private var eraserSize: Double = 16
   @AppStorage("scribbleDelete") private var scribbleDelete = false
+  @AppStorage("eraserFills") private var eraserFills = true
   @State private var eraserAffects = PenFilters.load("eraserAffects")
   @State private var canUndo = false
   @State private var canRedo = false
@@ -77,12 +78,15 @@ struct NotebookView: View {
   @State private var moreOpen = false
   /// What the lasso picked up (window coordinates), a held spot offering Paste, and a hint line.
   @State private var selection: SelectionInfo?
+  /// Where it is on screen, watched by the menu alone (it changes every frame of a scroll or zoom).
+  @StateObject private var selectionPlace = SelectionPlace()
   @State private var pasteOffer: CGPoint?
   /// The text box being typed in, for the small bar above it.
   @State private var textBar: TextBarInfo?
   /// A picture just taken with the screenshot lasso, waiting to be saved, shared or copied.
   @State private var screenshot: URL?
   @AppStorage(LassoSettings.Key.free) private var lassoFree = false
+  @AppStorage(LassoSettings.Key.rect) private var lassoRect = false
   @AppStorage(LassoSettings.Key.shot) private var lassoShot = false
   @State private var hint: String?
   @State private var hintTask: Task<Void, Never>?
@@ -102,7 +106,8 @@ struct NotebookView: View {
   @AppStorage("fingerDraws") private var fingerDrawsRaw = -1
   @AppStorage("smartUndo") private var smartUndo = true
   @AppStorage("inkBetweenPages") private var between = false
-  @AppStorage("hideNavBar") private var fullScreen = false
+  // On unless she turns it off (the owner, 1 Dec 2026).
+  @AppStorage("hideNavBar") private var fullScreen = true
 
   /// The room the slide strip takes on the left (points), given to the canvas so pages fit beside it.
   @State private var stripRoom: CGFloat = 0
@@ -132,7 +137,7 @@ struct NotebookView: View {
           settings: CanvasSettings(
             paper: paperSpec, fingerDraws: fingerDraws, smartUndo: smartUndo, between: between, pageGuides: PaperSettings.shared.pageGuides),
           bridge: bridge,
-          eraser: EraserSettings(precise: eraserPrecise, size: Float(eraserSize), affects: eraserAffects, scribbleDelete: scribbleDelete),
+          eraser: EraserSettings(precise: eraserPrecise, size: Float(eraserSize), affects: eraserAffects, fills: eraserFills, scribbleDelete: scribbleDelete),
           shape: shapeSource,
           onUndoState: { u, r in
             canUndo = u
@@ -140,6 +145,7 @@ struct NotebookView: View {
           },
           onPageCount: { pageCount = $0 },
           onSelection: { r in
+            if let r { selectionPlace.rect = r.rect }
             // Only moved (the page scrolled or zoomed under it): the menu goes with it at once, as
             // on Android. Eased each frame, it trailed the selection and caught up, and shook.
             if let r, var was = selection {
@@ -153,6 +159,7 @@ struct NotebookView: View {
             }
             withAnimation(.easeOut(duration: 0.14)) { selection = r }
           },
+          onSelectionMoved: { selectionPlace.rect = $0 },
           onHint: { show($0) },
           onTextBar: { textBar = $0 },
           onPasteOffer: { p in withAnimation(.easeOut(duration: 0.16)) { pasteOffer = p } },
@@ -185,9 +192,9 @@ struct NotebookView: View {
           CameraReader(camera: camera) { page, _ in
             SlideStrip(
               count: pageCount, current: page, kind: notebook.kind, aspect: CGFloat(notebook.pageLayout.width / notebook.pageLayout.height),
-              phone: PhoneWriting.onPhone, bridge: bridge, version: pageCount, onGo: { command = .goToPage($0) }, room: $stripRoom
+              phone: PhoneWriting.onPhone, bridge: bridge, version: pageCount, onGo: { command = .goToPage($0) }, room: $stripRoom,
+              onFrame: { stripBar.frames["strip"] = $0 }
             )
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { stripBar.frames["strip"] = $0 }
           }
           // Writing, it starts under the toolbars (two lines of them on a narrow screen).
           .padding(.top, (viewing ? 20 + 52 + 12 : narrow ? 20 + 52 + 18 + 60 + 12 : 20 + 60 + 12) * k)
@@ -198,7 +205,7 @@ struct NotebookView: View {
         if let sel = selection, !hidden, !viewing {
           GeometryReader { safe in
             SelectionMenuLayer(
-              info: sel, narrow: narrow, bottomInset: safe.safeAreaInsets.bottom, onSaveShape: saveShape,
+              info: sel, place: selectionPlace, narrow: narrow, bottomInset: safe.safeAreaInsets.bottom, onSaveShape: saveShape,
               onCrop: { if let p = bridge.coordinator?.pickedItems.first?.picture { crop.start(p) } }
             ) { command = $0 }
             .ignoresSafeArea()
@@ -258,7 +265,7 @@ struct NotebookView: View {
                 if let i = activePenIndex { PenPanel(pen: $pens[i], onAddPen: addPen, onRemovePen: pens.count > 1 ? { removePen(pens[i].id) } : nil) }
               case .eraser:
                 EraserPanel(precise: $eraserPrecise, size: Binding(get: { Float(eraserSize) }, set: { eraserSize = Double($0) }), affects: $eraserAffects,
-                  scribbleDelete: $scribbleDelete)
+                  fills: $eraserFills, scribbleDelete: $scribbleDelete)
               case .shapes:
                 ShapesPanel(picker: shapePicker, pen: shapePen, compact: w < 660) {
                   withAnimation(Ease.outStrong(duration: 0.24)) { browsingShapes = true }
@@ -592,8 +599,13 @@ struct NotebookView: View {
   /// [toolsRoom]: how wide the phone's folded tools may be (the screen less the bar's margins and padding).
   private func mainToolbar(showColors: Bool, toolsRoom: CGFloat = .infinity) -> some View {
     MainToolbar(
-      pens: $pens, tool: $tool, panel: $panel, shape: shapeSource, lasso: lassoShot ? .screenshot : lassoFree ? .freeForm : .lasso,
-      onKeyboard: { panel = nil; command = .newText }, onInsert: { panel = nil; inserting = $0 }, memos: memos,
+      pens: $pens, tool: $tool, panel: $panel, shape: shapeSource, lasso: lassoShot ? .screenshot : lassoRect ? .rectangle : lassoFree ? .freeForm : .lasso,
+      onKeyboard: {
+        panel = nil
+        // Straight to the canvas: through `command`, a press while an earlier one was still waiting
+        // to be taken changed nothing, and now and then no box opened (the owner, 2 Dec 2026).
+        if let c = bridge.coordinator { c.startNewText() } else { command = .newText }
+      }, onInsert: { panel = nil; inserting = $0 }, memos: memos,
       onVoice: { panel = nil; memos.mic(hint: show) }, showColors: showColors, compactTools: PhoneWriting.onPhone,
       toolsRoom: PhoneWriting.narrowerForTests ?? toolsRoom, darkPaper: dark, onStripWidth: { rowWidths.strip = $0 })
   }
@@ -679,7 +691,7 @@ struct NotebookView: View {
   /// The eye and ⋯, always in the top-right corner.
   private var cornerBar: some View {
       FloatingBar(crown: .softEdge) {
-        ToolIcon(system: "eye.slash", label: L("hide_toolbars")) { setHidden(true) }
+        ToolIcon(material: .hide, label: L("hide_toolbars")) { setHidden(true) }
           .accessibilityIdentifier("hide-toolbars")
         // ⋯ always last, in the top-right corner.
         ToolIcon(system: "ellipsis", label: L("more")) { moreOpen = true }
@@ -693,8 +705,9 @@ struct NotebookView: View {
                 command = .unlockAll
               },
               papers: {
+                // Five across the menu (four papers and More), as on Android.
                 PaperPicker(
-                  choice: paperChoice, customs: PaperSettings.shared.customPapers, dark: dark || barColors.isDark,
+                  choice: paperChoice, customs: PaperSettings.shared.customPapers, tileWidth: 57, perRow: 5, dark: dark || barColors.isDark,
                   onAdd: { openPaperCard(.new) },
                   onRemove: { PaperSettings.shared.remove($0.id) },
                   onEditCurrent: {
@@ -735,6 +748,7 @@ struct NotebookView: View {
             .presentationCompactAdaptation(.popover)
             // The menu's own surface (Android's white or mist menu), not the system's popover colour.
             .presentationBackground(barColors.surface)
+            .background(PopoverTint(color: UIColor(barColors.surface), dark: barColors.isDark).frame(width: 0, height: 0))
           }
       }
   }
@@ -929,7 +943,7 @@ enum ViewOnly {
 enum PenStore {
   private static let reset: Void = {
     if ProcessInfo.processInfo.arguments.contains("-uitest"), !ProcessInfo.processInfo.arguments.contains("-keep-pens") {
-      for key in ["pens", "activePen", "savedColors", "highlighterColors", "eraserAffects", "eraserPrecise", "eraserSize", "scribbleDelete", ShapeSettings.Key.autoArrow] + LassoSettings.Key.all {
+      for key in ["pens", "activePen", "savedColors", "highlighterColors", "eraserAffects", "eraserFills", "eraserPrecise", "eraserSize", "scribbleDelete", ShapeSettings.Key.autoArrow] + LassoSettings.Key.all {
         UserDefaults.standard.removeObject(forKey: key)
       }
     }
@@ -1011,9 +1025,11 @@ struct RowWidths: Equatable {
   var strip: CGFloat = 0
   var corner: CGFloat = 100
   var name: CGFloat = 0
-  /// The name's bar (pencil included) is never shortened below this: about 130 of text,
-  /// "Microeconomics L…" (Android's bar holds at most 200 of it).
-  static let nameRoom: CGFloat = 170
+  /// The name's bar (pencil included) is never shortened below this before the tools page. Android
+  /// measures the tools first and the name takes what's left, shortened with …; on an iPad Pro 10.5
+  /// (1112 pt across, the Android tablet's 1333) 170 here put "New notebook (2)"'s tools on two pages
+  /// where Android shows them all (the owner, 1 Dec 2026). 120 is about 80 of text, "New notebook…".
+  static let nameRoom: CGFloat = 120
   /// TopBarLayout's two gaps, the corner's own spacing, and the row's margins.
   static let gaps: CGFloat = 2 * 12 + 10 + 2 * 16
 
@@ -1048,12 +1064,16 @@ struct BarPuff: Identifiable {
 
 struct BarPuffs: View {
   var puff: BarPuff
+  @Environment(\.tali) private var c
 
   var body: some View {
     GeometryReader { g in
       let origin = g.frame(in: .global).origin
+      // Light mode's mist is 1.56× (the owner, 2 Dec 2026: white on pale paper hardly showed; 30%
+      // more, then another 20%).
+      let strength = puff.strength * (c.isDark ? 1 : 1.56)
       ForEach(Array(puff.spots.enumerated()), id: \.offset) { _, r in
-        PuffPlayer(start: puff.start, duration: PuffTiming.subtlePuff, strength: puff.strength)
+        PuffPlayer(start: puff.start, duration: PuffTiming.subtlePuff, strength: strength, even: true)
           .frame(width: r.width, height: r.height)
           .position(x: r.midX - origin.x, y: r.midY - origin.y)
       }
@@ -1070,7 +1090,9 @@ struct ShowToolbarsButton: View {
 
   var body: some View {
     Button(action: action) {
-      Image(systemName: "eye").font(.system(size: 17)).foregroundStyle(c.inkMuted)
+      // Material's open eye (`Icons.Outlined.Visibility`), as on Android: the pair of the eye with a
+      // line through it that hid the toolbars.
+      MaterialIconView(icon: .viewOnly, color: c.inkMuted, size: 20)
         .frame(width: 40, height: 40)
         .background(Circle().fill(c.surface.opacity(0.72)))
         .overlay(Circle().stroke(c.line, lineWidth: 1))

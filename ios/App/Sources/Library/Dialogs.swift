@@ -47,7 +47,7 @@ struct NameCard: View {
         .accessibilityIdentifier("name-field")
       Spacer().frame(height: 24)
       CardButtons {
-        Button(L("cancel"), action: onClose).buttonStyle(QuietButtonStyle())
+        Button(L("cancel"), action: onClose).buttonStyle(QuietButtonStyle()).accessibilityIdentifier("name-cancel")
         Button(confirm) { onConfirm(text) }.buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("name-confirm")
       }
     }

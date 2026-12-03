@@ -110,6 +110,9 @@ object CrashLog {
 
   /** Records an error the app survived; only shown if the app later crashes or on request. */
   fun recovered(context: Context, error: Throwable) {
+    // Work stopped on purpose (a backup cancelled when the app was left) isn't an error: it filled
+    // testers' reports with "Job was cancelled" and hid anything real.
+    if (error is kotlinx.coroutines.CancellationException) return
     Log.e("TaliNotes", "Recovered from an error", error)
     runCatching { record(error, fatal = false, versionName = versionOf(context)) }
   }

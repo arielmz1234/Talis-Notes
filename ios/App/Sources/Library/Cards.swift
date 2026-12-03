@@ -21,6 +21,11 @@ struct Sidebar: View {
   var fresh: Set<String> = []
   @AppStorage("minimal") private var minimal = false
   @State private var collapsed: Set<String> = []
+  /// The folder whose hold menu is open.
+  @State private var holdingFolder: String?
+  /// Where the folder rows are, for the list's hold, and the one sinking as it's held.
+  @State private var holdSpots = HoldSpots()
+  @State private var sinking: String?
   @Namespace private var nav
 
   var body: some View {
@@ -41,8 +46,13 @@ struct Sidebar: View {
       } action: { pick(.starred) }
       .accessibilityIdentifier("shelf-starred")
       Spacer().frame(height: 22)
-      HStack(spacing: 0) {
-        SectionLabel(text: L("folders"))
+      // Folders: a row like All notebooks that opens All folders (every top-level folder as tiles),
+      // with the + to make one where a count would be (the owner, 2 Dec 2026).
+      NavRow(label: L("folders"), count: nil, selected: lib.shelf == .allFolders, nav: nav, key: Shelf.allFolders, trailing: true) {
+        MaterialIconView(icon: .folderCopy, color: lib.shelf == .allFolders ? c.blue : c.inkMuted, size: 19)
+      } action: {
+        pick(.allFolders)
+      } more: {
         Button { onNewFolder(nil) } label: {
           Image(systemName: "plus").font(.system(size: 15)).foregroundStyle(c.inkMuted).frame(width: 30, height: 30).contentShape(Circle())
         }
@@ -50,7 +60,7 @@ struct Sidebar: View {
         .accessibilityLabel(L("new_folder"))
         .accessibilityIdentifier("sidebar-new-folder")
       }
-      .padding(.leading, 10)
+      .accessibilityIdentifier("sidebar-all-folders")
       Spacer().frame(height: 6)
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
@@ -61,6 +71,12 @@ struct Sidebar: View {
               .padding(.horizontal, 10).padding(.vertical, 6)
           }
           ForEach(tree, id: \.folder.id) { f, depth in folderRow(f).padding(.leading, CGFloat(depth) * 16) }
+        }
+        .holdsCards(holdSpots, allowed: { key in lib.folders.contains { $0.id == (key.base as? String) } }) { key in
+          guard let id = key.base as? String else { return }
+          sinking = id
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { if sinking == id { sinking = nil } }
+          holdingFolder = id
         }
       }
       .scrollIndicators(.hidden)
@@ -106,6 +122,7 @@ struct Sidebar: View {
     }
     .padding(.horizontal, 18)
     .slidingHighlight(nav, selected: lib.shelf, fill: .across([c.lilac, c.sky]), corner: 14)
+    .onChange(of: holdingFolder) { _, now in HoldTracker.menu("sidebar", open: now != nil) }
   }
 
   private func folderRow(_ f: Folder) -> some View {
@@ -119,6 +136,8 @@ struct Sidebar: View {
     ) {
       FolderGlyph(open: selected).fill(tint, style: FillStyle(eoFill: true)).frame(width: 20, height: 20)
     } action: {
+      // The finger lifting after a hold isn't a tap.
+      if HoldTracker.takeHold() { return }
       pick(.folder(f.id))
     } more: {
       Button {
@@ -135,10 +154,17 @@ struct Sidebar: View {
       .buttonStyle(.plain).contentShape(Rectangle())
       .accessibilityLabel(expanded ? L("fold") : L("unfold"))
     }
-    .contextMenu {
-      FolderMenu(
-        folder: f, onNewFolder: { onNewFolder(f.id) }, onRename: { onRenameFolder(f) }, onMove: { onMoveFolder(f) },
-        onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { onDeleteFolder(f) })
+    // The app's own hold menu, as on the folder tiles: the row sinks as it's held, with no
+    // rectangle round it (the system's menu drew one, the owner, 2 Dec 2026). The hold is the list's own.
+    .modifier(HoldSink(sinking: sinking == f.id))
+    .holdSpot(f.id, in: holdSpots)
+    .popover(isPresented: Binding(get: { holdingFolder == f.id }, set: { if !$0, holdingFolder == f.id { holdingFolder = nil } })) {
+      HoldMenu {
+        FolderHoldMenu(
+          folder: f, onNewFolder: { fromMenu { onNewFolder(f.id) } }, onRename: { fromMenu { onRenameFolder(f) } },
+          onMove: { fromMenu { onMoveFolder(f) } }, onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { fromMenu { onDeleteFolder(f) } })
+      }
+      .environment(\.tali, c)
     }
     .puffBox(leaving: vanishing.contains(f.id), appearing: fresh.contains(f.id))
     .accessibilityIdentifier("sidebar-folder-\(f.name)")
@@ -146,6 +172,12 @@ struct Sidebar: View {
 
   @Environment(\.layoutDirection) private var direction
   private var rtl: Bool { direction == .rightToLeft }
+
+  /// Closes the hold menu, then does [action] once it has gone.
+  private func fromMenu(_ action: @escaping () -> Void) {
+    holdingFolder = nil
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: action)
+  }
 
   private func pick(_ s: Shelf) {
     lib.shelf = s
@@ -209,7 +241,8 @@ struct Wordmark: View {
 /// one picked.
 struct NavRow<Icon: View, More: View>: View {
   var label: String
-  var count: Int
+  /// Nil shows none (the Folders row has its + there).
+  var count: Int?
   var selected: Bool
   var nav: Namespace.ID
   var key: Shelf
@@ -228,7 +261,7 @@ struct NavRow<Icon: View, More: View>: View {
       Text(label).font(TaliType.titleSmall).foregroundStyle(selected ? c.ink : c.inkMuted).lineLimit(1)
         .animation(.easeOut(duration: 0.22), value: selected)
       Spacer(minLength: 4)
-      Text("\(count)").font(TaliType.labelMedium).foregroundStyle(c.inkFaint)
+      if let count { Text("\(count)").font(TaliType.labelMedium).foregroundStyle(c.inkFaint) }
       if trailing {
         Spacer().frame(width: 2)
         more
@@ -237,7 +270,8 @@ struct NavRow<Icon: View, More: View>: View {
     .padding(.leading, 12).padding(.trailing, trailing ? 4 : 12)
     .frame(height: 44)
     .contentShape(Rectangle())
-    .onTapGesture(perform: action)
+    // The tap that closes a hold menu only closes it.
+    .onTapGesture { if !HoldTracker.menuInTheWay { action() } }
     .slidingOption(key, in: nav, fill: fill, clipped: clipped)
     .accessibilityElement(children: .contain)
     .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)

@@ -401,9 +401,10 @@ class NotebookViewModel(app: Application, val notebookId: String) : AndroidViewM
         // The laser has nothing to set.
         Tool.LASER -> null
       }
-    if (tool == t || t == Tool.SHAPE) {
+    // Like the pens and the other tools, the Shapes tool's first tap picks it (with the shape used
+    // last); only a second tap opens its panel (it used to open the panel at once: the owner, 3 Dec 2026).
+    if (tool == t) {
       panel = if (panel == panelFor) null else panelFor
-      if (t == Tool.SHAPE) tool = Tool.SHAPE
     } else {
       tool = t
       panel = null
@@ -576,13 +577,18 @@ class NotebookViewModel(app: Application, val notebookId: String) : AndroidViewM
 
   fun setEraserAffects(type: PenType, on: Boolean) = store.update { it.copy(eraserAffects = it.eraserAffects + (type to on)) }
 
+  fun setEraserFills(on: Boolean) = store.update { it.copy(eraserFills = on) }
+
   fun setLassoAffects(type: PenType, on: Boolean) = store.update { it.copy(lassoAffects = it.lassoAffects + (type to on)) }
 
   fun setLassoImages(on: Boolean) = store.update { it.copy(lassoSelectsImages = on) }
 
   fun setLassoLocked(on: Boolean) = store.update { it.copy(lassoLocked = on) }
 
-  fun setLassoFree(on: Boolean) = store.update { it.copy(lassoFree = on) }
+  fun setLassoFree(on: Boolean) = store.update { it.copy(lassoFree = on, lassoRect = false) }
+
+  /** Lasso (0), free form (1) or rectangle (2). */
+  fun setLassoKind(kind: Int) = store.update { it.copy(lassoFree = kind == 1, lassoRect = kind == 2) }
 
   fun setLassoShot(on: Boolean) = store.update { it.copy(lassoShot = on) }
 

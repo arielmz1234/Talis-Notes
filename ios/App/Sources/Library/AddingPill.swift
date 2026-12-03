@@ -18,6 +18,17 @@ final class AddingModel {
 
   func dismiss() { state = nil }
 
+  /// A short message in the pill (her notebook restored): gone after a few seconds.
+  func say(_ words: String) {
+    guard job == nil else { return }
+    let shown = State(words: words, busy: false)
+    withAnimation(.easeOut(duration: 0.2)) { state = shown }
+    Task {
+      try? await Task.sleep(for: .seconds(3.5))
+      if state == shown { withAnimation(.easeOut(duration: 0.16)) { state = nil } }
+    }
+  }
+
   /// Files picked with + › File: each PDF an item of its own, pictures picked together one Picture item.
   func addFiles(_ urls: [URL], into lib: Library) {
     let pdfs = urls.filter { $0.pathExtension.lowercased() == "pdf" }

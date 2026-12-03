@@ -21,53 +21,33 @@ private func snapArc(_ s: Float) -> Float {
 }
 
 public enum TriangleShape {
-  private static let pull: Float = 3
-
-  public static func lockAngle(_ x: Float) -> Float {
+  /// The angle a dragged corner locks on to, if it's close to one (Android's `cornerLock`): a right
+  /// angle within 3°, any 15° within 2.5°, any 5° within 1°. Anywhere else, nil: it moves freely.
+  public static func cornerLock(_ x: Float) -> Float? {
+    if abs(x - 90) < 3 { return 90 }
     let fifteen = javaRound(x / 15) * 15
     if abs(x - fifteen) < 2.5 { return fifteen }
     let five = javaRound(x / 5) * 5
     if abs(x - five) < 1 { return five }
-    return javaRound(x)
+    return nil
   }
 
+  /// Where the corner dragged to [p] settles, with the other two at [fa] and [fb] (Android's
+  /// `snapCorner`): it follows the finger, and only its own angle locks, near one of `cornerLock`'s,
+  /// going to the nearest place with exactly that angle. The other two angles are left as they come.
   public static func snapCorner(_ fa: Pt, _ fb: Pt, _ p: Pt) -> Pt {
     let base = fb - fa
     let len = base.length()
-    let side = base.cross(p - fa)
-    if len < 1 || abs(side) < 1e-3 { return p }
-    let ra = degrees(Geo.interiorAngle(fb, fa, p))
-    let rb = degrees(Geo.interiorAngle(fa, fb, p))
-    let rp = 180 - ra - rb
-    if ra < 1 || rb < 1 || rp < 1 { return p }
-    var sa: Float, sb: Float
-    if abs(ra - 90) < pull {
-      sa = 90
-      sb = lockAngle(rb)
-    } else if abs(rb - 90) < pull {
-      sb = 90
-      sa = lockAngle(ra)
-    } else if abs(rp - 90) < pull {
-      sa = lockAngle(ra)
-      sb = 90 - sa
-    } else if abs(ra - rb) < pull {
-      sa = lockAngle((ra + rb) / 2)
-      sb = sa
-    } else if abs(rb - rp) < pull {
-      sb = lockAngle((rb + rp) / 2)
-      sa = 180 - 2 * sb
-    } else if abs(ra - rp) < pull {
-      sa = lockAngle((ra + rp) / 2)
-      sb = 180 - 2 * sa
-    } else {
-      sa = lockAngle(ra)
-      sb = lockAngle(rb)
-    }
-    if sa < 1 || sb < 1 || sa + sb > 179 { return p }
-    let toA = Float(Double(sa) * .pi / 180), toB = Float(Double(sb) * .pi / 180)
-    let reach = len * sinf(toB) / sinf(toA + toB)
-    let dir = base.normalized().rotated(side > 0 ? toA : -toA)
-    return fa + dir * reach
+    if len < 1 || abs(base.cross(p - fa)) < 1e-3 { return p }
+    guard let lock = cornerLock(degrees(Geo.interiorAngle(fa, p, fb))), lock >= 1, lock <= 179 else { return p }
+    let t = Double(lock) * .pi / 180
+    let mid = (fa + fb) * 0.5
+    let n = Pt(-base.y, base.x) * (1 / len)
+    let toward = (p - mid).dot(n) >= 0 ? n : n * -1
+    let centre = mid + toward * Float(Double(len) / (2 * tan(t)))
+    let out = p - centre
+    if out.length() < 1e-3 { return p }
+    return centre + out * (Float(Double(len) / (2 * sin(t))) / out.length())
   }
 }
 

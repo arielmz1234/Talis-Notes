@@ -57,5 +57,9 @@ struct CoverSwatches: View {
       }
     }
     .slidingHighlight(ring, selected: current, fill: .color(c.ink), corner: 100, ring: 2, above: true)
+    // Moves as one piece: the new folder card opens the keyboard as it comes in, so the whole card
+    // slides up mid-animation; on their own the swatches animated there while the ring, placed from
+    // where they'd end up, followed a beat behind (the owner, 1 Dec 2026).
+    .geometryGroup()
   }
 }

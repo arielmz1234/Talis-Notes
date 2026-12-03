@@ -249,8 +249,8 @@ object DriveBackup {
       save(context) { it.copy(running = true) }
       val app = context.talisApp
       val repo = app.repository
-      val snapshot = File(context.cacheDir, "drive-snapshot.db")
-      val tmp = File(context.cacheDir, "drive-upload.tmp")
+      val snapshot = File.createTempFile("drive-snapshot-", ".db", context.cacheDir)
+      val tmp = File.createTempFile("drive-upload-", ".tmp", context.cacheDir)
       try {
         // Cleared first: an edit made during the upload marks it again.
         prefs(context).edit().putBoolean("dirty", false).apply()

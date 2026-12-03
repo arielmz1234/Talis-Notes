@@ -258,6 +258,8 @@ class TextItem(
   val color: Int,
   override val locked: Boolean = false,
   val height: Float = 0f,
+  /** She set the box's size herself (its side dots or corner chip): it keeps it. Otherwise it fits its text. */
+  val sized: Boolean = false,
 ) : CanvasItem() {
   override val pen: PenType? = null
 
@@ -299,14 +301,35 @@ class TextItem(
 
   override fun transformed(m: Affine, newId: String, newZ: Long): TextItem {
     val s = m.scaleFactor()
-    return TextItem(newId, newZ, text, m.apply(origin), (width * s).coerceAtLeast(40f), (fontSize * s).coerceIn(6f, 400f), color, height = height * s)
+    return TextItem(newId, newZ, text, m.apply(origin), (width * s).coerceAtLeast(40f), (fontSize * s).coerceIn(6f, 400f), color, height = height * s, sized = sized)
   }
 
-  override fun withZ(newZ: Long) = TextItem(id, newZ, text, origin, width, fontSize, color, locked, height)
+  override fun withZ(newZ: Long) = TextItem(id, newZ, text, origin, width, fontSize, color, locked, height, sized)
 
-  override fun withLocked(on: Boolean) = TextItem(id, z, text, origin, width, fontSize, color, on, height)
+  override fun withLocked(on: Boolean) = TextItem(id, z, text, origin, width, fontSize, color, on, height, sized)
 
-  fun recolored(c: Int) = TextItem(id, z, text, origin, width, fontSize, c, locked, height)
+  fun recolored(c: Int) = TextItem(id, z, text, origin, width, fontSize, c, locked, height, sized)
+
+  /**
+   * The box shrunk to just its text, still a rectangle: as wide as its longest line (lines keep how
+   * they wrapped) and as tall as its lines. English lines start at the box's left and Hebrew ones end
+   * at its right, so the box is cut to where the words are and the words stay where they were.
+   */
+  fun fitted(): TextItem {
+    val l = layout
+    var left = Float.MAX_VALUE
+    var right = -Float.MAX_VALUE
+    for (i in 0 until l.lineCount) {
+      if (l.getLineEnd(i) - l.getLineStart(i) == 0 || l.getLineRight(i) - l.getLineLeft(i) <= 0f) continue
+      left = minOf(left, l.getLineLeft(i))
+      right = maxOf(right, l.getLineRight(i))
+    }
+    if (left > right) return TextItem(id, z, text, origin, width, fontSize, color, locked, 0f, false)
+    // A hair over the longest line, so laying it out again wraps exactly as before.
+    val w = minOf(width, kotlin.math.ceil(right - left) + 2f)
+    val x = origin.x + minOf(left, width - w).coerceAtLeast(0f)
+    return TextItem(id, z, text, Pt(x, origin.y), w, fontSize, color, locked, 0f, false)
+  }
 
   companion object {
     /** Line height as a multiple of the font size, matched by the editor. */

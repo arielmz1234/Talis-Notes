@@ -32,6 +32,17 @@ struct LockTests {
     #expect(TextRow(t.row(textHeight: 30))?.locked == true)
   }
 
+  /// A box sized by hand says so in its payload, as Android writes it, and keeps it when moved.
+  @Test func aTextBoxSizedByHandKeepsSaying() throws {
+    var t = TextRow(id: "t", text: "hi there", x: 0, y: 0, width: 60, fontSize: 26, color: -1)
+    #expect(!String(decoding: t.row(textHeight: 30).payload, as: UTF8.self).contains("sized"))
+    t.sized = true
+    #expect(TextRow(t.row(textHeight: 30))?.sized == true)
+    #expect(t.transformed(Affine.translate(5, 5)).sized)
+    let android = ItemRow(id: "a", z: 0, kind: 3, pen: nil, color: -1, size: 26, payload: Data(#"{"text":"x","x":0,"y":0,"width":50,"sized":true}"#.utf8), l: 0, t: 0, r: 50, b: 30)
+    #expect(TextRow(android)?.sized == true)
+  }
+
   @Test func movingUnlocksWritingShapesAndTextButNotPictures() throws {
     let by = Affine.translate(5, 5)
     let shape = ShapeRow(id: "s", geometry: .line(a: Pt(0, 0), b: Pt(10, 0), arrowStart: false, arrowEnd: false, ticks: false), pen: "FINELINER", color: -1, size: 2, locked: true)

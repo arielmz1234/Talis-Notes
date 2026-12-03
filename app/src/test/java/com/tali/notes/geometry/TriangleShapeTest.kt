@@ -5,7 +5,6 @@ import com.tali.notes.model.TriangleShape
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
 
 class TriangleShapeTest {
   private val t = TriangleShape(Pt(0f, 0f), Pt(200f, 0f), Pt(100f, -150f))
@@ -21,50 +20,52 @@ class TriangleShapeTest {
   }
 
   @Test
-  fun itMovesAWholeDegreeAtATime() {
-    for (x in listOf(30f, 70f, 123f, 151f)) {
-      val g = t.withHandle(2, Pt(x, -113f)) as TriangleShape
-      g.angles.forEach { a -> assertEquals("angle $a from x=$x", 0f, abs(a - Math.round(a)), 0.05f) }
-      assertEquals(180, anglesOf(g).sum())
-    }
+  fun awayFromTheUsualAnglesItFollowsTheFinger() {
+    // Angle at the dragged corner about 67°: nothing to lock on to.
+    val p = Pt(120f, -150f)
+    val g = t.withHandle(2, p) as TriangleShape
+    assertEquals(p, g.c)
   }
 
   @Test
   fun anglesLockOnToTheUsualOnes() {
-    assertEquals(45f, TriangleShape.lockAngle(43.2f))
-    assertEquals(30f, TriangleShape.lockAngle(31.9f))
-    assertEquals(40f, TriangleShape.lockAngle(40.7f))
-    // Between them it just moves by whole degrees.
-    assertEquals(37f, TriangleShape.lockAngle(37.3f))
-    assertEquals(52f, TriangleShape.lockAngle(51.8f))
+    assertEquals(45f, TriangleShape.cornerLock(43.2f))
+    assertEquals(30f, TriangleShape.cornerLock(31.9f))
+    assertEquals(40f, TriangleShape.cornerLock(40.7f))
+    assertEquals(90f, TriangleShape.cornerLock(92.8f))
+    // Between them, nothing.
+    assertEquals(null, TriangleShape.cornerLock(37.3f))
+    assertEquals(null, TriangleShape.cornerLock(51.8f))
   }
 
   @Test
-  fun nearbyPositionsGiveDifferentTriangles() {
-    // Small moves still change it: it isn't stuck to a coarse grid.
-    val seen = (0 until 12).map { k -> anglesOf(t.withHandle(2, Pt(140f + k * 2f, -120f)) as TriangleShape) }.toSet()
-    assertTrue("only ${seen.size} different triangles", seen.size >= 6)
-  }
-
-  @Test
-  fun nearlyRightAngleBecomesExact() {
-    // Just off a right angle at the first corner.
-    val g = t.withHandle(2, Pt(6f, -120f)) as TriangleShape
-    assertEquals(90, anglesOf(g)[0])
+  fun onlyTheDraggedCornersAngleLocks() {
+    // Just off a right angle at the first corner: that corner isn't the one dragged, so it stays as it comes.
+    val p = Pt(6f, -140f)
+    val g = t.withHandle(2, p) as TriangleShape
+    assertEquals(p, g.c)
+    // Just off isosceles: left as it comes too.
+    assertEquals(Pt(104f, -150f), (t.withHandle(2, Pt(104f, -150f)) as TriangleShape).c)
   }
 
   @Test
   fun nearlyRightAngleAtTheMovingCornerBecomesExact() {
     // On (almost) the circle over the base: a right angle at the corner being dragged.
-    val g = t.withHandle(2, Pt(100f + 99f * kotlin.math.cos(2.2f), -99f * kotlin.math.sin(2.2f))) as TriangleShape
-    assertEquals(90, anglesOf(g)[2])
+    val p = Pt(100f + 99f * kotlin.math.cos(2.2f), -99f * kotlin.math.sin(2.2f))
+    val g = t.withHandle(2, p) as TriangleShape
+    assertEquals(90f, g.angles[2], 0.01f)
+    assertTrue(g.c.dist(p) < 3f)
   }
 
   @Test
-  fun nearlyIsoscelesBecomesExact() {
-    val g = t.withHandle(2, Pt(104f, -90f)) as TriangleShape
-    val a = anglesOf(g)
-    assertEquals(a[0], a[1])
+  fun aNearUsualAngleAtTheMovingCornerBecomesExact() {
+    for (p in listOf(Pt(100f, -175f), Pt(40f, -120f), Pt(170f, -60f))) {
+      val g = t.withHandle(2, p) as TriangleShape
+      val a = g.angles[2]
+      val locked = TriangleShape.cornerLock(a)
+      if (locked != null) assertEquals("from $p", locked, a, 0.01f)
+      assertTrue(g.c.dist(p) < 12f)
+    }
   }
 
   @Test

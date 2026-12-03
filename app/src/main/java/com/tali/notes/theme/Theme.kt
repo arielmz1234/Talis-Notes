@@ -11,6 +11,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -71,6 +72,29 @@ data class TaliColors(
   /** Around the pages in a notebook. */
   val desk: Color = Color(0xFFE9E4F2),
 ) {
+  companion object {
+    /**
+     * Part way from [a] to [b] ([t] 0..1), every colour mixed: a card changes colour in place when
+     * the theme changes, instead of two copies of it cross-fading (which showed through mid-way).
+     */
+    fun blend(a: TaliColors, b: TaliColors, t: Float): TaliColors {
+      if (t <= 0f) return a
+      if (t >= 1f || a == b) return b
+      fun m(x: Color, y: Color) = androidx.compose.ui.graphics.lerp(x, y, t)
+      fun m(x: Int, y: Int) = androidx.compose.ui.graphics.lerp(Color(x), Color(y), t).toArgb()
+      return TaliColors(
+        m(a.background, b.background), m(a.surface, b.surface), m(a.sidebar, b.sidebar), m(a.sunken, b.sunken), m(a.line, b.line),
+        m(a.ink, b.ink), m(a.inkMuted, b.inkMuted), m(a.inkFaint, b.inkFaint), m(a.accent, b.accent), m(a.onAccent, b.onAccent),
+        m(a.accentSoft, b.accentSoft), m(a.lilac, b.lilac), m(a.lilacDeep, b.lilacDeep), m(a.amber, b.amber), m(a.danger, b.danger),
+        m(a.scrim, b.scrim), m(a.paper, b.paper), m(a.blue, b.blue), m(a.blueSoft, b.blueSoft), m(a.sky, b.sky), m(a.sidebarEnd, b.sidebarEnd),
+        if (t < 0.5f) a.isDark else b.isDark,
+        m(a.cloudTop, b.cloudTop), m(a.cloudBelly, b.cloudBelly), m(a.cloudEdge, b.cloudEdge), m(a.cloudShadow, b.cloudShadow),
+        m(a.skyFrom, b.skyFrom), m(a.skyTo, b.skyTo), m(a.skyCloudTop, b.skyCloudTop), m(a.skyCloudMid, b.skyCloudMid),
+        m(a.skyCloudLow, b.skyCloudLow), m(a.skyCloudShadow, b.skyCloudShadow), m(a.glow, b.glow), m(a.dusk, b.dusk), m(a.desk, b.desk),
+      )
+    }
+  }
+
   /** The signature violet-to-blue used on primary buttons. */
   val accentBrush: Brush
     get() = Brush.linearGradient(listOf(accent, blue))
@@ -194,6 +218,8 @@ enum class ColorTheme(val light: TaliColors, val dark: TaliColors, val mist: Tal
   SAGE(SageLight, SageDark, SageMist),
   /** A warm sunset: peach, rose and apricot. */
   PEACH(PeachLight, PeachDark, PeachMist),
+  /** A clear, sunny orange with honey gold. */
+  TANGERINE(TangerineLight, TangerineDark, TangerineMist),
 }
 
 /** The family chosen in Settings, for the few places that pick a palette themselves. */

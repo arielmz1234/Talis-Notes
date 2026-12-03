@@ -92,10 +92,23 @@ object Exporter {
     val canvas = Canvas(bmp)
     val scale = widthPx / world.width
     val camera = Camera(scale).apply { set(com.tali.notes.data.Viewport(world.left, world.top, 1f)) }
-    paperRenderer(dark, custom, images).apply {
+    val renderer = paperRenderer(dark, custom, images).apply {
       this.originY = originY
       pageRect = page
-    }.draw(canvas, paper, camera, widthPx, heightPx)
+    }
+    if (page != null && (world.top < page.top || world.bottom > page.bottom)) {
+      // A wide page shown whole leaves room above and below it: plain paper there, since the
+      // paper's lines and squares belong to the page alone (a grid round a slide looked wrong).
+      paperRenderer(dark, null, images).draw(canvas, PaperStyle.BLANK, camera, widthPx, heightPx)
+      val m = camera.worldToScreen
+      val r = android.graphics.RectF(page.left, page.top, page.right, page.bottom).also { m.mapRect(it) }
+      canvas.save()
+      canvas.clipRect(r)
+      renderer.draw(canvas, paper, camera, widthPx, heightPx)
+      canvas.restore()
+    } else {
+      renderer.draw(canvas, paper, camera, widthPx, heightPx)
+    }
     canvas.concat(camera.worldToScreen)
     renderer(images, dark).also { it.clipFor = clip }.drawAll(canvas, items.filter { it.bounds.intersects(world) }, camera.worldToScreen)
     return bmp

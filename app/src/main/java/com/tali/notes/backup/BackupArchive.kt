@@ -44,7 +44,7 @@ object BackupArchive {
     withContext(Dispatchers.IO) {
       val app = context.talisApp
       val repo = app.repository
-      val tmp = File(context.cacheDir, "backup-snapshot.db")
+      val tmp = File.createTempFile("backup-snapshot-", ".db", context.cacheDir)
       try {
         repo.snapshotDatabase(tmp)
         ZipOutputStream(out.buffered()).use { zip ->
@@ -75,7 +75,7 @@ object BackupArchive {
   suspend fun writeNotebook(context: Context, snapshot: File, notebookId: String, out: OutputStream) =
     withContext(Dispatchers.IO) {
       val repo = context.talisApp.repository
-      val db = File(context.cacheDir, "backup-one.db")
+      val db = File.createTempFile("backup-one-", ".db", context.cacheDir)
       try {
         prune(context, snapshot, db, notebookId)
         val files = { kind: Int, dir: File -> repo.filesOf(notebookId, kind).distinct().map { File(dir, it) }.filter { it.isFile } }
@@ -89,7 +89,7 @@ object BackupArchive {
   suspend fun writeSettings(context: Context, snapshot: File, out: OutputStream) =
     withContext(Dispatchers.IO) {
       val app = context.talisApp
-      val db = File(context.cacheDir, "backup-settings.db")
+      val db = File.createTempFile("backup-settings-", ".db", context.cacheDir)
       try {
         prune(context, snapshot, db, notebookId = null)
         val settings = app.settings.exportJson()
@@ -113,6 +113,8 @@ object BackupArchive {
           val mine = w.rawQuery("PRAGMA main.table_info($table)", null).use { c -> buildList { while (c.moveToNext()) add(c.getString(1)) } }
           val theirs = w.rawQuery("PRAGMA src.table_info($table)", null).use { c -> buildSet { while (c.moveToNext()) add(c.getString(1)) } }
           val cols = mine.filter { it in theirs }.joinToString(",")
+          // No columns in common means the copy we read from is gone or empty: stop rather than back up nothing.
+          check(cols.isNotEmpty()) { "Backup: no $table to copy (the database copy was empty)" }
           w.execSQL("INSERT INTO main.$table ($cols) SELECT $cols FROM src.$table $where", args)
         }
         copy("folders", "", emptyArray())

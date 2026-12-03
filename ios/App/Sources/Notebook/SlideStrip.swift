@@ -18,12 +18,25 @@ struct SlideStrip: View {
   var onGo: (Int) -> Void
   /// The room it takes on the left (points), 0 when closed or floating.
   @Binding var room: CGFloat
+  /// Where the strip shows on screen (window points): the panel while it's out, the small tab while
+  /// it's away. The eye's mist plays there; this view itself fills the screen, and its frame put
+  /// mist over everything (the owner, 1 Dec 2026).
+  var onFrame: ((CGRect) -> Void)? = nil
   @AppStorage("stripOpen") private var stripOpen = true
+  @State private var panelRect = CGRect.null
+  @State private var tabRect = CGRect.null
   @State private var shown: CGFloat = -1
   @State private var drag: CGFloat = 0
   /// The strip's width, as last laid out.
   @State private var stripW: CGFloat = 160
   @Environment(\.tali) private var c
+
+  /// Where the eye's mist plays over the open strip: a line as thick as a toolbar down the screen's
+  /// edge beside it, so it's as quiet as the toolbars' (the owner, 1 Dec 2026: a mist over the strip
+  /// itself was too much, even over just its top).
+  static func mistSpot(_ panel: CGRect) -> CGRect {
+    CGRect(x: max(panel.minX - edge, 0), y: panel.minY, width: 52, height: panel.height)
+  }
 
   static let edge: CGFloat = 12
   static let gap: CGFloat = 8
@@ -36,12 +49,20 @@ struct SlideStrip: View {
       ZStack(alignment: .leading) {
         // The tab left at the edge while the strip is away.
         tab
+          .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+            tabRect = $0
+            if p <= 0.5 { onFrame?($0) }
+          }
           .opacity(Double(min(max(1 - p * 1.6, 0), 1)))
           .offset(x: -p * 24)
           .frame(maxHeight: .infinity)
           .gesture(dragGesture(full))
           .allowsHitTesting(p < 0.5)
         panel(width: w)
+          .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+            panelRect = Self.mistSpot($0)
+            if p > 0.5 { onFrame?(panelRect) }
+          }
           .padding(.leading, Self.edge)
           .offset(x: -(1 - p) * full)
           .opacity(Double(min(p * 1.4, 1)))
@@ -57,6 +78,7 @@ struct SlideStrip: View {
         stripW = w
         room = shown == 1 && !phone ? w + Self.edge + Self.gap : 0
       }
+      .onChange(of: p > 0.5) { _, out in onFrame?(out ? panelRect : tabRect) }
       .onDisappear { room = 0 }
     }
   }

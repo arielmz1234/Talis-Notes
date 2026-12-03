@@ -1,5 +1,14 @@
 package com.tali.notes.ui.notebook
 
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineStart
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.layout
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.AnimationVector2D
+import androidx.compose.animation.core.Animatable
 import com.tali.notes.ui.components.title
 import com.tali.notes.ui.components.ButtonRow
 import com.tali.notes.ui.components.nameRes
@@ -15,8 +24,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.zIndex
 import android.graphics.Matrix
 import androidx.compose.foundation.Canvas
@@ -341,6 +348,8 @@ fun EraserPanel(settings: AppSettings, vm: NotebookViewModel) {
     Spacer(Modifier.height(4.dp))
     FilterChips {
       PenType.offered.forEach { type -> FilterChip(stringResource(type.nameRes), settings.eraserHits(type)) { vm.setEraserAffects(type, it) } }
+      // Area fills: off, the eraser leaves the colour and takes only the writing.
+      FilterChip(stringResource(R.string.fill), settings.eraserFills, vm::setEraserFills)
     }
     Spacer(Modifier.height(8.dp))
     ToggleRow(stringResource(R.string.scribble_to_delete), settings.scribbleDelete, vm::setScribbleDelete, detail = stringResource(R.string.scribble_to_delete_detail))
@@ -434,11 +443,14 @@ fun LassoPanel(settings: AppSettings, vm: NotebookViewModel) {
   PanelColumn(340) {
     PanelTitle(stringResource(R.string.select))
     // The classic lasso loop, or free form: trace over or touch things (circling still works).
-    Segmented(listOf(false, true), settings.lassoFree, { if (it) tr(R.string.free_form) else tr(R.string.lasso) }, vm::setLassoFree, Modifier.fillMaxWidth())
+    // ...or a rectangle dragged out from a corner: what's inside it or touched by its edges.
+    val kind = if (settings.lassoRect) 2 else if (settings.lassoFree) 1 else 0
+    Segmented(listOf(0, 1, 2), kind, { when (it) { 1 -> tr(R.string.free_form); 2 -> tr(R.string.lasso_rectangle); else -> tr(R.string.lasso) } }, vm::setLassoKind, Modifier.fillMaxWidth())
     Spacer(Modifier.height(10.dp))
     Text(
       when {
         settings.lassoShot -> stringResource(R.string.draw_around_anything_to_take_a)
+        settings.lassoRect -> stringResource(R.string.drag_a_box_over_anything)
         settings.lassoFree -> stringResource(R.string.trace_over_or_touch_anything_to)
         else -> stringResource(R.string.circle_anything_to_move_resize_recolour)
       },
@@ -788,6 +800,59 @@ private fun ShapeTile(label: String, on: Boolean, onClick: () -> Unit, onLongCli
  * [inToolbar] sets apart the ones beside the pens in the toolbar (clear of the dots and their ring).
  */
 @OptIn(ExperimentalLayoutApi::class)
+
+private const val TOOLBAR_LINE = 1
+private const val ADD_COLOUR = 2
+
+/**
+ * Where a dot in [ReorderableColors] is drawn. When the row is reordered it glides from where it was
+ * to its new place; while [lifted] it sits under the finger ([finger], its middle, in the row's
+ * coordinates); let go, it glides from there into its place. Worked out while the row is placed, in
+ * the same frame: before, the dots jumped to their new places and the carried one, placed from
+ * where it had been a frame earlier, jumped as the others moved (the owner, 3 Dec 2026).
+ */
+@Composable
+private fun Modifier.glidingPlace(id: Int, lifted: Boolean, finger: () -> Offset, centres: MutableMap<Int, Offset>?): Modifier {
+  val scope = rememberCoroutineScope()
+  val state = remember { GlideState() }
+  return layout { measurable, constraints ->
+    val p = measurable.measure(constraints)
+    layout(p.width, p.height) {
+      val here = coordinates?.positionInParent() ?: Offset.Zero
+      val half = Offset(p.width / 2f, p.height / 2f)
+      centres?.set(id, here + half)
+      val a = state.glide ?: Animatable(here, Offset.VectorConverter).also { state.glide = it }
+      val at = when {
+        lifted -> (finger() - half).also { state.carriedTo = it }
+        state.carriedTo != null -> {
+          val from = state.carriedTo!!
+          state.carriedTo = null
+          scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            a.snapTo(from)
+            a.animateTo(here, GLIDE)
+          }
+          from
+        }
+        a.targetValue != here -> {
+          val now = a.value
+          scope.launch(start = CoroutineStart.UNDISPATCHED) { a.animateTo(here, GLIDE) }
+          now
+        }
+        else -> a.value
+      }
+      p.place((at.x - here.x).roundToInt(), (at.y - here.y).roundToInt())
+    }
+  }
+}
+
+private class GlideState {
+  var glide: Animatable<Offset, AnimationVector2D>? = null
+  /** Where it was last drawn under the finger, until it's let go. */
+  var carriedTo: Offset? = null
+}
+
+private val GLIDE = spring<Offset>(dampingRatio = 0.86f, stiffness = 520f)
+
 @Composable
 private fun ReorderableColors(
   colors: List<Int>,
@@ -806,6 +871,7 @@ private fun ReorderableColors(
   var dragAt by remember { mutableStateOf(Offset.Zero) }
   var removeTarget by remember { mutableStateOf<Int?>(null) }
   if (dragging == null && order != colors) order = colors
+  // Each colour's place in the row (its middle), as laid out now: what the finger is over.
   val centres = remember { HashMap<Int, Offset>() }
   FlowRow(Modifier.colorRing(ring, Color(selected)), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
     order.forEachIndexed { i, col ->
@@ -815,14 +881,9 @@ private fun ReorderableColors(
       val scale by androidx.compose.animation.core.animateFloatAsState(if (lifted) 1.18f else 1f, tween(160), label = "colourLift")
       Box(
         Modifier
+          .glidingPlace(col, lifted, { dragAt }, centres)
           .zIndex(if (lifted) 1f else 0f)
-          .onGloballyPositioned { centres[col] = it.boundsInRoot().center }
           .graphicsLayer {
-            if (lifted) {
-              val home = centres[col] ?: dragAt
-              translationX = dragAt.x - home.x
-              translationY = dragAt.y - home.y
-            }
             scaleX = scale
             scaleY = scale
           }
@@ -871,14 +932,14 @@ private fun ReorderableColors(
       // The line after the last colour in the toolbar.
       if (i == inToolbar - 1 && i < order.size - 1) {
         key("toolbar-line") {
-          Box(Modifier.size(8.dp, 38.dp), contentAlignment = Alignment.Center) {
+          Box(Modifier.glidingPlace(TOOLBAR_LINE, false, { Offset.Zero }, null).size(8.dp, 38.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(2.dp, 24.dp).clip(RoundedCornerShape(1.dp)).background(c.accent.copy(alpha = 0.45f)))
           }
         }
       }
     }
     Box(
-      Modifier.size(38.dp).clip(CircleShape).clickable(onClickLabel = stringResource(R.string.add_a_colour), onClick = onAdd),
+      Modifier.glidingPlace(ADD_COLOUR, false, { Offset.Zero }, null).size(38.dp).clip(CircleShape).clickable(onClickLabel = stringResource(R.string.add_a_colour), onClick = onAdd),
       contentAlignment = Alignment.Center,
     ) {
       Canvas(Modifier.size(30.dp)) { dashedCircle(c.inkFaint, size.width / 2 - 2f) }

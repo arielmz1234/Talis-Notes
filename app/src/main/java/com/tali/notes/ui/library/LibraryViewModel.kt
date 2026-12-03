@@ -37,6 +37,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
         val source =
           when (folder) {
             TRASH -> trash
+            ALL_FOLDERS -> emptyList()
             STARRED -> sortNotebooks(list.filter { it.id in s.starredNotebooks }, s.librarySort, s.librarySortReversed, s.recentNotebooks)
             else -> sortNotebooks(list.filter { folder == null || it.folderId == folder }, s.librarySort, s.librarySortReversed, s.recentNotebooks)
           }
@@ -112,6 +113,12 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
 
   fun restoreFromTrash(id: String) = repo.restoreFromTrash(id)
 
+  /** "“Lecture 3” restored", for a moment at the bottom of the library. */
+  fun restored(title: String) {
+    adding.value = Adding(com.tali.notes.later(R.string.n_restored, title), busy = false)
+    finishSoon()
+  }
+
   fun deleteForever(id: String) = repo.deleteForever(id)
 
   fun emptyTrash() {
@@ -125,6 +132,9 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The "folder" id that shows the starred notebooks. */
     const val STARRED = "starred"
+
+    /** The "folder" id that shows every top-level folder as tiles, like a folder holding them all. */
+    const val ALL_FOLDERS = "all-folders"
   }
 
   /** What the + menu is adding, shown in a pill at the bottom of the library: words (`later`), and whether it went wrong. */
@@ -195,7 +205,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     adding.value = null
   }
 
-  private fun folder(): String? = selectedFolder.value?.takeIf { it != TRASH && it != STARRED }
+  private fun folder(): String? = selectedFolder.value?.takeIf { it != TRASH && it != STARRED && it != ALL_FOLDERS }
 
   /** Runs one adding job at a time; [block] returns what was made (for "Added …" and Open), or null. */
   private fun run(block: suspend () -> NotebookMeta?) {
@@ -226,7 +236,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
   private fun finishSoon() {
     val shown = adding.value
     viewModelScope.launch {
-      kotlinx.coroutines.delay(if (shown?.added != null) 9000 else 6000)
+      kotlinx.coroutines.delay(if (shown?.added != null) 9000 else if (shown?.busy == false && !shown.failed) 3500 else 6000)
       if (adding.value == shown) adding.value = null
     }
   }

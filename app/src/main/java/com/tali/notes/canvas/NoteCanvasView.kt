@@ -135,7 +135,7 @@ interface CanvasHost {
 data class PasteOffer(val screenX: Float, val screenY: Float, val at: Pt, val count: Int)
 
 /** A text block being typed: [id] is null for a new one. Positions and sizes are in world units. */
-data class TextEdit(val id: String?, val origin: Pt, val width: Float, val fontSize: Float, val color: Int, val text: String, val height: Float = 0f)
+data class TextEdit(val id: String?, val origin: Pt, val width: Float, val fontSize: Float, val color: Int, val text: String, val height: Float = 0f, val sized: Boolean = false)
 
 /** Selection summary in screen pixels, for placing the selection menu. */
 data class SelectionInfo(
@@ -812,7 +812,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val color: Int,
     val brush: androidx.ink.brush.Brush,
     val unitCm: Float,
-    /** Where its ink may show, in world units (its page, inset by half the pen), or null for anywhere. */
+    /** Where its ink may show, in world units (its page), or null for anywhere. */
     val areas: List<Rect>?,
     /** Bars over the page, in this view's pixels, widened by half the pen. */
     val covers: List<android.graphics.RectF>,
@@ -888,8 +888,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       if (on) {
         val sid = strokeId
         if (sid == null) {
-          // On its area (at the start, or back on it): a new part.
-          val ev = samples(se, h, end, MotionEvent.ACTION_DOWN)
+          // On its area (at the start, or back on it): a new part. Coming back on, it starts from the
+          // last sample off it, so the line meets the edge (the mask hides the bit past it).
+          val ev = samples(se, if (h > 0) h - 1 else h, end, MotionEvent.ACTION_DOWN)
           val id = inProgress.startStroke(ev, se.getPointerId(0), g.brush, camera.screenToWorld)
           shadows[id] = InkShadow(g.pen, g.brush, ev.eventTime, g.unitCm, android.graphics.Matrix(camera.screenToWorld)).also { sh -> for (k in 0..ev.historySize) sh.add(ev, 0, k) }
           ev.recycle()
@@ -910,6 +911,16 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         if (!g.split) {
           g.split = true
           g.parts.forEach { splitParts[it] = g }
+        }
+        // Leaving its area: the part goes on to the first sample off it, so the line reaches the edge
+        // as she writes, as it does once kept (the mask hides the bit past the edge).
+        strokeId?.let { sid ->
+          val ev = samples(se, h, h, MotionEvent.ACTION_MOVE)
+          inProgress.addToStroke(ev, se.getPointerId(0), sid, null)
+          shadows[sid]?.let { sh -> sh.add(ev, 0, 0) }
+          ev.recycle()
+          if (h < n) se.getHistoricalPointerCoords(0, h, g.lastCoords) else se.getPointerCoords(0, g.lastCoords)
+          g.lastTime = if (h < n) se.getHistoricalEventTime(h) else se.eventTime
         }
         endPart(g, se)
       }
@@ -1443,6 +1454,13 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       tiles.invalidateAll()
     }
     erasePieces.values.forEach { itemRenderer.draw(canvas, it, camera.worldToScreen) }
+    movingText?.let { t ->
+      val by = movingTextBy ?: return@let
+      canvas.save()
+      canvas.translate(by.x, by.y)
+      itemRenderer.draw(canvas, t, camera.worldToScreen)
+      canvas.restore()
+    }
     // A thickness being slid in the selection menu, shown live (rebuilt at most once a frame).
     pendingThickness?.let { size ->
       pendingThickness = null
@@ -1476,13 +1494,18 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     shapePreview?.let { drawShapePreview(canvas, it) }
     if (isDraggingSelection() && selection.isNotEmpty()) {
       canvas.save()
-      canvas.concat(dragTransform.toMatrix())
+      // Grown well past the size its strokes were built at (a tiny stroke pulled big in one go), it's
+      // shown rebuilt at that size, so it doesn't look blocky until it's put down; only this preview.
+      val sharp = sharperScalePreview()
+      canvas.concat((if (sharp != null) sharp.second else dragTransform).toMatrix())
       // Carried whole (not clipped to its page) while it's being moved.
       val clip = itemRenderer.clipFor
       itemRenderer.clipFor = null
-      itemRenderer.drawAll(canvas, selection, camera.worldToScreen)
+      itemRenderer.drawAll(canvas, sharp?.first ?: selection, camera.worldToScreen)
       itemRenderer.clipFor = clip
       canvas.restore()
+    } else {
+      scalePreview = null
     }
     canvas.restore()
 
@@ -1574,10 +1597,11 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       canvas.drawRect(r, selectionPaint)
     }
     // Free form is a dotted trail of where she traced, closing up (round the rest of its circle)
-    // once it goes far enough round; the lasso is its closed, softly filled loop.
+    // once it goes far enough round; the lasso is its closed, softly filled loop; the rectangle is
+    // the box from where she started to where she is.
     val freeShape = if (settings.lassoFree) freeLoop(lassoPoints) else null
     lassoPath.reset()
-    (freeShape ?: lassoPoints).forEachIndexed { i, p ->
+    (freeShape ?: lassoRectOf(lassoPoints) ?: lassoPoints).forEachIndexed { i, p ->
       val s = camera.toScreen(p)
       if (i == 0) lassoPath.moveTo(s.x, s.y) else lassoPath.lineTo(s.x, s.y)
     }
@@ -1588,6 +1612,34 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     lassoPath.close()
     canvas.drawPath(lassoPath, lassoFill)
     canvas.drawPath(lassoPath, lassoPaint)
+  }
+
+  /** The selection rebuilt at a resize's scale, the scale it was built at, and around where. */
+  private var scalePreview: List<CanvasItem>? = null
+  private var scalePreviewAt = 1f
+
+  /**
+   * While a resize grows the selection to 1.5 times or more the scale its strokes were last built at,
+   * it's built again at the scale now (small selections only: up to [SHARP_PREVIEW_POINTS] points),
+   * and drawn with what's left of the drag's scale. Null: draw the selection as it is.
+   */
+  private fun sharperScalePreview(): Pair<List<CanvasItem>, Affine>? {
+    if (mode != Mode.SCALE_SELECTION) return null
+    val b = selectionBounds ?: return null
+    val s = dragTransform.scaleFactor()
+    if (s < 1.5f) {
+      scalePreview = null
+      return null
+    }
+    val anchor = Pt(b.left, b.top)
+    if (scalePreview == null || s / scalePreviewAt > 1.5f || s / scalePreviewAt < 0.67f) {
+      val points = selection.sumOf { (it as? InkItem)?.stroke?.inputs?.size ?: 0 }
+      if (points > SHARP_PREVIEW_POINTS) return null
+      scalePreview = selection.map { it.transformed(Affine.scaleAround(anchor, s), it.id, it.z) }
+      scalePreviewAt = s
+    }
+    val items = scalePreview ?: return null
+    return items to Affine.scaleAround(anchor, s / scalePreviewAt)
   }
 
   private fun isDraggingSelection() = mode == Mode.MOVE_SELECTION || mode == Mode.SCALE_SELECTION || mode == Mode.ROTATE_SELECTION
@@ -1626,14 +1678,21 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     filling = true
     val n = pageCount
     val page = if (n != null) pageLayout.rect(pageLayout.indexAt(p.y).coerceIn(0, n - 1)) else null
-    var window = Rect(p.x - FILL_REACH, p.y - FILL_REACH, p.x + FILL_REACH, p.y + FILL_REACH)
-    if (page != null) window = Rect(maxOf(window.left, page.left), maxOf(window.top, page.top), minOf(window.right, page.right), minOf(window.bottom, page.bottom))
+    fun around(reach: Float): Rect {
+      val r = Rect(p.x - reach, p.y - reach, p.x + reach, p.y + reach)
+      return if (page != null) Rect(maxOf(r.left, page.left), maxOf(r.top, page.top), minOf(r.right, page.right), minOf(r.bottom, page.bottom)) else r
+    }
+    // A small window round the tap first (most areas are small, and it's several times quicker),
+    // and the whole reach only when the area runs out of it.
+    val near = around(FILL_NEAR)
+    val window = around(FILL_REACH)
     // Shapes' own fills aren't walls: only their outlines close an area in.
     val walls = d.intersecting(window).filter { it !is ImageItem }.map { if (it is ShapeItem && it.fill != null) it.filled(null) else it }
+    val nearWalls = walls.filter { it.bounds.intersects(near) }
     // A shape split by a line: filling nearly all of it (90%) still gives it a fill of its own.
     val whole = if (shape != null) abs(Geo.polygonArea(shape.outline)) * 0.9f else null
     fillWorker.execute {
-      val made = runCatching { fillPicture(p, window, walls, colour, whole) }.getOrNull()
+      val made = runCatching { fillPicture(p, near, nearWalls, colour, whole) ?: if (near != window) fillPicture(p, window, walls, colour, whole) else null }.getOrNull()
       post {
         filling = false
         val dd = doc ?: return@post
@@ -1663,11 +1722,26 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   private fun runsThrough(d: Document, shape: ShapeItem): Boolean {
     val outline = shape.outline
     fun inside(q: Pt) = Geo.pointInPolygon(q, outline) && shape.bounds.contains(q)
+    // Along the path, not just at its points: a straight line across a box has only its two
+    // ends, and those sit on the outline (snapped there), so its points alone never count.
+    fun crosses(path: List<Pt>): Boolean {
+      if (path.size == 1) return inside(path[0])
+      for (i in 0 until path.size - 1) {
+        val a = path[i]
+        val b = path[i + 1]
+        val n = kotlin.math.ceil(a.dist(b) / 4f).toInt().coerceIn(1, 400)
+        for (j in 0..n) {
+          val t = j / n.toFloat()
+          if (inside(Pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t))) return true
+        }
+      }
+      return false
+    }
     return d.intersecting(shape.bounds).any { item ->
       item.id != shape.id &&
         when (item) {
-          is InkItem -> StrokeFactory.points(item.stroke).any(::inside)
-          is ShapeItem -> item.geometry.paths(item.size).any { path -> path.any(::inside) }
+          is InkItem -> crosses(StrokeFactory.points(item.stroke))
+          is ShapeItem -> item.geometry.paths(item.size).any(::crosses)
           else -> false
         }
     }
@@ -1701,15 +1775,21 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val px = IntArray(w * h)
     mask.getPixels(px, 0, w, 0, 0, w, h)
     mask.recycle()
-    val wallGrid = BooleanArray(w * h) { (px[it] ushr 24) > 40 }
+    val alpha = IntArray(w * h) { px[it] ushr 24 }
+    val wallGrid = BooleanArray(w * h) { alpha[it] > 40 }
     // Close gaps of about 1 mm in hand-drawn outlines.
     val bridge = (FILL_BRIDGE * k).toInt().coerceAtLeast(1)
-    val filled = AreaFill.fill(wallGrid, w, h, ((p.x - window.left) * k).toInt(), ((p.y - window.top) * k).toInt(), bridge) ?: return null
+    val filled = AreaFill.fill(wallGrid, w, h, ((p.x - window.left) * k).toInt(), ((p.y - window.top) * k).toInt(), bridge, growBack = false) ?: return null
+    // The flood stops short of the lines round it (by the gap it bridges): drawn like that, the paper
+    // showed between the colour and the line, two fills either side of a line left a white strip
+    // along it (1 Dec 2026), and a narrow corner where a line meets an outline stayed white at its
+    // tip (2 Dec 2026). So it's grown up to and under the lines, never past them (AreaFill.underLines).
+    val shown = AreaFill.underLines(filled, w, h, alpha, bridge)
     var x0 = w
     var y0 = h
     var x1 = -1
     var y1 = -1
-    for (y in 0 until h) for (x in 0 until w) if (filled[y * w + x]) {
+    for (y in 0 until h) for (x in 0 until w) if (shown[y * w + x]) {
       if (x < x0) x0 = x
       if (x > x1) x1 = x
       if (y < y0) y0 = y
@@ -1717,15 +1797,16 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     }
     if (x1 < x0) return null
     // Nearly the whole shape it's in: that shape gets a fill of its own instead (see fillAt).
-    if (whole != null && filled.count { it } / (k * k) >= whole) return WHOLE_SHAPE
+    if (whole != null && shown.count { it } / (k * k) >= whole) return WHOLE_SHAPE
     val bw = x1 - x0 + 1
     val bh = y1 - y0 + 1
     val out = IntArray(bw * bh)
-    for (y in 0 until bh) for (x in 0 until bw) if (filled[(y + y0) * w + (x + x0)]) out[y * bw + x] = colour
+    for (y in 0 until bh) for (x in 0 until bw) if (shown[(y + y0) * w + (x + x0)]) out[y * bw + x] = colour
     val bmp = android.graphics.Bitmap.createBitmap(out, bw, bh, android.graphics.Bitmap.Config.ARGB_8888)
     // The colour goes in the name, in case a fill ever needs to be recognised by colour.
-    val file = images.save(bmp, FILL_PREFIX + "%08x-".format(colour))
-    val outline = outlineOf(walls, filled, w, h, window, k)
+    // In memory at once and written to disk in the background, so the colour shows without waiting.
+    val file = images.saveSoon(bmp, FILL_PREFIX + "%08x-".format(colour))
+    val outline = outlineOf(walls, shown, w, h, window, k)
     return Triple(file, Rect(window.left + x0 / k, window.top + y0 / k, window.left + (x1 + 1) / k, window.top + (y1 + 1) / k), outline)
   }
 
@@ -2491,7 +2572,16 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         return
       }
     }
-    if (selection.isNotEmpty() || activeShapeId != null) clearSelection()
+    if (selection.isNotEmpty() || activeShapeId != null) {
+      clearSelection()
+      // Landing away from what's picked up only puts it down and writes nothing, as a tap away
+      // does in other notes apps (the owner, 1 Dec 2026: after hold-to-shape, tapping away left a
+      // dot; the iPad app does the same). The lasso still starts a new loop straight away.
+      if (tool != Tool.LASSO && !eraserOverride) {
+        mode = Mode.IGNORE
+        return
+      }
+    }
 
     val effective = if (eraserOverride) Tool.ERASER else tool
     val n = pageCount
@@ -2576,9 +2666,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     inProgress.maskPath = inkMask(areas, waiting)?.also { m -> held?.let { m.op(it, android.graphics.Path.Op.UNION) } } ?: held
     // Ink's stroke unit: how far the pen moves (cm) for one world unit, as Ink works it out.
     val unitCm = camera.scale * 2.54f / resources.displayMetrics.xdpi
-    // Half the pen in, so a stretch shown never reaches past the edge (nothing for the mask to clear).
-    val half = slot.size / 2f
-    val halfScreen = half * camera.scale
+    // Bars: half the pen out round them, so a stretch shown never reaches under one.
+    val halfScreen = slot.size / 2f * camera.scale
     val loc = IntArray(2).also { getLocationInWindow(it) }
     val covers = host.inkCovers().map { r -> android.graphics.RectF(r.left - loc[0] - halfScreen, r.top - loc[1] - halfScreen, r.right - loc[0] + halfScreen, r.bottom - loc[1] + halfScreen) }
     val g = Gesture(
@@ -2586,7 +2675,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       slot.color,
       brush,
       unitCm,
-      areas?.map { r -> Rect(r.left + half, r.top + half, r.right - half, r.bottom - half) },
+      // Right up to the page's edge: the line reaches it as she writes, as it does once kept (only
+      // the round tip past the edge is left for the mask). Stopping half a pen short made the stroke
+      // look cut off at the page's edge, then jump to it on lift (the owner's video, 1 Dec 2026).
+      areas,
       covers,
       InkShadow(slot.type, brush, e.eventTime, unitCm, android.graphics.Matrix(camera.screenToWorld)),
     )
@@ -2692,15 +2784,18 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         val b = selectionBounds ?: return
         val anchor = Pt(b.left, b.top)
         val corner = Pt(b.right, b.bottom)
-        var s = (world(e, idx).dist(anchor) / max(1f, dragStart.dist(anchor))).coerceIn(0.1f, 10f)
+        // Down to a smallest size and no further. It used to drop the whole resize (back to the size it
+        // started at) once it would be under that, and a quick drag to make a small stroke smaller got
+        // there in one go while small steps didn't (Tali, 2 Dec 2026).
+        val least = (MIN_SCALED_SIZE / max(corner.dist(anchor), 0.001f)).coerceAtMost(1f)
+        var s = (world(e, idx).dist(anchor) / max(1f, dragStart.dist(anchor))).coerceIn(least, 10f)
         // Its far side or middle lines up with nearby shapes as it grows or shrinks.
         snapMoving?.let { m -> m.box?.let { box -> m to box } }?.let { (m, box) ->
           val (snapped, guides) = Snap.scale(box, anchor, s, snapTargets, snap, m.middleOnly)
-          s = snapped.coerceIn(0.1f, 10f)
+          s = snapped.coerceIn(least, 10f)
           showSnap(guides)
         }
         dragTransform = Affine.scaleAround(anchor, s)
-        if (corner.dist(anchor) * s < 4f) dragTransform = Affine.IDENTITY
         invalidate()
       }
       Mode.HANDLE_DRAG -> {
@@ -3563,7 +3658,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val radius = settings.eraserSize / 2f / camera.zoom
     val region = (Rect.around(listOf(a, b)) ?: return).outset(radius + 2f)
     val para = parallelogram(a, b, radius)
-    val candidates = d.intersecting(region).filter { !it.locked && it.id !in erasedOriginals && (settings.eraserHits(it.pen) || isAreaFill(it)) } + erasePieces.values.filter { it.bounds.intersects(region) }
+    val candidates = d.intersecting(region).filter { !it.locked && it.id !in erasedOriginals && (settings.eraserHits(it.pen) || (isAreaFill(it) && settings.eraserFills)) } + erasePieces.values.filter { it.bounds.intersects(region) }
     for (item in candidates) {
       if (isAreaFill(item)) {
         // A fill is erased apart from its outline: whole by the stroke eraser, rubbed out where it passes by the precise one.
@@ -3757,11 +3852,26 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     mode = Mode.LASSO
   }
 
+  /**
+   * The rectangle lasso's box as a loop (from where she started to where she is now), or null when
+   * it isn't the rectangle. The lasso picks up what a loop goes round or touches, so it takes what's
+   * inside the box and what its edges touch.
+   */
+  private fun lassoRectOf(pts: List<Pt>): List<Pt>? {
+    if (!settings.lassoRect || settings.lassoShot || pts.size < 2) return null
+    val a = pts.first()
+    val b = pts.last()
+    return listOf(a, Pt(b.x, a.y), b, Pt(a.x, b.y), a)
+  }
+
   private fun finishLasso(end: Pt?) {
     val d = doc ?: return
-    val pts = lassoPoints.toList()
+    val traced = lassoPoints.toList()
     lassoPoints.clear()
-    val lengthPx = Geo.pathLength(pts) * camera.scale
+    val box = lassoRectOf(traced)
+    // A rectangle counts as dragged once its corner has gone a little way (not by its path).
+    val pts = box ?: traced
+    val lengthPx = if (box != null) traced.first().dist(traced.last()) * camera.scale else Geo.pathLength(pts) * camera.scale
     if (settings.lassoShot) {
       if (lengthPx >= 12f * density) takeScreenshot(pts)
       return
@@ -4495,7 +4605,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     commitWaitingInk()
     val gone = d.intersecting(reach).filter { scribbleTakes(it, scribble, reach) }
     if (gone.isEmpty()) return true
-    val ids = withFills(gone, locked = false).map { it.id }.toSet()
+    // Fills outlined by what goes go with it, unless the eraser is set to leave fills alone.
+    val ids = (if (settings.eraserFills) withFills(gone, locked = false) else gone).map { it.id }.toSet()
     clearSelection()
     d.commit(Change(d.all.filter { it.id in ids }, emptyList()))
     performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
@@ -5262,34 +5373,49 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     get() = camera.scale
 
   /**
-   * Starts a new text block where typing would go on a normal page: at the left margin of the
-   * page on screen, just below what's already written there (or near the top of an empty page),
-   * as wide as the page between its margins. On an endless canvas, at the top-left of the view.
+   * Starts a new text block at the top-left of the screen, just below the toolbars and the text
+   * box's own bar, at the zoom she's at: nothing scrolls or jumps, and she moves it where she wants
+   * (the owner, 2 Dec 2026; before, it went to the page's left margin, off screen when zoomed in).
+   * On A4 pages it's kept on the page when the page's edge is in view (text is hidden off its page).
    */
   fun startText(color: Int, fontSize: Float = TEXT_SIZE) {
-    val d = doc ?: return
+    if (doc == null) return
     clearSelection()
-    val mm = 160f / 25.4f
     val view = camera.visibleWorld(width, height)
+    val z = camera.zoom
+    var left = view.left + TEXT_START_LEFT / z
+    var top = view.top + (topClearance + TEXT_START_BELOW) / z
+    var right = view.right - TEXT_START_LEFT / z
     val n = pageCount
-    val edit =
-      if (n != null) {
-        // Where she is now: nothing scrolls. Below what's written in the part of the page on screen,
-        // or at the top of that part (under the toolbars), and always above where the keyboard comes.
-        val r = pageLayout.rect(currentPage().coerceIn(0, n - 1))
-        val seenTop = maxOf(r.top + 22 * mm, view.top + (topClearance + 40f) / camera.zoom)
-        val seenBottom = minOf(r.bottom - 30 * mm, keyboardTopWorld() - fontSize * TextItem.LINE * 2f)
-        val seen = Rect(r.left, maxOf(r.top, view.top), r.right, minOf(r.bottom, view.bottom))
-        val lowest = d.intersecting(seen).filter { it.bounds.center.y < seen.bottom }.maxOfOrNull { it.bounds.bottom }
-        val below = lowest?.plus(6 * mm)
-        val top = if (below != null && below >= seenTop && below <= seenBottom) below else seenTop.coerceAtMost(maxOf(seenBottom, r.top))
-        TextEdit(null, Pt(r.left + 20 * mm, top), r.width - 40 * mm, fontSize, color, "")
-      } else {
-        val left = view.left + 48f / camera.zoom
-        TextEdit(null, Pt(left, view.top + (topClearance + 32f) / camera.zoom), minOf(view.width * 0.7f, 1100f), fontSize, color, "")
-      }
-    showForTyping(edit.origin.y, fontSize * TextItem.LINE)
-    host.onEditText(edit)
+    if (n != null) {
+      val r = pageLayout.rect(pageLayout.indexAt(top).coerceIn(0, n - 1))
+      val inset = 8f
+      left = left.coerceIn(r.left + inset, maxOf(r.left + inset, r.right - inset - 40f))
+      right = minOf(right, r.right - inset)
+      top = top.coerceIn(r.top + inset, maxOf(r.top + inset, r.bottom - fontSize * TextItem.LINE - inset))
+    }
+    val w = (right - left).coerceIn(200f, 1100f)
+    top = clearOfText(left, top, fontSize, TEXT_START_BELOW / z)
+    host.onEditText(TextEdit(null, Pt(left, top), w, fontSize, color, ""))
+  }
+
+  /**
+   * Where a new text box can start at [left], from [top] down, without landing on a text box
+   * already there, or its bar (the [barRoom] above it) covering one (the owner, 2 Dec 2026): it
+   * steps down below each one it would meet. Checked over the first line and a few letters' width,
+   * the part of the box that's there at once.
+   */
+  private fun clearOfText(left: Float, top: Float, fontSize: Float, barRoom: Float): Float {
+    val texts = doc?.all?.filterIsInstance<TextItem>() ?: return top
+    val lineH = fontSize * TextItem.LINE
+    val gap = fontSize * 0.5f
+    var y = top
+    repeat(texts.size + 1) {
+      val probe = Rect(left - gap, y - barRoom, left + fontSize * 6f, y + lineH + gap)
+      val hit = texts.filter { it.bounds.intersects(probe) }.maxOfOrNull { it.bounds.bottom } ?: return y
+      y = hit + barRoom
+    }
+    return y
   }
 
   /** Text dragged in from another app (split screen) becomes a text box where it was dropped. */
@@ -5327,22 +5453,89 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   fun editText(id: String) {
     val item = doc?.get(id) as? TextItem ?: return
     clearSelection()
-    tiles.hidden = setOf(id)
-    host.onEditText(TextEdit(id, item.origin, item.width, item.fontSize, item.color, item.text, item.height))
+    // The page keeps drawing it until the editor takes it over (showTextUnderEditor).
+    tiles.hidden = emptySet()
+    host.onEditText(if (item.sized) TextEdit(id, item.origin, item.width, item.fontSize, item.color, item.text, item.height, sized = true) else roomToType(id, item))
     invalidate()
+  }
+
+  /**
+   * Whether the page draws the text box being edited: yes while it's only been touched (so it
+   * doesn't move), no once the editor's own copy shows it.
+   */
+  fun showTextUnderEditor(id: String?, show: Boolean, by: Pt? = null) {
+    val item = id?.let { doc?.get(it) as? TextItem }
+    // Only moved ([by] from where it was): the page draws it where it's being carried (the editor's
+    // own copy is laid out a touch differently, and the words changed size a little when picked
+    // up, moved and dropped).
+    val moved = if (show && item != null && by != null && (by.x != 0f || by.y != 0f)) item else null
+    val offset = if (moved != null) by else null
+    val hide = if (id == null || (show && moved == null)) emptySet() else setOf(id)
+    if (tiles.hidden == hide && movingText === moved && movingTextBy == offset) return
+    tiles.hidden = hide
+    movingText = moved
+    movingTextBy = offset
+    invalidate()
+  }
+
+  /** A text box being carried while only moved, and how far: drawn by the page over its tiles. */
+  private var movingText: TextItem? = null
+  private var movingTextBy: Pt? = null
+
+  /**
+   * A box that fits its text (she never sized it) opens as wide as a new box would be, so what she
+   * types runs on instead of wrapping after every letter; it fits its text again when she's done.
+   * English boxes grow to the right, Hebrew ones to the left, so the words don't move.
+   */
+  private fun roomToType(id: String, item: TextItem): TextEdit {
+    val mm = 160f / 25.4f
+    val n = pageCount
+    // One line shows from the box's left in the editor in any language, so it grows to the right.
+    // Hebrew on several lines is lined up on the right: widening it would move its lines, so it opens as it is.
+    val rtl = item.layout.lineCount > 0 && item.layout.getParagraphDirection(0) == android.text.Layout.DIR_RIGHT_TO_LEFT
+    if (rtl && item.layout.lineCount > 1) return TextEdit(id, item.origin, item.width, item.fontSize, item.color, item.text, 0f)
+    var left = item.origin.x
+    var right = item.origin.x + item.width
+    if (n != null) {
+      val page = pageLayout.rect(pageLayout.indexAt(item.origin.y).coerceIn(0, n - 1))
+      right = maxOf(right, page.right - 20 * mm)
+    } else {
+      right = maxOf(right, left + minOf(camera.visibleWorld(width, height).width * 0.7f, 1100f))
+    }
+    return TextEdit(id, Pt(left, item.origin.y), right - left, item.fontSize, item.color, item.text, 0f)
   }
 
   /** Saves what was typed: adds, changes, or (when emptied) removes the block, in one undo step. */
   fun finishText(edit: TextEdit, text: String) {
+    movingText = null
+    movingTextBy = null
     val d = doc ?: return
     tiles.hidden = emptySet()
     val old = edit.id?.let { d[it] as? TextItem }
     val trimmed = text.trimEnd()
+    // A box she didn't size herself fits its text when she's done (one letter, a box round one letter).
+    fun box(id: String, z: Long, locked: Boolean): TextItem {
+      val item = TextItem(id, z, trimmed, edit.origin, edit.width, edit.fontSize, edit.color, locked, edit.height, edit.sized)
+      if (edit.sized) return item
+      val fit = item.fitted()
+      // One line shows from the box's left in the editor whatever its language, so it stays there:
+      // fitting a Hebrew line in the wide box it was typed in cut the box round where the page lays
+      // it out (on the right), and the words jumped across when she finished (the owner's video, 2 Dec 2026).
+      return if (item.layout.lineCount > 1) fit
+      else TextItem(fit.id, fit.z, fit.text, Pt(edit.origin.x, fit.origin.y), fit.width, fit.fontSize, fit.color, fit.locked, fit.height, fit.sized)
+    }
     when {
-      old == null && trimmed.isNotBlank() -> d.commit(Change(emptyList(), listOf(TextItem(d.newId(), d.nextZ(), trimmed, edit.origin, edit.width, edit.fontSize, edit.color, height = edit.height))))
+      old == null && trimmed.isNotBlank() -> d.commit(Change(emptyList(), listOf(box(d.newId(), d.nextZ(), false))))
       old != null && trimmed.isBlank() -> d.commit(Change(listOf(old), emptyList()))
-      old != null && (old.text != trimmed || old.fontSize != edit.fontSize || old.color != edit.color || old.origin != edit.origin || old.width != edit.width || old.height != edit.height) ->
-        d.commit(Change(listOf(old), listOf(TextItem(old.id, old.z, trimmed, edit.origin, edit.width, edit.fontSize, edit.color, old.locked, edit.height))))
+      old != null -> {
+        val now = box(old.id, old.z, old.locked)
+        // Opened and closed with nothing changed: a box fitted again may differ by a hair; no undo step for that.
+        fun near(a: Float, b: Float) = abs(a - b) < 0.5f
+        val same = old.text == now.text && old.fontSize == now.fontSize && old.color == now.color && old.sized == now.sized &&
+          near(old.origin.x, now.origin.x) && near(old.origin.y, now.origin.y) && near(old.width, now.width) && near(old.height, now.height)
+        if (!same)
+          d.commit(Change(listOf(old), listOf(now)))
+      }
     }
     host.onEditText(null)
     invalidate()
@@ -5860,6 +6053,21 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     doc?.redo()
   }
 
+  /**
+   * Moves and zooms the page by a finger gesture made over something lying on it (the open text
+   * box's layer, which takes the touches so a tap away can finish it): [panX], [panY] the fingers'
+   * movement in screen pixels, [zoom] the pinch, about [cx], [cy]. As on the iPad, the page moves
+   * freely while a text box is open (the owner, 2 Dec 2026).
+   */
+  fun moveBy(panX: Float, panY: Float, zoom: Float, cx: Float, cy: Float) {
+    if (zoom != 1f) {
+      camera.zoomAround(cx, cy, zoom)
+      host.onZoomChanged(camera.zoom)
+    }
+    camera.pan(panX, panY)
+    afterCameraMove()
+  }
+
   private fun afterCameraMove() {
     shadowWaitingInk()
     refreshSnapTargets()
@@ -6284,8 +6492,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     private val WHOLE_SHAPE = Triple("", Rect(0f, 0f, 0f, 0f), emptySet<String>())
     /** How far from the tap a fill looks for the edges of its area, in world units. */
     private const val FILL_REACH = 1100f
-    /** The largest mask side, in pixels. */
-    private const val FILL_PIXELS = 1400f
+    /** How far round the tap the first, quick look goes (world units each way). */
+    private const val FILL_NEAR = 380f
+    /** The largest mask side, in pixels: about 0.9 pixels per world unit, so fills stay crisp zoomed in. */
+    private const val FILL_PIXELS = 2000f
     /** Gaps up to about this wide (world units, ~1 mm) in an outline still count as closed. */
     private const val FILL_BRIDGE = 3f
     private const val HANDLE_HIT_DP = 24f
@@ -6347,6 +6557,13 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     private const val LONG_PRESS_MS = 1200L
     /** Before the keyboard is up, how much of the screen it's taken to cover (a tablet's, landscape). */
     private const val KEYBOARD_SHARE = 0.45f
+    /** How many pen points a selection may have to be shown rebuilt while it's resized up. */
+    private const val SHARP_PREVIEW_POINTS = 6000
+    /** The smallest a selection can be resized to, corner to corner, in world units (about a millimetre). */
+    private const val MIN_SCALED_SIZE = 6f
+    /** A new text box's place on screen (dp): in from the left, and below the toolbars by its bar's room. */
+    private const val TEXT_START_LEFT = 28f
+    private const val TEXT_START_BELOW = 64f
     /** The S Pen's side button, as different pens report it. */
     private const val PEN_BUTTONS = MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_SECONDARY
     /** A press of the S Pen button no longer than this counts towards a double or triple press. */

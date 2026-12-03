@@ -315,8 +315,8 @@ fun ColorDot(color: Color, selected: Boolean, size: Dp = 30.dp, selection: Slidi
 
 /** Hosts the gliding ring for a row of [ColorDot]s; [selected] is the chosen colour. */
 @Composable
-fun Modifier.colorRing(selection: SlidingSelection, selected: Color?, color: Color = Tali.colors.accent, width: Dp = 2.dp): Modifier =
-  slidingHighlight(selection, selected, SolidColor(color), corner = 100.dp, ring = width)
+fun Modifier.colorRing(selection: SlidingSelection, selected: Color?, color: Color = Tali.colors.accent, width: Dp = 2.dp, popIn: Boolean = true): Modifier =
+  slidingHighlight(selection, selected, SolidColor(color), corner = 100.dp, ring = width, popIn = popIn)
 
 /**
  * The divider under the library title: an architect's scale ruler, with minor ticks and numbered

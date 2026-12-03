@@ -18,7 +18,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
 import com.tali.notes.ui.components.BuiltInPaperDialog
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.VerticalAlignCenter
 import androidx.compose.material.icons.outlined.LockOpen
 import com.tali.notes.model.LineStyle
 import com.tali.notes.ui.components.rememberSlidingSelection
@@ -67,7 +66,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Palette
@@ -545,8 +543,13 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     val viewerBars = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
     val stripBar = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
     val stripWanted = (meta?.kind ?: com.tali.notes.data.DocKind.NOTEBOOK) != com.tali.notes.data.DocKind.NOTEBOOK && (vm.pageCount ?: 0) >= 2
-    ToolbarPuffs(puffs, showing = !vm.focus) {
-      (if (viewing) viewerBars.values.toList() else bars.values.toList()) + (if (stripWanted) stripBar.values.toList() else emptyList())
+    val stripLine = with(LocalDensity.current) { MAIN_TOOLBAR_HEIGHT.toPx() }
+    // Just looking, only the small bar at the top puffs: stronger, so it shows as the toolbars' does.
+    ToolbarPuffs(puffs, showing = !vm.focus, boost = if (viewing) 1.5f else 1f) {
+      // The page strip's mist is a line along the screen's edge, as thick as a toolbar, beside
+      // what shows of it (the strip, or the little tab while it's folded): quiet, like the bars'.
+      (if (viewing) viewerBars.values.toList() else bars.values.toList()) +
+        (if (stripWanted) stripBar.values.map { androidx.compose.ui.geometry.Rect(0f, it.top, stripLine, it.bottom) } else emptyList())
     }
     AnimatedVisibility(
       visibleState = chrome,
@@ -726,6 +729,9 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
                   },
                   dark = darkPaper || c.isDark,
                   looks = settings.paperLooks,
+                  // Five across the menu's 306 dp (four papers and More), like the iPad's.
+                  tileWidth = 57.dp,
+                  perRow = 5,
                 )
               },
               fingerDraws = settings.fingerDraws,
@@ -821,7 +827,9 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     PdfViewerBar(
       // The eye hides it all, as it hides the toolbars when writing.
       visible = ready && viewing && !vm.focus,
-      onBar = { key, at -> if (ready && viewing && !vm.focus) viewerBars[key] = at.boundsInRoot() },
+      // Recorded whenever it's on screen (only once the canvas was ready, a notebook opened straight
+      // into view only never recorded its bar, and hiding it puffed nothing, the owner, 2 Dec 2026).
+      onBar = { key, at -> if (viewing && !vm.focus && at.isAttached) viewerBars[key] = at.boundsInRoot() },
       onHide = { vm.focus = true },
       title = meta?.title ?: "",
       saved = !unsaved,
@@ -883,8 +891,8 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
         },
         // Writing, it starts under the toolbars (two lines of them on a narrow screen).
         modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing)
-          .padding(top = if (viewing) 84.dp else if (narrow) 160.dp else 96.dp, bottom = 12.dp)
-          .onGloballyPositioned { if (!vm.focus) stripBar["strip"] = it.boundsInRoot() },
+          .padding(top = if (viewing) 84.dp else if (narrow) 160.dp else 96.dp, bottom = 12.dp),
+        onFrame = { if (!vm.focus) stripBar["strip"] = it },
       )
     }
     // The side scroller: shows while the page moves, drag it to travel through the whole notebook.
@@ -1197,7 +1205,7 @@ private fun PdfViewerBar(
             }
             DropdownMenuItem(
               text = { Text(stringResource(R.string.fit_to_screen)) },
-              leadingIcon = { Icon(Icons.Outlined.FitScreen, null) },
+              leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.WholePage, null) },
               onClick = {
                 open = false
                 onFit()
@@ -1267,7 +1275,7 @@ private fun FolderChoice(folders: List<com.tali.notes.data.Folder>, chosen: Stri
         Modifier.clip(RoundedCornerShape(12.dp)).background(c.accentSoft).clickable { open = true }.padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Icon(if (current != null) Icons.Outlined.Folder else Icons.Outlined.AutoStories, null, tint = if (current != null) Color(current.color) else c.inkMuted, modifier = Modifier.size(18.dp))
+        Icon(if (current != null) Icons.Outlined.Folder else com.tali.notes.ui.components.TaliIcons.AllNotebooks, null, tint = if (current != null) Color(current.color) else c.inkMuted, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(current?.name ?: stringResource(R.string.no_folder), style = MaterialTheme.typography.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp))
         Spacer(Modifier.width(4.dp))
@@ -1276,7 +1284,7 @@ private fun FolderChoice(folders: List<com.tali.notes.data.Folder>, chosen: Stri
       DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surface) {
         DropdownMenuItem(
           text = { Text(stringResource(R.string.no_folder)) },
-          leadingIcon = { Icon(Icons.Outlined.AutoStories, null, tint = c.inkMuted) },
+          leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.AllNotebooks, null, tint = c.inkMuted) },
           onClick = { onChoose(null); open = false },
         )
         com.tali.notes.ui.library.folderTree(folders).forEach { (f, depth) ->
@@ -1471,7 +1479,7 @@ private fun MoreMenu(
               onPages()
             }
           }
-          MenuTile(Icons.Outlined.FitScreen, if (paged) stringResource(R.string.whole_page) else stringResource(R.string.everything), Modifier.weight(1f)) {
+          MenuTile(com.tali.notes.ui.components.TaliIcons.WholePage, if (paged) stringResource(R.string.whole_page) else stringResource(R.string.everything), Modifier.weight(1f)) {
             open = false
             onFit()
           }
@@ -1502,7 +1510,7 @@ private fun MoreMenu(
           )
         }
         MenuSwitchRow(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.tap_2_fingers_to_undo_3), smartUndo) { onSmartUndo(!smartUndo) }
-        if (paged) MenuSwitchRow(Icons.Outlined.VerticalAlignCenter, stringResource(R.string.write_between_pages), inkBetweenPages) { onInkBetweenPages(!inkBetweenPages) }
+        if (paged) MenuSwitchRow(com.tali.notes.ui.components.TaliIcons.WriteBetweenPages, stringResource(R.string.write_between_pages), inkBetweenPages) { onInkBetweenPages(!inkBetweenPages) }
         else MenuSwitchRow(Icons.Outlined.Description, stringResource(R.string.a4_page_guides), pageGuides) { onPageGuides(!pageGuides) }
         MenuSwitchRow(Icons.Outlined.Fullscreen, stringResource(R.string.full_screen), hideNavBar) { onHideNavBar(!hideNavBar) }
         // Just for looking from now on (the viewer's ⋯ menu turns it off again, or Write).
@@ -1535,11 +1543,12 @@ private fun MenuChip(icon: ImageVector, label: String, on: Boolean, modifier: Mo
   val c = Tali.colors
   val wash by animateColorAsState(if (on) c.accentSoft else Color.Transparent, tween(200), label = "chip")
   Row(
-    modifier.heightIn(min = 38.dp).clip(RoundedCornerShape(12.dp)).background(wash).border(1.dp, if (on) Color.Transparent else c.line, RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 10.dp),
+    modifier.heightIn(min = 38.dp).clip(RoundedCornerShape(12.dp)).background(wash).border(1.dp, if (on) Color.Transparent else c.line, RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(if (on) Icons.Outlined.Check else icon, null, tint = if (on) c.accent else c.inkMuted, modifier = Modifier.size(18.dp))
-    Spacer(Modifier.width(8.dp))
+    // A smaller icon and gap than before, so "Endless canvas" fits on one line as on the iPad.
+    Icon(if (on) Icons.Outlined.Check else icon, null, tint = if (on) c.accent else c.inkMuted, modifier = Modifier.size(16.dp))
+    Spacer(Modifier.width(6.dp))
     // Two lines rather than cut off on a small phone or with large text.
     Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) c.accent else c.ink, maxLines = 2, modifier = Modifier.padding(vertical = 4.dp))
   }
@@ -1932,7 +1941,7 @@ private fun ShowToolbarsButton(visible: Boolean, modifier: Modifier = Modifier, 
  * never recomposes the screen while it plays.
  */
 @Composable
-private fun ToolbarPuffs(tick: Int, showing: Boolean, bars: () -> List<androidx.compose.ui.geometry.Rect>) {
+private fun ToolbarPuffs(tick: Int, showing: Boolean, boost: Float = 1f, bars: () -> List<androidx.compose.ui.geometry.Rect>) {
   val p = remember { androidx.compose.animation.core.Animatable(1f) }
   var playing by remember { mutableStateOf(false) }
   var spots by remember { mutableStateOf(emptyList<androidx.compose.ui.geometry.Rect>()) }
@@ -1947,13 +1956,18 @@ private fun ToolbarPuffs(tick: Int, showing: Boolean, bars: () -> List<androidx.
   if (!playing) return
   var origin by remember { mutableStateOf(Offset.Zero) }
   val density = LocalDensity.current
+  val lightMist = !Tali.colors.isDark
   Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
     spots.forEach { r ->
       with(density) {
         com.tali.notes.ui.components.CloudPuff(
           { p.value },
           Modifier.offset { IntOffset((r.left - origin.x).roundToInt(), (r.top - origin.y).roundToInt()) }.size(r.width.toDp(), r.height.toDp()),
-          strength = if (showing) 0.5f else 0.85f,
+          // Light mode's mist is 1.56× (the owner, 2 Dec 2026: white on pale paper hardly showed; 30%
+          // more, then another 20%).
+          strength = (if (showing) 0.5f else 0.85f) * (if (lightMist) 1.56f else 1f) * boost,
+          // Each bar's mist as thick as the main toolbar's, whatever its size (as on the iPad).
+          even = true,
         )
       }
     }

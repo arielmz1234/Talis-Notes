@@ -51,8 +51,19 @@ struct LibraryView: View {
   @State private var picked: Set<String>?
   /// The notebook whose hold menu is open.
   @State private var holding: String?
+  /// The folder tile whose hold menu is open.
+  @State private var holdingFolder: String?
+  /// Where the cards are, for the list's hold, and the one sinking as it's held.
+  @State private var holdSpots = HoldSpots()
+  @State private var sinking: String?
+  /// The notebook whose hold menu is showing the folders to move it to.
+  @State private var movingFrom: String?
   /// Notebooks and folders on their way out (puffing away), and a folder that has just been made.
   @State private var vanishing: Set<String> = []
+  /// Leaving the grid only (moved to another folder): a folder moved stays in the sidebar's tree.
+  @State private var leavingGrid: Set<String> = []
+  /// Notebooks and folders moved into a folder, by where they went: they arrive on a puff when it's opened.
+  @State private var arrived: [String: String] = [:]
   @State private var fresh: Set<String> = []
   @State private var knownFolders: Set<String>?
   @AppStorage("minimal") private var minimal = false
@@ -117,8 +128,17 @@ struct LibraryView: View {
         DialogOverlay(dim: d.dims, onClose: { close() }) { card(for: d) }
       }
     }
+    // A hold menu open: the tap that closes it only closes it (HoldTracker).
+    .onChange(of: holding) { _, now in HoldTracker.menu("notebook", open: now != nil) }
+    .onChange(of: holdingFolder) { _, now in HoldTracker.menu("folder", open: now != nil) }
     // Changing folder or opening Recently deleted ends picking.
-    .onChange(of: lib.shelf) { _, _ in picked = nil }
+    .onChange(of: lib.shelf) { _, shelf in
+      picked = nil
+      // Arrivals play once, when their folder is opened.
+      let here: String
+      if case .folder(let id) = shelf { here = id } else if shelf == .allFolders { here = Self.allFoldersKey } else { return }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { arrived = arrived.filter { $0.value != here } }
+    }
     .onChange(of: lib.folders.map(\.id), initial: true) { _, ids in noteNewFolder(Set(ids)) }
     .onAppear(perform: welcome)
   }
@@ -145,7 +165,7 @@ struct LibraryView: View {
     case .backups: BackupCard(onClose: { close() })
     case .settings:
       SettingsCard(onClose: { close() }, onTour: { show(.tour) }, onTips: { show(.tips) })
-    case .tour: TourCard(onDone: { close() })
+    case .tour: TourCard(onDone: { close() }, onSettings: { show(.settings) })
     case .tips: FeaturesCard(onDone: { close() })
     case .rename(let n):
       NameCard(title: L("rename_notebook"), initial: n.title, placeholder: L("notebook_name"), confirm: L("rename"), onClose: { close() }) {
@@ -160,25 +180,34 @@ struct LibraryView: View {
         close()
         vanish(n.id) { lib.moveToTrash(n.id) }
       }
-    case .deletePicked(let ids):
-      ConfirmCard(
-        title: ids.count == 1 ? L("delete_1_notebook") : L("delete_n_notebooks", ids.count), message: L("they_move_to_recently_deleted_where", trashDays),
-        confirm: L("delete"), destructive: true, onClose: { close() }
-      ) {
+    case .deletePicked(let chosen):
+      let ids = chosen.filter { !$0.hasPrefix("folder:") }
+      let gone = chosen.filter { $0.hasPrefix("folder:") }.compactMap { lib.folder(String($0.dropFirst("folder:".count))) }
+      let title =
+        gone.isEmpty ? (ids.count == 1 ? L("delete_1_notebook") : L("delete_n_notebooks", ids.count))
+        : ids.isEmpty ? (gone.count == 1 ? L("delete_the_n_folder", gone[0].name) : L("delete_n_folders", gone.count))
+        : L("delete_n_items", ids.count + gone.count)
+      let message = [ids.isEmpty ? nil : L("they_move_to_recently_deleted_where", trashDays), gone.isEmpty ? nil : L("folders_contents_move_up")]
+        .compactMap { $0 }.joined(separator: " ")
+      ConfirmCard(title: title, message: message, confirm: L("delete"), destructive: true, onClose: { close() }) {
         close()
         picked = nil
         for id in ids { vanish(id) { lib.moveToTrash(id) } }
+        for f in gone { vanish(f.id) { lib.deleteFolder(f.id) } }
       }
     case .trash(let n):
       TrashCard(
         notebook: n, onClose: { close() },
         onErase: {
-          lib.eraseForGood(n.id)
           close()
+          vanish(n.id) { lib.eraseForGood(n.id) }
         },
         onRestore: {
-          lib.restore(n.id)
           close()
+          vanish(n.id) {
+            lib.restore(n.id)
+            adding.say(L("n_restored", n.title))
+          }
         })
     case .emptyTrash:
       ConfirmCard(
@@ -186,8 +215,10 @@ struct LibraryView: View {
         message: lib.trash.count == 1 ? L("t_1_notebook_will_be_deleted_for") : L("n_notebooks_will_be_deleted_for", lib.trash.count),
         confirm: L("delete_forever"), destructive: true, onClose: { close() }
       ) {
-        lib.emptyTrash()
         close()
+        let ids = lib.trash.map(\.id)
+        for (i, id) in ids.enumerated() { vanish(id) { if i == ids.count - 1 { lib.emptyTrash() } } }
+        if ids.isEmpty { lib.emptyTrash() }
       }
     case .newFolder(let parent):
       NewFolderCard(
@@ -203,9 +234,9 @@ struct LibraryView: View {
         close()
       }
     case .moveFolder(let f):
-      MoveFolderCard(folder: f, folders: lib.folders, onClose: { close() }) {
-        lib.moveFolder(f.id, to: $0)
+      MoveFolderCard(folder: f, folders: lib.folders, onClose: { close() }) { target in
         close()
+        moveFolder(f, to: target)
       }
     case .deleteFolder(let f):
       ConfirmCard(
@@ -214,19 +245,69 @@ struct LibraryView: View {
         confirm: L("delete_folder"), destructive: true, onClose: { close() }
       ) {
         close()
+        // The folder's highlight goes to where she'll be (its parent, or All notebooks) as it puffs
+        // away, instead of staying on the puff in the folder's colour and catching up after it.
+        if lib.shelf == .folder(f.id) { lib.shelf = f.parentId.map(Shelf.folder) ?? .all }
         vanish(f.id) { lib.deleteFolder(f.id) }
       }
     }
   }
 
+  /// The folder tiles on screen (in a folder, or All folders), which can be picked like notebooks.
+  private var tileFolders: [Folder] {
+    guard lib.search.isEmpty else { return [] }
+    if lib.shelf == .allFolders { return lib.folders.filter { $0.parentId == nil } }
+    guard let open = lib.openFolder else { return [] }
+    return lib.folders.filter { $0.parentId == open.id }
+  }
+
+  /// Everything that can be picked here: the notebooks shown and the folder tiles ("folder:" + id).
+  private var everything: Set<String> { Set(lib.shown.map(\.id)).union(tileFolders.map { "folder:" + $0.id }) }
+
+  /// Moves a folder: out of the folder on screen (or out of the top level, in All folders) its tile
+  /// puffs away (it stays in the sidebar's tree); where it went, it arrives on a puff.
+  private func moveFolder(_ f: Folder, to target: String?) {
+    if f.parentId == target { return }
+    // Moved to the top level, it arrives on a puff in All folders.
+    arrived[f.id] = target ?? Self.allFoldersKey
+    let leaves: Bool
+    if case .folder(let here) = lib.shelf { leaves = f.parentId == here && target != here } else { leaves = lib.shelf == .allFolders && f.parentId == nil && target != nil }
+    if leaves {
+      vanish(f.id, gridOnly: true) { lib.moveFolder(f.id, to: target) }
+    } else {
+      lib.moveFolder(f.id, to: target)
+    }
+  }
+
+  /// Moved out of the folder on screen, a notebook puffs away; under All notebooks and Starred it stays.
+  private func move(_ id: String, to folder: String?) {
+    if let folder { arrived[id] = folder }
+    if case .folder(let here) = lib.shelf, folder != here {
+      vanish(id, gridOnly: true) { lib.move(id, to: folder) }
+    } else {
+      lib.move(id, to: folder)
+    }
+  }
+
   /// Plays [id]'s puff of mist, then does [then] once it has gone (Android's `vanish`).
-  private func vanish(_ id: String, then: @escaping () -> Void) {
-    vanishing.insert(id)
+  private func vanish(_ id: String, gridOnly: Bool = false, then: @escaping () -> Void) {
+    if gridOnly { leavingGrid.insert(id) } else { vanishing.insert(id) }
     DispatchQueue.main.asyncAfter(deadline: .now() + PuffTiming.leave) {
       withAnimation(.spring(response: 0.36, dampingFraction: 0.9)) { then() }
       vanishing.remove(id)
+      leavingGrid.remove(id)
     }
   }
+
+  /// Opening the folder something was moved to, it arrives there on a puff of mist (as on Android).
+  private func arrives(_ id: String) -> Bool {
+    if case .folder(let here) = lib.shelf { return arrived[id] == here }
+    if lib.shelf == .allFolders { return arrived[id] == Self.allFoldersKey }
+    return false
+  }
+
+  /// Where a folder moved to the top level arrives (All folders).
+  private static let allFoldersKey = "all-folders"
 
   /// One new folder is one she just made (not the list loading in): it arrives on a puff.
   private func noteNewFolder(_ ids: Set<String>) {
@@ -308,6 +389,8 @@ struct LibraryView: View {
     if phone { withAnimation(.easeOut(duration: 0.18)) { drawer = false } }
   }
 
+  private static let listTop = "list-top"
+
   @ViewBuilder private func main(width: CGFloat, phone: Bool) -> some View {
     let side: CGFloat = phone ? 16 : 36
     VStack(alignment: .leading, spacing: 0) {
@@ -354,8 +437,17 @@ struct LibraryView: View {
         RulerDivider()
         Spacer().frame(height: 22)
       }
-      ScrollView {
-        content(phone: phone).padding(.bottom, 40)
+      ScrollViewReader { list in
+        ScrollView {
+          VStack(spacing: 0) {
+            Color.clear.frame(height: 0).id(Self.listTop)
+            content(phone: phone).padding(.bottom, 40)
+              .holdsCards(holdSpots, allowed: { shownNow($0) }) { held($0) }
+          }
+        }
+        // Another shelf starts from its top. The list kept how far the last one was scrolled, so a
+        // short one (Recently deleted with two notebooks) opened scrolled past its end: nothing showed.
+        .onChange(of: lib.shelf) { _, _ in list.scrollTo(Self.listTop, anchor: .top) }
       }
       .scrollIndicators(.hidden)
       // Cut along the top only, as Compose's grid is: cards slide under the ruler, not over the
@@ -391,12 +483,18 @@ struct LibraryView: View {
     case .starred: return L("starred_notebooks")
     case .trash: return L("recently_deleted")
     case .folder(let id): return lib.folder(id)?.name ?? L("all_notebooks")
+    case .allFolders: return L("all_folders")
     }
   }
 
   /// "4 notebooks · Monday, 9 November" (or how long Recently deleted keeps things).
   private var countLine: String {
     if lib.shelf == .trash { return L("notebooks_stay_here_for_n_days", trashDays) }
+    if lib.shelf == .allFolders {
+      let main = lib.folders.filter { $0.parentId == nil }.count
+      let today = Date().formatted(Date.FormatStyle().weekday(.wide).day().month(.wide))
+      return L("n_n_2", main == 1 ? L("one_folder_count") : L("n_folders_count", main), today)
+    }
     let count: Int
     var inside = 0
     switch lib.shelf {
@@ -405,7 +503,7 @@ struct LibraryView: View {
     case .folder(let id):
       count = lib.count(in: id)
       inside = lib.folders.filter { $0.parentId == id }.count
-    case .trash: count = 0
+    case .trash, .allFolders: count = 0
     }
     var counts = count == 1 ? L("t_1_notebook") : L("n_notebooks", count)
     if inside == 1 { counts += L("t_1_folder") } else if inside > 1 { counts += L("n_folders", inside) }
@@ -418,17 +516,21 @@ struct LibraryView: View {
     ZStack {
       if let chosen = picked {
         PickBar(
-          count: chosen.count, allPicked: !lib.shown.isEmpty && lib.shown.allSatisfy { chosen.contains($0.id) }, folders: lib.folders,
-          onAll: {
-            let ids = Set(lib.shown.map(\.id))
-            picked = ids.isSubset(of: chosen) ? [] : ids
-          },
+          count: chosen.count, allPicked: !everything.isEmpty && everything.isSubset(of: chosen), folders: lib.folders,
+          canDuplicate: chosen.contains { !$0.hasPrefix("folder:") },
+          onAll: { picked = everything.isSubset(of: chosen) ? [] : everything },
           onMove: { folder in
-            for id in chosen { lib.move(id, to: folder) }
+            for id in chosen where !id.hasPrefix("folder:") { move(id, to: folder) }
+            // A folder can't go into itself or a folder inside it: those stay where they are.
+            for key in chosen where key.hasPrefix("folder:") {
+              guard let f = lib.folder(String(key.dropFirst("folder:".count))) else { continue }
+              if let folder, folder == f.id || FolderTree.descendants(of: f.id, in: lib.folders).contains(folder) { continue }
+              moveFolder(f, to: folder)
+            }
             picked = nil
           },
           onDuplicate: {
-            for id in chosen { lib.duplicate(id) }
+            for id in chosen where !id.hasPrefix("folder:") { lib.duplicate(id) }
             picked = nil
           },
           onDelete: { show(.deletePicked(chosen)) },
@@ -446,7 +548,7 @@ struct LibraryView: View {
           if lib.shelf == .trash {
             Button(L("empty")) { show(.emptyTrash) }.buttonStyle(QuietButtonStyle(warning: true)).accessibilityIdentifier("empty-trash")
           } else {
-            if !lib.shown.isEmpty {
+            if !lib.shown.isEmpty || !tileFolders.isEmpty {
               Button(L("select")) { picked = [] }.buttonStyle(QuietButtonStyle()).accessibilityIdentifier("select")
               Spacer().frame(width: 8)
             }
@@ -462,33 +564,42 @@ struct LibraryView: View {
   @ViewBuilder private func content(phone: Bool) -> some View {
     let items = lib.shown
     let open = lib.openFolder
-    let subfolders: [Folder] = open == nil || !lib.search.isEmpty ? [] : lib.folders.filter { $0.parentId == open?.id }
+    let allFolders = lib.shelf == .allFolders
+    let subfolders: [Folder] = (open == nil && !allFolders) || !lib.search.isEmpty ? [] : lib.folders.filter { $0.parentId == open?.id }
     if lib.notebooks.isEmpty && lib.shelf != .trash && lib.folders.isEmpty {
       EmptyLibrary { show(.newNotebook) }
     } else if items.isEmpty && !lib.search.isEmpty {
       Text(L("no_notebooks_match_n", lib.search)).font(TaliType.bodyLarge).foregroundStyle(c.inkMuted)
     } else if items.isEmpty && lib.shelf == .starred {
       EmptyStarred()
-    } else if items.isEmpty && subfolders.isEmpty, let open {
+    } else if items.isEmpty && subfolders.isEmpty && !allFolders, let open {
       EmptyFolder(onCreate: { show(.newNotebook) }, onNewFolder: { show(.newFolder(parent: open.id)) })
-    } else if items.isEmpty && subfolders.isEmpty {
+    } else if items.isEmpty && subfolders.isEmpty && !allFolders {
       EmptyLibrary { show(.newNotebook) }
     } else {
       let columns = [GridItem(.adaptive(minimum: phone ? 150 : 210), spacing: 24, alignment: .top)]
       LazyVGrid(columns: columns, alignment: .leading, spacing: 28) {
-        if let open, lib.search.isEmpty {
+        if open != nil || allFolders, lib.search.isEmpty {
           Section {
             ForEach(subfolders) { f in
-              FolderTile(folder: f, count: lib.count(in: f.id), inner: lib.folders.filter { $0.parentId == f.id }.count)
-                .onTapGesture { lib.shelf = .folder(f.id) }
-                .contextMenu {
-                  FolderMenu(
-                    folder: f, onNewFolder: { show(.newFolder(parent: f.id)) }, onRename: { show(.renameFolder(f)) }, onMove: { show(.moveFolder(f)) },
-                    onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { show(.deleteFolder(f)) })
+              let key = "folder:" + f.id
+              FolderTile(
+                folder: f, count: lib.count(in: f.id), inner: lib.folders.filter { $0.parentId == f.id }.count,
+                picking: picked != nil, picked: picked?.contains(key) == true)
+                .onTapGesture {
+                  if HoldTracker.takeHold() { return }
+                  if let chosen = picked { togglePick(key, in: chosen) } else { lib.shelf = .folder(f.id) }
                 }
-                .puffBox(leaving: vanishing.contains(f.id), appearing: fresh.contains(f.id))
+                // Its menu as a notebook's: the tile sinks as it's held, with no rectangle round it
+                // (the system's menu drew one, the owner, 2 Dec 2026). The hold is the list's own.
+                .modifier(HoldSink(sinking: sinking == "folder:" + f.id))
+                .holdSpot("folder:" + f.id, in: holdSpots)
+                .popover(isPresented: Binding(get: { holdingFolder == f.id }, set: { if !$0, holdingFolder == f.id { holdingFolder = nil } })) {
+                  HoldMenu { folderMenu(f) }.environment(\.tali, c)
+                }
+                .puffBox(leaving: vanishing.contains(f.id) || leavingGrid.contains(f.id), appearing: fresh.contains(f.id) || arrives(f.id))
             }
-            NewFolderTile { show(.newFolder(parent: open.id)) }
+            NewFolderTile { show(.newFolder(parent: open?.id)) }
           } header: {
             SectionLabel(text: L("folders"))
           }
@@ -511,26 +622,53 @@ struct LibraryView: View {
                   onOpen(n)
                 }
               }
-              // Holding picks it while picking, opens it in Recently deleted, and otherwise opens its menu.
-              .modifier(HoldPress {
-                if let chosen = picked {
-                  togglePick(n.id, in: chosen)
-                } else if lib.shelf == .trash {
-                  show(.trash(n))
-                } else {
-                  holding = n.id
-                }
-              })
+              // Held (the list's own hold, `held`): it sinks as its menu opens.
+              .modifier(HoldSink(sinking: sinking == n.id))
+              .holdSpot(n.id, in: holdSpots)
               .popover(isPresented: holdBinding(n.id)) {
                 HoldMenu { menu(for: n) }.environment(\.tali, c)
               }
-              .puffBox(leaving: vanishing.contains(n.id))
+              .puffBox(leaving: vanishing.contains(n.id) || leavingGrid.contains(n.id), appearing: arrives(n.id))
             }
           } header: {
             SectionLabel(text: sectionTitle)
           }
         }
       }
+    }
+  }
+
+  /// A card held in the list: a folder tile opens its menu; a notebook is picked while picking,
+  /// opened in Recently deleted, and otherwise opens its menu.
+  /// Whether [key] is a card the grid shows now (a notebook, or a folder tile as "folder:id").
+  private func shownNow(_ key: AnyHashable) -> Bool {
+    guard let id = key.base as? String else { return false }
+    if id.hasPrefix("folder:") {
+      let fid = String(id.dropFirst("folder:".count))
+      let open = lib.openFolder
+      let allFolders = lib.shelf == .allFolders
+      guard (open != nil || allFolders), lib.search.isEmpty else { return false }
+      return lib.folders.contains { $0.id == fid && $0.parentId == open?.id }
+    }
+    return lib.shown.contains { $0.id == id }
+  }
+
+  private func held(_ key: AnyHashable) {
+    guard let id = key.base as? String else { return }
+    sinking = id
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { if sinking == id { sinking = nil } }
+    if id.hasPrefix("folder:") {
+      // While picking, a hold picks it as a tap does.
+      if let chosen = picked { togglePick(id, in: chosen) } else { holdingFolder = String(id.dropFirst("folder:".count)) }
+      return
+    }
+    guard let n = lib.shown.first(where: { $0.id == id }) else { return }
+    if let chosen = picked {
+      togglePick(n.id, in: chosen)
+    } else if lib.shelf == .trash {
+      show(.trash(n))
+    } else {
+      holding = n.id
     }
   }
 
@@ -554,32 +692,50 @@ struct LibraryView: View {
 
   /// A notebook's hold menu, in Android's order.
   private func holdBinding(_ id: String) -> Binding<Bool> {
-    Binding(get: { holding == id }, set: { if !$0, holding == id { holding = nil } })
+    Binding(get: { holding == id }, set: { if !$0, holding == id { holding = nil; menuClosed() } })
+  }
+
+  /// A hold menu closing forgets that it was showing the folders (the next one opens on its actions).
+  private func menuClosed() {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if holding == nil { movingFrom = nil } }
   }
 
   /// Closes the hold menu, then does [action] once it has gone (a card or dialog opened from it comes after).
   private func fromMenu(_ action: @escaping () -> Void) {
     holding = nil
+    menuClosed()
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: action)
+  }
+
+  /// A folder tile's hold menu (the same as its menu in the sidebar).
+  @ViewBuilder private func folderMenu(_ f: Folder) -> some View {
+    FolderHoldMenu(
+      folder: f, onNewFolder: { fromFolderMenu { show(.newFolder(parent: f.id)) } }, onRename: { fromFolderMenu { show(.renameFolder(f)) } },
+      onMove: { fromFolderMenu { show(.moveFolder(f)) } }, onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { fromFolderMenu { show(.deleteFolder(f)) } },
+      onSelect: { fromFolderMenu { withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { picked = ["folder:" + f.id] } } })
+  }
+
+  private func fromFolderMenu(_ action: @escaping () -> Void) {
+    holdingFolder = nil
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: action)
   }
 
   @ViewBuilder private func menu(for n: NotebookMeta) -> some View {
+    if movingFrom == n.id {
+      // Move to folder opens the folders in the same card (Android's), not the system's menu.
+      FolderPickList(folders: lib.folders, here: n.folderId) { target in fromMenu { move(n.id, to: target) } }
+    } else {
+      notebookMenu(n)
+    }
+  }
+
+  @ViewBuilder private func notebookMenu(_ n: NotebookMeta) -> some View {
     let starred = lib.starred.contains(n.id)
     HoldMenuRow(icon: "checkmark.circle", label: L("select")) { fromMenu { withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { picked = [n.id] } } }
     HoldMenuRow(icon: starred ? "star.fill" : "star", label: L(starred ? "remove_star" : "star")) { fromMenu { lib.toggleStar(n.id) } }
-    HoldMenuRow(icon: "pencil", label: L("rename")) { fromMenu { show(.rename(n)) } }
+    HoldMenuRow(icon: "pencil", label: L("rename")) { fromMenu { show(.rename(n)) } }.accessibilityIdentifier("menu-rename")
     HoldMenuRow(icon: "doc.on.doc", label: L("duplicate")) { fromMenu { lib.duplicate(n.id) } }
-    Menu {
-      MoveTargets(folders: lib.folders, here: n.folderId) { target in fromMenu { lib.move(n.id, to: target) } }
-    } label: {
-      HStack(spacing: 12) {
-        Image(systemName: "folder").font(.system(size: 16)).foregroundStyle(c.inkMuted).frame(width: 20)
-        Text(L("move_to_folder")).font(TaliType.bodyMedium).foregroundStyle(c.ink).lineLimit(1)
-        Spacer(minLength: 0)
-        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(c.inkFaint)
-      }
-      .padding(.horizontal, 8).frame(minHeight: 42).contentShape(Rectangle())
-    }
+    HoldMenuRow(icon: "folder", label: L("move_to_folder")) { withAnimation(.easeOut(duration: 0.16)) { movingFrom = n.id } }
     .accessibilityLabel(L("move_to_folder"))
     // Only a notebook has a cover (its spine).
     if n.kind == .notebook { HoldMenuColours(current: n.cover) { lib.setCover(n.id, $0) } }
@@ -605,21 +761,50 @@ struct LibraryView: View {
 }
 
 /// "No folder", then every folder in tree order, in a hold menu (Android's move list).
-struct MoveTargets: View {
+/// Where to move something, in the app's own card (Android's move drop-down, not the system's
+/// menu): No folder, then every folder in its own colour, nested under its parent; the one it's in
+/// says "here" and can't be picked.
+struct FolderPickList: View {
   var folders: [Folder]
   var here: String?
   var onMove: (String?) -> Void
+  @Environment(\.tali) private var c
 
   var body: some View {
-    Section(L("move_to")) {
-      Button { onMove(nil) } label: { Label(L("no_folder"), systemImage: "book.pages") }
-      ForEach(FolderTree.ordered(folders), id: \.folder.id) { f, depth in
-        Button { onMove(f.id) } label: {
-          Label(String(repeating: "    ", count: depth) + (f.id == here ? L("n_here", f.name) : f.name), systemImage: "folder")
+    VStack(alignment: .leading, spacing: 0) {
+      Text(L("move_to").uppercased()).font(TaliType.labelSmall).tracking(0.66).foregroundStyle(c.inkFaint)
+        .padding(.horizontal, 8).padding(.top, 4).padding(.bottom, 6)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+          row(icon: { Image(systemName: "book.pages").font(.system(size: 16)).foregroundStyle(c.inkMuted) }, label: L("no_folder"), current: false) { onMove(nil) }
+          ForEach(FolderTree.ordered(folders), id: \.folder.id) { f, depth in
+            let current = f.id == here
+            row(icon: { FolderGlyph(open: false).fill(Color(argb: f.color), style: FillStyle(eoFill: true)).frame(width: 18, height: 18) },
+                label: current ? L("n_here", f.name) : f.name, current: current) { onMove(f.id) }
+              .padding(.leading, CGFloat(depth) * 16)
+          }
+          if folders.isEmpty {
+            Text(L("no_folders_yet_add_one_from")).font(TaliType.bodySmall).foregroundStyle(c.inkFaint).padding(8)
+          }
         }
       }
-      if folders.isEmpty { Text(L("no_folders_yet_add_one_from")) }
+      .frame(maxHeight: 420)
+      .fixedSize(horizontal: false, vertical: true)
     }
+  }
+
+  private func row(icon: () -> some View, label: String, current: Bool, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      HStack(spacing: 12) {
+        icon().frame(width: 20)
+        Text(label).font(TaliType.bodyMedium).foregroundStyle(current ? c.inkFaint : c.ink).lineLimit(1)
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, 8).frame(minHeight: 42).contentShape(Rectangle())
+    }
+    .buttonStyle(HoldRowButtonStyle())
+    .disabled(current)
+    .accessibilityLabel(label)
   }
 }
 
@@ -629,12 +814,15 @@ struct PickBar: View {
   var count: Int
   var allPicked: Bool
   var folders: [Folder]
+  /// Folders picked alone can't be duplicated.
+  var canDuplicate = true
   var onAll: () -> Void
   var onMove: (String?) -> Void
   var onDuplicate: () -> Void
   var onDelete: () -> Void
   var onDone: () -> Void
   @Environment(\.tali) private var c
+  @State private var moving = false
 
   var body: some View {
     // On one line when it fits; on a phone the actions go under the count rather than cut it short.
@@ -671,14 +859,22 @@ struct PickBar: View {
   private var actions: some View {
     HStack(spacing: 0) {
       HStack(spacing: 0) {
-        Menu {
-          MoveTargets(folders: folders, here: nil, onMove: onMove)
-        } label: {
+        Button { moving = true } label: {
           MaterialIconView(icon: .moveToFolder, color: count > 0 ? c.ink : c.inkFaint.opacity(0.5), size: 22).frame(width: 44, height: 44)
         }
+        .buttonStyle(PressStyle(scale: 0.9))
         .disabled(count == 0)
         .accessibilityLabel(L("move_to_folder"))
-        ToolIcon(material: .duplicate, label: L("duplicate"), enabled: count > 0, action: onDuplicate)
+        .popover(isPresented: $moving) {
+          HoldMenu {
+            FolderPickList(folders: folders, here: nil) { target in
+              moving = false
+              DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { onMove(target) }
+            }
+          }
+          .environment(\.tali, c)
+        }
+        ToolIcon(material: .duplicate, label: L("duplicate"), enabled: count > 0 && canDuplicate, action: onDuplicate)
         ToolIcon(system: "trash", label: L("delete"), enabled: count > 0, action: onDelete).accessibilityIdentifier("pick-delete")
       }
       .padding(.horizontal, 4)
@@ -722,40 +918,54 @@ struct SearchField: View {
   }
 }
 
-/// Sort, beside the search box and shaped like it.
+/// Sort, beside the search box and shaped like it. Its choices are the app's own card (Android's
+/// drop-down), not the system's menu: the one in use in the accent with its arrow and "tap again to
+/// turn it"; it stays open, so she sees the list re-sort behind it and can turn it round.
 struct SortButton: View {
   @Environment(Library.self) private var lib
   @Environment(\.tali) private var c
+  @State private var open = false
+
   var body: some View {
-    Menu {
-      Section(L("sort_by")) {
-        ForEach(LibrarySort.allCases, id: \.self) { s in
-          Button {
-            if lib.sort == s { lib.sortReversed.toggle() } else {
-              lib.sort = s
-              lib.sortReversed = false
-            }
-          } label: {
-            if lib.sort == s {
-              Label(label(s), systemImage: lib.sortReversed ? "arrow.up" : "arrow.down")
-              Text(L("n_tap_again_to_turn_it", way(s)))
-            } else {
-              Text(label(s))
-            }
-          }
-          .accessibilityIdentifier("sort-\(s.rawValue)")
-        }
-      }
-    } label: {
+    Button { open = true } label: {
       Image(systemName: "line.3.horizontal.decrease").font(.system(size: 18)).foregroundStyle(c.inkMuted)
         .frame(width: 48, height: 48)
         .background(RoundedRectangle(cornerRadius: 16).fill(c.surface))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(c.line, lineWidth: 1))
     }
-    // Staying open after a tap shows the list re-sort behind it, and lets her turn it round.
-    .menuActionDismissBehavior(.disabled)
+    .buttonStyle(PressStyle(scale: 0.95))
     .accessibilityLabel(L("sort_notebooks"))
     .accessibilityIdentifier("sort")
+    .popover(isPresented: $open) {
+      HoldMenu {
+        Text(L("sort_by").uppercased()).font(TaliType.labelSmall).tracking(0.66).foregroundStyle(c.inkFaint)
+          .padding(.horizontal, 8).padding(.top, 4).padding(.bottom, 6)
+        ForEach(LibrarySort.allCases, id: \.self) { s in
+          let on = lib.sort == s
+          Button {
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.9)) {
+              if on { lib.sortReversed.toggle() } else {
+                lib.sort = s
+                lib.sortReversed = false
+              }
+            }
+          } label: {
+            HStack(spacing: 12) {
+              VStack(alignment: .leading, spacing: 1) {
+                Text(label(s)).font(TaliType.bodyMedium).foregroundStyle(on ? c.accent : c.ink).lineLimit(1)
+                if on { Text(L("n_tap_again_to_turn_it", way(s))).font(TaliType.bodySmall).foregroundStyle(c.inkFaint).lineLimit(1) }
+              }
+              Spacer(minLength: 0)
+              if on { Image(systemName: lib.sortReversed ? "arrow.up" : "arrow.down").font(.system(size: 14, weight: .semibold)).foregroundStyle(c.accent) }
+            }
+            .padding(.horizontal, 8).frame(minHeight: 44).contentShape(Rectangle())
+          }
+          .buttonStyle(HoldRowButtonStyle())
+          .accessibilityIdentifier("sort-\(s.rawValue)")
+        }
+      }
+      .environment(\.tali, c)
+    }
   }
 
   /// Which way round the sort in use goes, as its menu says it.

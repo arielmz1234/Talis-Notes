@@ -15,6 +15,109 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 3 Dec 2026, midday: the owner's list after trying 1.0.61 (written on Windows: compiled in CI, not tried on an iPad)
+
+- **Pen panel colours:** the chosen colour's ring is drawn inside its dot's frame (`strokeBorder`), so
+  the first colour's ring is no longer cut off at the panel's side.
+- **Switching notebooks from Recent:** the earlier fix (keeping the old notebook under the new one)
+  still let the library show on her iPad. Now `ScreenFade.cover()` lays a snapshot of the window over
+  everything, the new notebook replaces the old one under it with no animation, and the snapshot fades
+  out (0.26 s after 0.08 s), so nothing in between is ever on screen.
+- **Pages overview:** dropping a dragged page no longer stalls. The tiles take their new order with no
+  animation (the pictures handed on first), and the notebook's rearranging (saving and loading every
+  item) runs on the next turn of the run loop, after the drop is on screen. Before, the page slid back
+  to where it came from and the screen stood still until the save finished.
+  Deleting pages asks with our own `ConfirmCard`, not iOS's pop-over.
+- **Folder hold menu:** *Select* first, which starts picking with that folder picked (as on Android).
+- **Triangle corners:** only the dragged corner's own angle locks (`TriangleShape.cornerLock`: 90° within
+  3°, 15° steps within 2.5°, 5° steps within 1°), moving the corner onto the arc with exactly that angle.
+  Anywhere else it follows the finger. The old rule locked all three angles to whole degrees, so the
+  corner moved in steps. Tests updated (`TriangleShapeTests`).
+- **Shapes tool:** the first tap only picks it (with the shape used last); a second tap opens the panel,
+  like the other tools. The *Save as shape* name hint is just "Shape name".
+
+## 3 Dec 2026: holds in the library after scrolling (Mac: reproduced and checked on simulators)
+
+- The owner: since the library scrolls again, a hold often did nothing or opened another card's menu, while taps were right. Reproduced on an iPad simulator: scroll the list, hold Lab report, and Exam revision's menu opened; other holds did nothing. Without scrolling, every hold was right.
+- Cause: `holdSpot` kept each card's place on the **screen** (`frame(in: .global)`), and SwiftUI doesn't report that again as the list scrolls, so after any scroll the places were where the cards used to be. Taps are SwiftUI's own hit test, which is why they stayed right.
+- Fix (`HoldMenu.swift`): cards are placed in the list's own coordinates (`HoldSpots.space`, a named space on the scrolling content, set by `holdsCards`) and the finger is read in the same ones (`g.location(in:)` the installer's view, which is exactly the content). Those places only change when the list is laid out again, which is reported. Same for the sidebar's folders. What a hold does is unchanged.
+- `LibraryTests.testHoldAfterScrolling`: scrolls three different amounts, holds each card in reach and checks the menu's Rename shows that card's name (`menu-rename`, `name-cancel` identifiers added). 8 failures before the fix, none after, on the 11-inch iPad (English and Hebrew) and an iPhone 17 Pro. 
+- **A short list opened blank after a longer one was scrolled** (found by `testAddPickAndMist`: Recently deleted said 2 and showed nothing): the list kept how far the last shelf was scrolled, so a shorter one opened past its own end. Every shelf now starts from its top (`ScrollViewReader`, `listTop`, on `lib.shelf` changing). All nine `LibraryTests` pass on the 11-inch iPad simulator.
+- Not tried on a real iPad.
+
+## 3 Dec 2026, night: switching notebooks from Recent (written on Windows: compiled in CI, not tried on an iPad)
+
+- Picking a notebook in Quick open no longer shows the library between the two: the two notebooks cross-faded over it. `RootView` keeps the one switched away from (`behind`) whole under the new one while it fades in (one `ForEach` keyed by id, so it stays the same view), and drops it 0.35 s later.
+
+## 3 Dec 2026, later: holds in folders, menus closing cleanly, Recent, text boxes (written on Windows: compiled in CI, not tried on an iPad)
+
+- The owner: in a folder a hold often did nothing, or found the wrong card (holding the middle of three folders gave the notebook's menu). `HoldSpots` kept the places of cards no longer on screen (another folder's, scrolled away), and `card(at:)` took the first match in a dictionary. Now a card's last place is kept, but only cards with a view on screen count, and only cards the list shows now (`holdsCards(allowed:)`: `shownNow` in the library, the folder ids in the sidebar); of two overlapping, the one whose middle is nearer.
+- A tap outside an open hold menu only closes it: `HoldTracker.menu(_:open:)` is told when the library's and the sidebar's menus open and close; card taps (`takeHold`), sidebar rows (`NavRow`) and the hold itself ignore a press while a menu is open or within 0.5 s of it closing.
+- Quick open keeps its list as it was when it opened (`list`, set in `show()`), so picking a notebook doesn't reorder the rows as the menu fades; the next opening shows the new order.
+- A new text box doesn't open on top of another: `clearOfText` steps it down below any box it would sit on (Android's `clearOfText`, same rule).
+
+## 3 Dec 2026: picking folders, the app's own pickers (written on Windows: compiled in CI, not tried on an iPad)
+
+- Folders can be picked like notebooks (in a folder, and in All folders): Select shows when there are folder tiles; a picked tile has the check circle and accent outline; Move moves picked folders too (never into themselves or a folder inside them), Delete asks once for both ("Delete N items?" / "Delete N folders?"), Duplicate is only for notebooks. Same as Android.
+- Holds react every time (we hope): `HoldSpots` keeps a card's place while any of its views is on screen (a lazy grid's old view leaving forgot it), the hold allows a little drift (14 pt), and it re-attaches when SwiftUI puts the list in a new scroll view.
+- The keyboard button starts the text box straight on the canvas (`bridge.coordinator.startNewText()`), not through `command`, and the keyboard is asked for again at 0.25 s and 0.6 s.
+- Move to (pick bar and a notebook's hold menu) and Sort are the app's own cards (`FolderPickList`, `SortButton`'s popover), as Android's drop-downs: folders in their colours, nested, "here" greyed; Sort stays open and turns round on a second tap.
+- Opening a notebook is recorded once it covers the library (0.5 s later), and the library is read again before it shows on Back, so Recent doesn't reorder in front of her.
+
+## 2 Dec 2026, past midnight: back to the steady menu, holds that don't block scrolling, a Folders row (written on Windows: compiled in CI, not tried on an iPad)
+
+- The owner: selecting got stuck, and scrolling was still blocked. The selection menu is back to how it was before the shaking fixes (`SelectionMenu.swift`, `NoteCanvas.swift` as at f66f047); the menu-in-UIKit and the PencilKit text-feature switch-off are gone (the switch-off didn't remove the line anyway).
+- Holding a card or a sidebar folder is now one UIKit long press on the list's own scroll view (`HoldSpots`, `holdsCards`, `holdSpot`, `HoldSink` in `HoldMenu.swift`): it finds the card under the finger by the cards' frames. A hold gesture on every card (SwiftUI's or UIKit's) stopped the lists scrolling.
+- The sidebar's Folders row (`NavRow` with no count, Material's FolderCopy icon, the + where a count would be) opens All folders and is part of the gliding highlight, as on Android.
+- A card already on screen that's marked as arriving plays its arrival puff (`PuffBox`'s `onChange(of: appearing)`): a notebook moved from All notebooks into a folder is the same card when the folder opens, so it never "appeared".
+- Still open: the thin line in the pen's colour when the pen rests mid-stroke (the owner's video). Not found in code yet.
+
+## 2 Dec 2026, late night: scrolling back, All folders (written on Windows: compiled in CI, not tried on an iPad)
+
+- Scrolling everywhere again: the cards' and sidebar rows' hold is UIKit's long press with its real 0.45 s wait (`HoldRecognizer`); the press that began at once (to sink the card) took every touch from the scroll views. The card now sinks as the hold is recognized.
+- The selection menu sits in a view the size of the menu beside the canvas (`SelectionPlace.show`, `UIHostingController` added to the canvas's container): the full-screen layer before took every touch, so the page couldn't scroll with something picked up.
+- PencilKit's handwriting text features (Scribble, its insertion cursor) are switched off on the canvas (`NoteCanvasView.isTextFeature`, also as the pen lands): a pen resting mid-stroke drew a grey cursor line through the writing until it lifted (the owner's video). Not reproduced here.
+- Deleting the folder that's open moves the sidebar highlight to its parent (or All notebooks) as it puffs, instead of leaving it behind.
+- A folder moved out of the folder on screen puffs away; things moved into a folder arrive on a puff when that folder is opened (`arrived`), as on Android.
+- The show-toolbars eye is Material's open eye (`MaterialIcon.viewOnly`), Android's.
+- Light-mode toolbar mist ×1.56.
+- All folders (`Shelf.allFolders`): the word FOLDERS in the sidebar opens every top-level folder as tiles, with New folder; moves, deletes and arrivals puff there too.
+
+## 2 Dec 2026, night: library touches, as on Android (written on Windows: compiled in CI, not tried on an iPad)
+
+- Restoring from Recently deleted puffs the notebook away and says "“Name” restored" in the pill at the bottom (`AddingModel.say`). Delete forever and Empty puff each notebook away too; a notebook moved out of the folder on screen puffs away (`LibraryView.move`; under All notebooks and Starred it stays). Recently deleted keeps notebooks 30 days, as on Android (`trashDays`).
+- Duplicates are named "Name (copy)", then "(copy 2)"… (`Names.copy`, tests in `PagesTests`).
+- The library scrolls again: the cards' hold is UIKit's own long press on iOS 18+ (`HoldRecognizer`, recognized alongside the scroll view's pan; it times the hold itself so the card still sinks while pressed). SwiftUI's `LongPressGesture` on every card had stopped the scroll view. Not checked on a device.
+- Sidebar folders: the same app hold menu as the folder tiles (`FolderHoldMenu`), no system rectangle.
+- Light mode's toolbar mist in a notebook is 30% stronger (`BarPuffs`).
+
+## 2 Dec 2026, evening: the object menu moves with the page (written on Windows: compiled in CI, not tried on an iPad)
+
+- The owner's video: the menu shook while scrolling and zooming (Android's stays still on its selection). It was placed by SwiftUI, which comes a frame after the page and eased its moves with the selection's updates. Now SwiftUI only draws it: it sits in a UIKit view (`SelectionMenuView`, a `UIHostingController` given the screen's environment) that `SelectionPlace.apply()` moves (centre, whole points, no implicit animation) the moment the canvas reports the new place from `scrollViewDidScroll`/`scrollViewDidZoom`, in the same frame as the page. Same placement rule and numbers as before (above, below past the rotate handle, or just inside the top). Only the menu takes touches (`hitTest`). The VoiceOver `selection-frame` stays in SwiftUI.
+
+## 2 Dec 2026, later: the owner's videos (written on Windows: compiled and tested only in CI, not tried on an iPad)
+
+- Fill: narrow corners where a line meets an outline fill to their tip (`AreaFill.underLines` grows through the band as far as it goes, ignoring specks; `smallParts`, `growWithin`); test `aNarrowCornerFillsToItsTip`.
+- Erasing a line over a fill no longer flashes a white line: the erase patch draws the fills that stay back over the paper (`TileStack.hide(fillsUnder:)`).
+- A text box only touched is still drawn by the page (`TextEditState.pageShows`; the editor's text is clear until it's typed in, moved, sized or recoloured: `takeOverText`), so it doesn't shift; zooming sets the editor's font before measuring (no tall box for a frame).
+- The object menu follows scrolling and zooming through its own `SelectionPlace` (`onSelectionMoved`), so the notebook screen isn't laid out again every frame while something is picked up.
+- Folder tiles: the notebook-style hold menu (no system rectangle).
+- Tips: rounder hand circle, a hand-like scribble, the eraser sweep ending cleanly, PowerPoint in the files card.
+- Mirrored Cornell and Ruled papers (`CORNELL_RIGHT`, `RULED_RIGHT`), the rectangle lasso (`lassoRect`), and the carried writing drawn finer while a resize grows it (`sharpenCarriedInk`).
+
+## 2 Dec 2026: fills stay inside their outline, as on Android (written on Windows: compiled and tested only in CI)
+
+- The fill's mask keeps how much ink covers each cell (`FillTool.mask()` gives 0-255) and `AreaFill.find(alpha:)` grows the bare flood in Android's three steps (`AreaFill.underLines`): across the band it was kept out of, up to any ink; one cell into the ink's edge; then under solid ink only. Before, it either went out past thin lines or (with the four-sided grow) left paper showing round a circle.
+- Tests: a thin faint outline (the colour reaches it and stops), two fills either side of a line meeting under it.
+
+## 2 Dec 2026: tour, tips and the ⋯ menu's papers, matching Android (written on Windows: compiled only in CI, not tried on an iPad)
+
+- Tangerine colour family (Android's palette, imported) and the five Settings previews shrunk to fit one row.
+- Tour: a step on adding pages (pull past the last one), a backups step (`tour_backup_body_ios`: Files or iCloud Drive), and a last step on the colour families whose button is *Settings* (opens the Settings card); Skip stays on the last step.
+- Tips and tricks, same order as Android: removed Hold to paste, Tidy lines, Shape dots and Colour family; added Circle to select, Hold to make a shape, All the shapes, Record a lecture, and Notebooks, PDFs and pictures; the scribble is hand-like slanted loops; Quick open shows the button's own icon.
+- ⋯ menu: the paper row fits five tiles (57 pt, four papers and More).
+- UI tests: the tour walks 10 steps then closes Settings; tips walk 17.
+
 ## The owner's list of 30 Nov 2026 (Mac with Xcode: built for the simulator and core tests run; not tried on an iPad)
 
 Shared with Android (its item 104 in `../CLAUDE.md`):

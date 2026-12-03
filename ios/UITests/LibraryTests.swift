@@ -159,8 +159,12 @@ final class LibraryTests: ShotCase {
     settle()
     app.buttons["take-tour"].firstMatch.tap()
     settle()
-    walk(app, steps: 7, name: "lib-24-tour")
-    XCTAssertFalse(app.buttons["tour-next"].exists, "Start writing closes the tour after its seventh step")
+    walk(app, steps: 10, name: "lib-24-tour")
+    XCTAssertFalse(app.buttons["tour-next"].exists, "Settings closes the tour after its tenth step")
+    XCTAssert(app.buttons["settings-done"].waitForExistence(timeout: 3), "the tour's last button opens Settings")
+    shot("lib-24-tour-to-settings")
+    app.buttons["settings-done"].firstMatch.tap()
+    settle()
     app.buttons["add"].firstMatch.tap()
     settle()
     app.buttons["add-notebook"].firstMatch.tap()
@@ -174,8 +178,8 @@ final class LibraryTests: ShotCase {
     tapSidebar(app, "settings")
     app.buttons["tips-and-tricks"].firstMatch.tap()
     settle()
-    walk(app, steps: 16, name: "lib-50-tips")
-    XCTAssertFalse(app.buttons["tour-next"].exists, "Done closes the tips after the sixteenth")
+    walk(app, steps: 18, name: "lib-50-tips")
+    XCTAssertFalse(app.buttons["tour-next"].exists, "Done closes the tips after the eighteenth")
   }
 
   /// Her own paper made from the new-notebook card: the card comes back with it chosen, the notebook
@@ -239,6 +243,43 @@ final class LibraryTests: ShotCase {
     }
     app.buttons["tour-next"].firstMatch.tap()
     settle()
+  }
+
+  /// A hold after the list has scrolled finds the card under the finger: its menu's Rename shows
+  /// that card's name. (Cards' places on the screen went stale as the list scrolled, so a hold
+  /// opened another card's menu or none.)
+  func testHoldAfterScrolling() {
+    let app = launch()
+    settle()
+    let window = app.windows.firstMatch.frame
+    for step in 0..<3 {
+      // Scroll a different amount each time, so cards sit where others were.
+      let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.75))
+      from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: step == 1 ? 0.83 : 0.5)))
+      settle()
+      var held = 0
+      for name in ["Truss problems", "Lab report", "Fluid mechanics", "Exam revision", "Beam deflection"] {
+        let card = app.descendants(matching: .any)["notebook-" + name].firstMatch
+        guard card.exists else { continue }
+        // The card's picture, clear of the ruler above the list and of the screen's bottom edge.
+        let f = card.frame
+        let at = CGPoint(x: f.midX, y: f.minY + 60)
+        guard at.y > window.height * 0.5, at.y < window.height - 40 else { continue }
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: at.x, dy: at.y)).press(forDuration: 0.9)
+        let rename = app.buttons["menu-rename"].firstMatch
+        XCTAssert(rename.waitForExistence(timeout: 3), "holding \(name) after scroll \(step) opens its menu")
+        if step == 0 && held == 0 { shot("lib-37-hold-after-scroll") }
+        guard rename.exists else { continue }
+        rename.tap()
+        let field = app.textFields["name-field"].firstMatch
+        XCTAssert(field.waitForExistence(timeout: 3))
+        XCTAssertEqual(field.value as? String, name, "the menu is \(name)'s")
+        app.buttons["name-cancel"].firstMatch.tap()
+        settle()
+        held += 1
+      }
+      XCTAssertGreaterThan(held, 0, "a card was in reach after scroll \(step)")
+    }
   }
 
   func testPortrait() throws {

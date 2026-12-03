@@ -88,7 +88,52 @@ struct CloudPuffCanvas: View {
   var progress: Double
   var strength: Double = 1
   var vivid = false
+  /// Made as thick on average as the mist over a toolbar: a small or tall area (the undo bar, the
+  /// eye, the viewer's Write, the strip) packs its wisps closer and looked far stronger than the
+  /// toolbar's (the owner, 1 Dec 2026). Never made stronger than it is.
+  var even = false
   @Environment(\.tali) private var c
+
+  /// How much of a [w] by [h] area the mist covers on average at its fullest, with wisps of [peak].
+  private static func cover(_ w: CGFloat, _ h: CGFloat, peak: Double) -> Double {
+    let wisps = mist(w, h, smooth: false)
+    var total = 0.0
+    for a in 0...20 {
+      for b in 0...8 {
+        let px = (CGFloat(a) / 20 - 0.5) * w, py = (CGFloat(b) / 8 - 0.5) * h
+        var clear = 1.0
+        for p in wisps {
+          let s = Double(hypot(px - p.x, py - p.y) / (p.r * 0.9))
+          guard s < 1 else { continue }
+          let g = exp(-(s * s) / (2 * 0.44 * 0.44)) * (1 - s * s * s)
+          clear *= 1 - min(peak * p.weight * g, 1)
+        }
+        total += 1 - clear
+      }
+    }
+    return total / (21 * 9)
+  }
+
+  @MainActor private static var evened: [Int: Double] = [:]
+
+  /// What a [w] by [h] area's mist is multiplied by to cover it as a toolbar's covers its bar.
+  @MainActor static func evenFactor(_ w: CGFloat, _ h: CGFloat) -> Double {
+    let key = Int(w.rounded()) * 100_000 + Int(h.rounded())
+    if let f = evened[key] { return f }
+    let target = cover(640, 60, peak: 0.95)
+    var f = 1.0
+    if cover(w, h, peak: 0.95) > target {
+      var lo = 0.05, hi = 1.0
+      for _ in 0..<10 {
+        let mid = (lo + hi) / 2
+        if cover(w, h, peak: 0.95 * mid) > target { hi = mid } else { lo = mid }
+      }
+      f = (lo + hi) / 2
+    }
+    if evened.count > 64 { evened.removeAll() }
+    evened[key] = f
+    return f
+  }
 
   /// How far past a [w] by [h] area the wisps can reach as they swell, drift and lift.
   static func reach(_ w: CGFloat, _ h: CGFloat, smooth: Bool, vivid: Bool) -> CGFloat {
@@ -116,7 +161,8 @@ struct CloudPuffCanvas: View {
   }
 
   private func canvas(_ w: CGFloat, _ h: CGFloat, _ m: CGFloat) -> some View {
-    Canvas { ctx, _ in
+    let evenBy = even && w > 0 && h > 0 ? CloudPuffCanvas.evenFactor(w, h) : 1
+    return Canvas { ctx, _ in
       let t = progress
       guard t > 0, t < 1, w > 0, h > 0 else { return }
       let dark = c.isDark
@@ -124,7 +170,8 @@ struct CloudPuffCanvas: View {
       let top: Color = dark ? mix(mix(c.cloudTop, c.dusk, 0.4), .white, 0.45) : (vivid ? mix(.white, c.cloudBelly, 0.28) : .white)
       let low: Color = dark ? top : mix(.white, c.cloudBelly, vivid ? 0.85 : 0.7)
       let belly = mix(c.cloudBelly, c.accent, vivid ? 0.38 : 0.22)
-      let peak = (dark ? (vivid ? 0.38 : 0.26) : (vivid ? 1 : 0.95)) * strength
+      // Dark mode's mist 20% fainter (the owner, 1 Dec 2026: it stood out too much on the dark).
+      let peak = (dark ? (vivid ? 0.304 : 0.208) : (vivid ? 1 : 0.95)) * strength * evenBy
       let hold = vivid ? 0.18 : 0
       let underside = vivid ? 0.7 : 0.4
       let tints = (0..<tones).map { mix(top, low, CGFloat($0) / CGFloat(tones - 1)) }
@@ -165,10 +212,12 @@ struct PuffPlayer: View {
   var duration: Double
   var strength: Double = 1
   var vivid = false
+  /// As thick as a toolbar's mist whatever its size (see `CloudPuffCanvas.even`).
+  var even = false
 
   var body: some View {
     TimelineView(.animation) { tl in
-      CloudPuffCanvas(progress: tl.date.timeIntervalSince(start) / duration, strength: strength, vivid: vivid)
+      CloudPuffCanvas(progress: tl.date.timeIntervalSince(start) / duration, strength: strength, vivid: vivid, even: even)
     }
   }
 }

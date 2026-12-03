@@ -11,7 +11,7 @@ enum PanelKind { case pen, eraser, lasso, shapes, fill }
 
 /// How the lasso is set, which its toolbar button shows (Android: the lasso drawn dotted, a dotted
 /// circle for free form, a screenshot sign for the screenshot lasso).
-enum LassoKind { case lasso, freeForm, screenshot }
+enum LassoKind { case lasso, freeForm, rectangle, screenshot }
 
 /// A pen drawn like a real tool standing in a tray (Android's `PenGlyph`): neutral body, a coloured
 /// band, and a tip shaped by its style. 26 × 56 pt, the tip pointing up.
@@ -279,7 +279,7 @@ struct MainToolbar: View {
       ToolStrip.Item(id: "eraser", view: AnyView(toolButton(.eraser, icon: "eraser", label: L("eraser"), id: "eraser"))),
       ToolStrip.Item(
         id: "lasso",
-        view: AnyView(toolButton(.lasso, icon: "lasso", label: lasso == .screenshot ? L("screenshot_lasso") : lasso == .freeForm ? L("free_form_select") : L("lasso"), id: "lasso"))),
+        view: AnyView(toolButton(.lasso, icon: "lasso", label: lasso == .screenshot ? L("screenshot_lasso") : lasso == .freeForm ? L("free_form_select") : lasso == .rectangle ? L("lasso_rectangle") : L("lasso"), id: "lasso"))),
       ToolStrip.Item(id: "fill", view: AnyView(toolButton(.fill, icon: "", label: L("fill"), id: "fill"))),
       ToolStrip.Item(id: "laser", view: AnyView(toolButton(.laser, icon: "laser.burst", label: L("laser"), id: "laser"))),
       ToolStrip.Item(id: "shapes", view: AnyView(toolButton(.shape, icon: "square.on.circle", label: L("shapes"), id: "shapes"))),
@@ -321,6 +321,7 @@ struct MainToolbar: View {
     switch lasso {
     case .screenshot: Image(systemName: "camera.viewfinder").font(.system(size: 19)).foregroundStyle(color)
     case .freeForm: SelectIcon(kind: .freeForm, color: color)
+    case .rectangle: SelectIcon(kind: .rectangle, color: color)
     case .lasso: SelectIcon(kind: .lasso, color: color)
     }
   }
@@ -360,8 +361,9 @@ struct MainToolbar: View {
       } else {
         // The bar shrinks (colours and sizes go) or grows back calmly, the pens gliding with it.
         withAnimation(.spring(response: 0.36, dampingFraction: 0.94)) { tool = t }
-        // The Shapes tool opens its panel straight away, to choose what to draw.
-        withAnimation(.easeOut(duration: 0.12)) { panel = t == .shape ? .shapes : nil }
+        // Like the others, the first tap only picks the tool (the Shapes tool with the shape used
+        // last); a second tap opens its panel (the owner, 3 Dec 2026).
+        withAnimation(.easeOut(duration: 0.12)) { panel = nil }
       }
     } label: {
       Group {
@@ -430,15 +432,13 @@ struct ToolStrip: View {
         .id(shown)
         .transition(.opacity)
       if pages.count > 1 {
-        Button {
-          withAnimation(Ease.outStrong(duration: 0.24)) { page = last ? 0 : shown + 1 }
-        } label: {
-          Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(c.inkMuted)
-            .rotationEffect(.degrees(last ? 180 : 0))
-            .frame(width: Self.arrow, height: 44).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).contentShape(Rectangle())
-        .accessibilityLabel(last ? L("first_tools") : L("more_tools"))
+        // Caught like the bar's other buttons (`wrappedInButton`): as a SwiftUI button near the top
+        // edge, iOS's own edge gesture held its taps back and it didn't respond (the owner, 1 Dec 2026).
+        Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(c.inkMuted)
+          .rotationEffect(.degrees(last ? 180 : 0))
+          .frame(width: Self.arrow, height: 44)
+          .wrappedInButton { withAnimation(Ease.outStrong(duration: 0.24)) { page = last ? 0 : shown + 1 } }
+          .accessibilityLabel(last ? L("first_tools") : L("more_tools"))
         .accessibilityIdentifier("tools-page")
       } else {
         Spacer().frame(width: 2)
@@ -766,6 +766,7 @@ struct EraserPanel: View {
   @Binding var precise: Bool
   @Binding var size: Float
   @Binding var affects: PenFilter
+  @Binding var fills: Bool
   @Binding var scribbleDelete: Bool
   @Environment(\.tali) private var c
 
@@ -784,7 +785,7 @@ struct EraserPanel: View {
       Spacer().frame(height: 10)
       SectionLabel(text: L("erases"))
       Spacer().frame(height: 8)
-      PenFilterChips(filter: $affects, images: nil)
+      PenFilterChips(filter: $affects, images: nil, fills: $fills)
       Spacer().frame(height: 8)
       ToggleRow(label: L("scribble_to_delete"), on: $scribbleDelete, detail: L("scribble_to_delete_detail"))
         .accessibilityIdentifier("scribble-delete")

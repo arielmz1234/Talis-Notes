@@ -103,18 +103,26 @@ fun Modifier.slidingHighlight(
   ring: Dp = 0.dp,
   lift: Boolean = false,
   above: Boolean = false,
+  popIn: Boolean = true,
 ): Modifier {
   val glide = remember(selection) { Glide() }
-  val target = selected?.let { selection.rects[it] }?.takeIf { it.width > 0f && it.height > 0f }
-  LaunchedEffect(glide, selected, target, brush) { glide.go(selected, target, selected?.let { selection.brushes[it] } ?: brush) }
+  val placed = selected?.let { selection.rects[it] }
+  val target = placed?.takeIf { it.width > 0f && it.height > 0f }
+  // Scrolled out of sight (its place is clipped to nothing), not gone: the highlight keeps it.
+  val outOfSight = placed != null && target == null
+  LaunchedEffect(glide, selected, target, brush) { glide.go(selected, target, selected?.let { selection.brushes[it] } ?: brush, outOfSight, popIn) }
   return this
     .onGloballyPositioned { selection.placeHost(it) }
     .drawWithContent {
+      // Where the option is now, read here so the highlight follows a scroll in the same frame
+      // (moved a frame later it trailed the list, the owner's video, 2 Dec 2026).
+      val live = selected?.let { selection.rects[it] }
+      val fallback = selected?.let { selection.brushes[it] } ?: brush
       if (above) {
         drawContent()
-        glide.paint(this, corner.toPx(), ring.toPx(), lift)
+        glide.paint(this, corner.toPx(), ring.toPx(), lift, selected, live, popIn, fallback)
       } else {
-        glide.paint(this, corner.toPx(), ring.toPx(), lift)
+        glide.paint(this, corner.toPx(), ring.toPx(), lift, selected, live, popIn, fallback)
         drawContent()
       }
     }
@@ -137,7 +145,8 @@ private class Glide {
   var to: Brush? by mutableStateOf(null)
   var key: Any? = null
 
-  suspend fun go(newKey: Any?, target: Rect?, brush: Brush) = coroutineScope {
+  suspend fun go(newKey: Any?, target: Rect?, brush: Brush, outOfSight: Boolean = false, popIn: Boolean = true) = coroutineScope {
+    if (target == null && outOfSight && newKey == key) return@coroutineScope
     if (target == null) {
       // Fade out where it is, so it can come back from there.
       key = null
@@ -164,7 +173,8 @@ private class Glide {
       top.snapTo(target.top)
       right.snapTo(target.right)
       bottom.snapTo(target.bottom)
-      if (shown.targetValue != 1f) shown.animateTo(1f, POP)
+      // By its value, not its target: a pop cut short by a scroll left it half shown, or hidden for good.
+      if (!popIn) shown.snapTo(1f) else if (shown.value != 1f) shown.animateTo(1f, POP)
       return@coroutineScope
     }
     launch { shown.animateTo(1f, POP) }
@@ -178,14 +188,22 @@ private class Glide {
     launch { bottom.animateTo(target.bottom, if (!horizontal) (if (dy > 0) LEAD else TRAIL) else EVEN) }
   }
 
-  fun paint(scope: DrawScope, cornerPx: Float, ringPx: Float, lift: Boolean) = with(scope) {
-    val a = shown.value
+  fun paint(scope: DrawScope, cornerPx: Float, ringPx: Float, lift: Boolean, selected: Any? = null, live: Rect? = null, popIn: Boolean = true, fallback: Brush? = null) = with(scope) {
+    val moving = left.isRunning || right.isRunning || top.isRunning || bottom.isRunning
+    // Resting on its option: drawn where the option is this frame. Shown without a pop: drawn at
+    // once, before the glide has caught up.
+    val at = if (live != null && selected != null && !moving && (selected == key || (!popIn && key == null))) live else null
+    val a = if (at != null && !popIn) 1f else shown.value
     if (a <= 0.001f) return@with
     val scale = 0.88f + 0.12f * a
-    val cx = (left.value + right.value) / 2
-    val cy = (top.value + bottom.value) / 2
-    val w = (right.value - left.value) * scale
-    val h = (bottom.value - top.value) * scale
+    val l = at?.left ?: left.value
+    val t = at?.top ?: top.value
+    val rr = at?.right ?: right.value
+    val b = at?.bottom ?: bottom.value
+    val cx = (l + rr) / 2
+    val cy = (t + b) / 2
+    val w = (rr - l) * scale
+    val h = (b - t) * scale
     if (w <= 0f || h <= 0f) return@with
     var topLeft = Offset(cx - w / 2, cy - h / 2)
     var size = Size(w, h)
@@ -206,7 +224,7 @@ private class Glide {
       if (style != null) drawRoundRect(b, topLeft, size, r, alpha = a * (1 - m), style = style)
       else drawRoundRect(b, topLeft, size, r, alpha = a * (1 - m))
     }
-    to?.let { b ->
+    (to ?: fallback)?.let { b ->
       if (style != null) drawRoundRect(b, topLeft, size, r, alpha = a * m, style = style)
       else drawRoundRect(b, topLeft, size, r, alpha = a * m)
     }

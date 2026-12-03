@@ -22,7 +22,9 @@ enum MemoSize {
 @MainActor @Observable
 final class MemoModel {
   let voice = VoiceRecorder()
-  private(set) var memos: [MemoRow] = []
+  private(set) var memos: [MemoRow] = [] {
+    didSet { sides() }
+  }
   var openMemo: String?
   /// Where the memo being recorded will sit if she adds it.
   private(set) var recordingAt: Pt?
@@ -70,11 +72,17 @@ final class MemoModel {
   /// The page moved under the memos: they follow it.
   func cameraMoved() {
     guard let c = bridge?.coordinator, let canvas = c.canvas else { return }
+    if c.memoSides.isEmpty != memos.isEmpty { sides() }
     let z = Float(canvas.zoomScale)
     latestPlacement = MemoPlacement(
       zoom: z, origin: Pt(Float(-canvas.contentOffset.x), Float(-canvas.contentOffset.y)), screen: Pt(Float(canvas.bounds.width), Float(canvas.bounds.height)),
       pages: c.paged ? c.layout : nil, pageCount: c.pageCount, topClearance: Float(c.parent.topClearance))
     if !memos.isEmpty || draft != nil { placementTick &+= 1 }
+  }
+
+  /// Tells the canvas which sides of the page have memos, so it leaves room to scroll to them.
+  private func sides() {
+    bridge?.coordinator?.memoSides = Set(memos.map(\.side))
   }
 
   /// Every button's centre this frame, spread so none overlap however far she zooms out.

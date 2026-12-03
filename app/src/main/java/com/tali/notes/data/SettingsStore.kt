@@ -69,11 +69,15 @@ data class AppSettings(
   val highlighterColors: List<Int> = DEFAULT_HIGHLIGHTER_COLORS,
   /** Which pen styles the eraser can erase. Missing entries mean yes. */
   val eraserAffects: Map<PenType, Boolean> = emptyMap(),
+  /** Whether the eraser takes area fills too (Erases › Fill). */
+  val eraserFills: Boolean = true,
   /** Which pen styles the lasso can pick up. Missing entries mean yes. */
   val lassoAffects: Map<PenType, Boolean> = emptyMap(),
   val lassoSelectsImages: Boolean = true,
   /** Free-form selecting: whatever the lasso tool's path passes over or touches is picked (circling still works). Off, it's the classic lasso loop. */
   val lassoFree: Boolean = false,
+  /** The lasso as a rectangle dragged out from a corner (the third choice; [lassoFree] is then off). */
+  val lassoRect: Boolean = false,
   /** The screenshot lasso: drawing around something takes a picture of it (to save or share) instead of picking it up. */
   val lassoShot: Boolean = false,
   /** The lasso also picks up locked items (to move or unlock them). */
@@ -125,8 +129,13 @@ data class AppSettings(
   val paperWeights: Map<String, Float> = emptyMap(),
   /** Line and paper colours per built-in paper (by [PaperStyle] name), set from its edit card. */
   val paperLooks: Map<String, com.tali.notes.model.PaperLook> = emptyMap(),
-  /** The system bars (status and navigation) are hidden inside notebooks (swipe from an edge to see them). */
-  val hideNavBar: Boolean = false,
+  /**
+   * The system bars (status and navigation) are hidden inside notebooks (swipe from an edge to see
+   * them). On from the start (the owner, 1 Dec 2026); always written, so turning it off is kept.
+   */
+  @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+  @kotlinx.serialization.EncodeDefault
+  val hideNavBar: Boolean = true,
   /** On A4 pages, one stroke may carry on across the gap between pages (the gap isn't exported). Off, ink stops at each page's edge. */
   val inkBetweenPages: Boolean = false,
   /** The Google Drive backup also keeps a PDF of each notebook beside it, readable anywhere. */

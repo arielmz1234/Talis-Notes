@@ -33,6 +33,8 @@ too.
     iPhone, 11-inch iPad, dark and Hebrew. *Actions → iOS → Run workflow* with *full* ticked, or
     a `full-ci` label on the pull request. Ask for it before a risky merge; the owner tries the
     rest on a real iPad.
+  - **Just the `.ipa`** (no tests, no screenshots): *Run workflow* with *ipa_only* ticked, or
+    `gh workflow run iOS --ref <branch> -f ipa_only=true`.
   - A failing UI test doesn't fail its job (the screenshots are what those jobs are for): search
     the job's log for `failed`. Core tests and compile errors do fail the run.
 - `tools/import_strings.py`, `tools/import_palettes.py` and `tools/make_icon.py` read the Android

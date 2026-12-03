@@ -371,9 +371,14 @@ public enum ShapeRecognizer {
     return (Ellipse(center: center, rx: rx, ry: ry, rotation: theta), err / Float(samples.count))
   }
 
+  /// How round an ellipse must be (short axis over long) to become a circle.
+  static let circleRatio: Float = 0.7
+
   private static func beautifyEllipse(_ e: Ellipse) -> ShapeGeometry {
     let ratio = min(e.rx, e.ry) / max(e.rx, e.ry)
-    if ratio > 0.8 {
+    // A circle drawn quickly by hand comes out a little flat: up to 30% flatter is still a circle
+    // (the owner, 1 Dec 2026: circles kept coming out as ellipses; it was 20%).
+    if ratio > Self.circleRatio {
       let r = (e.rx + e.ry) / 2
       return .ellipse(center: e.center, rx: r, ry: r, rotation: 0)
     }

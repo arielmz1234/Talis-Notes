@@ -25,15 +25,17 @@ extension NoteCanvas.Coordinator {
     }
     pages.pages.under.shapes = new
     let after = Dictionary(new.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-    redrawPage(unionOf(old.filter { after[$0.id] != $0 } + new.filter { before[$0.id] != $0 }))
+    redrawPage(unionOf(old.filter { after[$0.id] != $0 } + new.filter { before[$0.id] != $0 }), writingOnly: true)
     touch()
   }
 
   /// The page is drawn again under [area] (world units; nil: nothing changed). What it showed
   /// stays up until the new tiles are all ready (see PageTiles).
-  func redrawPage(_ area: CGRect?) {
+  /// [writingOnly]: only writing, shapes or text changed, so only the tiles over the paper are
+  /// drawn again (see TileStack).
+  func redrawPage(_ area: CGRect?, writingOnly: Bool = false) {
     guard let pages, let area else { return }
-    pages.tiles.invalidate(area.insetBy(dx: -4, dy: -4))
+    pages.tiles.invalidate(area.insetBy(dx: -4, dy: -4), writingOnly: writingOnly)
   }
 
   /// Everything on the page is drawn again (the paper changed, a picture paper came in).
@@ -46,11 +48,13 @@ extension NoteCanvas.Coordinator {
     guard let canvas, let pages else { return }
     let under = pages.pages.under
     lasso.lifted = under
+    lasso.liftedBack = false
     let picked = lasso.picked
     let upShapes = under.shapes.filter { picked.contains($0.id) }, upTexts = under.texts.filter { picked.contains($0.id) }
     let upPictures = under.pictures.filter { picked.contains($0.row.id) }, upFills = under.fills.filter { picked.contains($0.row.id) }
     let upInk = under.lockedInk.filter { picked.contains($0.id) }
     guard !(upShapes.isEmpty && upTexts.isEmpty && upPictures.isEmpty && upFills.isEmpty && upInk.isEmpty) else { return }
+    lasso.liftedBack = upPictures.contains { !$0.row.front }
     lasso.overlayTicket += 1
     let z = canvas.zoomScale
     let scale = canvas.traitCollection.displayScale
@@ -112,7 +116,7 @@ extension NoteCanvas.Coordinator {
     lasso.shapeLayer.setAffineTransform(.identity)
     CATransaction.commit()
     pages.pages.under = left
-    redrawPage(lasso.bounds)
+    redrawPage(lasso.bounds, writingOnly: !lasso.liftedBack)
   }
 
   /// The overlay shows what it carries in the frame the page shows itself without it (see
@@ -120,15 +124,15 @@ extension NoteCanvas.Coordinator {
   func revealCarried() {
     lasso.revealTicket += 1
     let ticket = lasso.revealTicket
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    lasso.shapeLayer.opacity = 0
-    CATransaction.commit()
     let hiddenAt = CACurrentMediaTime()
     // The tiles under it drawn now: the page shows itself without it in this frame, so the copy
     // shows at once (it was hidden 170-190 ms, half of a quick move: the owner's video, 30 Nov 2026).
+    // Not hidden first: an explicit transaction goes to the screen at once, so the copy blinked out
+    // while the tiles were drawn (a flicker on a quick move, 30 Nov 2026).
     if let b = lasso.bounds, let pages {
-      pages.tiles.drawNow(b)
+      // Only the tiles over the paper, unless pictures at the back or fills were picked up: the
+      // paper and PDF under writing didn't change.
+      pages.tiles.drawNow(b, writingOnly: !lasso.liftedBack)
       FrameMeter.shared.event("tiles under the pick-up drawn in \(Int((CACurrentMediaTime() - hiddenAt) * 1000))ms")
       CATransaction.begin()
       CATransaction.setDisableActions(true)
@@ -136,6 +140,10 @@ extension NoteCanvas.Coordinator {
       CATransaction.commit()
       return
     }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    lasso.shapeLayer.opacity = 0
+    CATransaction.commit()
     afterRender { [weak self] in
       guard let self, self.lasso.revealTicket == ticket else { return }
       FrameMeter.shared.event("carried copy hidden for \(Int((CACurrentMediaTime() - hiddenAt) * 1000))ms")
@@ -145,13 +153,15 @@ extension NoteCanvas.Coordinator {
 
   /// Writing carried whole (its page doesn't cut it while it moves), the highlighter under the
   /// rest, drawn as the page draws it, at this zoom.
-  func carriedInkLayer(_ strokes: [InkStroke]) -> CALayer? {
+  func carriedInkLayer(_ strokes: [InkStroke], detail: CGFloat = 1) -> CALayer? {
     guard let canvas, !strokes.isEmpty else { return nil }
     let shown = Self.highlighterFirst(strokes) { $0 }.map { PageInk($0, mask: nil) }
-    let box = shown.reduce(CGRect.null) { $0.union($1.box) }.insetBy(dx: -2, dy: -2)
+    // With room round it: the writing is drawn as the page draws it, a little past PencilKit's own
+    // bounds, and a tight picture cut the carried copy's ends (30 Nov 2026).
+    let box = shown.reduce(CGRect.null) { $0.union($1.box) }.insetBy(dx: -12, dy: -12)
     guard !box.isNull, box.width > 0, box.height > 0 else { return nil }
     let z = canvas.zoomScale
-    let scale = canvas.traitCollection.displayScale
+    let scale = canvas.traitCollection.displayScale * detail
     let dark = parent.settings.dark
     let l = CALayer()
     l.name = Self.carriedInk
@@ -197,6 +207,25 @@ extension NoteCanvas.Coordinator {
   }
 
   /// What's carried follows the drag: moved, resized or turned by [t] (world units).
+  /// While a resize grows the carried writing well past the detail its picture has (by 1.5×, up to
+  /// 6× the screen's and about 4000 pixels across), its picture is drawn again finer, at the same
+  /// place: magnified, a tiny stroke pulled big in one go looked blocky until it was put down.
+  func sharpenCarriedInk(for s: Float) {
+    guard let canvas, !lasso.carriedStrokes.isEmpty else { return }
+    let want = min(max(CGFloat(s), 1), 6)
+    guard want > lasso.carriedDetail * 1.5 else { return }
+    guard let old = lasso.shapeLayer.sublayers?.first(where: { $0.name == Self.carriedInk }) else { return }
+    let px = max(old.bounds.width, old.bounds.height) * canvas.traitCollection.displayScale * want
+    guard px <= 4000 else { return }
+    guard let fresh = carriedInkLayer(lasso.carriedStrokes, detail: want) else { return }
+    lasso.carriedDetail = want
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    old.contents = fresh.contents
+    old.contentsScale = fresh.contentsScale
+    CATransaction.commit()
+  }
+
   func carryShapes(_ t: Affine) {
     guard let canvas, lasso.shapeLayer.sublayers?.isEmpty == false else { return }
     let z = canvas.zoomScale

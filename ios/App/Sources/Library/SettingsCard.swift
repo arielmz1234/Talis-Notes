@@ -90,7 +90,7 @@ struct SettingsCard: View {
   }
 
   private var colours: some View {
-    HStack(spacing: 10) {
+    HStack(spacing: 6) {
       ForEach(ColorTheme.allCases) { f in
         let on = family == f.rawValue
         Button {
@@ -98,11 +98,12 @@ struct SettingsCard: View {
           family = f.rawValue
         } label: {
           VStack(spacing: 6) {
-            ThemePreview(p: scheme == .dark ? f.dark : f.light).frame(height: 78)
+            // Five side by side where four were: each a smaller copy of the same little drawing.
+            ThemePreview(p: scheme == .dark ? f.dark : f.light).frame(height: 62)
             Text(L(f.nameKey)).font(TaliType.labelLarge).foregroundStyle(on ? c.accent : c.inkMuted).lineLimit(1).minimumScaleFactor(0.7)
             Spacer().frame(height: 2)
           }
-          .padding(5)
+          .padding(4)
           .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.96))
@@ -118,7 +119,12 @@ struct SettingsCard: View {
   private var themeChoice: some View {
     VStack(alignment: .leading, spacing: 8) {
       SectionLabel(text: L("theme"))
-      Segmented(options: ["SYSTEM", "LIGHT", "DARK"], selected: faded($themeMode)) { mode in
+      // Applied to the window as it's picked, before Done (see `Appearance`).
+      Segmented(options: ["SYSTEM", "LIGHT", "DARK"], selected: Binding(get: { themeMode }, set: { new in
+        ThemeFade.beforeChange()
+        themeMode = new
+        Appearance.apply(new)
+      })) { mode in
         switch mode {
         case "SYSTEM": return L("system_default")
         case "DARK": return L("dark")
@@ -184,9 +190,12 @@ struct ThemePreview: View {
 
   var body: some View {
     Canvas { ctx, size in
-      let w = size.width
-      let h = size.height
-      ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(p.background))
+      // Drawn at the size it was made for (125 pt across) and scaled down to fit, so nothing crowds.
+      let k = min(1, size.width / 125)
+      ctx.scaleBy(x: k, y: k)
+      let w = size.width / k
+      let h = size.height / k
+      ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)), with: .color(p.background))
       let skyRect = CGRect(x: 0, y: 0, width: w, height: h * 0.55)
       ctx.fill(Path(skyRect), with: .linearGradient(Gradient(colors: [p.skyFrom, p.skyTo]), startPoint: .zero, endPoint: CGPoint(x: w, y: h * 0.5)))
       ctx.fill(

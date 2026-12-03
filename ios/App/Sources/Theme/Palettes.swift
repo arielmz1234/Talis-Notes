@@ -56,4 +56,22 @@ extension TaliColors {
     m.cloudShadow = Color(argb: 0x4D4A2026)
     return m
   }()
+  static let tangerineLight = TaliColors(background: Color(argb: 0xFFFFF8F1), surface: Color(argb: 0xFFFFFFFF), sidebar: Color(argb: 0xFFFFEEDD), sunken: Color(argb: 0xFFFDEBDA), line: Color(argb: 0xFFF5DCC3), ink: Color(argb: 0xFF2A1B0E), inkMuted: Color(argb: 0xFF7A5A3C), inkFaint: Color(argb: 0xFFB0957A), accent: Color(argb: 0xFFC94A0A), onAccent: Color(argb: 0xFFFFFFFF), accentSoft: Color(argb: 0xFFFFE2CC), lilac: Color(argb: 0xFFFFD6B3), lilacDeep: Color(argb: 0xFFF7A766), amber: Color(argb: 0xFFF2B53A), danger: Color(argb: 0xFFC0392B), scrim: Color(argb: 0x662A1B0E), paper: Color(argb: 0xFFFFFFFF), blue: Color(argb: 0xFF9A6200), blueSoft: Color(argb: 0xFFFFF0CC), sky: Color(argb: 0xFFFFE4B8), sidebarEnd: Color(argb: 0xFFFFF3E3), isDark: false, cloudTop: Color(argb: 0xFFFFFFFF), cloudBelly: Color(argb: 0xFFFCE8D6), cloudEdge: Color(argb: 0xFFF3D2B3), cloudShadow: Color(argb: 0x3DB0602A), skyFrom: Color(argb: 0xFFFFD3A6), skyTo: Color(argb: 0xFFFFE8B5), skyCloudTop: Color(argb: 0xFFFFFFFF), skyCloudMid: Color(argb: 0xFFFDE3CC), skyCloudLow: Color(argb: 0xFFF2C39A), skyCloudShadow: Color(argb: 0x29B0602A), glow: Color(argb: 0xFF7A3210), dusk: Color(argb: 0xFFF0BC94), desk: Color(argb: 0xFFF5EBE0))
+  static let tangerineDark = TaliColors(background: Color(argb: 0xFF1A130D), surface: Color(argb: 0xFF261B12), sidebar: Color(argb: 0xFF1F160F), sunken: Color(argb: 0xFF322417), line: Color(argb: 0xFF42301F), ink: Color(argb: 0xFFFBF0E6), inkMuted: Color(argb: 0xFFCDB49C), inkFaint: Color(argb: 0xFF937A63), accent: Color(argb: 0xFFFFA463), onAccent: Color(argb: 0xFF3A1A05), accentSoft: Color(argb: 0xFF4D2E17), lilac: Color(argb: 0xFF5C3518), lilacDeep: Color(argb: 0xFF8F5428), amber: Color(argb: 0xFFF2B53A), danger: Color(argb: 0xFFFF7A8E), scrim: Color(argb: 0x99000000), paper: Color(argb: 0xFFFFFFFF), blue: Color(argb: 0xFFF5C451), blueSoft: Color(argb: 0xFF3D3018), sky: Color(argb: 0xFF5A4220), sidebarEnd: Color(argb: 0xFF1E170E), isDark: true, cloudTop: Color(argb: 0xFF4D3624), cloudBelly: Color(argb: 0xFF3A2919), cloudEdge: Color(argb: 0xFF664630), cloudShadow: Color(argb: 0x38000000), skyFrom: Color(argb: 0xFF45260F), skyTo: Color(argb: 0xFF3A2E12), skyCloudTop: Color(argb: 0xFFFAEADB), skyCloudMid: Color(argb: 0xFFD2A27C), skyCloudLow: Color(argb: 0xFFA87A58), skyCloudShadow: Color(argb: 0x40000000), glow: Color(argb: 0xFF7A3210), dusk: Color(argb: 0xFFF0BC94), desk: Color(argb: 0xFF2E241A))
+  static let tangerineMist: TaliColors = {
+    var m = TaliColors.tangerineLight
+    m.surface = Color(argb: 0xFFFDF4EC)
+    m.sunken = Color(argb: 0xFFF8E4D2)
+    m.line = Color(argb: 0xFFEFD4BB)
+    m.ink = Color(argb: 0xFF2D1E10)
+    m.inkMuted = Color(argb: 0xFF765639)
+    m.inkFaint = Color(argb: 0xFFA88C70)
+    m.accentSoft = Color(argb: 0xFFFCDCC2)
+    m.blueSoft = Color(argb: 0xFFFBEACB)
+    m.cloudTop = Color(argb: 0xFFFCF1E7)
+    m.cloudBelly = Color(argb: 0xFFF4E0CC)
+    m.cloudEdge = Color(argb: 0xFFE9C9AA)
+    m.cloudShadow = Color(argb: 0x4D4A2A12)
+    return m
+  }()
 }

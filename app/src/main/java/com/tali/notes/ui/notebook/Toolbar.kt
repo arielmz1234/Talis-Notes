@@ -194,7 +194,7 @@ fun MainToolbar(
       stringResource(R.string.lasso) to {
         when {
           settings.lassoShot -> ToolButton(TaliIcons.ScreenshotLasso, stringResource(R.string.screenshot_lasso), selected = tool == Tool.LASSO, blue = true, selection = tools) { onTool(Tool.LASSO) }
-          else -> ToolButton(if (settings.lassoFree) TaliIcons.FreeSelect else TaliIcons.LassoDotted, if (settings.lassoFree) stringResource(R.string.free_form_select) else stringResource(R.string.lasso), selected = tool == Tool.LASSO, blue = true, selection = tools) { onTool(Tool.LASSO) }
+          else -> ToolButton(if (settings.lassoRect) TaliIcons.RectSelect else if (settings.lassoFree) TaliIcons.FreeSelect else TaliIcons.LassoDotted, if (settings.lassoRect) stringResource(R.string.lasso_rectangle) else if (settings.lassoFree) stringResource(R.string.free_form_select) else stringResource(R.string.lasso), selected = tool == Tool.LASSO, blue = true, selection = tools) { onTool(Tool.LASSO) }
         }
       },
       stringResource(R.string.fill) to { ToolButton(Icons.Outlined.FormatColorFill, stringResource(R.string.fill), selected = tool == Tool.FILL, blue = true, selection = tools) { onTool(Tool.FILL) } },
@@ -292,7 +292,8 @@ private fun ToolStrip(items: List<Pair<String, @Composable () -> Unit>>, selecte
         label = "toolPage",
       ) { p ->
         Row(Modifier.slidingHighlight(selection, selectedKey, SolidColor(c.blueSoft), 14.dp), verticalAlignment = Alignment.CenterVertically) {
-          pages[p].forEach { (key, content) -> androidx.compose.runtime.key(key) { content() } }
+          // A page on its way out may no longer exist: the window grew, so fewer pages hold the tools.
+          pages.getOrNull(p)?.forEach { (key, content) -> androidx.compose.runtime.key(key) { content() } }
         }
       }
       // The arrow turns round on the last page, pointing back to the first.

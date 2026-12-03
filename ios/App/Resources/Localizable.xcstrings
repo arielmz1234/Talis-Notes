@@ -1026,6 +1026,293 @@
         }
       }
     },
+    "delete_n_folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %1$@ folders?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar %1$@ carpetas?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer %1$@ dossiers ?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir %1$@ pastas?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف %1$@ مجلدات؟"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "למחוק %1$@ תיקיות?"
+          }
+        }
+      }
+    },
+    "delete_n_items": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %1$@ items?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar %1$@ elementos?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer %1$@ éléments ?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir %1$@ itens?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف %1$@ عناصر؟"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "למחוק %1$@ פריטים?"
+          }
+        }
+      }
+    },
+    "folders_contents_move_up": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing inside a folder is deleted: its notebooks and folders move up a level."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se elimina nada de dentro de una carpeta: sus cuadernos y carpetas suben un nivel."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien de ce qui est dans un dossier n'est supprimé : ses carnets et dossiers remontent d'un niveau."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada dentro de uma pasta é excluído: seus cadernos e pastas sobem um nível."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يُحذف شيء داخل المجلد: تنتقل دفاتره ومجلداته مستوى واحدًا للأعلى."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שום דבר בתוך תיקייה לא נמחק: המחברות והתיקיות שבה עולות רמה אחת."
+          }
+        }
+      }
+    },
+    "all_folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All folders"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las carpetas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous les dossiers"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas as pastas"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كل المجلدات"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כל התיקיות"
+          }
+        }
+      }
+    },
+    "one_folder_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 folder"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 carpeta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 dossier"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 pasta"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مجلد واحد"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "תיקייה אחת"
+          }
+        }
+      }
+    },
+    "n_folders_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ folders"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ carpetas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ dossiers"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ pastas"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ مجلدات"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ תיקיות"
+          }
+        }
+      }
+    },
+    "n_restored": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” restored"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%1$@» restaurado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %1$@ » restauré"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” restaurado"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمت استعادة «%1$@»"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "\"%1$@\" שוחזר"
+          }
+        }
+      }
+    },
     "added_n_pages_write_right_on": {
       "extractionState": "manual",
       "localizations": {
@@ -4880,6 +5167,47 @@
         }
       }
     },
+    "colours_tangerine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tangerine"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mandarina"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mandarine"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tangerina"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوسفي"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מנדרינה"
+          }
+        }
+      }
+    },
     "connect_drive": {
       "extractionState": "manual",
       "localizations": {
@@ -6889,6 +7217,47 @@
         }
       }
     },
+    "drag_a_box_over_anything": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag out a box from one corner: everything inside it, or touched by its edges, is picked up."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrastra un rectángulo desde una esquina: se selecciona todo lo que quede dentro o toquen sus bordes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tracez un rectangle depuis un coin : tout ce qui est dedans, ou touché par ses bords, est sélectionné."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arraste um retângulo a partir de um canto: tudo o que ficar dentro, ou tocar nas bordas, é selecionado."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسحب مستطيلًا من أحد أركانه: يُحدَّد كل ما بداخله أو ما تلمسه حوافه."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "גוררים מלבן מאחת הפינות: כל מה שבתוכו, או שהצלעות שלו נוגעות בו, נבחר."
+          }
+        }
+      }
+    },
     "drag_a_dot_to_reshape_it": {
       "extractionState": "manual",
       "localizations": {
@@ -8611,166 +8980,166 @@
         }
       }
     },
-    "feat_colours_body": {
+    "feat_erases_body": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In Settings, choose Lilac, Sky, Sage or Peach, in light or dark, with a Cloudy or Minimal style."
+            "value": "Tap the eraser again for its settings. Under Erases, untick what it should leave alone: a pen, the Highlighter or Fill. Then you can rub out your writing without touching what you highlighted or coloured in."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En Ajustes, elige Lila, Cielo, Salvia o Melocotón, en claro u oscuro, con estilo Nubes o Minimalista."
+            "value": "Toca el borrador otra vez para ver sus ajustes. En Borra, desmarca lo que debe dejar: un bolígrafo, el Resaltador o el Relleno. Así borras lo escrito sin tocar lo que resaltaste o coloreaste."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dans Réglages, choisissez Lilas, Ciel, Sauge ou Pêche, en clair ou en sombre, avec le style Nuages ou Épuré."
+            "value": "Touchez la gomme à nouveau pour ses réglages. Sous Efface, décochez ce qu'elle doit laisser : un stylo, le Surligneur ou le Remplissage. Vous effacez alors votre écriture sans toucher à ce que vous avez surligné ou colorié."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Em Configurações, escolha Lilás, Céu, Sálvia ou Pêssego, no claro ou no escuro, com estilo Nuvens ou Minimalista."
+            "value": "Toque na borracha de novo para ver os ajustes. Em Apaga, desmarque o que ela deve deixar: uma caneta, o Marca-texto ou o Preenchimento. Assim você apaga o que escreveu sem mexer no que marcou ou coloriu."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "من الإعدادات، اختر ليلكي أو سماوي أو أخضر هادئ أو خوخي، بالوضع الفاتح أو الداكن، مع نمط غيوم أو بسيط."
+            "value": "اضغط الممحاة مرة أخرى لإعداداتها. تحت تمسح، ألغِ تحديد ما يجب أن تتركه: قلم، أو قلم تمييز، أو تعبئة. هكذا تمسح كتابتك دون أن تلمس ما ميّزته أو لوّنته."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "בהגדרות בוחרים לילך, שמיים, מרווה או אפרסק, בהיר או כהה, בסגנון עננים או מינימלי."
+            "value": "נוגעים שוב במחק כדי לפתוח את ההגדרות שלו. תחת מוחק, מבטלים את הסימון של מה שהוא צריך להשאיר: עט, מרקר או מילוי. כך אפשר למחוק כתב בלי לגעת במה שסימנתם במרקר או צבעתם."
           }
         }
       }
     },
-    "feat_colours_title": {
+    "feat_erases_title": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pick a colour family"
+            "value": "Choose what the eraser takes"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige una familia de colores"
+            "value": "Elige qué borra el borrador"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisir une famille de couleurs"
+            "value": "Choisissez ce que la gomme efface"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escolha uma família de cores"
+            "value": "Escolha o que a borracha apaga"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اختر عائلة ألوان"
+            "value": "اختر ما تمسحه الممحاة"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "בחירת משפחת צבעים"
+            "value": "בוחרים מה המחק מוחק"
           }
         }
       }
     },
-    "feat_dots_body": {
+    "feat_files_body": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pick a shape up with the lasso, or tap it with the Shapes tool, to see its dots. Drag a circle's dot to change its radius, a part circle's ends to choose how much of a circle, a triangle's corners for its angles. The badge shows centimetres and degrees."
+            "value": "Tap + in the library for a new notebook, a PDF, PowerPoint slides or pictures from your files, a photo from your gallery, or the camera. PDFs, slides and pictures open just for looking: tap Write to write on them. One opened from another app opens here too."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toma una forma con el lazo, o tócala con la herramienta Formas, para ver sus puntos. Arrastra el punto de un círculo para cambiar su radio, los extremos de un sector para elegir cuánto círculo, las esquinas de un triángulo para sus ángulos. La etiqueta muestra centímetros y grados."
+            "value": "Toca + en la biblioteca para un cuaderno nuevo, un PDF, diapositivas de PowerPoint o imágenes de tus archivos, una foto de tu galería o la cámara. Los PDF, las diapositivas y las imágenes se abren solo para ver: toca Escribir para escribir en ellos. Lo que abras desde otra app también se abre aquí."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prenez une forme au lasso, ou touchez-la avec l’outil Formes, pour voir ses points. Faites glisser le point d’un cercle pour changer son rayon, les bouts d’un secteur pour choisir la part du cercle, les coins d’un triangle pour ses angles. L’étiquette indique centimètres et degrés."
+            "value": "Touchez + dans la bibliothèque pour un nouveau carnet, un PDF, des diapositives PowerPoint ou des images de vos fichiers, une photo de votre galerie ou l'appareil photo. Les PDF, les diapositives et les images s'ouvrent pour être lus : touchez Écrire pour écrire dessus. Ce que vous ouvrez depuis une autre app s'ouvre ici aussi."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pegue uma forma com o laço, ou toque nela com a ferramenta Formas, para ver seus pontos. Arraste o ponto de um círculo para mudar o raio, as pontas de um setor para escolher quanto do círculo, os cantos de um triângulo para os ângulos. A etiqueta mostra centímetros e graus."
+            "value": "Toque em + na biblioteca para um caderno novo, um PDF, slides do PowerPoint ou imagens dos seus arquivos, uma foto da galeria ou a câmera. PDFs, slides e imagens abrem só para ver: toque em Escrever para escrever neles. O que você abre em outro app também abre aqui."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "حدّد شكلًا باللاسو، أو اضغط عليه بأداة الأشكال، لترى نقاطه. اسحب نقطة الدائرة لتغيير نصف قطرها، وطرفي القطاع لاختيار مقدار الدائرة، وزوايا المثلث لزواياه. تعرض الشارة السنتيمترات والدرجات."
+            "value": "اضغط + في المكتبة لدفتر جديد، أو ملف PDF، أو شرائح PowerPoint، أو صور من ملفاتك، أو صورة من معرضك، أو الكاميرا. تُفتح ملفات PDF والشرائح والصور للعرض فقط: اضغط كتابة لتكتب عليها. ما تفتحه من تطبيق آخر يُفتح هنا أيضًا."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "בוחרים צורה בלאסו, או מקישים עליה בכלי הצורות, כדי לראות את הנקודות שלה. גוררים את הנקודה של עיגול כדי לשנות את הרדיוס, את הקצוות של גזרה כדי לבחור כמה מהעיגול, ואת הפינות של משולש בשביל הזוויות. התווית מציגה סנטימטרים ומעלות."
+            "value": "נוגעים ב-+ בספרייה למחברת חדשה, ל-PDF, למצגת PowerPoint או לתמונות מהקבצים, לתמונה מהגלריה או למצלמה. קובצי PDF, מצגות ותמונות נפתחים לצפייה: נוגעים בכתיבה כדי לכתוב עליהם. מה שנפתח מאפליקציה אחרת נפתח כאן גם כן."
           }
         }
       }
     },
-    "feat_dots_title": {
+    "feat_files_title": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Change a shape with its dots"
+            "value": "Notebooks, PDFs, slides and pictures"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambia una forma con sus puntos"
+            "value": "Cuadernos, PDF, diapositivas e imágenes"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modifier une forme par ses points"
+            "value": "Carnets, PDF, diapositives et images"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mude uma forma pelos pontos"
+            "value": "Cadernos, PDFs, slides e imagens"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "غيّر الشكل بنقاطه"
+            "value": "دفاتر وملفات PDF وشرائح وصور"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "שינוי צורה בעזרת הנקודות"
+            "value": "מחברות, PDF, מצגות ותמונות"
           }
         }
       }
@@ -8935,6 +9304,88 @@
           "stringUnit": {
             "state": "translated",
             "value": "ביטול באצבעות"
+          }
+        }
+      }
+    },
+    "feat_hold_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draw a line, an arrow, a circle, a box, a triangle or a wavy curve and keep the pen still at the end: it becomes a clean shape, and moving on before you lift sizes it. With Auto arrow on in the Shapes panel, an arrow you draw becomes a clean one as soon as you lift."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibuja una línea, una flecha, un círculo, un rectángulo, un triángulo o una curva ondulada y deja el bolígrafo quieto al final: se convierte en una forma limpia, y si sigues moviéndolo antes de levantarlo, cambias su tamaño. Con Flecha automática activada en el panel de Formas, una flecha dibujada queda limpia en cuanto levantas el bolígrafo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tracez une ligne, une flèche, un cercle, un rectangle, un triangle ou une courbe ondulée et gardez le stylet immobile à la fin : elle devient une forme nette, et continuer à bouger avant de lever le stylet la redimensionne. Avec Flèche automatique activée dans le panneau Formes, une flèche tracée devient nette dès que vous levez le stylet."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desenhe uma linha, uma seta, um círculo, um retângulo, um triângulo ou uma curva ondulada e deixe a caneta parada no fim: ela vira uma forma limpa, e continuar movendo antes de levantar muda o tamanho. Com Seta automática ligada no painel de Formas, uma seta desenhada fica limpa assim que você levanta a caneta."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارسم خطًا أو سهمًا أو دائرة أو مستطيلًا أو مثلثًا أو منحنى متموجًا وأبقِ القلم ثابتًا في النهاية: يصبح شكلًا مرتبًا، وإذا واصلت التحريك قبل الرفع يتغير حجمه. مع تشغيل سهم تلقائي في لوحة الأشكال، يصبح السهم الذي ترسمه مرتبًا فور رفع القلم."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מציירים קו, חץ, עיגול, מלבן, משולש או עקומה גלית ומשאירים את העט במקום בסוף: הציור הופך לצורה נקייה, ותזוזה לפני ההרמה משנה את הגודל. כשחץ אוטומטי מופעל בחלונית הצורות, חץ שמציירים הופך לנקי ברגע שמרימים את העט."
+          }
+        }
+      }
+    },
+    "feat_hold_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold to make a shape"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén para hacer una forma"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenez pour faire une forme"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segure para fazer uma forma"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط مطولًا لصنع شكل"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "לחיצה ממושכת לצורה"
           }
         }
       }
@@ -9185,129 +9636,6 @@
         }
       }
     },
-    "feat_paste_body": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy or cut something, then hold the pen or a finger still anywhere on the page: a Paste bubble appears right there. Pictures and text copied in other apps paste the same way."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copia o corta algo y luego mantén el lápiz o un dedo quieto en cualquier parte de la página: aparece una burbuja Pegar justo ahí. Las imágenes y el texto copiados en otras apps se pegan igual."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copiez ou coupez quelque chose, puis gardez le stylet ou un doigt immobile n’importe où sur la page : une bulle Coller apparaît juste là. Les images et le texte copiés dans d’autres applis se collent de la même façon."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copie ou recorte algo e depois segure a caneta ou um dedo parado em qualquer lugar da página: uma bolha Colar aparece ali mesmo. Imagens e textos copiados em outros apps são colados do mesmo jeito."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "انسخ شيئًا أو قصّه، ثم اترك القلم أو إصبعك ثابتًا في أي مكان من الصفحة: تظهر فقاعة «لصق» هناك. الصور والنصوص المنسوخة من تطبيقات أخرى تُلصق بالطريقة نفسها."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מעתיקים או גוזרים משהו, ואז מחזיקים את העט או אצבע במקום כלשהו בעמוד: בועת הדבקה מופיעה בדיוק שם. תמונות וטקסט שהועתקו באפליקציות אחרות מודבקים באותה דרך."
-          }
-        }
-      }
-    },
-    "feat_paste_body_ios": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy or cut something, then hold the pen or a finger still anywhere on the page: a Paste bubble appears right there."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copia o corta algo y luego mantén el lápiz o un dedo quieto en cualquier parte de la página: aparece una burbuja Pegar justo ahí."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copiez ou coupez quelque chose, puis gardez le stylet ou un doigt immobile n’importe où sur la page : une bulle Coller apparaît juste là."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copie ou recorte algo e depois segure a caneta ou um dedo parado em qualquer lugar da página: uma bolha Colar aparece ali mesmo."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "انسخ شيئًا أو قصّه، ثم اترك القلم أو إصبعك ثابتًا في أي مكان من الصفحة: تظهر فقاعة «لصق» هناك."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מעתיקים או גוזרים משהו, ואז מחזיקים את העט או אצבע במקום כלשהו בעמוד: בועת הדבקה מופיעה בדיוק שם."
-          }
-        }
-      }
-    },
-    "feat_paste_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hold to paste"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mantén para pegar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maintenir pour coller"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segure para colar"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اضغط مطولًا للصق"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "לחיצה ארוכה להדבקה"
-          }
-        }
-      }
-    },
     "feat_pencil_body": {
       "extractionState": "manual",
       "localizations": {
@@ -9472,6 +9800,88 @@
         }
       }
     },
+    "feat_record_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the mic in the toolbar to record. Tap Done to listen back, then Add puts it beside the page. Tap a memo to play it, hold and drag it up or down, or give it a title."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca el micrófono de la barra para grabar. Toca Listo para escucharla y luego Añadir la pone junto a la página. Toca una nota de voz para reproducirla, mantenla y arrástrala arriba o abajo, o ponle un título."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touchez le micro dans la barre d\\'outils pour enregistrer. Touchez OK pour réécouter, puis Ajouter le place à côté de la page. Touchez un mémo pour l\\'écouter, maintenez-le et glissez-le vers le haut ou le bas, ou donnez-lui un titre."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque no microfone da barra para gravar. Toque em Concluído para ouvir e depois Adicionar a coloca ao lado da página. Toque em um áudio para tocá-lo, segure e arraste para cima ou para baixo, ou dê um título a ele."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط الميكروفون في شريط الأدوات للتسجيل. اضغط تم للاستماع، ثم إضافة لتضعه بجانب الصفحة. اضغط مذكرة صوتية لتشغيلها، أو اضغط مطولًا واسحبها للأعلى أو للأسفل، أو أعطها عنوانًا."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "נוגעים במיקרופון בסרגל הכלים כדי להקליט. נוגעים בסיום כדי להאזין, ואז הוספה מניחה את ההקלטה ליד העמוד. נגיעה בהקלטה מנגנת אותה, לחיצה ממושכת וגרירה מזיזה אותה למעלה או למטה, ואפשר לתת לה כותרת."
+          }
+        }
+      }
+    },
+    "feat_record_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record a lecture"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graba una clase"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrez un cours"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grave uma aula"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سجّل محاضرة"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הקלטת הרצאה"
+          }
+        }
+      }
+    },
     "feat_room_body": {
       "extractionState": "manual",
       "localizations": {
@@ -9632,6 +10042,88 @@
           "stringUnit": {
             "state": "translated",
             "value": "קשקוש למחיקה"
+          }
+        }
+      }
+    },
+    "feat_shapes_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Shapes tool has lines, arrows, curves, circles, boxes, triangles, stars and more. Tap More shapes for shapes by subject: engineering, computer science, law, health, economics, design and others. Star a subject to keep its shapes in the panel."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La herramienta Formas tiene líneas, flechas, curvas, círculos, rectángulos, triángulos, estrellas y más. Toca Más formas para ver formas por materia: ingeniería, informática, derecho, salud, economía, diseño y otras. Marca una materia con estrella para tener sus formas en el panel."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L\\'outil Formes propose des lignes, des flèches, des courbes, des cercles, des rectangles, des triangles, des étoiles et plus encore. Touchez Plus de formes pour des formes par matière : ingénierie, informatique, droit, santé, économie, design et d\\'autres. Mettez une étoile à une matière pour garder ses formes dans le panneau."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A ferramenta Formas tem linhas, setas, curvas, círculos, retângulos, triângulos, estrelas e mais. Toque em Mais formas para ver formas por matéria: engenharia, computação, direito, saúde, economia, design e outras. Marque uma matéria com estrela para manter as formas dela no painel."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "في أداة الأشكال خطوط وأسهم ومنحنيات ودوائر ومستطيلات ومثلثات ونجوم وغيرها. اضغط أشكال أكثر لأشكال حسب المادة: الهندسة وعلوم الحاسوب والقانون والصحة والاقتصاد والتصميم وغيرها. ضع نجمة على مادة لتبقى أشكالها في اللوحة."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "בכלי הצורות יש קווים, חצים, עקומות, עיגולים, מלבנים, משולשים, כוכבים ועוד. נגיעה בעוד צורות פותחת צורות לפי תחום: הנדסה, מדעי המחשב, משפטים, בריאות, כלכלה, עיצוב ועוד. מסמנים תחום בכוכב כדי שהצורות שלו יישארו בחלונית."
+          }
+        }
+      }
+    },
+    "feat_shapes_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All the shapes"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las formas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toutes les formes"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas as formas"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كل الأشكال"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כל הצורות"
           }
         }
       }
@@ -9878,88 +10370,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "עטים מסומנים וכפתור ה-S Pen"
-          }
-        }
-      }
-    },
-    "feat_tidy_body": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lines lock to level, upright and 45° while you draw or turn them, and shapes snap to each other's edges, corners and middles. Turn snapping off in Shapes › Style."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Las líneas se fijan en horizontal, vertical y 45° al dibujarlas o girarlas, y las formas se ajustan a los bordes, esquinas y centros de las demás. Desactiva el ajuste en Formas › Estilo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les traits se calent à l’horizontale, à la verticale et à 45° quand vous les tracez ou les tournez, et les formes s’aimantent aux bords, coins et milieux des autres. Désactivez l’aimantation dans Formes › Style."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "As linhas travam na horizontal, na vertical e em 45° enquanto você desenha ou gira, e as formas se encaixam nas bordas, cantos e centros umas das outras. Desligue o encaixe em Formas › Estilo."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تثبت الخطوط أفقيًا وعموديًا وعلى 45° أثناء رسمها أو تدويرها، وتلتصق الأشكال بحواف بعضها وزواياها ومنتصفاتها. أوقف المحاذاة من الأشكال › النمط."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "קווים ננעלים לאופקי, אנכי ו-45° בזמן ציור או סיבוב, וצורות נצמדות לקצוות, לפינות ולאמצעים של צורות אחרות. מכבים את ההצמדה בצורות › סגנון."
-          }
-        }
-      }
-    },
-    "feat_tidy_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tidy lines and snapping"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Líneas ordenadas y ajuste"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traits nets et aimantation"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Linhas retas e encaixe"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "خطوط مرتبة ومحاذاة"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "קווים מסודרים והצמדה"
           }
         }
       }
@@ -12502,6 +12912,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "לאסו"
+          }
+        }
+      }
+    },
+    "lasso_rectangle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rectangle"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rectángulo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rectangle"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retângulo"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مستطيل"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מלבן"
           }
         }
       }
@@ -15423,37 +15874,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Name, e.g. I-beam"
+            "value": "Shape name"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nombre, p. ej. Viga en I"
+            "value": "Nombre de la forma"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nom, par ex. Poutre en I"
+            "value": "Nom de la forme"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nome, ex.: Viga I"
+            "value": "Nome da forma"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الاسم، مثل: عارضة I"
+            "value": "اسم الشكل"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "שם, למשל: קורת I"
+            "value": "שם הצורה"
           }
         }
       }
@@ -17836,6 +18287,47 @@
         }
       }
     },
+    "paper_cornell_right": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cornell ⇄"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cornell ⇄"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cornell ⇄"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cornell ⇄"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كورنيل ⇄"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "קורנל ⇄"
+          }
+        }
+      }
+    },
     "paper_dots": {
       "extractionState": "manual",
       "localizations": {
@@ -18078,6 +18570,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "מחברת"
+          }
+        }
+      }
+    },
+    "paper_ruled_right": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ruled ⇄"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pautado ⇄"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seyès ⇄"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pauta escolar ⇄"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مسطّر بهامش ⇄"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מחברת ⇄"
           }
         }
       }
@@ -32309,6 +32842,47 @@
         }
       }
     },
+    "tour_backup_body_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything is saved on the iPad as you write. Open Backups and save a backup file to Files or iCloud Drive, and your notes are safe even if the iPad isn't."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo se guarda en el iPad mientras escribes. Abre Copias de seguridad y guarda un archivo de copia en Archivos o en iCloud Drive, y tus apuntes estarán a salvo aunque el iPad no lo esté."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout est enregistré sur l'iPad pendant que vous écrivez. Ouvrez Sauvegardes et enregistrez un fichier de sauvegarde dans Fichiers ou iCloud Drive : vos notes sont à l'abri même si l'iPad ne l'est pas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo é salvo no iPad enquanto você escreve. Abra Backups e salve um arquivo de backup no app Arquivos ou no iCloud Drive, e suas anotações ficam seguras mesmo se o iPad não ficar."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُحفظ كل شيء على الـ iPad أثناء الكتابة. افتح النسخ الاحتياطية واحفظ ملف نسخة احتياطية في الملفات أو iCloud Drive، فتبقى ملاحظاتك آمنة حتى لو لم يبقَ الـ iPad."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הכול נשמר באייפד תוך כדי כתיבה. פותחים את גיבויים ושומרים קובץ גיבוי ב-Files או ב-iCloud Drive, וההערות שלך בטוחות גם אם לאייפד יקרה משהו."
+          }
+        }
+      }
+    },
     "tour_backup_title": {
       "extractionState": "manual",
       "localizations": {
@@ -32514,6 +33088,88 @@
         }
       }
     },
+    "tour_look_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick a colour family, light or dark, and a Cloudy or Minimal style in Settings. You can change them any time."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En Ajustes, elige una familia de colores, claro u oscuro, y el estilo Nubes o Minimalista. Puedes cambiarlos cuando quieras."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans Réglages, choisissez une famille de couleurs, en clair ou en sombre, et le style Nuages ou Épuré. Vous pouvez les changer à tout moment."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em Configurações, escolha uma família de cores, claro ou escuro, e o estilo Nuvens ou Minimalista. Dá para mudar quando quiser."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "من الإعدادات، اختر عائلة ألوان، فاتحة أو داكنة، ونمط غيوم أو بسيط. يمكنك تغييرها في أي وقت."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "בהגדרות בוחרים משפחת צבעים, בהיר או כהה, וסגנון עננים או מינימלי. אפשר לשנות בכל זמן."
+          }
+        }
+      }
+    },
+    "tour_look_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make it yours"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hazlo tuyo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À votre goût"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do seu jeito"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اجعله على ذوقك"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שלך לגמרי"
+          }
+        }
+      }
+    },
     "tour_next": {
       "extractionState": "manual",
       "localizations": {
@@ -32551,6 +33207,88 @@
           "stringUnit": {
             "state": "translated",
             "value": "הבא"
+          }
+        }
+      }
+    },
+    "tour_pages_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At the end of the last page, slide up with two fingers and let go to add another one. Tap the page number at the bottom to see every page."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al final de la última página, desliza hacia arriba con dos dedos y suelta para añadir otra. Toca el número de página abajo para ver todas las páginas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À la fin de la dernière page, glissez vers le haut avec deux doigts et relâchez pour en ajouter une autre. Touchez le numéro de page en bas pour voir toutes les pages."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No fim da última página, deslize para cima com dois dedos e solte para adicionar outra. Toque no número da página embaixo para ver todas as páginas."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "في نهاية آخر صفحة، اسحب للأعلى بإصبعين ثم ارفعهما لإضافة صفحة أخرى. اضغط رقم الصفحة في الأسفل لرؤية كل الصفحات."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "בסוף העמוד האחרון, מחליקים למעלה בשתי אצבעות ומשחררים כדי להוסיף עמוד. נגיעה במספר העמוד למטה מציגה את כל העמודים."
+          }
+        }
+      }
+    },
+    "tour_pages_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add pages as you go"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade páginas sobre la marcha"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoutez des pages au fil de l\\'eau"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicione páginas no caminho"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أضف صفحات أثناء الكتابة"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מוסיפים עמודים תוך כדי"
           }
         }
       }
@@ -32838,47 +33576,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "טריקים עם ה-S Pen"
-          }
-        }
-      }
-    },
-    "tour_start_writing": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start writing"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Empezar a escribir"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Commencer à écrire"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Começar a escrever"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ابدأ الكتابة"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מתחילים לכתוב"
           }
         }
       }

@@ -7,6 +7,8 @@ import TaliCore
 enum Shelf: Hashable {
   case all, starred, trash
   case folder(String)
+  /// Every top-level folder as tiles, as if one folder held them all.
+  case allFolders
 }
 
 /// The library's state: notebooks and folders from the database, kept in step after every change.
@@ -75,6 +77,7 @@ final class Library {
     case .all: base = notebooks
     case .starred: base = notebooks.filter { starred.contains($0.id) }
     case .trash: return filtered(trash)
+    case .allFolders: return []
     case .folder(let id): base = notebooks.filter { $0.folderId == id }
     }
     return LibraryOrder.sorted(filtered(base), by: sort, reversed: sortReversed, opened: opened)
@@ -88,6 +91,7 @@ final class Library {
   /// Folders inside the open folder (at the top level, folders are only in the sidebar, as on Android).
   var subfoldersOfOpenFolder: [Folder] {
     if case .folder(let id) = shelf { return folders.filter { $0.parentId == id } }
+    if shelf == .allFolders { return folders.filter { $0.parentId == nil } }
     return []
   }
 
@@ -152,7 +156,7 @@ final class Library {
     guard var n = notebooks.first(where: { $0.id == id }) else { return }
     let rows = (try? db.items(of: id)) ?? []
     n.id = newId()
-    n.title = Names.numbered(n.title, taken: takenTitles(in: n.folderId))
+    n.title = Names.copy(n.title, taken: takenTitles(in: n.folderId))
     n.created = nowMillis()
     n.updated = n.created
     try? db.insert(n)

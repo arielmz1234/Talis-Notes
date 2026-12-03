@@ -31,10 +31,16 @@ struct PageInk: @unchecked Sendable {
   init(_ stroke: InkStroke, pk: PKStroke, mask: UIBezierPath?) {
     self.stroke = stroke
     self.pk = pk
+    let outline = HighlightLook.drawnByNotebook(stroke) ? HighlightLook.outline(stroke, mask: mask) : nil
+    // What it covers as drawn: a highlight the notebook draws itself reaches past PencilKit's own
+    // bounds, and a tile repainting just the box left the rest behind where it was (copies of a
+    // marker stroke wherever it was moved, 30 Nov 2026).
     var box = pk.renderBounds
+    if let outline { box = box.union(outline.boundingBoxOfPath) }
+    box = box.insetBy(dx: -2, dy: -2)
     if let mask { box = box.intersection(mask.bounds.insetBy(dx: -1, dy: -1)) }
     self.box = box.isNull ? .zero : box
-    outline = HighlightLook.drawnByNotebook(stroke) ? HighlightLook.outline(stroke, mask: mask) : nil
+    self.outline = outline
   }
 }
 
@@ -67,6 +73,10 @@ struct UnderItems: @unchecked Sendable {
 /// thread so they stay sharp at any zoom. Everything it reads is set from the main thread before it's
 /// asked to draw.
 final class PagesLayer: CALayer, @unchecked Sendable {
+  /// The page is drawn in two sets of tiles (see `TileStack`): what's behind the writing, and the
+  /// writing, shapes, text and pictures brought to the front, over it.
+  enum Part: Sendable { case all, backdrop, content }
+
   /// Everything a tile is drawn from. Tiles are drawn on background threads while the main thread
   /// changes these, so they're only ever read or written under the lock, and a tile draws from its
   /// own copy: read bare, a tile could take hold of the old lists just as the main thread let them go
@@ -145,23 +155,43 @@ final class PagesLayer: CALayer, @unchecked Sendable {
   /// paper as printed paper (the PDF). [pdf]: how an imported PDF's pages are drawn (see
   /// `SharpPage.Way`). Returns the version of the page it drew.
   @discardableResult
-  func paint(in cg: CGContext, scale given: CGFloat? = nil, print: Bool = false, pdf: SharpPage.Way = .lines) -> Int {
+  /// Whether anything over the paper (writing, shapes, text, pictures brought to the front) reaches
+  /// [rect]: the writing's tiles where there's none hold no picture at all.
+  func hasContent(in rect: CGRect) -> Bool {
+    let under = read(\.under)
+    if under.ink.contains(where: { $0.box.intersects(rect) }) || under.lockedDrawn.contains(where: { $0.box.intersects(rect) }) { return true }
+    if under.texts.contains(where: { TextLook.frame($0).intersects(rect) }) { return true }
+    if under.fills.contains(where: { CGRect($0.row.rect).intersects(rect) }) { return true }
+    if under.pictures.contains(where: { $0.row.front && $0.rect.intersects(rect) }) { return true }
+    return under.shapes.contains { s in
+      guard let b = s.geometry.bounds(s.size) else { return true }
+      let reach = CGFloat(ShapeOutline.cornerReach(size: s.size)) + CGFloat(s.size) * 2
+      return CGRect(b).insetBy(dx: -reach, dy: -reach).intersects(rect)
+    }
+  }
+
+  /// [part]: only what's behind the writing (paper, PDF pages, pictures at the back), or only
+  /// what's over it (see `TileStack`); everything by default (PDF export, thumbnails).
+  func paint(in cg: CGContext, scale given: CGFloat? = nil, print: Bool = false, pdf: SharpPage.Way = .lines, part: Part = .all) -> Int {
     // One copy of everything, taken at once (see `State`).
     let s = read { $0 }
     let layout = s.layout, count = s.count, paper = s.paper, picture = s.picture, under = s.under, drawsPaper = s.drawsPaper, endless = s.endless
     let rect = cg.boundingBoxOfClipPath
     let scale = given ?? max(cg.ctm.a / max(contentsScale, 1), 0.01)
-    if drawsPaper, let endless {
+    let behind = part != .content
+    if behind, drawsPaper, let endless {
       let area = rect.intersection(CGRect(origin: .zero, size: endless))
       if !area.isNull { PaperPainter.draw(paper, area: area, endless: true, in: cg, scale: scale, print: print, picture: picture) }
-    } else if drawsPaper {
+    } else if behind, drawsPaper {
       for i in 0..<max(count, 1) {
         let page = CGRect(layout.rect(i))
         guard page.intersects(rect) else { continue }
         PaperPainter.draw(paper, area: page, in: cg, scale: scale, print: print, picture: picture)
       }
     }
-    for p in under.pdfPages where p.rect.intersects(rect) { p.page.draw(in: p.rect, cg, pdf) }
+    if behind {
+      for p in under.pdfPages where p.rect.intersects(rect) { p.page.draw(in: p.rect, cg, pdf) }
+    }
     func draw(_ pic: PlacedPicture) {
       guard pic.rect.intersects(rect) else { return }
       cg.saveGState()
@@ -174,7 +204,11 @@ final class PagesLayer: CALayer, @unchecked Sendable {
     // Pictures sit behind everything like paper until they're brought to the front; then they're
     // drawn among the shapes and text by their place in the stack (Android's `drawAll`).
     // In their own order in the stack, so Send to back puts one behind another picture too.
-    for pic in under.pictures.filter({ !$0.row.front }).sorted(by: { $0.row.z < $1.row.z }) { draw(pic) }
+    if behind {
+      for pic in under.pictures.filter({ !$0.row.front }).sorted(by: { $0.row.z < $1.row.z }) { draw(pic) }
+    }
+    if part == .backdrop { return s.version }
+    // Fills are with the writing, under it: deleting one lets the paper through at once, as a stroke does.
     for f in under.fills where CGRect(f.row.rect).intersects(rect) { f.draw(in: cg) }
     // Shapes have sharp corners, as drawn with a ruler (round ends on open lines).
     cg.setLineCap(.round)
@@ -340,6 +374,30 @@ enum TextLook {
     return used.offsetBy(dx: CGFloat(t.x), dy: CGFloat(t.y)).insetBy(dx: -m, dy: -m)
   }
 
+  /// How wide [t]'s text is laid out no wider than [wrapAt] (world units): its longest line, with a
+  /// little room so it wraps the same way in a box that wide. An empty box is a letter or so wide.
+  static func fittedWidth(_ t: TextRow, wrapAt: Float) -> Float {
+    let least = t.fontSize * 0.6
+    guard !t.text.isEmpty else { return least }
+    let storage = NSTextStorage(attributedString: attributed(t))
+    let layout = NSLayoutManager()
+    let container = NSTextContainer(size: CGSize(width: CGFloat(wrapAt), height: .greatestFiniteMagnitude))
+    container.lineFragmentPadding = 0
+    layout.addTextContainer(container)
+    storage.addLayoutManager(layout)
+    layout.ensureLayout(for: container)
+    var widest: CGFloat = 0
+    layout.enumerateLineFragments(forGlyphRange: layout.glyphRange(for: container)) { _, usedRect, _, _, _ in
+      widest = max(widest, usedRect.width)
+    }
+    return min(max(Float(ceil(widest)) + 2, least), max(wrapAt, least))
+  }
+
+  /// Whether [t] hugs its text (it was fitted, not sized by hand): as wide as its text and no taller.
+  static func hugs(_ t: TextRow) -> Bool {
+    abs(fittedWidth(t, wrapAt: t.width) - t.width) <= 3 && t.height <= textHeight(t) + 2
+  }
+
   /// The box it fills: its width, and the taller of the text, a line and its own height.
   static func frame(_ t: TextRow) -> CGRect {
     let h = max(textHeight(t), t.fontSize * TextRow.line, t.height)
@@ -417,7 +475,7 @@ final class NoteCanvasView: PKCanvasView {
 final class PagesView: UIView {
   override class var layerClass: AnyClass { PagesLayer.self }
   var pages: PagesLayer { layer as! PagesLayer }
-  private(set) lazy var tiles = PageTiles(host: layer, painter: pages)
+  private(set) lazy var tiles = TileStack(host: layer, painter: pages)
 
   override init(frame: CGRect) {
     super.init(frame: frame)
@@ -454,6 +512,8 @@ struct NoteCanvas: UIViewRepresentable {
   var onPageCount: (Int) -> Void
   /// Where what's picked up is on screen, or nil; for the selection menu.
   var onSelection: (SelectionInfo?) -> Void = { _ in }
+  /// Only where what's picked up is on screen, every frame the page scrolls or zooms: for the menu alone.
+  var onSelectionMoved: (CGRect) -> Void = { _ in }
   /// A short message at the bottom ("Copied — hold anywhere to paste it").
   var onHint: (String) -> Void = { _ in }
   /// The text box being typed in, for the bar above it, or nil.
@@ -502,6 +562,9 @@ struct NoteCanvas: UIViewRepresentable {
     bridge?.coordinator = c
     v.minimumZoomScale = Coordinator.pagesLeastZoom
     v.maximumZoomScale = 6
+    // A pinch stops at the limits, as on Android. UIKit's bounce back from past them threw the page
+    // off and glided it back (the page's own layout doesn't follow that animation; 2 Dec 2026).
+    v.bouncesZoom = false
     v.showsVerticalScrollIndicator = false
     v.showsHorizontalScrollIndicator = false
     v.contentInsetAdjustmentBehavior = .never
@@ -578,11 +641,13 @@ struct NoteCanvas: UIViewRepresentable {
 
     /// Sets the canvas's drawing from here (inside `loading`), remembering it so PencilKit's report
     /// of it, however late, isn't taken for her writing.
-    func setDrawing(_ d: PKDrawing) {
-      guard let canvas else { return }
+    /// Returns the area (world units) whose writing changed, if any.
+    @discardableResult
+    func setDrawing(_ d: PKDrawing) -> CGRect? {
+      guard let canvas else { return nil }
       canvas.drawing = d
       ownDrawing = canvas.drawing
-      refreshInk(d)
+      return refreshInk(d)
     }
     /// The window's undo manager outlives this screen, so its steps are dropped on leaving: kept,
     /// Undo stayed lit after reopening with nothing real behind it (Android starts each visit fresh).
@@ -1062,6 +1127,11 @@ struct NoteCanvas: UIViewRepresentable {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { place() }
     }
 
+    /// The sides of the page voice memos sit on (`MemoRow.left` / `right`).
+    var memoSides: Set<Int> = [] {
+      didSet { if memoSides != oldValue { centre() } }
+    }
+
     private func centre() {
       guard let canvas, let pages else { return }
       let w = pages.worldSize.width * canvas.zoomScale
@@ -1071,7 +1141,12 @@ struct NoteCanvas: UIViewRepresentable {
       // While a text box is typed in, as much again as the keyboard covers, so a box at the very
       // end of the notebook can still be scrolled up clear of it.
       let typing = textEdit.view != nil && textEdit.typing ? keyboardOverlap : 0
-      let insets = UIEdgeInsets(top: parent.topClearance, left: side + parent.leftInset, bottom: CGFloat(PagePull.rest) + typing, right: side)
+      // Zoomed in, a side with voice memos keeps room for them past the paper's edge, so she can
+      // scroll a little sideways to reach one (the owner, 1 Dec 2026: they sit fixed beside the page).
+      let memoRoom = paged ? CGFloat(MemoRow.edge) + MemoSize.button / 2 + MemoSize.gap : 0
+      let left = memoSides.contains(MemoRow.left) ? max(side, memoRoom) : side
+      let right = memoSides.contains(MemoRow.right) ? max(side, memoRoom) : side
+      let insets = UIEdgeInsets(top: parent.topClearance, left: left + parent.leftInset, bottom: CGFloat(PagePull.rest) + typing, right: right)
       if canvas.contentInset != insets { canvas.contentInset = insets }
     }
 
@@ -1080,7 +1155,9 @@ struct NoteCanvas: UIViewRepresentable {
       zoomEndsPull()
       updateContent()
       layoutTextEditor()
-      redrawSelection()
+      if !lasso.loop.isEmpty { drawLoop() }
+      drawChrome()
+      reportSelection(moved: true)
       reportView()
     }
 
@@ -1113,7 +1190,7 @@ struct NoteCanvas: UIViewRepresentable {
       // The selection's frame and dots lie on the page and scroll with it: drawn again only for a
       // new zoom (drawn every frame of a scroll, they cost the scroll its smoothness).
       if lasso.bounds != nil, let canvas, canvas.zoomScale != chromeZoom || !lasso.chrome.covers(over: canvas) { drawChrome() }
-      reportSelection()
+      reportSelection(moved: true)
       if textEdit.view != nil { reportTextBar() }
     }
 

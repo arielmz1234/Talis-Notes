@@ -284,7 +284,7 @@
     <string name="n_saved_to_your_papers">حُفظ «%1$s» في أوراقك</string>
     <string name="n_selected">%1$s محددة</string>
     <string name="n_tap_again_to_turn_it">%1$s · اضغط مجددًا لعكس الترتيب</string>
-    <string name="name_e_g_i_beam">الاسم، مثل: عارضة I</string>
+    <string name="name_e_g_i_beam">اسم الشكل</string>
     <string name="name_e_g_weekly_planner">الاسم، مثل: مخطط أسبوعي</string>
     <string name="name_e_g_wide_lines">الاسم، مثل: سطور واسعة</string>
     <string name="name_this_memo">سمِّ هذه المذكرة</string>
@@ -344,6 +344,8 @@
     <string name="paper_isometric">متساوي القياس</string>
     <string name="paper_lines">مسطّر</string>
     <string name="paper_ruled">مسطّر بهامش</string>
+    <string name="paper_cornell_right">كورنيل ⇄</string>
+    <string name="paper_ruled_right">مسطّر بهامش ⇄</string>
     <string name="part_circle_drag_from_the_centre" formatted="false">قطاع دائري: اسحب من المركز إلى الخارج؛ يبدأ نصف دائرة. ثم اسحب نقطة الطرف لجعله أي نسبة % من الدائرة.</string>
     <string name="paste">لصق</string>
     <string name="paste_n_items">لصق %1$s عناصر</string>
@@ -677,6 +679,8 @@
     <string name="too_short_to_keep">قصير جدًا للاحتفاظ به</string>
     <string name="top_level">المستوى الأعلى</string>
     <string name="trace_over_or_touch_anything_to">مرّر فوق أي شيء أو المسه لتحديده، أو أحِط بمجموعة. ثم انقله أو غيّر حجمه أو لونه أو انسخه.</string>
+    <string name="lasso_rectangle">مستطيل</string>
+    <string name="drag_a_box_over_anything">اسحب مستطيلًا من أحد أركانه: يُحدَّد كل ما بداخله أو ما تلمسه حوافه.</string>
     <string name="turn_off">إيقاف</string>
     <string name="type_text">كتابة نص</string>
     <string name="undo">تراجع</string>
@@ -706,7 +710,6 @@
     <string name="tour_step_n_of_n">%1$s من %2$s</string>
     <string name="tour_skip">تخطٍّ</string>
     <string name="tour_next">التالي</string>
-    <string name="tour_start_writing">ابدأ الكتابة</string>
     <string name="take_the_tour">جولة في التطبيق</string>
     <string name="tour_write_title">اكتب كما على الورق</string>
     <string name="tour_write_body">صفحات A4 تتوالى أثناء الكتابة. قرّب بإصبعين للتكبير، واسحب بإصبعين للتمرير، ويُحفظ كل شيء لحظة كتابته.</string>
@@ -724,6 +727,10 @@
     <string name="tour_spen_body">اضغط مطولًا على زر S Pen للمسح بأي أداة. ضع نجمة على أقلامك المفضلة، ثم اضغط الزر مرتين للتنقل بينها. انقر بإصبعين للتراجع.</string>
     <string name="tour_backup_title">نسخة احتياطية دائمًا</string>
     <string name="tour_backup_body">يُحفظ كل شيء على الجهاز أثناء الكتابة. فعّل Google Drive أو النسخ الاحتياطي التلقائي من «النسخ الاحتياطية» أسفل الشاشة، وستبقى ملاحظاتك بأمان حتى لو لم يبقَ الجهاز.</string>
+    <string name="tour_pages_title">أضف صفحات أثناء الكتابة</string>
+    <string name="tour_pages_body">في نهاية آخر صفحة، اسحب للأعلى بإصبعين ثم ارفعهما لإضافة صفحة أخرى. اضغط رقم الصفحة في الأسفل لرؤية كل الصفحات.</string>
+    <string name="tour_look_title">اجعله على ذوقك</string>
+    <string name="tour_look_body">من الإعدادات، اختر عائلة ألوان، فاتحة أو داكنة، ونمط غيوم أو بسيط. يمكنك تغييرها في أي وقت.</string>
     <string name="follows_the_tablet_n">لغة الجهاز: %1$s</string>
     <string name="blank_pages_to_write_on">صفحات فارغة للكتابة</string>
     <string name="add_file">ملف</string>
@@ -731,6 +738,13 @@
     <string name="add_scan">مسح ضوئي</string>
     <string name="add_photo">صورة</string>
     <string name="from_your_gallery">من معرض الصور</string>
+    <string name="delete_n_folders">حذف %1$s مجلدات؟</string>
+    <string name="delete_n_items">حذف %1$s عناصر؟</string>
+    <string name="folders_contents_move_up">لا يُحذف شيء داخل المجلد: تنتقل دفاتره ومجلداته مستوى واحدًا للأعلى.</string>
+    <string name="all_folders">كل المجلدات</string>
+    <string name="one_folder_count">مجلد واحد</string>
+    <string name="n_folders_count">%1$s مجلدات</string>
+    <string name="n_restored">تمت استعادة «%1$s»</string>
     <string name="adding_n">جارٍ إضافة «%1$s»…</string>
     <string name="adding_n_page_n_of_n">جارٍ إضافة «%1$s»، الصفحة %2$s من %3$s…</string>
     <string name="adding_pictures">جارٍ إضافة الصور…</string>
@@ -769,6 +783,7 @@
     <string name="colours_sky">سماوي</string>
     <string name="colours_sage">أخضر هادئ</string>
     <string name="colours_peach">خوخي</string>
+    <string name="colours_tangerine">يوسفي</string>
     <string name="recommended">مُستحسن</string>
     <string name="your_notebooks_aren_t_backed_up">دفاترك غير محفوظة احتياطيًا</string>
     <string name="connect_your_google_drive_to_back">اربط Google Drive وستُحفظ احتياطيًا تلقائيًا.</string>
@@ -785,8 +800,6 @@
     <string name="drag_the_corners_or_sides_to_crop">اسحب الزوايا أو الجوانب للقص</string>
     <string name="draw_a_box_around_it">ارسم إطارًا حوله</string>
     <string name="tips_and_tricks">نصائح وحيل</string>
-    <string name="feat_paste_title">اضغط مطولًا للصق</string>
-    <string name="feat_paste_body">انسخ شيئًا أو قصّه، ثم اترك القلم أو إصبعك ثابتًا في أي مكان من الصفحة: تظهر فقاعة «لصق» هناك. الصور والنصوص المنسوخة من تطبيقات أخرى تُلصق بالطريقة نفسها.</string>
     <string name="feat_circle_title">أحِط للتحديد</string>
     <string name="feat_circle_body">فعّل «أحِط للتحديد» في إعدادات القلم. ارسم حلقة حول شيء، ثم اضغط بالقلم على الحلقة واستمر: تتوهج وتلتقط ما بداخلها دون تغيير الأداة.</string>
     <string name="feat_box_title">إطار حول أي شيء</string>
@@ -795,10 +808,6 @@
     <string name="feat_starpens_body">اضغط على النجمة في إعدادات القلم. وقلم S Pen قريب من الشاشة، اضغط زره مرتين للانتقال إلى القلم المميز التالي، أو ثلاث مرات للرجوع. اضغط الزر مطولًا للمسح.</string>
     <string name="feat_fingers_title">تراجع بأصابعك</string>
     <string name="feat_fingers_body">المس الصفحة بإصبعين للتراجع، وبثلاثة أصابع للإعادة. يمكنك إيقاف ذلك من القائمة ⋯.</string>
-    <string name="feat_tidy_title">خطوط مرتبة ومحاذاة</string>
-    <string name="feat_tidy_body">تثبت الخطوط أفقيًا وعموديًا وعلى 45° أثناء رسمها أو تدويرها، وتلتصق الأشكال بحواف بعضها وزواياها ومنتصفاتها. أوقف المحاذاة من الأشكال › النمط.</string>
-    <string name="feat_dots_title">غيّر الشكل بنقاطه</string>
-    <string name="feat_dots_body">حدّد شكلًا باللاسو، أو اضغط عليه بأداة الأشكال، لترى نقاطه. اسحب نقطة الدائرة لتغيير نصف قطرها، وطرفي القطاع لاختيار مقدار الدائرة، وزوايا المثلث لزواياه. تعرض الشارة السنتيمترات والدرجات.</string>
     <string name="feat_fill_title">املأ شكلًا</string>
     <string name="feat_fill_body">اختر أداة التعبئة واضغط داخل أي شكل مغلق، حتى لو رسمت حدوده بيدك. اختر اللون ودرجة الشفافية من لوحة الأداة.</string>
     <string name="feat_shot_title">التقط جزءًا من الصفحة</string>
@@ -815,12 +824,20 @@
     <string name="feat_room_body">العين تخفي أشرطة الأدوات. ومن القائمة ⋯، يخفي «ملء الشاشة» أشرطة الجهاز أيضًا، ويسمح «الكتابة بين الصفحات» للخط بأن يمتد من صفحة إلى التالية.</string>
     <string name="feat_star_title">ميّز دفاترك بنجمة</string>
     <string name="feat_star_body">اضغط مطولًا على دفتر واختر «تمييز بنجمة». للدفاتر المميزة مكان خاص في الشريط الجانبي، تحت كل الدفاتر.</string>
-    <string name="feat_colours_title">اختر عائلة ألوان</string>
-    <string name="feat_colours_body">من الإعدادات، اختر ليلكي أو سماوي أو أخضر هادئ أو خوخي، بالوضع الفاتح أو الداكن، مع نمط غيوم أو بسيط.</string>
     <string name="scribble_to_delete">الخربشة للحذف</string>
     <string name="scribble_to_delete_detail">بالقلم، اخربش ذهابًا وإيابًا فوق الكتابة لحذفها</string>
     <string name="feat_scribble_title">الخربشة للحذف</string>
     <string name="feat_scribble_body">فعّل «الخربشة للحذف» في لوحة الممحاة. ثم اخربش ذهابًا وإيابًا فوق الكتابة بالقلم، فتُحذف مع الخربشة. التراجع يعيدها.</string>
+    <string name="feat_erases_title">اختر ما تمسحه الممحاة</string>
+    <string name="feat_erases_body">اضغط الممحاة مرة أخرى لإعداداتها. تحت تمسح، ألغِ تحديد ما يجب أن تتركه: قلم، أو قلم تمييز، أو تعبئة. هكذا تمسح كتابتك دون أن تلمس ما ميّزته أو لوّنته.</string>
+    <string name="feat_hold_title">اضغط مطولًا لصنع شكل</string>
+    <string name="feat_hold_body">ارسم خطًا أو سهمًا أو دائرة أو مستطيلًا أو مثلثًا أو منحنى متموجًا وأبقِ القلم ثابتًا في النهاية: يصبح شكلًا مرتبًا، وإذا واصلت التحريك قبل الرفع يتغير حجمه. مع تشغيل سهم تلقائي في لوحة الأشكال، يصبح السهم الذي ترسمه مرتبًا فور رفع القلم.</string>
+    <string name="feat_shapes_title">كل الأشكال</string>
+    <string name="feat_shapes_body">في أداة الأشكال خطوط وأسهم ومنحنيات ودوائر ومستطيلات ومثلثات ونجوم وغيرها. اضغط أشكال أكثر لأشكال حسب المادة: الهندسة وعلوم الحاسوب والقانون والصحة والاقتصاد والتصميم وغيرها. ضع نجمة على مادة لتبقى أشكالها في اللوحة.</string>
+    <string name="feat_record_title">سجّل محاضرة</string>
+    <string name="feat_record_body">اضغط الميكروفون في شريط الأدوات للتسجيل. اضغط تم للاستماع، ثم إضافة لتضعه بجانب الصفحة. اضغط مذكرة صوتية لتشغيلها، أو اضغط مطولًا واسحبها للأعلى أو للأسفل، أو أعطها عنوانًا.</string>
+    <string name="feat_files_title">دفاتر وملفات PDF وشرائح وصور</string>
+    <string name="feat_files_body">اضغط + في المكتبة لدفتر جديد، أو ملف PDF، أو شرائح PowerPoint، أو صور من ملفاتك، أو صورة من معرضك، أو الكاميرا. تُفتح ملفات PDF والشرائح والصور للعرض فقط: اضغط كتابة لتكتب عليها. ما تفتحه من تطبيق آخر يُفتح هنا أيضًا.</string>
     <string name="auto_arrow">سهم تلقائي</string>
     <string name="auto_arrow_detail">ارسم خطًا ثم رأسه.</string>
     <string name="slides">الشرائح</string>

@@ -54,7 +54,9 @@ struct AreaFillTests {
 
   @Test func theMaskIsNoBiggerThanItsLimit() {
     let page = AreaFill.grid(for: Rect(0, 0, 1322, 1871))
-    #expect(abs(page.k - 1400 / 1871) < 1e-5 && page.h == 1400 && page.w == Int(Float(1322) * (1400 / 1871)))
+    #expect(page.k == 1 && page.h == 1871 && page.w == 1322)
+    let wide = AreaFill.grid(for: Rect(0, 0, 2200, 2200))
+    #expect(abs(wide.k - 2000 / 2200) < 1e-5 && abs(wide.w - 2000) <= 1 && abs(wide.h - 2000) <= 1)
     let small = AreaFill.grid(for: Rect(0, 0, 400, 300))
     #expect(small.k == 1 && small.w == 400 && small.h == 300)
     #expect(AreaFill.bridgeCells(1) == 3 && AreaFill.bridgeCells(0.2) == 1)
@@ -67,6 +69,26 @@ struct AreaFillTests {
     let label = AreaFill.Wall(id: "label", paths: [[Pt(40, 50), Pt(60, 50)]], size: 1)
     let passing = AreaFill.Wall(id: "passing", paths: [[Pt(50, 0), Pt(50, 15)]], size: 1)
     #expect(AreaFill.outline(of: [box, label, passing], f, w, h, window: window, k: 1) == ["box"])
+  }
+
+  /// A narrow corner where two lines meet fills right into its tip (it used to stay white there).
+  @Test func aNarrowCornerFillsToItsTip() throws {
+    var alpha = [UInt8](repeating: 0, count: w * h)
+    func ink(_ x: Int, _ y: Int) { if (0..<w).contains(x) && (0..<h).contains(y) { alpha[y * w + x] = 255 } }
+    for x in 10...90 {
+      ink(x, 50)
+      // A line rising gently from the corner at (10, 50) to (90, 30).
+      let y = 50 - Double(x - 10) * 20 / 80
+      ink(x, Int(y.rounded()))
+    }
+    for y in 30...50 { ink(90, y) }
+    let walls = alpha.map { $0 > 40 }
+    let flood = try #require(AreaFill.fill(walls, w, h, 80, 45, bridge: 2, growBack: false))
+    let shown = AreaFill.underLines(flood, w, h, alpha: alpha, bridge: 2)
+    #expect(shown[49 * w + 20], "the corner fills near its tip")
+    #expect(shown[49 * w + 24], "and along it")
+    #expect(!shown[52 * w + 40], "and nothing below the line")
+    #expect(!shown[20 * w + 40], "or above the other one")
   }
 
   @Test func aPolygonsAreaIsSignedByItsDirection() {

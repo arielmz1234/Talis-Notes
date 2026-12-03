@@ -29,7 +29,8 @@ struct FillTapTests {
     #expect(!FillTap.runsThrough(shape, ink: [], shapes: [shape]))
     #expect(FillTap.runsThrough(shape, ink: [[Pt(100, 20), Pt(100, 180)]], shapes: [shape]), "writing inside it")
     #expect(!FillTap.runsThrough(shape, ink: [[Pt(300, 20), Pt(300, 180)]], shapes: [shape]), "writing beside it")
-    #expect(!FillTap.runsThrough(shape, ink: [], shapes: [shape, across]), "a line that only has its ends outside doesn't count: its points decide")
+    #expect(FillTap.runsThrough(shape, ink: [[Pt(100, 0), Pt(100, 200)]], shapes: [shape]), "a straight line whose ends sit on its outline")
+    #expect(FillTap.runsThrough(shape, ink: [], shapes: [shape, across]), "a line right across it, its ends outside, splits it too")
     let inside = ShapeRow(id: "in", geometry: ShapeKind.LINE.inBox(Pt(20, 100), Pt(180, 100)), pen: "FINELINER", color: -1, size: 2)
     #expect(FillTap.runsThrough(shape, ink: [], shapes: [shape, inside]))
   }
@@ -73,6 +74,45 @@ struct FillTapTests {
     #expect(area.cells.count == area.width * area.height)
     #expect(area.cells[area.height / 2 * area.width + area.width / 2])
     #expect(area.outline == ["square"], "only the lines round it move with it")
+  }
+
+  /// A thin, faint outline (no solid ink): the colour reaches it and stops there, never past it;
+  /// a square grow-back went out the far side (the owner, 2 Dec 2026).
+  @Test func aFillStaysInsideAThinFaintOutline() {
+    let window = Rect(0, 0, 600, 400)
+    let alpha = squareMask(window).map { $0 ? UInt8(110) : 0 }
+    guard case let .area(area) = AreaFill.find(alpha: alpha, window: window, at: Pt(200, 200), walls: squareWalls) else {
+      Issue.record("expected an area")
+      return
+    }
+    #expect(area.rect.left >= 100 && area.rect.right <= 301, "never out past the line")
+    #expect(area.rect.top >= 100 && area.rect.bottom <= 301)
+    #expect(area.rect.left <= 101 && area.rect.right >= 300, "right up to the line, no paper showing")
+  }
+
+  /// Both halves of a square split by a line meet under it.
+  @Test func twoFillsEitherSideOfALineMeetUnderIt() {
+    let window = Rect(0, 0, 600, 400)
+    let (k, w, _) = AreaFill.grid(for: window)
+    var mask = squareMask(window)
+    let mid = Int((200 - window.left) * k)
+    for y in Int(100 * k)...Int(300 * k) { mask[y * w + mid] = true }
+    guard case let .area(left) = AreaFill.find(mask: mask, window: window, at: Pt(150, 200), walls: squareWalls),
+      case let .area(right) = AreaFill.find(mask: mask, window: window, at: Pt(250, 200), walls: squareWalls)
+    else {
+      Issue.record("expected two areas")
+      return
+    }
+    // Along the middle row (k is 1 here: a cell per world unit). Under the outline's own ink the
+    // colour may run a few cells along it, which is hidden, so the box isn't what's checked.
+    func at(_ area: AreaFill.Area, _ x: Float, _ y: Float) -> Bool {
+      let cx = Int(x - area.rect.left), cy = Int(y - area.rect.top)
+      guard (0..<area.width).contains(cx), (0..<area.height).contains(cy) else { return false }
+      return area.cells[cy * area.width + cx]
+    }
+    #expect(at(left, 199, 200) && at(left, 200, 200), "the left fill reaches under the line")
+    #expect(at(right, 200, 200) && at(right, 201, 200), "the right fill reaches under it too, no paper between")
+    #expect(!at(left, 202, 200) && !at(right, 198, 200), "neither crosses the line")
   }
 
   @Test func outsideTheSquareNothingIsClosed() {

@@ -360,7 +360,7 @@ extension NoteCanvas.Coordinator {
     }
     pages.pages.under.setLockedInk(new) { self.mask(for: $0) }
     let after = Dictionary(new.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-    redrawPage(unionOf(old.filter { after[$0.id] != $0 } + new.filter { before[$0.id] != $0 }))
+    redrawPage(unionOf(old.filter { after[$0.id] != $0 } + new.filter { before[$0.id] != $0 }), writingOnly: true)
     touch()
   }
 

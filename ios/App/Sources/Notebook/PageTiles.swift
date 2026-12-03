@@ -46,6 +46,17 @@ final class PageTiles {
     /// The version it must show at least.
     var dirty: Int
     var running = false
+    /// What changed (world units) since its newest picture: only that is painted again, over a copy
+    /// of it. Nil: everything (no picture yet, or the whole page changed).
+    var part: CGRect?
+
+    /// Its newest picture, when it shows everything up to `finished`.
+    var newest: CGImage? {
+      guard finished >= 0 else { return nil }
+      if hasPicture { return picture }
+      guard shown == finished, let c = layer.contents else { return nil }
+      return (c as! CGImage)
+    }
 
     init(dirty: Int) {
       self.dirty = dirty
@@ -78,6 +89,12 @@ final class PageTiles {
   private var doomed: [CALayer] = []
   /// Run once the page loaded again is up.
   private var revealThen: [() -> Void] = []
+  /// While erasing: only the tiles on screen are drawn again, so the ones under the eraser don't wait
+  /// behind the ring round the screen and the coarse level (60-150 of them an erase, 30 Nov 2026).
+  /// The rest are drawn once it's over.
+  var onScreenOnly = false {
+    didSet { if oldValue, !onScreenOnly { schedule() } }
+  }
   private var world = CGSize(width: 1, height: 1)
   private var visible = CGRect.null
   private var screen: CGFloat = 2
@@ -85,9 +102,22 @@ final class PageTiles {
   private var keep: Set<Key> = []
   private var shownTarget: Int?
 
-  init(host: CALayer, painter: PagesLayer) {
+  /// Which part of the page these tiles draw (see `TileStack`).
+  let layer: PagesLayer.Part
+
+  init(host: CALayer, painter: PagesLayer, layer: PagesLayer.Part = .all) {
     self.host = host
     self.painter = painter
+    self.layer = layer
+  }
+
+  /// The pictures up at the zoom shown over [area] (world units), with where each sits: what's on
+  /// screen there right now.
+  func shown(over area: CGRect) -> [(rect: CGRect, image: Any)] {
+    tiles.compactMap { k, t in
+      guard k.level == target, t.attached, let c = t.layer.contents, rect(k).intersects(area) else { return nil }
+      return (rect(k), c)
+    }
   }
 
   // MARK: Geometry
@@ -171,6 +201,10 @@ final class PageTiles {
       addGroup(reveal, then: [], reveal: target)
     }
     schedule()
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    hideCovered()
+    CATransaction.commit()
   }
 
   /// What's under [area] (world units; nil: everywhere) is drawn again. It stays as it was on
@@ -179,14 +213,26 @@ final class PageTiles {
     FrameMeter.shared.noteCaller("invalidate")
     let version = painter.version
     var waits: [Key: Int] = [:]
-    let grown = area?.insetBy(dx: -2, dy: -2)
+    // With room round it: a tile repaints only this part, and anything drawn a little past what it
+    // reported (a wide pen, an outline) would stay behind.
+    let grown = area?.insetBy(dx: -12, dy: -12)
     for (k, t) in tiles {
       guard grown.map({ rect(k).intersects($0) }) ?? true else { continue }
       t.dirty = version
+      if let grown, t.part != nil {
+        t.part = t.part!.union(rect(k).intersection(grown))
+      } else {
+        t.part = nil
+      }
       if !keep.contains(k), !t.attached {
         drop(k)
         continue
       }
+      // While only the screen is drawn (an eraser sweep), the coarse tiles aren't drawn at all: a
+      // change waiting for them too waited out `longestWait` every time, so what the eraser took
+      // stayed on the page a second or more (under a highlight, where nothing covers it meanwhile,
+      // until the eraser lifted, 1 Dec 2026).
+      if onScreenOnly, k.level != target { continue }
       if rect(k).intersects(visible), t.attached || k.level == target { waits[k] = version }
     }
     if !waits.isEmpty { addGroup(waits, then: [], reveal: nil) }
@@ -267,7 +313,60 @@ final class PageTiles {
       revealThen = []
     }
     for f in then { f() }
+    hideCovered()
     CATransaction.commit()
+  }
+
+  /// See-through tiles (the writing's, over the paper): a tile of another zoom is hidden wherever the
+  /// tiles of the zoom shown cover it on screen. Opaque tiles hid the coarse ones behind them; the
+  /// writing's let them show through, so a blurry, older copy of the writing showed under the sharp
+  /// one (strokes looking worse once kept, moved writing still at its old place, erased lines back
+  /// until the sweep ended: 30 Nov 2026). Shown again while the sharp ones aren't up (a quick scroll).
+  ///
+  /// Each spot on screen shows one level only: the best one up there (the zoom shown, then the
+  /// nearest to it, sharper first). See-through ink (a shape's fill, a highlight) drawn by two levels
+  /// at once looked darker: in bands where a coarse tile showed beside sharp ones, and all over for a
+  /// few frames each time the zoom crossed into a new level, when the last level's tiles and the
+  /// coarse ones under them both showed until the new ones were up (the owner, 2 Dec 2026).
+  private func hideCovered() {
+    guard layer == .content else { return }
+    let goal = target
+    func rank(_ l: Int) -> Int { l == goal ? 0 : abs(l - goal) * 2 + (l > goal ? 0 : 1) }
+    let up = tiles.compactMap { k, t -> (rect: CGRect, rank: Int)? in
+      guard t.attached, t.shown >= 0 else { return nil }
+      let r = rect(k)
+      return r.intersects(visible) ? (r, rank(k.level)) : nil
+    }
+    for (k, t) in tiles where t.attached {
+      let r = rect(k)
+      let onScreen = r.intersection(visible)
+      let mine = rank(k.level)
+      let over = onScreen.isNull ? [] : up.filter { $0.rank < mine && $0.rect.intersects(onScreen) }.map(\.rect)
+      var shown: CGPath?
+      if onScreen.isNull {
+        shown = nil
+      } else if over.isEmpty {
+        shown = CGPath(rect: r, transform: nil)
+      } else if over.contains(where: { $0.contains(onScreen) }) {
+        shown = nil
+      } else {
+        let better = CGMutablePath()
+        better.addRects(over)
+        let rest = CGPath(rect: onScreen, transform: nil).subtracting(better.normalized())
+        shown = rest.isEmpty || rest.boundingBoxOfPath.width < 0.01 || rest.boundingBoxOfPath.height < 0.01 ? nil : rest
+      }
+      let hidden = shown == nil
+      if t.layer.isHidden != hidden { t.layer.isHidden = hidden }
+      if hidden || over.isEmpty {
+        if t.layer.mask != nil { t.layer.mask = nil }
+        continue
+      }
+      var toTile = CGAffineTransform(translationX: -r.minX, y: -r.minY)
+      let mask = (t.layer.mask as? CAShapeLayer) ?? CAShapeLayer()
+      mask.frame = CGRect(origin: .zero, size: r.size)
+      mask.path = shown?.copy(using: &toTile)
+      if t.layer.mask !== mask { t.layer.mask = mask }
+    }
   }
 
   /// Tiles of other zooms go once the screen is covered at this one (the coarse one round it stays).
@@ -289,7 +388,8 @@ final class PageTiles {
     t.hasPicture = false
     if !t.attached, let host {
       t.layer.frame = rect(k)
-      t.layer.zPosition = CGFloat(k.level) - 100
+      // The writing's tiles over the paper's, each set finest on top.
+      t.layer.zPosition = CGFloat(k.level) - (layer == .backdrop ? 200 : 100)
       host.addSublayer(t.layer)
       t.attached = true
     }
@@ -300,12 +400,20 @@ final class PageTiles {
   /// showing what it carries. Waiting for them in the queue hid the copy for 170-190 ms on an iPad
   /// Pro 10.5 (30 Nov 2026), half of a quick move. A few tiles, a few milliseconds each.
   func drawNow(_ area: CGRect) {
-    let grown = area.insetBy(dx: -2, dy: -2)
+    let grown = area.insetBy(dx: -12, dy: -12)
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     for (k, t) in tiles where k.level == target && t.attached && rect(k).intersects(grown) && rect(k).intersects(visible) {
       let scale = Self.scale(k.level)
-      let (image, version) = Self.draw(painter, rect(k), scale: scale, points: scale / max(screen, 1))
+      // Being drawn in the background too: drawn whole here, as that picture's part isn't in the
+      // newest one yet (a partial repaint over it left bits of erased writing on the page).
+      // The area asked for is always painted again, whatever the tile has been told so far (a pick-up
+      // asks before the page has said what left it: painting only what it knew left the picked-up
+      // writing on the page while it was carried, 30 Nov 2026).
+      let partial = !t.running && t.part != nil
+      let part = partial ? t.part!.union(rect(k).intersection(grown)) : nil
+      let (image, version) = Self.draw(painter, rect(k), scale: scale, points: scale / max(screen, 1), base: partial ? t.newest : nil, part: part, layer: layer)
+      t.part = .null
       if version > t.finished {
         t.finished = version
         t.picture = image
@@ -313,6 +421,7 @@ final class PageTiles {
       }
       put(k)
     }
+    hideCovered()
     CATransaction.commit()
     settle()
   }
@@ -338,7 +447,11 @@ final class PageTiles {
       if waiting.contains(k) { base -= 50 }
       return base + d
     }
-    queue = tiles.compactMap { k, t in !t.running && t.finished < t.dirty ? k : nil }.sorted { rank($0) < rank($1) }
+    queue = tiles.compactMap { k, t in
+      guard !t.running, t.finished < t.dirty else { return nil }
+      if onScreenOnly, k.level != target || !rect(k).intersects(visible) { return nil }
+      return k
+    }.sorted { rank($0) < rank($1) }
     pump()
   }
 
@@ -352,12 +465,21 @@ final class PageTiles {
       let scale = Self.scale(k.level)
       let points = scale / max(screen, 1)
       let painter = self.painter
+      let which = layer
       let empty = !area.intersects(CGRect(origin: .zero, size: world))
+      // Only the part that changed, over its newest picture, when there's one.
+      nonisolated(unsafe) let base = t.part == nil ? nil : t.newest
+      let part = t.part
+      t.part = .null
+      // The version this picture stands for is the page's now: anything changed while it's drawn
+      // marks the tile again (its part kept), so no change is lost under a partial repaint.
+      let asOf = painter.version
       nonisolated(unsafe) let tile = t
       let asked = CACurrentMediaTime()
       DispatchQueue.global(qos: .userInitiated).async {
         let d0 = CACurrentMediaTime()
-        let (image, version) = empty ? (nil, painter.version) : Self.draw(painter, area, scale: scale, points: points)
+        let (image, _) = empty ? (nil, asOf) : Self.draw(painter, area, scale: scale, points: points, base: base, part: part, layer: which)
+        let version = asOf
         let drew = CACurrentMediaTime() - d0
         nonisolated(unsafe) let done = image
         DispatchQueue.main.async { [weak self] in
@@ -383,6 +505,7 @@ final class PageTiles {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       put(k)
+      hideCovered()
       CATransaction.commit()
     }
     settle()
@@ -391,18 +514,34 @@ final class PageTiles {
   }
 
   /// One tile: [area] (world units) at [scale] pixels a unit.
-  nonisolated private static func draw(_ painter: PagesLayer, _ area: CGRect, scale: CGFloat, points: CGFloat) -> (CGImage?, Int) {
+  /// [base], [part]: only [part] (world units) is painted again, over a copy of [base] (the tile's
+  /// newest picture). Erasing a letter repaints a letter's worth, not 512 pixels square of everything.
+  nonisolated private static func draw(_ painter: PagesLayer, _ area: CGRect, scale: CGFloat, points: CGFloat, base: CGImage? = nil, part: CGRect? = nil, layer: PagesLayer.Part = .all) -> (CGImage?, Int) {
     let px = tilePixels
+    // Nothing over the paper here: no picture (most of the writing's tiles), saving its memory.
+    if layer == .content, !painter.hasContent(in: area.insetBy(dx: -2, dy: -2)) { return (nil, painter.version) }
     guard let space = CGColorSpace(name: CGColorSpace.sRGB),
       let cg = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
     else { return (nil, painter.version) }
+    var clip = area
+    if let base, let part {
+      // Nothing changed: the picture as it is (a newer version number all the same).
+      if part.isNull { return (base, painter.version) }
+      cg.draw(base, in: CGRect(x: 0, y: 0, width: px, height: px))
+      // Out to whole pixels, so no half-cleared pixel is left at its edge.
+      let x0 = floor((part.minX - area.minX) * scale) - 1, y0 = floor((part.minY - area.minY) * scale) - 1
+      let x1 = ceil((part.maxX - area.minX) * scale) + 1, y1 = ceil((part.maxY - area.minY) * scale) + 1
+      clip = area.intersection(CGRect(x: area.minX + x0 / scale, y: area.minY + y0 / scale, width: (x1 - x0) / scale, height: (y1 - y0) / scale))
+      if clip.isNull { return (base, painter.version) }
+    }
     // y down, as UIKit draws.
     cg.translateBy(x: 0, y: CGFloat(px))
     cg.scaleBy(x: 1, y: -1)
     cg.scaleBy(x: scale, y: scale)
     cg.translateBy(x: -area.minX, y: -area.minY)
-    cg.clip(to: area)
-    let version = painter.paint(in: cg, scale: points, pdf: .picture)
+    cg.clip(to: clip)
+    if base != nil { cg.clear(clip) }
+    let version = painter.paint(in: cg, scale: points, pdf: .picture, part: layer)
     return (cg.makeImage(), version)
   }
 }

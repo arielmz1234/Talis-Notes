@@ -92,42 +92,33 @@ struct TriangleShapeTests {
     #expect(moved[2].dist(Pt(60, -170)) < 20)
   }
 
-  @Test func itMovesAWholeDegreeAtATime() {
-    for x: Float in [30, 70, 123, 151] {
-      let g = t.withHandle(2, Pt(x, -113))
-      for a in g.triangleAngles { #expect(abs(a - a.rounded()) < 0.05, "angle \(a) from x=\(x)") }
-      #expect(anglesOf(g).reduce(0, +) == 180)
-    }
+  @Test func awayFromTheUsualAnglesItFollowsTheFinger() {
+    let p = Pt(120, -150)
+    #expect(corners(t.withHandle(2, p))[2] == p)
   }
 
   @Test func anglesLockOnToTheUsualOnes() {
-    #expect(TriangleShape.lockAngle(43.2) == 45)
-    #expect(TriangleShape.lockAngle(31.9) == 30)
-    #expect(TriangleShape.lockAngle(40.7) == 40)
-    // Between them it just moves by whole degrees.
-    #expect(TriangleShape.lockAngle(37.3) == 37)
-    #expect(TriangleShape.lockAngle(51.8) == 52)
+    #expect(TriangleShape.cornerLock(43.2) == 45)
+    #expect(TriangleShape.cornerLock(31.9) == 30)
+    #expect(TriangleShape.cornerLock(40.7) == 40)
+    #expect(TriangleShape.cornerLock(92.8) == 90)
+    // Between them, nothing.
+    #expect(TriangleShape.cornerLock(37.3) == nil)
+    #expect(TriangleShape.cornerLock(51.8) == nil)
   }
 
-  @Test func nearbyPositionsGiveDifferentTriangles() {
-    // Small moves still change it: it isn't stuck to a coarse grid.
-    let seen = Set((0..<12).map { k in anglesOf(t.withHandle(2, Pt(140 + Float(k) * 2, -120))) })
-    #expect(seen.count >= 6, "only \(seen.count) different triangles")
-  }
-
-  @Test func nearlyRightAngleBecomesExact() {
-    #expect(anglesOf(t.withHandle(2, Pt(6, -120)))[0] == 90)
+  @Test func onlyTheDraggedCornersAngleLocks() {
+    let p = Pt(6, -140)
+    #expect(corners(t.withHandle(2, p))[2] == p)
+    #expect(corners(t.withHandle(2, Pt(104, -150)))[2] == Pt(104, -150))
   }
 
   @Test func nearlyRightAngleAtTheMovingCornerBecomesExact() {
     // On (almost) the circle over the base: a right angle at the corner being dragged.
-    let g = t.withHandle(2, Pt(100 + 99 * cosf(2.2), -99 * sinf(2.2)))
-    #expect(anglesOf(g)[2] == 90)
-  }
-
-  @Test func nearlyIsoscelesBecomesExact() {
-    let a = anglesOf(t.withHandle(2, Pt(104, -90)))
-    #expect(a[0] == a[1])
+    let p = Pt(100 + 99 * cosf(2.2), -99 * sinf(2.2))
+    let g = t.withHandle(2, p)
+    #expect(abs(g.triangleAngles[2] - 90) < 0.01)
+    #expect(corners(g)[2].dist(p) < 3)
   }
 
   @Test func oldTrianglesBecomeTriangleShapes() {
