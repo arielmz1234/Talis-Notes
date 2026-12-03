@@ -17,7 +17,7 @@ final class ErasePatchTests: XCTestCase {
 
   private func argb(_ v: UInt32) -> Int32 { Int32(bitPattern: v) }
 
-  private func ink(_ id: String, _ z: Int64, _ pen: PenType = .FINELINER, _ color: UInt32, _ size: Float, _ path: (Float) -> Pt) -> InkStroke {
+  private func ink(_ id: String, _ z: Int64, pen: PenType = .FINELINER, _ color: UInt32, _ size: Float, _ path: (Float) -> Pt) -> InkStroke {
     let n = 160
     let points = (0...n).map { i -> InkInput in
       let p = path(Float(i) / Float(n))
@@ -73,7 +73,7 @@ final class ErasePatchTests: XCTestCase {
     var out = [try fill("f1", 1, 0xB0E0_4040, Rect(180, 180, 560, 560)), try fill("f2", 2, 0x8040_90E0, Rect(480, 300, 900, 720))]
     for k in 0..<6 {
       let f = Float(k)
-      out.append(ink("h\(k)", 10 + Int64(k), .HIGHLIGHTER, 0x66FF_60A0, 24) { t in Pt(140 + 170 * f + 260 * t, 160 + 640 * t) }.row)
+      out.append(ink("h\(k)", 10 + Int64(k), pen: .HIGHLIGHTER, 0x66FF_60A0, 24) { t in Pt(140 + 170 * f + 260 * t, 160 + 640 * t) }.row)
     }
     for k in 0..<14 {
       let f = Float(k)
@@ -84,7 +84,7 @@ final class ErasePatchTests: XCTestCase {
     out.append(box.itemRow)
     let text = TextRow(id: "t1", z: 60, text: "Moment of inertia of the whole section", x: 560, y: 400, width: 460, fontSize: 34, color: argb(0xFF70_2090))
     out.append(text.row(textHeight: 50))
-    out.append(ink("h9", 70, .HIGHLIGHTER, 0x66FF_E040, 30) { t in Pt(540 + 500 * t, 425) }.row)
+    out.append(ink("h9", 70, pen: .HIGHLIGHTER, 0x66FF_E040, 30) { t in Pt(540 + 500 * t, 425) }.row)
     return out
   }
 
@@ -154,7 +154,7 @@ final class ErasePatchTests: XCTestCase {
   }
 
   func testHighlightAcrossHighlights() async throws {
-    let mark = ink("mark", 5, .HIGHLIGHTER, 0x6640_E0A0, 26) { t in Pt(60 + 1150 * t, 640 - 200 * t) }
+    let mark = ink("mark", 5, pen: .HIGHLIGHTER, 0x6640_E0A0, 26) { t in Pt(60 + 1150 * t, 640 - 200 * t) }
     try await open(dark: false, try busyPage() + [mark.row])
     try await sweep("highlight", from: Pt(70, 600), to: Pt(70, 680), erases: ["mark"])
   }
