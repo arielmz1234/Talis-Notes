@@ -15,6 +15,17 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 3 Dec 2026, late: Export PDF's sizes make sense (Windows: tested on CI's simulator, not tried on an iPad)
+
+- **The bug** (the owner: a nearly empty file was smallest at Best and biggest at Balanced): Best draws an
+  imported PDF's pages as lines, Balanced and Light put in unpacked pictures of them. Pictures now go in as JPEG
+  (`ExportPicture`), and Balanced and Light use pictures of PDF pages only when that makes a smaller file.
+- **Drawn as on the page:** writing goes by its place in the stack (a picture brought to the front covers it) and
+  mirrored fills stay mirrored; before, writing was always on top.
+- **Checked** with `AppTests/ExportSizeTests.swift`: writing only, an ordinary notebook, a nearly empty PDF, a text
+  PDF with photos, a scanned PDF, slides, pictures and a see-through PNG. Best is never smaller than Balanced, nor Balanced than Light, and all
+  three look alike. The stacking and mirrored fills have no test of their own.
+
 ## 3 Dec 2026, night: PDFs never white while moving; the mist a moved notebook arrives in (Windows: tested on CI's simulator, not tried on an iPad)
 
 - **PDFs** (the owner's video: white while zooming and scrolling): above about 110% zoom every tile read the
