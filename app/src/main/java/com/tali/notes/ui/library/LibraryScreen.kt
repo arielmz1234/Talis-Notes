@@ -1387,9 +1387,17 @@ private fun FolderMenu(
   onRecolor: (Int) -> Unit,
   onMove: () -> Unit,
   onDelete: () -> Unit,
+  /** Starts picking with this folder picked, as a notebook's hold menu does (where folders can be picked). */
+  onSelect: (() -> Unit)? = null,
 ) {
   val c = Tali.colors
   DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(16.dp), containerColor = c.surface) {
+    if (onSelect != null) {
+      DropdownMenuItem(text = { Text(stringResource(R.string.select)) }, leadingIcon = { Icon(Icons.Outlined.CheckCircle, null) }, onClick = {
+        onDismiss()
+        onSelect()
+      })
+    }
     DropdownMenuItem(text = { Text(stringResource(R.string.new_folder_inside)) }, leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) }, onClick = {
       onDismiss()
       onNewFolder()
@@ -1484,7 +1492,7 @@ private fun FolderTile(
         if (picked) Icon(Icons.Outlined.Check, stringResource(R.string.picked), tint = Color.White, modifier = Modifier.size(18.dp))
       }
     }
-    FolderMenu(f, menu, { menu = false }, onNewFolder, onRename, onRecolor, onMove, onDelete)
+    FolderMenu(f, menu, { menu = false }, onNewFolder, onRename, onRecolor, onMove, onDelete, onSelect = onPick)
   }
 }
 

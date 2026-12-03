@@ -284,7 +284,7 @@
     <string name="n_saved_to_your_papers">« %1$s » enregistré dans vos papiers</string>
     <string name="n_selected">%1$s sélectionnés</string>
     <string name="n_tap_again_to_turn_it">%1$s · touchez à nouveau pour inverser</string>
-    <string name="name_e_g_i_beam">Nom, par ex. Poutre en I</string>
+    <string name="name_e_g_i_beam">Nom de la forme</string>
     <string name="name_e_g_weekly_planner">Nom, par ex. Planning hebdo</string>
     <string name="name_e_g_wide_lines">Nom, par ex. Lignes larges</string>
     <string name="name_this_memo">Nommer ce mémo</string>

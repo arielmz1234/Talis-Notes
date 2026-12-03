@@ -284,7 +284,7 @@
     <string name="n_saved_to_your_papers">“%1$s” saved to your papers</string>
     <string name="n_selected">%1$s selected</string>
     <string name="n_tap_again_to_turn_it">%1$s · tap again to turn it round</string>
-    <string name="name_e_g_i_beam">Name, e.g. I-beam</string>
+    <string name="name_e_g_i_beam">Shape name</string>
     <string name="name_e_g_weekly_planner">Name, e.g. Weekly planner</string>
     <string name="name_e_g_wide_lines">Name, e.g. Wide lines</string>
     <string name="name_this_memo">Name this memo</string>

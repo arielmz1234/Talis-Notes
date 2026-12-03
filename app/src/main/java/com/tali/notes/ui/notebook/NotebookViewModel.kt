@@ -401,9 +401,10 @@ class NotebookViewModel(app: Application, val notebookId: String) : AndroidViewM
         // The laser has nothing to set.
         Tool.LASER -> null
       }
-    if (tool == t || t == Tool.SHAPE) {
+    // Like the pens and the other tools, the Shapes tool's first tap picks it (with the shape used
+    // last); only a second tap opens its panel (it used to open the panel at once: the owner, 3 Dec 2026).
+    if (tool == t) {
       panel = if (panel == panelFor) null else panelFor
-      if (t == Tool.SHAPE) tool = Tool.SHAPE
     } else {
       tool = t
       panel = null

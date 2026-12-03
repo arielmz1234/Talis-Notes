@@ -284,7 +284,7 @@
     <string name="n_saved_to_your_papers">حُفظ «%1$s» في أوراقك</string>
     <string name="n_selected">%1$s محددة</string>
     <string name="n_tap_again_to_turn_it">%1$s · اضغط مجددًا لعكس الترتيب</string>
-    <string name="name_e_g_i_beam">الاسم، مثل: عارضة I</string>
+    <string name="name_e_g_i_beam">اسم الشكل</string>
     <string name="name_e_g_weekly_planner">الاسم، مثل: مخطط أسبوعي</string>
     <string name="name_e_g_wide_lines">الاسم، مثل: سطور واسعة</string>
     <string name="name_this_memo">سمِّ هذه المذكرة</string>

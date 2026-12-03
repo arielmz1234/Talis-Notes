@@ -284,7 +284,7 @@
     <string name="n_saved_to_your_papers">“%1$s” salvo nos seus papéis</string>
     <string name="n_selected">%1$s selecionados</string>
     <string name="n_tap_again_to_turn_it">%1$s · toque de novo para inverter</string>
-    <string name="name_e_g_i_beam">Nome, ex.: Viga I</string>
+    <string name="name_e_g_i_beam">Nome da forma</string>
     <string name="name_e_g_weekly_planner">Nome, ex.: Agenda semanal</string>
     <string name="name_e_g_wide_lines">Nome, ex.: Linhas largas</string>
     <string name="name_this_memo">Dê um nome a esta nota</string>

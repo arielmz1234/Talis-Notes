@@ -1,5 +1,6 @@
 package com.tali.notes.model
 
+import kotlin.math.tan
 import com.tali.notes.geometry.Affine
 import com.tali.notes.geometry.Geo
 import com.tali.notes.geometry.Pt
@@ -523,52 +524,41 @@ data class TriangleShape(val a: Pt, val b: Pt, val c: Pt, val turn: Float = 0f) 
   companion object {
     private fun deg(r: Float) = Math.toDegrees(r.toDouble()).toFloat()
 
-    /** How close (in degrees) a right angle or two equal angles pull. */
-    private const val PULL = 3f
-
     /**
-     * One angle, locked to the nearest 15° within 2.5°, else to the nearest 5° within 1°, else
-     * to the whole degree, so it moves a degree at a time between the angles it locks on to.
+     * The angle a dragged corner locks on to, if it's close to one: a right angle within 3°, any
+     * 15° within 2.5°, any 5° within 1°. Anywhere else, null: it moves freely.
      */
-    fun lockAngle(x: Float): Float {
+    fun cornerLock(x: Float): Float? {
+      if (abs(x - 90f) < 3f) return 90f
       val fifteen = Math.round(x / 15f) * 15f
       if (abs(x - fifteen) < 2.5f) return fifteen
       val five = Math.round(x / 5f) * 5f
       if (abs(x - five) < 1f) return five
-      return Math.round(x).toFloat()
+      return null
     }
 
     /**
-     * Where the corner dragged to [p] settles, with the other two corners at [fa] and [fb]: the
-     * angles at those corners are locked (to a right angle, to make two angles equal, or with
-     * [lockAngle]), and the corner goes where the two sides meet, on the side it was dragged.
+     * Where the corner dragged to [p] settles, with the other two corners at [fa] and [fb]: it
+     * follows the finger, and only its own angle locks, when it's near one of [cornerLock]'s; then it
+     * goes to the nearest place with exactly that angle (on the arc over the other two corners).
+     * The other two angles are left as they come. (It used to lock all three, every angle to a
+     * whole degree, so the corner moved in steps and felt stuck: the owner, 3 Dec 2026.)
      */
     fun snapCorner(fa: Pt, fb: Pt, p: Pt): Pt {
       val base = fb - fa
       val len = base.length()
-      val side = base.cross(p - fa)
-      if (len < 1f || abs(side) < 1e-3f) return p
-      val ra = deg(Geo.interiorAngle(fb, fa, p))
-      val rb = deg(Geo.interiorAngle(fa, fb, p))
-      val rp = 180f - ra - rb
-      if (ra < 1f || rb < 1f || rp < 1f) return p
-      var sa: Float
-      var sb: Float
-      when {
-        abs(ra - 90f) < PULL -> { sa = 90f; sb = lockAngle(rb) }
-        abs(rb - 90f) < PULL -> { sb = 90f; sa = lockAngle(ra) }
-        abs(rp - 90f) < PULL -> { sa = lockAngle(ra); sb = 90f - sa }
-        abs(ra - rb) < PULL -> { sa = lockAngle((ra + rb) / 2f); sb = sa }
-        abs(rb - rp) < PULL -> { sb = lockAngle((rb + rp) / 2f); sa = 180f - 2f * sb }
-        abs(ra - rp) < PULL -> { sa = lockAngle((ra + rp) / 2f); sb = 180f - 2f * sa }
-        else -> { sa = lockAngle(ra); sb = lockAngle(rb) }
-      }
-      if (sa < 1f || sb < 1f || sa + sb > 179f) return p
-      val toA = Math.toRadians(sa.toDouble()).toFloat()
-      val toB = Math.toRadians(sb.toDouble()).toFloat()
-      val reach = len * sin(toB) / sin(toA + toB)
-      val dir = base.normalized().rotated(if (side > 0f) toA else -toA)
-      return fa + dir * reach
+      if (len < 1f || abs(base.cross(p - fa)) < 1e-3f) return p
+      val lock = cornerLock(deg(Geo.interiorAngle(fa, p, fb))) ?: return p
+      if (lock < 1f || lock > 179f) return p
+      val t = Math.toRadians(lock.toDouble())
+      val mid = (fa + fb) * 0.5f
+      val n = Pt(-base.y, base.x) * (1f / len)
+      val toward = if ((p - mid).dot(n) >= 0f) n else n * -1f
+      // The arc of points seeing the base at that angle: past a right angle its centre is on the far side.
+      val centre = mid + toward * (len / (2.0 * tan(t))).toFloat()
+      val out = p - centre
+      if (out.length() < 1e-3f) return p
+      return centre + out * ((len / (2.0 * sin(t))).toFloat() / out.length())
     }
   }
 }
