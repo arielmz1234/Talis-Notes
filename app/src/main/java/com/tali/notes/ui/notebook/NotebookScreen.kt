@@ -10,6 +10,8 @@ import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.ui.draw.rotate
 import androidx.compose.material.icons.outlined.Fullscreen
 import com.tali.notes.ui.components.TaliIcons
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material.icons.outlined.FormatColorFill
@@ -508,8 +510,29 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     // Voice memos beside the pages, over the canvas and under the toolbars.
     holder.view?.let { canvas -> if (doc != null) VoiceMemoLayer(vm, canvas) }
 
-    // Tapping the page closes an open panel instead of drawing.
-    if (vm.panel != null) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { vm.panel = null } })
+    // With a tool's panel (or the phone's tools) open, a press on the page only closes it, whatever
+    // it goes on to do: the whole touch is kept from the canvas, to its last finger up.
+    var closing by remember { mutableStateOf(false) }
+    if (vm.panel != null || (toolsOpen && !viewing) || closing) {
+      Box(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+          awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false).consume()
+            closing = true
+            vm.panel = null
+            toolsOpen = false
+            try {
+              do {
+                val event = awaitPointerEvent()
+                event.changes.forEach { it.consume() }
+              } while (event.changes.any { it.pressed })
+            } finally {
+              closing = false
+            }
+          }
+        }
+      )
+    }
 
     // The toolbars slide in as the notebook opens (no cloud: she opens notebooks all day). Hiding
     // or showing them puffs a cloud where each bar is, measured from the bars themselves.

@@ -2580,11 +2580,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       clearSelection()
       // Landing away from what's picked up only puts it down and writes nothing, as a tap away
       // does in other notes apps (the owner, 1 Dec 2026: after hold-to-shape, tapping away left a
-      // dot; the iPad app does the same). The lasso still starts a new loop straight away.
-      if (tool != Tool.LASSO && !eraserOverride) {
-        mode = Mode.IGNORE
-        return
-      }
+      // dot; the iPad app does the same), whatever the tool, the lasso and the eraser too (5 Dec 2026).
+      mode = Mode.IGNORE
+      return
     }
 
     val effective = if (eraserOverride) Tool.ERASER else tool
@@ -2756,6 +2754,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
           edgeFrameAt = 0L
           postOnAnimation(edgeStep)
         }
+        if (edgeRest == null) edgeRest = EdgeRest(dragScreen, e.eventTime, density)
         invalidate()
       }
       Mode.JOINT_SELECTION -> {
@@ -3419,6 +3418,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       postOnAnimation(edgeStep)
     }
   }
+  /** How a selection is being carried (a new one for each drag). */
+  private var edgeRest: EdgeRest? = null
   private var edgeSince = 0L
   private var edgeFrameAt = 0L
 
@@ -3442,16 +3443,18 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       val memo = carriedMemo
       if (mode != Mode.MOVE_SELECTION && memo == null) {
         edgeScrolling = false
+        edgeRest = null
         return
       }
       val now = SystemClock.uptimeMillis()
+      val settled = memo != null || edgeRest?.settled(dragScreen, now) == true
       val v = if (memo != null) edgeVelocity(memo, memo = true) else edgeVelocity(dragScreen)
       if (v.x == 0f && v.y == 0f) {
         edgeSince = 0L
       } else {
         if (edgeSince == 0L) edgeSince = now
         // Passing an edge on the way somewhere doesn't scroll; resting there does.
-        if (now - edgeSince >= (if (memo != null) MEMO_EDGE_DWELL_MS else EDGE_DWELL_MS) && edgeFrameAt != 0L) {
+        if (settled && now - edgeSince >= (if (memo != null) MEMO_EDGE_DWELL_MS else EDGE_DWELL_MS) && edgeFrameAt != 0L) {
           val dt = ((now - edgeFrameAt).coerceAtMost(32L)) / 1000f
           camera.pan(-v.x * dt, -v.y * dt)
           afterCameraMove()
