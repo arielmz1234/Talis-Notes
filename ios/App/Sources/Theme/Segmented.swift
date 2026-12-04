@@ -3,7 +3,8 @@ import TaliCore
 
 /// A segmented control for two to four options (Android's `Segmented`): a sunken track with 12 pt
 /// corners, and a white pill that glides to the chosen option. Each option gets the room its label
-/// needs plus an even share of the rest.
+/// needs plus an even share of the rest. When they can't all fit on one line (a narrow phone, a long
+/// translation) they go on as few rows as let every label show whole, never "B…".
 struct Segmented<T: Hashable>: View {
   var options: [T]
   @Binding var selected: T
@@ -12,7 +13,7 @@ struct Segmented<T: Hashable>: View {
   @Namespace private var glide
 
   var body: some View {
-    HStack(spacing: 3) {
+    SegmentRows(gap: 3) {
       ForEach(options, id: \.self) { o in
         let on = o == selected
         Text(label(o)).font(TaliType.labelLarge).foregroundStyle(on ? c.ink : c.inkMuted).lineLimit(1)
@@ -61,5 +62,106 @@ struct CoverSwatches: View {
     // slides up mid-animation; on their own the swatches animated there while the ring, placed from
     // where they'd end up, followed a beat behind (the owner, 1 Dec 2026).
     .geometryGroup()
+  }
+}
+
+/// Android's `Segmented` layout: as few rows as let every option show its whole label; in each row the
+/// options get what they need and share the rest evenly (squeezed only if even one per row can't fit).
+struct SegmentRows: SwiftUI.Layout {
+  var gap: CGFloat
+
+  /// How wide one row of options is at the widths given.
+  private func span(_ row: [Int], _ widths: [CGFloat]) -> CGFloat {
+    var total = gap * CGFloat(row.count - 1)
+    for i in row { total += widths[i] }
+    return total
+  }
+
+  private func rows(_ needs: [CGFloat], _ width: CGFloat?) -> [[Int]] {
+    let all = Array(needs.indices)
+    guard let width, !needs.isEmpty else { return [all] }
+    for perRow in stride(from: needs.count, through: 1, by: -1) {
+      let rows = stride(from: 0, to: needs.count, by: perRow).map { Array(all[$0..<min($0 + perRow, needs.count)]) }
+      if rows.allSatisfy({ span($0, needs) <= width + 0.5 }) { return rows }
+    }
+    return all.map { [$0] }
+  }
+
+  private func plan(_ proposal: ProposedViewSize, _ subviews: Subviews) -> (rows: [[Int]], widths: [CGFloat], heights: [CGFloat], width: CGFloat) {
+    let needs = subviews.map { ceil($0.sizeThatFits(.unspecified).width) }
+    let bounded = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+    let rows = rows(needs, bounded)
+    let full = bounded ?? rows.map { span($0, needs) }.max() ?? 0
+    var widths = Array(repeating: CGFloat(0), count: needs.count)
+    for r in rows {
+      let room = full - gap * CGFloat(r.count - 1)
+      let total = span(r, needs) - gap * CGFloat(r.count - 1)
+      for i in r { widths[i] = total <= room ? needs[i] + (room - total) / CGFloat(r.count) : needs[i] * room / max(total, 1) }
+    }
+    let heights = rows.map { r in r.map { subviews[$0].sizeThatFits(ProposedViewSize(width: widths[$0], height: nil)).height }.max() ?? 0 }
+    return (rows, widths, heights, full)
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let p = plan(proposal, subviews)
+    return CGSize(width: p.width, height: p.heights.reduce(0, +) + gap * CGFloat(max(p.rows.count - 1, 0)))
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    let p = plan(ProposedViewSize(width: bounds.width, height: bounds.height), subviews)
+    var y = bounds.minY
+    for (k, r) in p.rows.enumerated() {
+      var x = bounds.minX
+      for i in r {
+        subviews[i].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: p.widths[i], height: p.heights[k]))
+        x += p.widths[i] + gap
+      }
+      y += p.heights[k] + gap
+    }
+  }
+}
+
+/// A card's buttons (Android's `ButtonRow`): side by side at the end of the line at their full size;
+/// when they don't all fit (a narrow phone, large text, a long translation) the rest go on another
+/// line instead of being squeezed.
+struct ButtonRow: SwiftUI.Layout {
+  var spacing: CGFloat = 10
+
+  private func lines(_ widths: [CGFloat], _ room: CGFloat) -> [[Int]] {
+    var lines: [[Int]] = [], line: [Int] = [], used: CGFloat = 0
+    for (i, w) in widths.enumerated() {
+      if !line.isEmpty, used + spacing + w > room + 0.5 {
+        lines.append(line)
+        line = []
+        used = 0
+      }
+      used += (line.isEmpty ? 0 : spacing) + w
+      line.append(i)
+    }
+    if !line.isEmpty { lines.append(line) }
+    return lines
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+    let room = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? .infinity
+    let ls = lines(sizes.map(\.width), room)
+    let width = ls.map { l in l.reduce(0) { $0 + sizes[$1].width } + spacing * CGFloat(l.count - 1) }.max() ?? 0
+    let height = ls.map { l in l.map { sizes[$0].height }.max() ?? 0 }.reduce(0, +) + spacing * CGFloat(max(ls.count - 1, 0))
+    return CGSize(width: room.isFinite ? room : width, height: height)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+    var y = bounds.minY
+    for l in lines(sizes.map(\.width), bounds.width) {
+      let h = l.map { sizes[$0].height }.max() ?? 0
+      var x = bounds.maxX - (l.reduce(0) { $0 + sizes[$1].width } + spacing * CGFloat(l.count - 1))
+      for i in l {
+        subviews[i].place(at: CGPoint(x: x, y: y + (h - sizes[i].height) / 2), proposal: ProposedViewSize(sizes[i]))
+        x += sizes[i].width + spacing
+      }
+      y += h + spacing
+    }
   }
 }

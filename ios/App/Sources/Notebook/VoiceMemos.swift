@@ -341,6 +341,7 @@ private struct MemoBubble: View {
           }
           .buttonStyle(PressStyle(scale: 0.9))
           .accessibilityLabel(L("delete_voice_memo"))
+          .accessibilityIdentifier("memo-delete")
         }
         .frame(width: full, height: size)
         .transition(.opacity.animation(.easeOut(duration: 0.14).delay(open ? 0.1 : 0)))

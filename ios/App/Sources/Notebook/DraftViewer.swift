@@ -1,12 +1,17 @@
 import SwiftUI
 import TaliCore
 
-/// A PDF or picture opened from another app and not saved yet (Android's `PdfViewerBar`): back, its
-/// name with "N pages · Not saved", a big Save, and ⋯ with All pages, Fit to screen and Dark paper.
+/// Just looking (Android's `PdfViewerBar`): back, the item's name with what it is and its pages, a
+/// big button, and the eye and ⋯ with All pages, Fit to screen and Dark paper. Not saved yet (a PDF or
+/// picture opened from another app): "N pages · Not saved" and Save. Saved (anything opened just for
+/// looking, every item on a phone): "Notebook · 3 pages" and Write, and ⋯ ends with View only ticked,
+/// which does the same as Write.
 struct DraftBar: View {
   var title: String
   var pages: Int?
   var kind: DocKind = .pdf
+  /// One of hers (Write) rather than a draft (Save).
+  var saved = false
   @Binding var dark: Bool
   var onBack: () -> Void
   var onSave: () -> Void
@@ -14,8 +19,28 @@ struct DraftBar: View {
   var onFit: () -> Void
   /// The eye: hides the bar (and everything else) until the corner button brings it back.
   var onHide: () -> Void = {}
+  /// Saved: Write (and unticking View only) brings the toolbars.
+  var onWrite: () -> Void = {}
   @Environment(\.tali) private var c
   @State private var shown = false
+
+  /// "Notebook · 3 pages", "7 slides" ("Slides · 7 slides" said it twice), "2 pages · Not saved".
+  private var subtitle: String {
+    let count = pages.map { kind == .slides ? ($0 == 1 ? L("t_1_slide") : L("n_slides", $0)) : ($0 == 1 ? L("t_1_page") : L("n_pages", $0)) }
+    let what: String? = saved && kind != .slides ? Self.kindLabel(kind) : nil
+    return [what, count, saved ? nil : L("not_saved")].compactMap { $0 }.joined(separator: " · ")
+  }
+
+  /// Android's `kindLabel`.
+  static func kindLabel(_ kind: DocKind) -> String {
+    switch kind {
+    case .notebook: L("notebook")
+    case .pdf: "PDF"
+    case .picture: L("picture")
+    case .scan: L("add_scan")
+    case .slides: L("slides")
+    }
+  }
 
   var body: some View {
     HStack(spacing: 10) {
@@ -26,30 +51,43 @@ struct DraftBar: View {
       FloatingBar(crown: .none) {
         VStack(alignment: .leading, spacing: 0) {
           Text(title).font(TaliType.titleSmall).foregroundStyle(c.ink).lineLimit(1)
-          Text([pages.map { kind == .slides ? ($0 == 1 ? L("t_1_slide") : L("n_slides", $0)) : ($0 == 1 ? L("t_1_page") : L("n_pages", $0)) }, L("not_saved")].compactMap { $0 }.joined(separator: " · "))
+          Text(subtitle)
             .font(TaliType.bodySmall).foregroundStyle(c.inkFaint).lineLimit(1)
         }
         .padding(.horizontal, 10)
       }
+      // The name takes the room the buttons leave (at most 380) and shortens with … (Android's
+      // `Box(Modifier.weight(1f))`): a long one on a phone never pushes Write and ⋯ off the screen.
       .frame(maxWidth: 380, alignment: .leading)
-      .layoutPriority(-1)
+      .frame(maxWidth: .infinity, alignment: .leading)
       .arrive(1, shown)
-      Spacer(minLength: 10).layoutPriority(-2)
-      Button(action: onSave) { Label(L("save"), systemImage: "square.and.arrow.down").font(TaliType.labelLarge).fixedSize() }
-        .buttonStyle(PrimaryButtonStyle())
-        .frame(height: 52)
-        .accessibilityIdentifier("draft-save")
-        .arrive(2, shown)
+      Group {
+        if saved {
+          Button(action: onWrite) { Label(L("write"), systemImage: "pencil").font(TaliType.labelLarge).fixedSize() }
+            .accessibilityIdentifier("write")
+        } else {
+          Button(action: onSave) { Label(L("save"), systemImage: "square.and.arrow.down").font(TaliType.labelLarge).fixedSize() }
+            .accessibilityIdentifier("draft-save")
+        }
+      }
+      .buttonStyle(PrimaryButtonStyle())
+      .frame(height: 52)
+      .arrive(2, shown)
       FloatingBar(crown: .softEdge) {
         ToolIcon(material: .hide, label: L("hide_toolbars"), action: onHide).accessibilityIdentifier("hide-toolbars")
         Menu {
           if let onPages { Button(L("all_pages"), systemImage: "square.grid.2x2", action: onPages) }
           Button(L("fit_to_screen"), systemImage: "arrow.up.left.and.arrow.down.right", action: onFit)
           Toggle(isOn: $dark) { Label(L("dark_paper"), systemImage: "moon") }
+          // On while looking; turning it off is the same as Write.
+          if saved {
+            Toggle(isOn: Binding(get: { true }, set: { if !$0 { onWrite() } })) { Label(L("view_only"), systemImage: "eye") }
+          }
         } label: {
           Image(systemName: "ellipsis").font(.system(size: 19)).foregroundStyle(c.ink).frame(width: 44, height: 44)
         }
         .accessibilityLabel(L("more"))
+        .accessibilityIdentifier("more")
       }
       .arrive(3, shown)
     }

@@ -35,6 +35,8 @@ struct MoreMenu<Papers: View>: View {
   var onPages: () -> Void = {}
   var onExport: () -> Void = {}
   var onFit: () -> Void
+  /// Ticked while just looking; tapped then, it's the same as Write (Android's viewer menu).
+  var viewOnly = false
   var onViewOnly: () -> Void
   @Environment(\.tali) private var c
 
@@ -68,7 +70,7 @@ struct MoreMenu<Papers: View>: View {
         row(.system("doc"), L("a4_page_guides"), checked: pageGuides) { pageGuides.toggle() }
       }
       row(.system("viewfinder"), L("full_screen"), checked: fullScreen) { fullScreen.toggle() }
-      row(.material(.viewOnly), L("view_only"), checked: false, action: onViewOnly)
+      row(.material(.viewOnly), L("view_only"), checked: viewOnly, action: onViewOnly)
     }
     .padding(.horizontal, 10).padding(.vertical, 8)
     .frame(width: 330)

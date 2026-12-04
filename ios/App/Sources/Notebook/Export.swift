@@ -240,8 +240,7 @@ struct ExportCard: View {
       Spacer().frame(height: 2)
       Text(detail).font(TaliType.bodyMedium).foregroundStyle(c.inkMuted).lineLimit(3, reservesSpace: true)
       Spacer().frame(height: 24)
-      HStack(spacing: 10) {
-        Spacer()
+      ButtonRow(spacing: 10) {
         Button(L("cancel"), action: onClose).buttonStyle(QuietButtonStyle())
         Button(L("save")) { if let d = made[key] { saving = ExportedPDF(data: d) } }.buttonStyle(QuietButtonStyle())
         Button(L("share")) { if let d = made[key] { sharing = write(d) } }.buttonStyle(PrimaryButtonStyle())

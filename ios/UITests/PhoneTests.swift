@@ -314,7 +314,9 @@ final class PhoneTests: ShotCase {
     settle()
     stop(app, "ph-f4-typing")
     let box = app.textViews["text-editor"].firstMatch.frame
+    // The phone's tools drop down over the text box's bar (not under it), so the lasso can be chosen.
     tool(app, "tool-lasso")
+    shot("ph-f4b-lasso-chosen")
     app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: box.minX + 30, dy: box.midY)).press(forDuration: 0.05)
     settle()
     XCTAssertTrue(app.buttons["selection-delete"].waitForExistence(timeout: 3), "the text is picked up")

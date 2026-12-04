@@ -50,6 +50,8 @@ struct NotebookView: View {
   /// The page in view and the zoom: read only by the chips, the strip and the pages overview, so
   /// the screen isn't rebuilt every frame the page moves (`FrameMeter.cameraFix`).
   @State private var camera = CameraState()
+  /// The side scroller along the right edge (Android's `SideScroller`).
+  @State private var scroller = SideScrollerModel()
   /// With the fix off (to measure against): bumped every frame the page moves, rebuilding the screen as before.
   @State private var cameraTick = 0
   @State private var command: CanvasCommand?
@@ -83,6 +85,8 @@ struct NotebookView: View {
   @State private var pasteOffer: CGPoint?
   /// The text box being typed in, for the small bar above it.
   @State private var textBar: TextBarInfo?
+  /// The phone's tools are dropped down: they sit over the text box's bar until a tool is chosen.
+  @State private var phoneToolsOpen = false
   /// A picture just taken with the screenshot lasso, waiting to be saved, shared or copied.
   @State private var screenshot: URL?
   @AppStorage(LassoSettings.Key.free) private var lassoFree = false
@@ -127,6 +131,10 @@ struct NotebookView: View {
       let k = NotebookScale.factor
       let w = geo.size.width / k, h = geo.size.height / k
       let narrow = NotebookScale.twoRows(width: geo.size.width)
+      // A phone's layout (Android's `screenWidthDp < PHONE_DP`): by the width it's held at, so a phone
+      // on its side gets the upright tablet's toolbars, as on Android. (Opening just for looking goes
+      // by the device: `PhoneWriting.onPhone`.)
+      let phoneRow = w < Layout.phoneWidth
       ZStack(alignment: .top) {
         // An endless canvas is paper all the way to the screen's edges; pages lie on the desk.
         Color(uiColor: endless ? paperSpec.paperColor : dark ? UIColor(argb: Int32(bitPattern: 0xFF0E_0C13)) : UIColor(c.desk)).ignoresSafeArea()
@@ -174,6 +182,7 @@ struct NotebookView: View {
             }
             memos.cameraMoved()
             crop.cameraMoved()
+            scroller.moved()
           },
           command: $command
         )
@@ -192,7 +201,7 @@ struct NotebookView: View {
           CameraReader(camera: camera) { page, _ in
             SlideStrip(
               count: pageCount, current: page, kind: notebook.kind, aspect: CGFloat(notebook.pageLayout.width / notebook.pageLayout.height),
-              phone: PhoneWriting.onPhone, bridge: bridge, version: pageCount, onGo: { command = .goToPage($0) }, room: $stripRoom,
+              phone: phoneRow, bridge: bridge, version: pageCount, onGo: { command = .goToPage($0) }, room: $stripRoom,
               onFrame: { stripBar.frames["strip"] = $0 }
             )
           }
@@ -201,6 +210,13 @@ struct NotebookView: View {
           .padding(.bottom, 12)
           .transition(.opacity.combined(with: .offset(x: -24)))
         }
+        // The side scroller: shows while the page moves; dragged, it travels through the whole notebook.
+        CameraReader(camera: camera) { page, _ in
+          SideScroller(model: scroller, page: page, pages: pageCount)
+        }
+        .padding(.top, (viewing ? 120 : narrow ? 220 : 150) * k)
+        .padding(.bottom, 84)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
         // Under the bars and their panels, as on Android, where it belongs to the page.
         if let sel = selection, !hidden, !viewing {
           GeometryReader { safe in
@@ -219,17 +235,20 @@ struct NotebookView: View {
               onPages: notebook.pages != nil ? { withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true } } : nil,
               onFit: { command = .fitZoom }, onHide: { setHidden(true) })
             .bar("viewer", 0, viewerBars)
+          } else if viewing && !hidden && PhoneWriting.onPhone {
+            // A phone opens everything just for looking: Android's viewer bar, with the item's name,
+            // what it is and its pages, Write, and a short ⋯.
+            DraftBar(
+              title: title, pages: notebook.pages != nil ? pageCount : nil, kind: notebook.kind, saved: true, dark: $dark,
+              onBack: onBack, onSave: {},
+              onPages: notebook.pages != nil ? { withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true } } : nil,
+              onFit: { command = .fitZoom }, onHide: { setHidden(true) }, onWrite: startWriting)
+            .bar("viewer", 0, viewerBars)
           } else if viewing && !hidden {
             HStack(spacing: 10) {
               leftBars.bar("viewer-left", 0, viewerBars)
               Spacer(minLength: 10)
-              Button {
-                withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
-                  viewing = false
-                  PhoneWriting.startWriting(notebook.id)
-                  ViewOnly.set(notebook.id, false)
-                }
-              } label: {
+              Button(action: startWriting) {
                 Label(L("write"), systemImage: "pencil").font(TaliType.labelLarge)
               }
               .buttonStyle(PrimaryButtonStyle())
@@ -240,12 +259,24 @@ struct NotebookView: View {
               cornerBar.bar("viewer-corner", 2, viewerBars)
             }
           } else if narrow {
-            HStack(spacing: 10) {
-              if !hidden { leftBars.bar("title", 0, bars).measured { rowWidths.title = $0 } }
-              Spacer(minLength: 10)
-              if !hidden { rightBars(showName: !PhoneWriting.onPhone).bar("undo", 2, bars) }
+            // A narrow phone (under 380 across, Android's `tightTop`): the top line's buttons a little
+            // smaller and closer, so they stay on one line; only if even that doesn't fit do the eye
+            // and ⋯ take a line of their own, still on the right.
+            let tight = w < 380
+            ViewThatFits(in: .horizontal) {
+              HStack(spacing: tight ? 6 : 10) {
+                if !hidden { leftBars.bar("title", 0, bars).measured { rowWidths.title = $0 } }
+                Spacer(minLength: tight ? 6 : 10)
+                if !hidden { rightBars(showName: !phoneRow).bar("undo", 2, bars) }
+              }
+              VStack(alignment: .trailing, spacing: 8) {
+                if !hidden { leftBars.bar("title", 0, bars).frame(maxWidth: .infinity, alignment: .leading) }
+                if !hidden { rightBars(showName: !phoneRow).bar("undo", 2, bars) }
+              }
             }
-            if !hidden { mainToolbar(showColors: !PhoneWriting.onPhone, toolsRoom: PhoneWriting.onPhone ? w - 44 : rowWidths.stripRoomAlone(w)).bar("tools", 1, bars).measured { rowWidths.tools = $0 } }
+            .environment(\.toolButtonSize, tight ? 40 : 44)
+            .environment(\.pillGap, tight ? 6 : 10)
+            if !hidden { mainToolbar(showColors: !phoneRow, compact: phoneRow, toolsRoom: phoneRow ? w - 44 : rowWidths.stripRoomAlone(w)).bar("tools", 1, bars).measured { rowWidths.tools = $0 } }
           } else {
             // One row, as on Android: the name and the eye and ⋯ share the corner, and the name
             // shortens when the tools need the room (see TopBarLayout).
@@ -296,6 +327,7 @@ struct NotebookView: View {
         .frame(width: w)
         .scaleEffect(k, anchor: .top)
         .frame(width: geo.size.width)
+        .zIndex(phoneToolsOpen ? 5 : 0)
         // Over the toolbars, as on Android: the box may be scrolled up under them.
         if let bar = textBar, !viewing {
           TextBarLayer(
@@ -454,6 +486,7 @@ struct NotebookView: View {
     .environment(\.tali, barColors)
     .modifier(InsertFlow(request: $inserting, bridge: bridge, hint: show))
     .onAppear {
+      scroller.bridge = bridge
       memos.bridge = bridge
       crop.bridge = bridge
       bridge.memosMoved = { [memos] in memos.pagesRearranged() }
@@ -485,12 +518,21 @@ struct NotebookView: View {
     .persistentSystemOverlays(fullScreen ? .hidden : .automatic)
   }
 
+  /// Write: the viewer leaves and the toolbars come in, remembered for this item (on a phone, on
+  /// the phone only).
+  private func startWriting() {
+    withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+      viewing = false
+      PhoneWriting.setViewOnly(notebook.id, false)
+    }
+  }
+
   /// The draft becomes one of hers: the viewer leaves and the toolbars come in.
   private func saveDraft(_ name: String, _ folder: String?) {
     title = lib.saveDraft(notebook.id, title: name, folder: folder)
     savingDraft = false
     draft = false
-    PhoneWriting.startWriting(notebook.id)
+    PhoneWriting.setViewOnly(notebook.id, false)
     withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { viewing = false }
   }
 
@@ -597,7 +639,7 @@ struct NotebookView: View {
   }
 
   /// [toolsRoom]: how wide the phone's folded tools may be (the screen less the bar's margins and padding).
-  private func mainToolbar(showColors: Bool, toolsRoom: CGFloat = .infinity) -> some View {
+  private func mainToolbar(showColors: Bool, compact: Bool = false, toolsRoom: CGFloat = .infinity) -> some View {
     MainToolbar(
       pens: $pens, tool: $tool, panel: $panel, shape: shapeSource, lasso: lassoShot ? .screenshot : lassoRect ? .rectangle : lassoFree ? .freeForm : .lasso,
       onKeyboard: {
@@ -606,8 +648,9 @@ struct NotebookView: View {
         // to be taken changed nothing, and now and then no box opened (the owner, 2 Dec 2026).
         if let c = bridge.coordinator { c.startNewText() } else { command = .newText }
       }, onInsert: { panel = nil; inserting = $0 }, memos: memos,
-      onVoice: { panel = nil; memos.mic(hint: show) }, showColors: showColors, compactTools: PhoneWriting.onPhone,
-      toolsRoom: PhoneWriting.narrowerForTests ?? toolsRoom, darkPaper: dark, onStripWidth: { rowWidths.strip = $0 })
+      onVoice: { panel = nil; memos.mic(hint: show) }, showColors: showColors, compactTools: compact,
+      toolsRoom: PhoneWriting.narrowerForTests ?? toolsRoom, darkPaper: dark, onStripWidth: { rowWidths.strip = $0 },
+      onToolsOpen: { phoneToolsOpen = $0 })
   }
 
   private func saveShape() {
@@ -644,7 +687,7 @@ struct NotebookView: View {
 
   /// Back on a little cloud of its own, then undo and redo (Android's `TitlePill`).
   private var leftBars: some View {
-    HStack(spacing: 10) {
+    PillRow {
       FloatingBar(crown: .little) {
         ToolIcon(material: .back, label: L("back"), action: onBack).accessibilityIdentifier("back")
       }
@@ -662,7 +705,7 @@ struct NotebookView: View {
 
   /// The notebook's name with a pencil (no crown), then the eye, in the top-right corner.
   private func rightBars(showName: Bool) -> some View {
-    HStack(spacing: 10) {
+    PillRow {
       if showName { nameBar }
       // Only the name gives way when the row is short (Android's `NamePill` shortens first).
       cornerBar.fixedSize().measured { rowWidths.corner = $0 }
@@ -735,9 +778,11 @@ struct NotebookView: View {
                 moreOpen = false
                 command = .fitZoom
               },
+              viewOnly: viewing,
               onViewOnly: {
                 moreOpen = false
-                ViewOnly.set(notebook.id, true)
+                if viewing { return startWriting() }
+                PhoneWriting.setViewOnly(notebook.id, true)
                 withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
                   panel = nil
                   viewing = true
@@ -774,6 +819,14 @@ struct UpTo: SwiftUI.Layout {
   }
 }
 
+/// The top line's bars side by side, 10 apart (6 on a narrow phone, Android's `pillGap`).
+struct PillRow<Content: View>: View {
+  @ViewBuilder var content: Content
+  @Environment(\.pillGap) private var gap
+
+  var body: some View { HStack(spacing: gap) { content } }
+}
+
 struct FloatingBar<Content: View>: View {
   var crown: CloudCrown = .none
   var height: CGFloat = 52
@@ -792,6 +845,11 @@ struct FloatingBar<Content: View>: View {
 extension EnvironmentValues {
   /// How far above and below its 44 pt an icon button in a bar may be touched (the bar's own room).
   @Entry var barTouchRoom: CGFloat = 0
+  /// The usual 44 pt of a bar's icon button; a narrow phone's top line makes them 40 (Android's
+  /// `LocalToolButtonSize`) to stay on one line.
+  @Entry var toolButtonSize: CGFloat = 44
+  /// The gap between the top line's bars: 10, or 6 on a narrow phone (Android's `pillGap`).
+  @Entry var pillGap: CGFloat = 10
 }
 
 /// A 44 pt icon button with 14 pt corners and a 22 pt icon (Android's `ToolButton`).
@@ -853,6 +911,7 @@ struct ToolIcon: View {
   var action: () -> Void
   @Environment(\.tali) private var c
   @Environment(\.barTouchRoom) private var room
+  @Environment(\.toolButtonSize) private var side
 
   @State private var pressed = false
 
@@ -871,7 +930,7 @@ struct ToolIcon: View {
           Image(systemName: system).font(.system(size: 19)).foregroundStyle(enabled ? c.ink : c.inkFaint.opacity(0.5))
         }
       }
-      .frame(width: 44, height: 44)
+      .frame(width: side, height: side)
       // The bar's whole height takes a finger's tap, the layout unchanged.
       .padding(.vertical, room).contentShape(Rectangle())
     }
@@ -925,6 +984,27 @@ enum PhoneWriting {
     var list = UserDefaults.standard.stringArray(forKey: key) ?? []
     if !list.contains(id) { list.append(id) }
     UserDefaults.standard.set(list, forKey: key)
+  }
+
+  /// Android's `setViewOnly`: on a phone only the phone's own list changes (View only takes the item
+  /// out of it, Write puts it in), so the tablet's choices are left alone; on a tablet Write also
+  /// counts as the first Write for a PDF, picture or scan.
+  static func setViewOnly(_ id: String, _ on: Bool) {
+    if onPhone {
+      var list = UserDefaults.standard.stringArray(forKey: "phoneWriting") ?? []
+      list.removeAll { $0 == id }
+      if !on { list.append(id) }
+      UserDefaults.standard.set(list, forKey: "phoneWriting")
+      return
+    }
+    if on {
+      var list = UserDefaults.standard.stringArray(forKey: "writeOn") ?? []
+      list.removeAll { $0 == id }
+      UserDefaults.standard.set(list, forKey: "writeOn")
+    } else {
+      startWriting(id)
+    }
+    ViewOnly.set(id, on)
   }
 }
 
