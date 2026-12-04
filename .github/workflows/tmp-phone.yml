@@ -19,11 +19,11 @@ jobs:
           - name: fixes
             run: "iphone iphone 0 - PhoneFixesTests/testPagesScrollAfterAMove"
           - name: viewer
-            run: "iphone iphone-b 0 - PhoneViewerTests PhoneTests/testSelectionMenu"
+            run: "iphone iphone-b 0 - PhoneViewerTests,PhoneTests/testSelectionMenu"
           - name: ipad
             run: "ipad ipad 0 - SelectingTests"
           - name: ipad2
-            run: "ipad ipad 0 - ScreenshotTests PenTests"
+            run: "ipad ipad 0 - ScreenshotTests,PenTests"
     steps:
       - uses: actions/checkout@v4
       - run: |
