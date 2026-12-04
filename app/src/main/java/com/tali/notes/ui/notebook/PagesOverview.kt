@@ -76,6 +76,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.launch
 import com.tali.notes.canvas.Document
 import com.tali.notes.model.CanvasItem
 import com.tali.notes.theme.Tali
@@ -139,8 +140,9 @@ fun PagesOverview(
   LaunchedEffect(Unit) { grid.scrollToItem(current.coerceIn(0, count - 1)) }
   // Hold a page (finger or pen) and drag it to a new place: the others make way as it passes, and
   // it moves for real when let go (picked pages in an unbroken run move together). `order` is the
-  // pages as shown, by their real index.
-  var order by remember(count, version) { mutableStateOf((0 until count).toList()) }
+  // pages as shown, by their real index. (Not made anew with each version: a page's touch handling
+  // keeps the one it started with, so after one move the next moved nothing on screen.)
+  var order by remember(count) { mutableStateOf((0 until count).toList()) }
   // The page held (its real index), and the pages carried with it: just it, or a picked unbroken
   // run of pages, which move together.
   var dragging by remember { mutableStateOf<Int?>(null) }
@@ -156,12 +158,21 @@ fun PagesOverview(
   // Right after a drop the tiles settle in place without sliding back and forth.
   var settling by remember { mutableStateOf(false) }
   LaunchedEffect(version) { settling = false }
+  // Let go, the carried pages glide from under the finger into their places (`glide` is the share of
+  // the way left) before the notebook itself is laid out again: that holds the screen up for a moment,
+  // which shows only while something is moving.
+  val scope = androidx.compose.runtime.rememberCoroutineScope()
+  val glide = remember { androidx.compose.animation.core.Animatable(0f) }
+  var landing by remember { mutableStateOf<Landing?>(null) }
+  // A touch that began while moved pages were landing: it does nothing (they change places under it).
+  var tooSoon by remember { mutableStateOf(false) }
   val edgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
   fun itemInfo(key: Any) = grid.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
   /** How far the carried tiles are drawn from their slots: the held tile's drawn place minus its slot. */
   fun lift(): androidx.compose.ui.geometry.Offset {
     val me = itemInfo(dragging ?: return androidx.compose.ui.geometry.Offset.Zero) ?: return androidx.compose.ui.geometry.Offset.Zero
-    return dragPos - androidx.compose.ui.geometry.Offset(me.offset.x.toFloat(), me.offset.y.toFloat())
+    val away = dragPos - androidx.compose.ui.geometry.Offset(me.offset.x.toFloat(), me.offset.y.toFloat())
+    return if (landing == null) away else away * glide.value
   }
   /** Picked pages that sit together with no gap (and include [page]), else just [page]. */
   fun runWith(page: Int): List<Int> {
@@ -210,32 +221,65 @@ fun PagesOverview(
     }
     if (scroll != 0f) grid.dispatchRawDelta(scroll)
   }
-  fun drop() {
-    val held = dragging ?: return
-    val block = carried
+  /** The carried pages are in their places: now the notebook is laid out that way too. */
+  fun land() {
+    val l = landing ?: return
+    landing = null
     dragging = null
     carried = emptyList()
-    if (order != (0 until count).toList()) {
+    if (l.moves) {
       // The pictures follow their pages to their new places.
-      val moved = order.mapIndexed { pos, page -> pos to thumbs[page] }
+      val moved = l.order.mapIndexed { pos, page -> pos to thumbs[page] }
       moved.forEach { (pos, img) -> if (img != null) thumbs[pos] = img else thumbs.remove(pos) }
       settling = true
-      val pages = order.toList()
-      picked = null
-      onRearrange(pages, if (block.size > 1) tr(R.string.n_pages_moved, block.size) else tr(R.string.page_n_moved_to_n, held + 1, pages.indexOf(held) + 1))
+      onRearrange(l.order, if (l.block.size > 1) tr(R.string.n_pages_moved, l.block.size) else tr(R.string.page_n_moved_to_n, l.held + 1, l.order.indexOf(l.held) + 1))
       // Laid out afresh: blank pages moved change nothing in the notebook (so no new version), and
       // the old order then counted as a move again on the next hold.
       order = (0 until count).toList()
     }
   }
-  Dialog(onDismissRequest = { if (peek != null) peek = null else if (picked != null) picked = null else onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+  fun drop() {
+    val held = dragging ?: return
+    if (landing != null) return
+    val l = Landing(held, carried, order.toList())
+    landing = l
+    // At once: after the move the ticks would fade on whichever pages now have those numbers.
+    if (l.moves) picked = null
+    scope.launch {
+      glide.snapTo(1f)
+      glide.animateTo(0f, tween(GLIDE_MS, easing = com.tali.notes.ui.components.EaseOutStrong))
+      // The other pages and the header come to rest too.
+      kotlinx.coroutines.delay(REST_MS)
+      if (landing === l) land()
+    }
+  }
+  // Left while pages are still landing: the move is kept (animations stop while the app is away).
+  androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { land() }
+  /** Closed while pages are still landing: they're put in their places first. */
+  fun close() {
+    land()
+    onDismiss()
+  }
+  Dialog(onDismissRequest = { if (peek != null) peek = null else if (picked != null) picked = null else close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
     com.tali.notes.ui.components.KeepFullScreen()
     // A deleted page's puff drifts out over the panel's edge freely instead of being cut off by the grid.
-    com.tali.notes.ui.components.PuffLayerHost(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss), contentAlignment = Alignment.Center) {
+    com.tali.notes.ui.components.PuffLayerHost(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = ::close), contentAlignment = Alignment.Center) {
       Column(
         Modifier.fillMaxWidth(0.86f)
           .fillMaxHeight(0.88f)
           .cloudSurface(26.dp, shadowDepth = 12.dp)
+          .pointerInput(Unit) {
+            awaitEachGesture {
+              val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+              tooSoon = landing?.moves == true
+              if (!tooSoon) return@awaitEachGesture
+              down.consume()
+              do {
+                val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                e.changes.forEach { it.consume() }
+              } while (e.changes.any { it.pressed })
+            }
+          }
           .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
           .padding(start = 28.dp, end = 28.dp, top = 24.dp)
       ) {
@@ -275,7 +319,7 @@ fun PagesOverview(
                   QuietButton(stringResource(R.string.select)) { picked = emptySet() }
                   Spacer(Modifier.width(8.dp))
                 }
-                QuietButton(stringResource(R.string.done), onClick = onDismiss)
+                QuietButton(stringResource(R.string.done), onClick = ::close)
               }
             }
           }
@@ -291,7 +335,8 @@ fun PagesOverview(
           modifier = Modifier.weight(1f),
         ) {
           items(order, key = { it }) { i ->
-            val lifted = i in carried
+            // Let go, it sinks back onto the grid as it glides into its place.
+            val lifted = i in carried && landing == null
             val pos = order.indexOf(i)
             val chosen = picked
             PageTile(
@@ -318,7 +363,13 @@ fun PagesOverview(
                 .pointerInput(i, count) {
                   // Held, the page is picked; moved on, it's carried (with its unbroken run of picked pages).
                   detectDragGesturesAfterLongPress(
-                    onDragStart = { heldTile = i; startDrag(i) },
+                    onDragStart = {
+                      if (!tooSoon) {
+                        land()
+                        heldTile = i
+                        startDrag(i)
+                      }
+                    },
                     onDrag = { change, delta -> change.consume(); dragBy(delta) },
                     onDragEnd = { drop() },
                     onDragCancel = { drop() },
@@ -383,15 +434,22 @@ fun PagesOverview(
   }
 }
 
+/** Pages let go of, on their way to their places: the one held, those carried with it, and every page's new order. */
+private class Landing(val held: Int, val block: List<Int>, val order: List<Int>) {
+  /** Not just held and let go: pages change places. */
+  val moves = order != order.sorted()
+}
+
+private const val GLIDE_MS = 220
+private const val REST_MS = 180L
+
 @Composable
 private fun rememberPage(vm: NotebookViewModel, items: List<CanvasItem>, index: Int, version: Int, widthPx: Int): ImageBitmap? {
-  val state =
-    produceState<ImageBitmap?>(null, index, version, items, widthPx) {
-      // Don't keep showing the old page while the new picture is made (after a delete, say).
-      value = null
-      value = vm.pageThumbnail(items, index, widthPx)?.asImageBitmap()
-    }
-  return state.value
+  // A state of its own for each version: the old page doesn't show, not even for a frame, while the
+  // new picture is made (after a delete or a move, say).
+  return androidx.compose.runtime.key(index, version, items, widthPx) {
+    produceState<ImageBitmap?>(null) { value = vm.pageThumbnail(items, index, widthPx)?.asImageBitmap() }.value
+  }
 }
 
 @Composable
