@@ -5,6 +5,8 @@ import androidx.compose.ui.res.stringResource
 import com.tali.notes.R
 import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Deselect
+import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
@@ -268,14 +270,14 @@ fun PagesOverview(
   }
   /** Duplicate and delete the picked pages. */
   @Composable
-  fun PickedTools() {
+  fun PickedTools(size: androidx.compose.ui.unit.Dp = com.tali.notes.ui.components.LocalToolButtonSize.current) {
     val chosen = picked.orEmpty()
     Row(Modifier.clip(RoundedCornerShape(16.dp)).background(c.sunken.copy(alpha = 0.7f)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-      com.tali.notes.ui.components.ToolButton(Icons.Outlined.ContentCopy, stringResource(R.string.duplicate), enabled = chosen.isNotEmpty()) {
+      com.tali.notes.ui.components.ToolButton(Icons.Outlined.ContentCopy, stringResource(R.string.duplicate), enabled = chosen.isNotEmpty(), size = size) {
         onRearrange(com.tali.notes.canvas.Pages.withCopies(count, chosen), if (chosen.size == 1) tr(R.string.page_duplicated) else tr(R.string.n_pages_duplicated, chosen.size))
         picked = null
       }
-      com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete), enabled = chosen.isNotEmpty()) { deletingPicked = true }
+      com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete), enabled = chosen.isNotEmpty(), size = size) { deletingPicked = true }
     }
   }
   Dialog(onDismissRequest = { if (peek != null) peek = null else if (picked != null) picked = null else close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -315,8 +317,7 @@ fun PagesOverview(
               modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(8.dp))
-            if (picking) PrimaryButton(stringResource(R.string.done)) { picked = null }
-            else {
+            if (!picking) {
               if (count > 1) {
                 QuietButton(stringResource(R.string.select)) { picked = emptySet() }
                 Spacer(Modifier.width(8.dp))
@@ -331,10 +332,7 @@ fun PagesOverview(
               color = c.inkMuted,
               modifier = Modifier.graphicsLayer { alpha = 1f - shown },
             )
-            if (picking) Row(Modifier.fillMaxWidth().graphicsLayer { alpha = shown }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-              SelectAll()
-              PickedTools()
-            }
+            if (picking) PickLine(all = picked?.size == count, onAll = { picked = if (picked?.size == count) emptySet() else (0 until count).toSet() }, onDone = { picked = null }, modifier = Modifier.graphicsLayer { alpha = shown }) { PickedTools(38.dp) }
           }
         } else {
           Row(verticalAlignment = Alignment.CenterVertically) {
@@ -645,5 +643,34 @@ private fun PeekButton(icon: ImageVector, label: String, tint: Color, onClick: (
     contentAlignment = Alignment.Center,
   ) {
     Icon(icon, label, tint = tint, modifier = Modifier.size(22.dp))
+  }
+}
+
+/** A phone's picking buttons, always on one line: where the words don't fit (some languages), Select all is an icon. */
+@Composable
+private fun PickLine(all: Boolean, onAll: () -> Unit, onDone: () -> Unit, modifier: Modifier, tools: @Composable () -> Unit) {
+  val selectAll = stringResource(R.string.select_all)
+  val selectNone = stringResource(R.string.select_none)
+  val done = stringResource(R.string.done)
+  val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+  val label = MaterialTheme.typography.labelLarge
+  val density = androidx.compose.ui.platform.LocalDensity.current
+  val words = remember(selectAll, selectNone, done, label, density) {
+    fun w(s: String) = measurer.measure(s, label, maxLines = 1, softWrap = false).size.width
+    with(density) { (maxOf(w(selectAll), w(selectNone)) + w(done)).toDp() }
+  }
+  androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+    // The words, their buttons' sides, the two tools and the gaps.
+    val short = maxWidth < words + 48.dp + 84.dp + 12.dp
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      if (short) Box(Modifier.clip(RoundedCornerShape(15.dp)).background(Tali.colors.accentSoft)) {
+        com.tali.notes.ui.components.ToolButton(if (all) Icons.Outlined.Deselect else Icons.Outlined.SelectAll, if (all) selectNone else selectAll, size = 44.dp, onClick = onAll)
+      }
+      else QuietButton(if (all) selectNone else selectAll, side = 10.dp, orElse = if (all) selectAll else selectNone, onClick = onAll)
+      Spacer(Modifier.weight(1f))
+      tools()
+      Spacer(Modifier.width(6.dp))
+      PrimaryButton(done, side = 14.dp, onClick = onDone)
+    }
   }
 }
