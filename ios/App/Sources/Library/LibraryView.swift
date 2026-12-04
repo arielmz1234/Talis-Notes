@@ -784,12 +784,11 @@ struct LibraryView: View {
         )
         .environment(\.layoutDirection, direction)
         .animation(glide) { $0.offset(x: drawer ? 0 : (rtl ? 300 : -300)) }
+        // Closed, it's only off the screen: not there for VoiceOver either, once it has slid away.
+        .animation(drawer ? nil : .linear(duration: 0.01).delay(0.25)) { $0.opacity(drawer ? 1 : 0) }
     }
     .environment(\.layoutDirection, .leftToRight)
     .allowsHitTesting(drawer)
-    // Closed, it's only off the screen: nothing in it is there for VoiceOver.
-    .accessibilityElement(children: drawer ? .contain : .ignore)
-    .accessibilityHidden(!drawer)
   }
 }
 

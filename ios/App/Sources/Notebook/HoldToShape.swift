@@ -38,6 +38,10 @@ final class StrokeWatcher: UIGestureRecognizer {
       tracked = nil
       ended(true)
       state = .failed
+    } else if tracked == nil {
+      // Two fingers landing at the very same moment: nothing to follow. Scrolling waits for this to
+      // fail, and it never did, so the page didn't move at all.
+      state = .failed
     }
   }
 
@@ -137,6 +141,7 @@ extension NoteCanvas.Coordinator {
   }
 
   private func holdBegan(_ t: UITouch) {
+    panDebug(t)
     stopHoldTimer()
     hold.points = []
     hold.live = nil

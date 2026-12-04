@@ -11,6 +11,8 @@ final class PhoneFixesTests: ShotCase {
     XCUIDevice.shared.orientation = UIDevice.current.userInterfaceIdiom == .pad ? .landscapeLeft : .portrait
   }
 
+  private func at(_ app: XCUIApplication, _ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+
   private func any(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
   private func sidebar(_ app: XCUIApplication) {
@@ -156,6 +158,12 @@ final class PhoneFixesTests: ShotCase {
       Thread.sleep(forTimeInterval: 7)
       app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
       XCTAssertTrue(any(app, "side-scroller").isHittable, "one finger moved the page")
+      at(app, 0.5, 0.6).press(forDuration: 0.05, thenDragTo: at(app, 0.5, 0.4), withVelocity: .slow, thenHoldForDuration: 0.05)
+      settle()
+      XCTAssertTrue(any(app, "side-scroller").isHittable, "one finger moved the page, slowly")
+      Thread.sleep(forTimeInterval: 7)
+      app.swipeUp()
+      XCTAssertTrue(any(app, "side-scroller").isHittable, "a swipe moved the page")
       app.buttons["write"].firstMatch.tap()
       settle()
     }
