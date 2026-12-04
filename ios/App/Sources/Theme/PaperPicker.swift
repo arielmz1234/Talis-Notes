@@ -93,7 +93,10 @@ struct PaperPicker: View {
       }
     }
     .slidingHighlight(glide, selected: choice, fill: .color(c.accentSoft), corner: 10)
-    .frame(maxWidth: .infinity, alignment: .leading)
+    // As wide as the room it's offered, whatever the tiles would like: measured from its own tiles,
+    // a first layout with every tile (before the width was known) made the new-notebook card wider
+    // than a small phone's screen, and the width it then read was that overflow.
+    .modifier(OfferedWidth())
     .background(GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w } })
     .onChange(of: expanded) { _, open in shownCurrent = open ? choice : nil }
     .confirmationDialog(
@@ -226,5 +229,24 @@ struct LineWeightChoice: View {
     Segmented(
       options: PaperWeight.choices, selected: Binding(get: { PaperWeight.nearest(weight) }, set: { weight = $0 }),
       label: { names[PaperWeight.choices.firstIndex(of: $0) ?? 1] })
+  }
+}
+
+/// Takes exactly the width it's offered (its content's own width only when offered none), so what
+/// the content would like never widens the card it sits in.
+private struct OfferedWidth: ViewModifier {
+  func body(content: Content) -> some View {
+    OfferedWidthLayout { content }
+  }
+}
+
+private struct OfferedWidthLayout: SwiftUI.Layout {
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let child = subviews.first?.sizeThatFits(proposal) ?? .zero
+    return CGSize(width: proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? child.width, height: child.height)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
   }
 }

@@ -410,7 +410,8 @@ final class ScreenshotTests: ShotCase {
         shot("5g-slides-page-3")
       }
       let hide = app.descendants(matching: .any)["strip-hide"].firstMatch
-      if hide.waitForExistence(timeout: 4) {
+      // On a phone the strip starts closed (floating over the page), so there's nothing to hide.
+      if hide.waitForExistence(timeout: 4), hide.isHittable {
         hide.tap()
         settle()
         shot("5h-slides-strip-closed")
