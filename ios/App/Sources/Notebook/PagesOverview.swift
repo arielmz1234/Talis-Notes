@@ -82,6 +82,7 @@ struct PagesOverview: View {
   var onRearrange: ([Int], String) -> Void
   var onClose: () -> Void
   @Environment(\.tali) private var c
+  @Environment(\.scenePhase) private var scenePhase
   @State private var peek: Int?
   @State private var confirming: Int?
   /// Pages picked to duplicate or delete; nil when not picking.
@@ -102,6 +103,8 @@ struct PagesOverview: View {
   /// Where the carried pages' tiles were when they were picked up: they're drawn floating under the
   /// finger from there, apart from the grid (see `floating`).
   @State private var liftedFrom: [Int: CGRect] = [:]
+  /// Pages just let go, gliding into their new places; the notebook is laid out again after that.
+  @State private var landing: PageLanding?
   /// Pages lifting away on a puff before they're deleted.
   @State private var leaving: Set<Int> = []
   /// Each page's latest picture, so after a move the tiles show the right page while new pictures are made.
@@ -125,8 +128,8 @@ struct PagesOverview: View {
           LazyVGrid(columns: [GridItem(.adaptive(minimum: UIScreen.main.bounds.width < 400 ? 112 : 132), spacing: 18)], spacing: 18) {
             ForEach(Array(shown.enumerated()), id: \.element) { at, i in
               PageTile(
-                index: i, number: at + 1, aspect: aspect, selected: i == current && picked == nil, picking: picked != nil,
-                picked: picked?.contains(i) == true, lifted: held != nil && carried.contains(i), picture: thumbs[i], bridge: bridge, version: version,
+                index: i, number: at + 1, aspect: aspect, selected: isCurrent(i, at: at), picking: picked != nil,
+                picked: picked?.contains(i) == true, lifted: held != nil && landing == nil && carried.contains(i), picture: thumbs[i], bridge: bridge, version: version,
                 onPicture: { thumbs[i] = $0 }
               ) {
                 // The touch that ended a hold can still count as a tap: it mustn't undo the pick.
@@ -151,7 +154,7 @@ struct PagesOverview: View {
                 LongPressGesture(minimumDuration: 0.4)
                   .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("pages-grid")))
                   .onChanged { value in
-                    guard case .second(true, let drag) = value else { return }
+                    guard landing == nil, case .second(true, let drag) = value else { return }
                     if held == nil { take(i, at: drag?.location) }
                     if let drag { follow(drag.location) }
                   }
@@ -170,6 +173,8 @@ struct PagesOverview: View {
       .padding(24)
       .frame(maxWidth: 900, maxHeight: .infinity)
       .cloudSurface(radius: 24, crown: .none, shadowDepth: 12)
+      // While pages glide into place, touches wait (and don't fall through to the tint, which closes).
+      .overlay { if landing != nil { Color.clear.contentShape(Rectangle()).onTapGesture {} } }
       .padding(24)
       if let i = peek {
         c.scrim.ignoresSafeArea().onTapGesture { withAnimation(.easeOut(duration: 0.16)) { peek = nil } }
@@ -192,14 +197,25 @@ struct PagesOverview: View {
     }
     .puffLayerHost()
     .onChange(of: count) { _, _ in
+      landing?.done = true
+      landing = nil
       picked = nil
       order = nil
       held = nil
       carried = []
     }
     .onAppear { bridge.pagesChanged = { version += 1 } }
-    .onDisappear { bridge.pagesChanged = {} }
+    .onDisappear {
+      bridge.pagesChanged = {}
+      // Closed, or the app left, while pages were still gliding: they move all the same.
+      if let l = landing { finishMove(l) }
+    }
+    .onChange(of: scenePhase) { _, phase in if phase != .active, let l = landing { finishMove(l) } }
   }
+
+  /// The page she's on wears the accent. While pages land it's already marked at the place she'll be
+  /// on once they've moved, so the mark doesn't hop.
+  private func isCurrent(_ page: Int, at place: Int) -> Bool { picked == nil && (landing == nil ? page : place) == current }
 
   private func closeConfirm() {
     withAnimation(.easeOut(duration: 0.16)) {
@@ -374,12 +390,20 @@ struct PagesOverview: View {
 
   /// Let go: moved pages go to their new places; held without moving, the page just stays picked.
   private func letGo() {
-    guard held != nil else { return }
+    guard let h = held, landing == nil else { return }
     heldUntil = Date()
-    dragAt = nil
-    if let o = order, o != Array(0..<count) {
-      finishMove()
+    if let o = order, o.count == count, o != Array(0..<count), let to = o.firstIndex(of: h) {
+      let l = PageLanding(order: o, message: carried.count > 1 ? L("n_pages_moved", carried.count) : L("page_n_moved_to_n", h + 1, to + 1))
+      withAnimation(Ease.outStrong(duration: PageLanding.glide)) {
+        landing = l
+        picked = nil
+      }
+      Task { @MainActor in
+        try? await Task.sleep(for: .seconds(PageLanding.glide + PageLanding.rest))
+        finishMove(l)
+      }
     } else {
+      dragAt = nil
       withAnimation(Ease.outStrong(duration: 0.2)) {
         order = nil
         held = nil
@@ -396,15 +420,23 @@ struct PagesOverview: View {
   @ViewBuilder private var floating: some View {
     if let h = held, let at = dragAt, let home = liftedFrom[h] {
       let grab = grab ?? CGSize(width: at.x - home.midX, height: at.y - home.midY)
+      // How far the block is from where it was picked up: under the finger, then on its new place.
+      let slot = frames[h] ?? home
+      let by = landing == nil
+        ? CGSize(width: at.x - grab.width - home.midX, height: at.y - grab.height - home.midY)
+        : CGSize(width: slot.midX - home.midX, height: slot.midY - home.midY)
       ForEach(carried.filter { liftedFrom[$0] != nil }, id: \.self) { i in
         let f = liftedFrom[i] ?? home
+        // Landing, each page goes to its own place (a row may break elsewhere than where they came from).
+        let own = landing == nil ? nil : frames[i]
+        let place = shown.firstIndex(of: i) ?? i
         PageTile(
-          index: i, number: (shown.firstIndex(of: i) ?? i) + 1, aspect: aspect, selected: false, picking: picked != nil,
-          picked: picked?.contains(i) == true, lifted: true, picture: thumbs[i], bridge: bridge, version: version, makesPicture: false,
+          index: i, number: place + 1, aspect: aspect, selected: landing != nil && isCurrent(i, at: place), picking: picked != nil,
+          picked: picked?.contains(i) == true, lifted: landing == nil, picture: thumbs[i], bridge: bridge, version: version, makesPicture: false,
           onPicture: { _ in }, action: {}
         )
         .frame(width: f.width, height: f.height)
-        .position(x: at.x - grab.width + (f.midX - home.midX), y: at.y - grab.height + (f.midY - home.midY))
+        .position(x: own?.midX ?? f.midX + by.width, y: own?.midY ?? f.midY + by.height)
         .zIndex(i == h ? 2 : 1)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -412,35 +444,45 @@ struct PagesOverview: View {
     }
   }
 
-  /// Let go: the held pages and everything on them move to where they were dropped.
+  /// The pages let go have landed: they and everything on them move to where they were dropped.
   ///
   /// The tiles are keyed by page number, so once the new order is the pages' own, each tile takes
   /// the place of the page now at its number: done with no animation (the pictures were handed on
   /// first), nothing slides back. The notebook's own rearranging (saving and loading every item)
-  /// waits for the next turn of the run loop, after the drop is on screen: done at once, the
-  /// screen stood still with the page back where it came from until it finished (the owner's
-  /// video, 3 Dec 2026).
-  private func finishMove() {
-    guard let o = order, let h = held, o != Array(0..<count), let to = o.firstIndex(of: h) else {
-      order = nil
-      held = nil
-      carried = []
-      return
-    }
-    let message = carried.count > 1 ? L("n_pages_moved", carried.count) : L("page_n_moved_to_n", h + 1, to + 1)
+  /// holds the screen still for a moment, so it comes only once everything is at rest: there's
+  /// nothing moving to stop (the owner, 4 Dec 2026). Happens once per drop, however it ends.
+  private func finishMove(_ l: PageLanding) {
+    guard !l.done else { return }
+    l.done = true
+    let o = l.order
     var still = Transaction()
     still.disablesAnimations = true
     withTransaction(still) {
       thumbs = Dictionary(uniqueKeysWithValues: o.enumerated().compactMap { at, page in thumbs[page].map { (at, $0) } })
-      picked = nil
+      landing = nil
       order = nil
       held = nil
       carried = []
+      dragAt = nil
     }
-    DispatchQueue.main.async {
-      onRearrange(o, message)
-      version += 1
-    }
+    // New pictures are made once the notebook says it has moved them (`pagesChanged`), never before.
+    DispatchQueue.main.async { onRearrange(o, l.message) }
+  }
+}
+
+/// A drop on its way: the order the pages will have, and what to tell her. A class, so that whatever
+/// ends it (the glide, closing the pages, leaving the app) sees whether it has been done already.
+@MainActor
+private final class PageLanding {
+  static let glide = 0.22
+  static let rest = 0.18
+  let order: [Int]
+  let message: String
+  var done = false
+
+  init(order: [Int], message: String) {
+    self.order = order
+    self.message = message
   }
 }
 
