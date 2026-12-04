@@ -49,6 +49,8 @@ struct LibraryView: View {
   @State private var drawer = false
   /// The phone's side menu is on the screen: open, or sliding in or out.
   @State private var drawerIn = false
+  /// Counts the menu's openings and closings, so a late step of an earlier one does nothing.
+  @State private var drawerMove = 0
   @State private var collapsed: Set<String> = []
   /// Picking several notebooks (Select): the ones ticked, or nil when not picking.
   @State private var picked: Set<String>?
@@ -94,7 +96,7 @@ struct LibraryView: View {
           }
           main(width: phone ? geo.size.width : geo.size.width - 268, phone: phone)
         }
-        if phone, drawerIn { drawerLayer.transition(.identity).onAppear { drawer = true } }
+        if phone, drawerIn { drawerLayer.transition(.identity) }
       }
     }
     // Opening a folder unfolds the way to it, once; it can be folded away again after that.
@@ -402,15 +404,28 @@ struct LibraryView: View {
   }
 
   private func openDrawer() {
-    // Put on the screen first (off its side), it glides in from there.
-    if drawerIn { drawer = true } else { drawerIn = true }
+    // Put on the screen first, off its side: it glides in once it's built, or building it would take
+    // the glide's first frames.
+    drawerIn = true
+    moveDrawer(open: true)
   }
 
   private func closeDrawer(_ phone: Bool) {
     guard phone else { return }
-    drawer = false
-    // Slid away, it's taken off the screen (VoiceOver still found it there).
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if !drawer { drawerIn = false } }
+    // The folder picked is laid out first, for the same reason.
+    moveDrawer(open: false)
+  }
+
+  private func moveDrawer(open: Bool) {
+    drawerMove += 1
+    let move = drawerMove
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
+      guard move == drawerMove else { return }
+      withAnimation(Ease.glide(duration: open ? 0.42 : 0.36)) { drawer = open }
+      guard !open else { return }
+      // Slid away, it's taken off the screen (VoiceOver still found it there).
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.6 * Ease.slow) { if move == drawerMove { drawerIn = false } }
+    }
   }
 
   private static let listTop = "list-top"
@@ -786,11 +801,10 @@ struct LibraryView: View {
   /// Glides in from the left side (the right one in Hebrew and Arabic) and out again. Laid out left to right, so the slide has one direction to work out.
   private var drawerLayer: some View {
     let rtl = direction == .rightToLeft
-    let glide = drawer ? Ease.outStrong(duration: 0.3) : Ease.outStrong(duration: 0.24)
     return ZStack(alignment: rtl ? .topTrailing : .topLeading) {
       c.scrim.ignoresSafeArea()
         .onTapGesture { closeDrawer(true) }
-        .animation(glide) { $0.opacity(drawer ? 1 : 0) }
+        .opacity(drawer ? 1 : 0)
       sidebar(phone: true)
         .frame(width: 268)
         .frame(maxHeight: .infinity)
@@ -799,7 +813,8 @@ struct LibraryView: View {
             .fill(LinearGradient(colors: [c.background, c.sidebarEnd], startPoint: .top, endPoint: .bottom)).ignoresSafeArea()
         )
         .environment(\.layoutDirection, direction)
-        .animation(glide) { $0.offset(x: drawer ? 0 : (rtl ? 300 : -300)) }
+        .geometryGroup()
+        .offset(x: drawer ? 0 : (rtl ? 300 : -300))
     }
     .environment(\.layoutDirection, .leftToRight)
     .allowsHitTesting(drawer)

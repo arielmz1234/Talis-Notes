@@ -162,6 +162,7 @@ private final class Glide {
   private(set) var to: SlideFill?
 
   @ObservationIgnored private var key: AnyHashable?
+  @ObservationIgnored private var born: CFTimeInterval?
   @ObservationIgnored private var edgeMotion: [Motion] = Array(repeating: Motion(), count: 4)
   @ObservationIgnored private var shownMotion = Motion()
   @ObservationIgnored private var fade: (start: CFTimeInterval, from: Double)?
@@ -188,6 +189,10 @@ private final class Glide {
 
   func go(_ t: GlideTarget, reduceMotion: Bool) {
     let now = CACurrentMediaTime()
+    // On something that has only just opened the highlight is simply there: popping in by itself, it
+    // flashed as the notebook's menu opened (the owner, 4 Dec 2026).
+    if born == nil { born = now }
+    let still = reduceMotion || now - (born ?? now) < 0.3
     guard let target = t.rect else {
       // Fade out where it is, so it can come back from there.
       key = nil
@@ -219,7 +224,7 @@ private final class Glide {
       // Appearing, or the same option moved (a scroll, a rotation): be there at once.
       edges = goal
       for i in 0..<4 { edgeMotion[i] = Motion(target: value(goal, i)) }
-      if reduceMotion { shown = 1; shownMotion = Motion(target: 1) } else if shownMotion.target != 1 || shown < 1 { popIn() }
+      if reduceMotion || (still && hidden) { shown = 1; shownMotion = Motion(target: 1) } else if shownMotion.target != 1 || shown < 1 { popIn() }
       run()
       return
     }

@@ -144,6 +144,35 @@ final class PhoneFixesTests: ShotCase {
     shot("pf-c3-clouds-gone")
   }
 
+  /// The side menu and the tools' pages moving, slowed down for the video.
+  func testSlowMotion() throws {
+    guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("phones only") }
+    let app = launch(["-slowMotion", "10", "-toolsRoom", "300"])
+    let book = any(app, "notebook-Exam revision")
+    XCTAssertTrue(book.waitForExistence(timeout: 20))
+    settle()
+    app.buttons["drawer"].tap()
+    Thread.sleep(forTimeInterval: 6)
+    XCTAssertTrue(app.buttons["shelf-all"].isHittable, "the side menu is open")
+    at(app, 0.93, 0.6).tap()
+    Thread.sleep(forTimeInterval: 8)
+    XCTAssertFalse(app.buttons["shelf-all"].exists, "the side menu is gone")
+    book.tap()
+    settle()
+    if app.buttons["write"].exists {
+      app.buttons["write"].firstMatch.tap()
+      settle()
+    }
+    app.buttons["tools-button"].firstMatch.tap()
+    settle()
+    for _ in 0..<2 {
+      app.buttons["tools-page"].firstMatch.tap()
+      Thread.sleep(forTimeInterval: 6)
+    }
+    app.buttons["more"].firstMatch.tap()
+    settle()
+  }
+
   func testMoreMenuAndNewPage() {
     let app = launch(["-scrollerAwake", "6"])
     XCTAssertTrue(any(app, "notebook-Exam revision").waitForExistence(timeout: 20))

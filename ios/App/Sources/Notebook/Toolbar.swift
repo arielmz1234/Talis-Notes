@@ -436,26 +436,58 @@ struct ToolStrip: View {
     let shown = min(page, pages.count - 1)
     let last = shown == pages.count - 1
     HStack(spacing: 0) {
-      HStack(spacing: 0) { ForEach(pages[shown]) { $0.view } }
-        .id(shown)
-        .transition(.opacity)
+      if PhoneWriting.onPhone {
+        // The bar eases to its new size while one page slides out and the other in, both kept inside
+        // it: fading out where they stood, the icons were left beside the smaller bar with nothing
+        // behind them (the owner, 4 Dec 2026).
+        ZStack(alignment: .leading) {
+          HStack(spacing: 0) { ForEach(pages[shown]) { $0.view } }
+            .fixedSize()
+            .id(shown)
+            .transition(pages.count > 1 ? slide(shown, of: pages) : .identity)
+        }
+        .geometryGroup()
+        .clipShape(BarWindow())
+      } else {
+        HStack(spacing: 0) { ForEach(pages[shown]) { $0.view } }
+          .id(shown)
+          .transition(.opacity)
+      }
       if pages.count > 1 {
         // Caught like the bar's other buttons (`wrappedInButton`): as a SwiftUI button near the top
         // edge, iOS's own edge gesture held its taps back and it didn't respond (the owner, 1 Dec 2026).
         Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(c.inkMuted)
           .rotationEffect(.degrees(last ? 180 : 0))
           .frame(width: Self.arrow, height: 44)
-          .wrappedInButton { withAnimation(Ease.outStrong(duration: 0.24)) { page = last ? 0 : shown + 1 } }
+          .wrappedInButton { withAnimation(PhoneWriting.onPhone ? Ease.glide(duration: 0.34) : Ease.outStrong(duration: 0.24)) { page = last ? 0 : shown + 1 } }
           .accessibilityLabel(last ? L("first_tools") : L("more_tools"))
         .accessibilityIdentifier("tools-page")
       } else {
         Spacer().frame(width: 2)
       }
     }
-    .onChange(of: selected, initial: true) { _, key in
-      if let at = pages.firstIndex(where: { $0.contains { $0.id == key } }) { page = at }
+    .onChange(of: selected, initial: true) { old, key in
+      guard let at = pages.firstIndex(where: { $0.contains { $0.id == key } }) else { return }
+      // Opening on a later page, it's simply there.
+      guard old == key else { return page = at }
+      var still = Transaction()
+      still.disablesAnimations = true
+      withTransaction(still) { page = at }
     }
   }
+
+  /// The first page lives on the left, the last on the right, and those between come in from the
+  /// right and leave to the left, so going on slides one way and going back the other.
+  private func slide(_ i: Int, of pages: [[Item]]) -> AnyTransition {
+    let far = Self.item * CGFloat(pages.map(\.count).max() ?? 1)
+    return .asymmetric(insertion: .offset(x: i == 0 ? -far : far), removal: .offset(x: i == pages.count - 1 ? far : -far))
+  }
+}
+
+/// As wide as the tools and taller than them: cut at the sides only, since a tool is touched over
+/// more height than it's drawn.
+private struct BarWindow: Shape {
+  func path(in rect: CGRect) -> Path { Path(rect.insetBy(dx: 0, dy: -TallTouch.extra * 2)) }
 }
 
 /// A button that looks the same pressed (the pens, which stand up when chosen, and the thickness dots).

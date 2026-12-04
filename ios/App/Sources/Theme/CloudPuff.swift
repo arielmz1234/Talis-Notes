@@ -20,6 +20,11 @@ enum Ease {
   static func outStrong(_ t: Double) -> Double { cubic(0.23, 1, 0.32, 1, t) }
   static func inOutSoft(_ t: Double) -> Double { cubic(0.45, 0, 0.55, 1, t) }
   static let outStrongAnimation = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.2)
+  /// For something big crossing the screen: starts and stops softly. (`outStrong` covers most of the
+  /// way in its first frames, which reads as a jump on anything that travels far.)
+  static func glide(duration: Double) -> Animation { .smooth(duration: duration * slow) }
+  /// A UI test can slow these down to film them (`-slowMotion 8`).
+  static let slow = max(UserDefaults.standard.double(forKey: "slowMotion"), 1)
   static func outStrong(duration: Double) -> Animation { .timingCurve(0.23, 1, 0.32, 1, duration: duration) }
 }
 
