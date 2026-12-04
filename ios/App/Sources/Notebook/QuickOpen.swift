@@ -31,13 +31,14 @@ struct QuickOpen: View {
   }
 
   @Environment(\.barTouchRoom) private var room
+  @Environment(\.toolButtonSize) private var side
   @State private var pressed = false
 
   var body: some View {
     FloatingBar(crown: .littleTwin) {
       // The bar's whole height and the padding beside it take a finger's tap, caught by a UIKit
       // control as ToolIcon's are (see TapCatcher): the owner's taps were often lost here.
-      RecentNotebookIcon(color: c.ink).frame(width: 44, height: 44)
+      RecentNotebookIcon(color: c.ink).frame(width: side, height: side)
         .padding(.vertical, room).padding(.horizontal, 6).contentShape(Rectangle())
         .scaleEffect(pressed ? 0.9 : 1)
         .animation(.easeOut(duration: pressed ? 0.09 : 0.16), value: pressed)

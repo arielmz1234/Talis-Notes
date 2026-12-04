@@ -15,6 +15,35 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 4 Dec 2026: the iPhone works as the Android phone (Mac: tested on iPhone 17 Pro, iPhone SE and iPad Pro 13 simulators, not tried on a real iPhone)
+
+Branch `iphone-port`. The Android phone app (items 67, 68b, 69b, 73, 83 of `../CLAUDE.md`) is the reference.
+- **Everything opens just for looking on a phone**, notebooks too. The viewer bar matches Android's `PdfViewerBar`:
+  back, the name with "Notebook · 1 page" (or "N pages · Not saved" for an unsaved PDF), Write, and a short ⋯ with
+  *View only* ticked (unticking it = Write). Write is remembered for that item on this phone only
+  (`PhoneWriting.setViewOnly`, never in synced settings), and ⋯ › View only while writing takes it back and is
+  remembered too. Before, View only on a phone didn't stick. The iPad keeps its own viewer bar.
+- **Side scroller** (`Notebook/SideScroller.swift`, Android's item 69b, iPad and iPhone): a slim accent thumb on the right
+  edge as long as the share on screen (at least 44). It wakes on every move of the page and sleeps 1.2 s after.
+  Held, it widens and drags through page 1 to the last page (endless: writing plus the view), with an "N / M"
+  bubble. One difference from Android: while asleep it takes no touches, so writing at the right edge stays writing.
+- **Phone layout by width, as Android** (`w < 600`): the folded tools button, no name pill, and no colours in the
+  bar. A phone on its side is wider, so it gets the upright tablet's bars (full toolbar, name). Under 380 wide,
+  the top line's buttons are 40 with 6 gaps (`toolButtonSize`, `pillGap`), and only if even that doesn't fit do
+  the eye and ⋯ take their own line (`ViewThatFits`).
+- **Nothing cut off on small screens** (Android item 83): `Segmented` goes onto as few rows as show every label
+  whole (`SegmentRows`); Export's Cancel / Save / Share is a `ButtonRow` that wraps; the paper picker no longer
+  widens the new-notebook card past a 375-pt screen (`OfferedWidth`); the pages overview keeps two columns there.
+- The phone's tools, dropped down, sit above a text box's bar (they were covered, so the lasso couldn't be chosen).
+- **Checked:**
+  - iPhone 17 Pro: PhoneTests, PhoneViewerTests (new: the viewer, View only both ways, the side scroller, on its
+    side and back), LibraryTests and ScreenshotTests (light, dark and Hebrew).
+  - iPhone SE (375 pt): PhoneTests and ScreenshotTests.
+  - iPad Pro 13: ScreenshotTests and LibraryTests, unchanged.
+- **Not done or not checked:** a real iPhone. Android's backup banner and the welcome card's Drive tile (Drive
+  isn't on iOS). Small differences left alone: the crop bar's height above the bottom, and the phone tools button
+  showing the chosen shape rather than a generic shapes icon.
+
 ## 3 Dec 2026, late: Export PDF's sizes make sense (Windows: tested on CI's simulator, not tried on an iPad)
 
 - **The bug** (the owner: a nearly empty file was smallest at Best and biggest at Balanced): Best draws an

@@ -120,7 +120,9 @@ struct PagesOverview: View {
       VStack(alignment: .leading, spacing: 14) {
         header
         ScrollView {
-          LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: 18)], spacing: 18) {
+          // 132 across, as on Android; on a narrow phone (an iPhone SE, 375) a little less, so two
+          // columns still fit and a page isn't one giant tile.
+          LazyVGrid(columns: [GridItem(.adaptive(minimum: UIScreen.main.bounds.width < 400 ? 112 : 132), spacing: 18)], spacing: 18) {
             ForEach(Array(shown.enumerated()), id: \.element) { at, i in
               PageTile(
                 index: i, number: at + 1, aspect: aspect, selected: i == current && picked == nil, picking: picked != nil,

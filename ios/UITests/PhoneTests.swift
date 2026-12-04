@@ -203,7 +203,8 @@ final class PhoneTests: ShotCase {
     reach("save-as-shape").tap()
     settle()
     stop(app, "ph-d5-save-shape")
-    at(app, 0.5, 0.12).tap()
+    // Cancel (on a small phone the card reaches where a tap outside it used to land).
+    app.buttons["Cancel"].firstMatch.tap()
     settle()
     // A shape just drawn, with its dots and chips.
     panel(app, "tool-shapes", shows: "more-shapes")
@@ -314,8 +315,11 @@ final class PhoneTests: ShotCase {
     settle()
     stop(app, "ph-f4-typing")
     let box = app.textViews["text-editor"].firstMatch.frame
+    // The phone's tools drop down over the text box's bar (not under it), so the lasso can be chosen.
     tool(app, "tool-lasso")
-    app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: box.minX + 30, dy: box.midY)).press(forDuration: 0.05)
+    shot("ph-f4b-lasso-chosen")
+    // On the first line of words (the lasso takes text by its words; on a small phone the box wraps to two lines).
+    app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: box.minX + 30, dy: box.minY + min(box.height * 0.3, 12))).press(forDuration: 0.05)
     settle()
     XCTAssertTrue(app.buttons["selection-delete"].waitForExistence(timeout: 3), "the text is picked up")
     stop(app, "ph-f5-text-picked")

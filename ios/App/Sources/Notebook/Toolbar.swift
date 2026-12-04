@@ -132,6 +132,8 @@ struct MainToolbar: View {
   var darkPaper = false
   /// Reports how wide the tools strip is shown, so the row can tell how much room it takes.
   var onStripWidth: (CGFloat) -> Void = { _ in }
+  /// Told when the phone's tools drop down or fold, so the notebook keeps them above the text box's bar.
+  var onToolsOpen: (Bool) -> Void = { _ in }
   @State private var toolsOpen = false
   @Environment(\.tali) private var c
   @Namespace private var toolGlide
@@ -153,6 +155,12 @@ struct MainToolbar: View {
       }
     }
     .onChange(of: tool) { _, _ in if compactTools { withAnimation(.easeOut(duration: 0.14)) { toolsOpen = false } } }
+    .onChange(of: toolsOpen) { _, open in onToolsOpen(open && compactTools) }
+    .onChange(of: compactTools) { _, _ in
+      toolsOpen = false
+      onToolsOpen(false)
+    }
+    .onDisappear { if toolsOpen { onToolsOpen(false) } }
     .animation(Ease.outStrong(duration: 0.22), value: activeIndex.map { Palettes.shared.toolbarCount(for: pens[$0]) })
   }
 
