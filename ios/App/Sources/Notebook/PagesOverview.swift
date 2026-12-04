@@ -149,26 +149,20 @@ struct PagesOverview: View {
               // A carried page's own tile only keeps its place in the grid; it's drawn under the finger (see `floating`).
               // (Not quite 0: the tile is still the one being held.)
               .opacity(held != nil && carried.contains(i) ? 0.001 : 1)
-              // Holding a page picks it (or, while picking, takes the unbroken run it's in); dragging then moves them.
-              .gesture(
-                LongPressGesture(minimumDuration: 0.4)
-                  .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("pages-grid")))
-                  .onChanged { value in
-                    guard landing == nil, case .second(true, let drag) = value else { return }
-                    if held == nil { take(i, at: drag?.location) }
-                    if let drag { follow(drag.location) }
-                  }
-                  .onEnded { _ in letGo() }
-              )
             }
             if picked == nil { addTile }
           }
           .padding(4)
           .overlay(alignment: .topLeading) { floating }
+          // Holding a page picks it (or, while picking, takes the unbroken run it's in); dragging then moves them.
+          .background(
+            PageHold(
+              page: { p in landing == nil ? frames.first { $0.value.contains(p) }?.key : nil },
+              onTake: { i, p in if held == nil { take(i, at: p) } }, onMove: follow, onEnd: letGo)
+          )
           .coordinateSpace(name: "pages-grid")
           .onPreferenceChange(PageFrames.self) { frames = $0 }
         }
-        .scrollDisabled(held != nil)
       }
       .padding(24)
       .frame(maxWidth: 900, maxHeight: .infinity)
@@ -503,23 +497,6 @@ struct PagesOverview: View {
     }
     // New pictures are made once the notebook says it has moved them (`pagesChanged`), never before.
     DispatchQueue.main.async { onRearrange(o, l.message) }
-    panDebug("moved")
-  }
-
-  private func panDebug(_ what: String) {
-    guard ProcessInfo.processInfo.arguments.contains("-uitest") else { return }
-    for d in [0.3, 2.0, 6.0] {
-      DispatchQueue.main.asyncAfter(deadline: .now() + d) {
-        func walk(_ v: UIView) {
-          if let s = v as? UIScrollView {
-            NSLog("PANDBG %@", "\(what)+\(d) \(type(of: s)) on=\(s.isScrollEnabled) pan=\(s.panGestureRecognizer.isEnabled)/\(s.panGestureRecognizer.state.rawValue) frame=\(s.frame.integral) size=\(s.contentSize) off=\(s.contentOffset) touches=\(s.isUserInteractionEnabled)")
-          }
-          v.subviews.forEach(walk)
-        }
-        for s in UIApplication.shared.connectedScenes { (s as? UIWindowScene)?.windows.forEach(walk) }
-        NSLog("PANDBG %@", "held=\(String(describing: held)) landing=\(landing != nil) order=\(String(describing: order))")
-      }
-    }
   }
 }
 
@@ -643,5 +620,80 @@ private struct PagePeek: View {
     }
     .buttonStyle(PressStyle())
     .accessibilityLabel(label)
+  }
+}
+
+/// The pages' hold, one for the whole grid, on the scroll view itself: scrolling wins as soon as the
+/// finger really moves, and waits once a page is held. SwiftUI's own (a hold then a drag on every
+/// page) kept the scroll view from scrolling at all, now and then, until something on the card
+/// changed (the owner, 5 Dec 2026).
+private struct PageHold: UIViewRepresentable {
+  /// The page under a point of the grid, if it can be held.
+  var page: (CGPoint) -> Int?
+  var onTake: (Int, CGPoint) -> Void
+  var onMove: (CGPoint) -> Void
+  var onEnd: () -> Void
+
+  func makeUIView(context: Context) -> Probe { Probe() }
+
+  func updateUIView(_ v: Probe, context: Context) { v.hold = self }
+
+  static func dismantleUIView(_ v: Probe, coordinator: ()) { v.leave() }
+
+  final class Probe: UIView, UIGestureRecognizerDelegate {
+    var hold: PageHold?
+    private weak var scroll: UIScrollView?
+    private lazy var press: UILongPressGestureRecognizer = {
+      let g = UILongPressGestureRecognizer(target: self, action: #selector(held(_:)))
+      g.minimumPressDuration = 0.4
+      g.delegate = self
+      return g
+    }()
+
+    override init(frame: CGRect) {
+      super.init(frame: frame)
+      isUserInteractionEnabled = false
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func didMoveToWindow() {
+      super.didMoveToWindow()
+      install()
+    }
+
+    override func layoutSubviews() {
+      super.layoutSubviews()
+      install()
+    }
+
+    private func install() {
+      guard window != nil else { return }
+      var v = superview
+      while let s = v, !(s is UIScrollView) { v = s.superview }
+      guard let list = v as? UIScrollView, list !== scroll else { return }
+      leave()
+      list.addGestureRecognizer(press)
+      scroll = list
+    }
+
+    func leave() {
+      scroll?.removeGestureRecognizer(press)
+      scroll = nil
+    }
+
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+      g !== press || hold?.page(g.location(in: self)) != nil
+    }
+
+    @objc private func held(_ g: UILongPressGestureRecognizer) {
+      let p = g.location(in: self)
+      switch g.state {
+      case .began: if let i = hold?.page(p) { hold?.onTake(i, p) }
+      case .changed: hold?.onMove(p)
+      case .ended, .cancelled, .failed: hold?.onEnd()
+      default: break
+      }
+    }
   }
 }

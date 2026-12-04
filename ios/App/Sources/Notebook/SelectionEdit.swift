@@ -54,7 +54,7 @@ final class EdgeScroller: NSObject {
   func carry(_ p: CGPoint?) {
     at = p
     if p != nil, link == nil {
-      rule = EdgeScroll(zone: rule.zone, dwell: rule.dwell)
+      rule = rule.fresh
       let l = CADisplayLink(target: self, selector: #selector(step))
       l.add(to: .main, forMode: .common)
       link = l
@@ -199,30 +199,52 @@ extension NoteCanvas.Coordinator {
   /// that draws while the lasso is the tool (a finger that only scrolls still scrolls).
   func takes(_ t: UITouch) -> Bool {
     if t.type == .pencil { lasso.lock.lastPencilAt = Date() }
+    // Followed, so the page doesn't scroll with it either; nothing comes of it (see lassoStep).
+    if dismisses(t) { return true }
     if textEdit.view != nil { return false }
     if claim(t) != nil { return true }
     lasso.editSince = nil
-    if parent.tool == .lasso, draws(t) { return true }
-    if dismisses(t) { return false }
-    if draws(t), lasso.bounds != nil { clearSelection() }
-    return false
+    return parent.tool == .lasso && draws(t)
   }
 
-  /// A pen (or a finger that draws) landing away from what's picked up only puts it down and writes
-  /// nothing, as a tap away does in other notes apps (the owner, 30 Nov 2026: after hold-to-shape,
-  /// tapping away also left a dot). Landing inside a just-drawn shape still writes there.
-  /// Asked by both the lasso's watcher and the pen's, so the answer is kept for the touch.
+  /// With any menu open (a tool's panel, the phone's tools, what's picked up), a pen or a finger that
+  /// draws landing outside it only puts the menu away: nothing else comes of that touch, whatever the
+  /// tool (the owner, 5 Dec 2026). What's picked up can still be taken hold of while its menu shows.
+  /// Every watcher of the canvas's touches asks, so the answer is kept for the touch.
   func dismisses(_ t: UITouch) -> Bool {
     let id = ObjectIdentifier(t)
     if let d = lasso.dismissing, d.touch == id, d.began == t.timestamp { return true }
-    guard let canvas, draws(t), parent.tool != .lasso, textEdit.view == nil, let b = lasso.bounds, claim(t) == nil else { return false }
-    if screenFrame(b).contains(Pt(t.location(in: canvas))) { return false }
-    clearSelection()
+    guard canvas != nil, draws(t) else { return false }
+    if parent.menuOpen {
+      parent.onCloseMenus()
+    } else {
+      guard textEdit.view == nil, lasso.bounds != nil, claim(t) == nil else { return false }
+      clearSelection()
+    }
     lasso.dismissing = (id, t.timestamp)
     return true
   }
 
   // MARK: Dragging
+
+  /// The page stays where it is while a touch has hold of what's picked up (or only put a menu away).
+  func holdPage() {
+    guard let canvas else { return }
+    lasso.holdingPage = true
+    if canvas.isDecelerating { canvas.setContentOffset(canvas.contentOffset, animated: false) }
+    canvas.panGestureRecognizer.isEnabled = false
+  }
+
+  /// Scrolling is back, once everything that watched the touch has finished with it: the scroll view
+  /// waits for the selection's watcher to fail, which it does as the finger lifts, and switched back
+  /// on before that it took a hard swipe for a flick and threw the page (the owner, 5 Dec 2026).
+  func freePage() {
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.lasso.drag == nil, !self.lasso.swallowing else { return }
+      self.lasso.holdingPage = false
+      self.canvas?.panGestureRecognizer.isEnabled = true
+    }
+  }
 
   func beginDrag(_ grab: SelectionGrab, at p: Pt) {
     guard let canvas, let b = lasso.bounds else { return }
@@ -246,7 +268,7 @@ extension NoteCanvas.Coordinator {
     // Nor does the page scroll under it: with a finger, the scroll view took the touch partway
     // through the move (cancelling it) and scrolled the page (the owner, 30 Nov 2026). On again
     // when it's put down; two fingers still pinch.
-    canvas.panGestureRecognizer.isEnabled = false
+    holdPage()
     lasso.menuTicket += 1
     parent.onSelection(nil)
     lasso.transform = .identity
@@ -344,7 +366,7 @@ extension NoteCanvas.Coordinator {
   func endDrag(cancelled: Bool) {
     let t0 = CACurrentMediaTime()
     defer { FrameMeter.shared.event("put down \(Int((CACurrentMediaTime() - t0) * 1000))ms") }
-    canvas?.panGestureRecognizer.isEnabled = true
+    freePage()
     guard let canvas, let drag = lasso.drag else { return }
     let t = lasso.transform
     let items = pickedItems

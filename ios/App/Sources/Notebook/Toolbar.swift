@@ -134,6 +134,8 @@ struct MainToolbar: View {
   var onStripWidth: (CGFloat) -> Void = { _ in }
   /// Told when the phone's tools drop down or fold, so the notebook keeps them above the text box's bar.
   var onToolsOpen: (Bool) -> Void = { _ in }
+  /// Changes when the phone's tools are to fold away (a press on the page).
+  var foldTools = 0
   @State private var toolsOpen = false
   @Environment(\.tali) private var c
   @Namespace private var toolGlide
@@ -155,6 +157,7 @@ struct MainToolbar: View {
       }
     }
     .onChange(of: tool) { _, _ in if compactTools { withAnimation(.easeOut(duration: 0.14)) { toolsOpen = false } } }
+    .onChange(of: foldTools) { _, _ in withAnimation(.easeOut(duration: 0.14)) { toolsOpen = false } }
     .onChange(of: toolsOpen) { _, open in onToolsOpen(open && compactTools) }
     .onChange(of: compactTools) { _, _ in
       toolsOpen = false

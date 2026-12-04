@@ -58,7 +58,7 @@ extension NoteCanvas.Coordinator {
   func installOwnInk(on v: PKCanvasView) {
     let w = StrokeWatcher(target: nil, action: nil)
     w.delegate = self
-    w.accepts = { [weak self] t in self.map { $0.ownInk != nil && $0.draws(t) && $0.claim(t) == nil && !$0.dismisses(t) } ?? false }
+    w.accepts = { [weak self] t in self.map { $0.ownInk != nil && $0.draws(t) && !$0.dismisses(t) && $0.claim(t) == nil } ?? false }
     w.began = { [weak self] t, _ in self?.ownBegan(t) }
     w.moved = { [weak self] t, e in self?.ownMoved(t, e) }
     w.ended = { [weak self] cancelled in self?.ownEnded(cancelled) }

@@ -19,7 +19,11 @@ jobs:
           - name: fixes
             run: "iphone iphone 0 - PhoneFixesTests/testPagesScrollAfterAMove"
           - name: viewer
-            run: "iphone iphone-b 0 - PhoneViewerTests"
+            run: "iphone iphone-b 0 - PhoneViewerTests PhoneTests/testSelectionMenu"
+          - name: ipad
+            run: "ipad ipad 0 - SelectingTests"
+          - name: ipad2
+            run: "ipad ipad 0 - ScreenshotTests PenTests"
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -37,7 +41,8 @@ jobs:
           mkdir -p shots
           sed -i '' 's/-retry-tests-on-failure -test-iterations 3//' scripts/ci-shots.sh
           dev=$(sh scripts/sim.sh "iPhone 16" iPhone)
-          [ "${{ matrix.name }}" = ipad ] && dev=$(sh scripts/sim.sh "iPad Pro 13" iPad)
+          case "${{ matrix.name }}" in ipad*) ipad=1;; *) ipad=;; esac
+          [ -n "$ipad" ] && dev=$(sh scripts/sim.sh "iPad Pro 13" iPad)
           xcrun simctl boot "$dev" || true
           xcrun simctl bootstatus "$dev" -b > /dev/null
           xcrun simctl io "$dev" recordVideo --codec h264 --force shots/video-${{ matrix.name }}.mp4 &

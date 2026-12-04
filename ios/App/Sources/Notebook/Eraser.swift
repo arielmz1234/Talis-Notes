@@ -61,7 +61,7 @@ extension NoteCanvas.Coordinator {
   func installEraser(on v: PKCanvasView) {
     let w = StrokeWatcher(target: nil, action: nil)
     w.delegate = self
-    w.accepts = { [weak self] t in self.map { $0.parent.tool == .eraser && $0.draws(t) && $0.claim(t) == nil } ?? false }
+    w.accepts = { [weak self] t in self.map { $0.parent.tool == .eraser && $0.draws(t) && !$0.dismisses(t) && $0.claim(t) == nil } ?? false }
     w.began = { [weak self] t, _ in self?.eraseBegan(t) }
     w.moved = { [weak self] t, e in self?.eraseMoved(e.coalescedTouches(for: t) ?? [t]) }
     w.ended = { [weak self] cancelled in self?.eraseEnded(cancelled) }

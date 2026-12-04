@@ -827,6 +827,50 @@ final class SelectingTests: ShotCase {
     }
   }
 
+  /// A hard swipe with what's picked up never moves the page, wherever it ends; and with its menu up,
+  /// or a tool's panel open, a touch outside only puts that away.
+  func testTheKeptPageAndClosingMenus() {
+    let app = openNewNotebook()
+    let window = app.windows.firstMatch.frame
+    let chip = app.buttons.matching(NSPredicate(format: "label == %@", "1 / 1")).firstMatch
+    chip.tap()
+    settle()
+    for _ in 0..<2 { app.buttons["Add a page"].firstMatch.tap() }
+    app.buttons["Done"].firstMatch.tap()
+    settle()
+    drag(app, (0.30, 0.44), (0.52, 0.45))
+    lasso(app)
+    drag(app, (0.40, 0.38), (0.44, 0.56))
+    // The page's number sits on the page: it shows whether the page moved.
+    var f = selectionFrame(app)
+    calmShot("w0-before")
+    for (n, y) in [0.75, 0.3, 0.97, 0.5].enumerated() {
+      let to = CGPoint(x: window.width * 0.5, y: window.height * y)
+      point(app, CGPoint(x: f.midX, y: f.midY)).press(forDuration: 0.02, thenDragTo: point(app, to), withVelocity: 5000, thenHoldForDuration: 0.02)
+      settle()
+      f = selectionFrame(app)
+      XCTAssertEqual(f.midY, to.y, accuracy: 40, "swipe \(n): it's where it was put, the page didn't glide on")
+      calmShot("w1-swiped-\(n)")
+    }
+    // A loop drawn away from it only puts it down.
+    drag(app, (0.3, 0.7), (0.6, 0.8))
+    XCTAssertFalse(app.buttons["selection-delete"].exists, "put down")
+    calmShot("w2-put-down")
+    // With the lasso's panel open, a press and drag only closes it.
+    tapTool(app, "pen-p1")
+    settle()
+    tapTool(app, "pen-p1")
+    settle()
+    calmShot("w3-panel-open")
+    XCTAssertTrue(app.buttons["pen-circle-select"].exists || app.switches["pen-circle-select"].exists, "the pen's panel is open")
+    drag(app, (0.15, 0.75), (0.25, 0.8))
+    calmShot("w4-panel-closed")
+    XCTAssertFalse(app.buttons["pen-circle-select"].exists || app.switches["pen-circle-select"].exists, "the press closed it")
+    lasso(app)
+    drag(app, (0.10, 0.72), (0.22, 0.79))
+    XCTAssertFalse(app.buttons["selection-delete"].exists, "and nothing was written")
+  }
+
   func testSnapping() {
     let app = openNewNotebook()
     let window = app.windows.firstMatch.frame

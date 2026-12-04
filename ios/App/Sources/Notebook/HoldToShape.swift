@@ -132,7 +132,7 @@ extension NoteCanvas.Coordinator {
   /// scrolls, not a touch that took hold of the selection).
   func writes(_ t: UITouch) -> Bool {
     guard let canvas, case .pen = parent.tool, canvas.drawingGestureRecognizer.isEnabled || tracesOwnInk else { return false }
-    return draws(t) && claim(t) == nil
+    return draws(t) && !dismisses(t) && claim(t) == nil
   }
 
   func worldPoint(_ t: UITouch) -> CGPoint {

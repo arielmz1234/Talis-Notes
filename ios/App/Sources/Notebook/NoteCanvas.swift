@@ -420,6 +420,10 @@ final class NoteCanvasView: PKCanvasView {
   /// back on whenever its zoom limits are set, and then it zoomed straight past the resistance.
   var ownPinchAllowed: () -> Bool = { true }
 
+  /// What's picked up is being carried: the page never scrolls with that touch, even if the scroll
+  /// view has switched its own pan back on meanwhile.
+  var pageHeld: () -> Bool = { false }
+
   /// A finger or the pen is landing on the canvas (hovering doesn't count).
   var onTouchDown: (UIEvent?) -> Void = { _ in }
 
@@ -430,6 +434,7 @@ final class NoteCanvasView: PKCanvasView {
 
   override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
     if g === pinchGestureRecognizer, !ownPinchAllowed() { return false }
+    if g === panGestureRecognizer, pageHeld() { return false }
     return super.gestureRecognizerShouldBegin(g)
   }
 
@@ -523,6 +528,10 @@ struct NoteCanvas: UIViewRepresentable {
   var onTextBar: (TextBarInfo?) -> Void = { _ in }
   /// A hold on the page offering Paste there (window coordinates), or nil.
   var onPasteOffer: (CGPoint?) -> Void = { _ in }
+  /// A menu of the notebook's own is open over the page (a tool's panel, the phone's tools): the next
+  /// touch that would draw only closes it.
+  var menuOpen = false
+  var onCloseMenus: () -> Void = {}
   /// Apple Pencil was double-tapped or squeezed, with what the system's settings say it should do.
   var onPencil: (PencilGesture.Preference) -> Void = { _ in }
   /// A picture just taken with the screenshot lasso, to save, share or copy.
@@ -589,6 +598,7 @@ struct NoteCanvas: UIViewRepresentable {
       c?.drawChrome()
     }
     v.onTouchDown = { [weak c] e in c?.touchDown(e) }
+    v.pageHeld = { [weak c] in c?.lasso.holdingPage ?? false }
     c.load()
     return v
   }
@@ -910,7 +920,12 @@ struct NoteCanvas: UIViewRepresentable {
       if canvas.drawingPolicy != policy { canvas.drawingPolicy = policy }
       applyFillTool()
       let pans = !parent.viewOnly
-      if let pan = lasso.pan, pan.isEnabled != pans { pan.isEnabled = pans }
+      if let pan = lasso.pan, pan.isEnabled != pans {
+        pan.isEnabled = pans
+        // Switched off in the middle of a touch, it never hears that one end.
+        lasso.swallowing = false
+        freePage()
+      }
       let shapes = !parent.viewOnly && parent.tool == .shape
       if let w = shapeTool.watcher, w.isEnabled != shapes { w.isEnabled = shapes }
       let tool: PKInkingTool

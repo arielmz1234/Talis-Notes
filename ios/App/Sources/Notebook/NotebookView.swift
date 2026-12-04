@@ -87,6 +87,8 @@ struct NotebookView: View {
   @State private var textBar: TextBarInfo?
   /// The phone's tools are dropped down: they sit over the text box's bar until a tool is chosen.
   @State private var phoneToolsOpen = false
+  /// Changes to fold the phone's tools away.
+  @State private var foldPhoneTools = 0
   /// A picture just taken with the screenshot lasso, waiting to be saved, shared or copied.
   @State private var screenshot: URL?
   @AppStorage(LassoSettings.Key.free) private var lassoFree = false
@@ -173,6 +175,11 @@ struct NotebookView: View {
           onHint: { show($0) },
           onTextBar: { textBar = $0 },
           onPasteOffer: { p in withAnimation(.easeOut(duration: 0.16)) { pasteOffer = p } },
+          menuOpen: panel != nil || phoneToolsOpen,
+          onCloseMenus: {
+            withAnimation(.easeOut(duration: 0.1)) { panel = nil }
+            if phoneToolsOpen { foldPhoneTools &+= 1 }
+          },
           onPencil: pencilGesture,
           onScreenshot: { url in withAnimation(Ease.outStrong(duration: 0.24)) { screenshot = url } },
           onView: { p, z in
@@ -380,9 +387,9 @@ struct NotebookView: View {
           .transition(.opacity)
         }
         if let at = pasteOffer {
-          // A tap anywhere else takes the offer away.
+          // A press anywhere else takes the offer away.
           Color.clear.contentShape(Rectangle()).ignoresSafeArea()
-            .onTapGesture { withAnimation(.easeOut(duration: 0.12)) { pasteOffer = nil } }
+            .gesture(DragGesture(minimumDistance: 0).onChanged { _ in withAnimation(.easeOut(duration: 0.12)) { pasteOffer = nil } })
           PasteBubble(at: at) { command = .paste }.ignoresSafeArea()
         }
         if PhoneWriting.onPhone {
@@ -654,7 +661,7 @@ struct NotebookView: View {
       }, onInsert: { panel = nil; inserting = $0 }, memos: memos,
       onVoice: { panel = nil; memos.mic(hint: show) }, showColors: showColors, compactTools: compact,
       toolsRoom: PhoneWriting.narrowerForTests ?? toolsRoom, darkPaper: dark, onStripWidth: { rowWidths.strip = $0 },
-      onToolsOpen: { phoneToolsOpen = $0 })
+      onToolsOpen: { phoneToolsOpen = $0 }, foldTools: foldPhoneTools)
   }
 
   private func saveShape() {
@@ -741,7 +748,8 @@ struct NotebookView: View {
     ZStack(alignment: .topTrailing) {
       if moreOpen {
         Color.clear.contentShape(Rectangle()).ignoresSafeArea()
-          .onTapGesture { moreOpen = false }
+          // Any press, not only a tap: a stroke begun outside closes it too.
+          .gesture(DragGesture(minimumDistance: 0).onChanged { _ in if moreOpen { moreOpen = false } })
           .accessibilityHidden(true)
         CappedHeight(limit: room) {
           ScrollView { moreMenu }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)

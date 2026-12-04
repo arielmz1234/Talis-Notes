@@ -33,12 +33,35 @@ struct EdgeScrollTests {
   @Test func itScrollsOnlyAfterRestingAtTheEdge() {
     var s = EdgeScroll.selection
     let edge = Pt(500, 800)
+    _ = s.step(now: 9.0, at: Pt(500, 600), screen: screen, topClearance: 0)
     #expect(s.step(now: 10.00, at: edge, screen: screen, topClearance: 0) == .zero)
     #expect(s.step(now: 10.05, at: edge, screen: screen, topClearance: 0) == .zero, "still within the wait")
     let moved = s.step(now: 10.13, at: edge, screen: screen, topClearance: 0)
     #expect(moved.y > 0, "after 0.12 s it scrolls")
     #expect(abs(moved.y - 900 * 0.032) < 0.01, "a late frame scrolls no more than 32 ms' worth")
     #expect(abs(s.step(now: 10.146, at: edge, screen: screen, topClearance: 0).y - 900 * 0.016) < 0.01)
+  }
+
+  @Test func aHardSwipeToAnEdgeDoesNotScroll() {
+    var s = EdgeScroll.selection
+    var y: Float = 300, t = 1.0
+    while y < 790 {
+      #expect(s.step(now: t, at: Pt(500, y), screen: screen, topClearance: 0) == .zero)
+      y += 30
+      t += 0.016
+    }
+    // Held there a moment before the finger lifts: still part of the swipe.
+    let end = t
+    while t < end + 0.28 {
+      #expect(s.step(now: t, at: Pt(500, 790), screen: screen, topClearance: 0) == .zero)
+      t += 0.016
+    }
+    #expect(s.step(now: end + 0.5, at: Pt(500, 790), screen: screen, topClearance: 0).y > 0, "kept there, it scrolls")
+  }
+
+  @Test func pickedUpAtAnEdgeThePageWaitsForItToMove() {
+    var s = EdgeScroll.selection
+    for i in 0..<60 { #expect(s.step(now: 1 + Double(i) * 0.016, at: Pt(500, 790), screen: screen, topClearance: 0) == .zero) }
   }
 
   @Test func passingAnEdgeDoesNotScroll() {
