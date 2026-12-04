@@ -273,7 +273,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
   fun recolorFolder(id: String, color: Int) = repo.recolorFolder(id, color)
 
   fun deleteFolder(id: String) {
-    if (selectedFolder.value == id) selectedFolder.value = folders.value.firstOrNull { it.id == id }?.parentId
+    if (selectedFolder.value == id || selectedFolder.value in descendants(folders.value, id)) selectedFolder.value = folders.value.firstOrNull { it.id == id }?.parentId
     repo.deleteFolder(id)
   }
 }

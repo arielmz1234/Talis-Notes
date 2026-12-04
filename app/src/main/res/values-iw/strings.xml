@@ -311,8 +311,7 @@
     <string name="notebooks">מחברות</string>
     <string name="notebooks_stay_here_for_n_days">מחברות נשארות כאן %1$s ימים, ואז נמחקות לצמיתות</string>
     <string name="notebooks_you_open_show_up_here">מחברות שפותחים מופיעות כאן, במרחק הקשה.</string>
-    <string name="nothing_inside_is_deleted_its_notebooks">שום דבר בפנים לא נמחק. המחברות והתיקיות שבה עוברות ל\"%1$s\".</string>
-    <string name="nothing_inside_is_deleted_its_notebooks_2">שום דבר בפנים לא נמחק. המחברות שבה חוזרות ל\"כל המחברות\", והתיקיות לרמה העליונה.</string>
+    <string name="folder_goes_with_everything_in_it">כל מה שבפנים נמחק גם הוא: המחברות והתיקיות שבתוכה. המחברות יעברו ל\"נמחקו לאחרונה\", ואפשר יהיה להחזיר אותן במשך %1$s ימים.</string>
     <string name="nothing_on_this_tablet_is_deleted">שום דבר בטאבלט לא נמחק: מחברות מהגיבוי מתווספות, ואם מחברת נמצאת בשני המקומות, נשמרת הגרסה החדשה ביותר.</string>
     <string name="off">כבוי</string>
     <string name="oldest_first">הישן קודם</string>
@@ -741,7 +740,6 @@
     <string name="from_your_gallery">מהגלריה</string>
     <string name="delete_n_folders">למחוק %1$s תיקיות?</string>
     <string name="delete_n_items">למחוק %1$s פריטים?</string>
-    <string name="folders_contents_move_up">שום דבר בתוך תיקייה לא נמחק: המחברות והתיקיות שבה עולות רמה אחת.</string>
     <string name="all_folders">כל התיקיות</string>
     <string name="one_folder_count">תיקייה אחת</string>
     <string name="n_folders_count">%1$s תיקיות</string>
@@ -784,7 +782,7 @@
     <string name="colours_sky">שמיים</string>
     <string name="colours_sage">מרווה</string>
     <string name="colours_peach">אפרסק</string>
-    <string name="colours_tangerine">מנדרינה</string>
+    <string name="colours_tangerine">כתום</string>
     <string name="recommended">מומלץ</string>
     <string name="your_notebooks_aren_t_backed_up">המחברות שלך לא מגובות</string>
     <string name="connect_your_google_drive_to_back">חברו את Google Drive והן יגובו לבד.</string>

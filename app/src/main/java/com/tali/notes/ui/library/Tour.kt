@@ -576,7 +576,7 @@ internal fun ColoursPicture(modifier: Modifier) {
   Canvas(modifier) {
     val w = size.width
     val h = size.height
-    // Lilac, Sky, Sage, Peach and Tangerine: each family's sky and its accent.
+    // Lilac, Sky, Sage, Peach and Orange: each family's sky and its accent.
     val skies = listOf(
       Color(0xFFD9CCF7) to Color(0xFF8E6CF0),
       Color(0xFFCFE2F7) to Color(0xFF3B82D6),

@@ -121,6 +121,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -216,6 +217,19 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     knownFolders?.let { old -> (ids - old).let { new -> if (new.size == 1) freshFolders = new } }
     knownFolders = ids
   }
+  // Its mist plays once: later on (folded away and opened again) it's a folder like the others.
+  LaunchedEffect(freshFolders) {
+    if (freshFolders.isEmpty()) return@LaunchedEffect
+    kotlinx.coroutines.delay(1200)
+    freshFolders = emptySet()
+  }
+  // So does what was just added, though its "Added" pill stays longer.
+  var shownAdded by remember { mutableStateOf<String?>(null) }
+  LaunchedEffect(adding?.added) {
+    val id = adding?.added ?: return@LaunchedEffect
+    kotlinx.coroutines.delay(1200)
+    shownAdded = id
+  }
   var renamingFolder by remember { mutableStateOf<Folder?>(null) }
   var deletingFolder by remember { mutableStateOf<Folder?>(null) }
   var backups by remember { mutableStateOf(false) }
@@ -231,6 +245,15 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     else if (inAllFolders) folders.filter { it.parentId == null }
     else if (currentFolder == null) emptyList()
     else folders.filter { it.parentId == currentFolder.id }
+  // A folder goes with everything in it, all in one puff.
+  fun vanishFolder(f: Folder) {
+    val inside = descendants(folders, f.id) + f.id
+    // Out of it straight away, so the highlight moves as it goes, not after its mist.
+    if (selected in inside) vm.selectedFolder.value = f.parentId
+    (inside - f.id).forEach { vanish(it) {} }
+    all.filter { it.folderId in inside }.forEach { vanish(it.id) {} }
+    vanish(f.id) { vm.deleteFolder(f.id) }
+  }
   // Picked folders sit in [picked] beside notebooks, by this mark.
   fun folderPick(id: String) = PICKED_FOLDER + id
   // Moved out of the folder on screen, a notebook puffs away (under All notebooks and Starred it
@@ -491,7 +514,10 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
         notebooks.isEmpty() && subfolders.isEmpty() && currentFolder != null && !inAllFolders -> EmptyFolder(onCreate = { creating = true }, onNewFolder = { newFolder = NewFolderRequest(currentFolder.id) })
         notebooks.isEmpty() && subfolders.isEmpty() && !inAllFolders -> EmptyLibrary(onCreate = { creating = true })
         else -> {
+          // Each place starts at its top (the grid held on to a notebook there before, with the folder tiles above it out of sight).
+          val grid = androidx.compose.runtime.key(selected) { androidx.compose.foundation.lazy.grid.rememberLazyGridState() }
           LazyVerticalGrid(
+            state = grid,
             columns = GridCells.Adaptive(if (phone) 150.dp else 210.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalArrangement = Arrangement.spacedBy(28.dp),
@@ -533,7 +559,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
               }
             }
             items(notebooks, key = { it.id }) { nb ->
-              PuffBox(leaving = nb.id in vanishing || nb.id in leavingGrid, appearing = nb.id == adding?.added || (currentFolder != null && arrived[nb.id] == currentFolder.id)) {
+              PuffBox(leaving = nb.id in vanishing || nb.id in leavingGrid, appearing = (nb.id == adding?.added && nb.id != shownAdded) || (currentFolder != null && arrived[nb.id] == currentFolder.id)) {
               val chosen = picked
               NotebookCard(
                 nb,
@@ -616,10 +642,8 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
           else -> stringResource(R.string.delete_n_items, ids.size + gone.size)
         },
       body =
-        listOfNotNull(
-          if (ids.isNotEmpty()) stringResource(R.string.they_move_to_recently_deleted_where, NotesRepository.TRASH_DAYS) else null,
-          if (gone.isNotEmpty()) stringResource(R.string.folders_contents_move_up) else null,
-        ).joinToString(" "),
+        if (gone.isEmpty()) stringResource(R.string.they_move_to_recently_deleted_where, NotesRepository.TRASH_DAYS)
+        else stringResource(R.string.folder_goes_with_everything_in_it, NotesRepository.TRASH_DAYS),
       confirm = stringResource(R.string.delete),
       destructive = true,
       onDismiss = { deletingPicked = false },
@@ -627,7 +651,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       deletingPicked = false
       picked = null
       ids.forEach { id -> vanish(id) { vm.delete(id) } }
-      gone.forEach { f -> vanish(f.id) { vm.deleteFolder(f.id) } }
+      gone.forEach { vanishFolder(it) }
     }
   }
   deleting?.let { nb ->
@@ -744,18 +768,13 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   deletingFolder?.let { f ->
     ConfirmDialog(
       title = stringResource(R.string.delete_the_n_folder, f.name),
-      body = folders.firstOrNull { it.id == f.parentId }.let { parent ->
-        if (parent != null) stringResource(R.string.nothing_inside_is_deleted_its_notebooks, parent.name)
-        else stringResource(R.string.nothing_inside_is_deleted_its_notebooks_2)
-      },
+      body = stringResource(R.string.folder_goes_with_everything_in_it, NotesRepository.TRASH_DAYS),
       confirm = stringResource(R.string.delete_folder),
       destructive = true,
       onDismiss = { deletingFolder = null },
     ) {
       deletingFolder = null
-      // Out of it straight away, so the highlight moves as it goes, not after its mist.
-      if (selected == f.id) vm.selectedFolder.value = f.parentId
-      vanish(f.id) { vm.deleteFolder(f.id) }
+      vanishFolder(f)
     }
   }
 }
@@ -858,7 +877,29 @@ private fun Sidebar(
       },
     )
     Spacer(Modifier.height(6.dp))
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+    // A tree: folders inside folders sit indented under them, and fold away with the arrow.
+    val tree = remember(folders) { folderTree(folders) }
+    val rows = remember(folders, collapsed) { tree.filter { (f, _) -> folderPath(folders, f.parentId).none { it.id in collapsed } } }
+    // Opening a folded folder brings what's in it onto the screen; a new folder comes into view too.
+    val scroll = rememberScrollState()
+    val rowPx = with(LocalDensity.current) { NAV_ROW.toPx() }
+    var wasCollapsed by remember { mutableStateOf(collapsed) }
+    LaunchedEffect(collapsed, fresh) {
+      val opened = wasCollapsed - collapsed
+      wasCollapsed = collapsed
+      val from = rows.indexOfLast { it.first.id in opened || it.first.id in fresh }
+      if (from < 0) return@LaunchedEffect
+      val inside = descendants(folders, rows[from].first.id)
+      val to = rows.indexOfLast { it.first.id in inside }.coerceAtLeast(from)
+      // The new rows are laid out first.
+      androidx.compose.runtime.withFrameNanos {}
+      androidx.compose.runtime.withFrameNanos {}
+      val top = from * rowPx
+      val bottom = (to + 1) * rowPx
+      val y = if (bottom > scroll.value + scroll.viewportSize) minOf(bottom - scroll.viewportSize, top) else if (top < scroll.value) top else return@LaunchedEffect
+      scroll.animateScrollTo(y.toInt(), tween(260, easing = com.tali.notes.ui.components.EaseOutStrong))
+    }
+    Column(Modifier.weight(1f).verticalScroll(scroll)) {
       if (folders.isEmpty()) {
         Text(
           stringResource(R.string.make_a_folder_for_each_course),
@@ -873,11 +914,7 @@ private fun Sidebar(
           modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onNewFolder(null) }.padding(horizontal = 10.dp, vertical = 6.dp),
         )
       }
-      // A tree: folders inside folders sit indented under them, and fold away with the arrow.
-      val tree = remember(folders) { folderTree(folders) }
-      tree.forEach { (f, depth) ->
-        val hidden = folderPath(folders, f.parentId).any { it.id in collapsed }
-        if (hidden) return@forEach
+      rows.forEach { (f, depth) ->
         val hasChildren = folders.any { it.parentId == f.id }
         val expanded = f.id !in collapsed
         var menu by remember { mutableStateOf(false) }
@@ -1042,6 +1079,9 @@ private fun NewFolderDialog(title: String, placeholder: String, initialColor: In
   }
 }
 
+/** How tall each row in the sidebar is. */
+private val NAV_ROW = 44.dp
+
 /** The sidebar's "All notebooks" entry, in the same keyspace as folder ids. */
 private const val ALL_NOTEBOOKS = "\u0000all"
 
@@ -1052,7 +1092,7 @@ private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int?, sel
   Row(
     Modifier.slidingOption(nav, key, wash)
       .fillMaxWidth()
-      .height(44.dp)
+      .height(NAV_ROW)
       .clip(RoundedCornerShape(14.dp))
       .combinedClickable(interactionSource = null, indication = null, role = Role.Tab, onClick = onClick, onLongClick = onLongClick)
       .padding(start = 12.dp, end = if (trailing != null) 4.dp else 12.dp),

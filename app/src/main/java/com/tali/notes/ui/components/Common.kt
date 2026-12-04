@@ -258,6 +258,7 @@ fun PrimaryButton(text: String, icon: ImageVector? = null, modifier: Modifier = 
       .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
       .padding(horizontal = side),
     verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.Center,
   ) {
     if (icon != null) {
       Icon(icon, null, tint = c.onAccent, modifier = Modifier.size(20.dp))

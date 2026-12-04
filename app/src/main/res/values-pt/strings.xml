@@ -310,8 +310,7 @@
     <string name="notebooks">Cadernos</string>
     <string name="notebooks_stay_here_for_n_days">Os cadernos ficam aqui por %1$s dias e depois são apagados de vez</string>
     <string name="notebooks_you_open_show_up_here">Os cadernos que você abre aparecem aqui, a um toque.</string>
-    <string name="nothing_inside_is_deleted_its_notebooks">Nada que está dentro é apagado. Os cadernos e pastas dela sobem para “%1$s”.</string>
-    <string name="nothing_inside_is_deleted_its_notebooks_2">Nada que está dentro é apagado. Os cadernos dela voltam para Todos os cadernos, e as pastas para o nível principal.</string>
+    <string name="folder_goes_with_everything_in_it">Tudo o que está dentro também é excluído: os cadernos e as pastas. Os cadernos vão para Excluídos recentemente, onde você pode recuperá-los por %1$s dias.</string>
     <string name="nothing_on_this_tablet_is_deleted">Nada deste tablet é apagado: os cadernos do backup são adicionados e, se um caderno estiver nos dois lugares, a versão mais recente é mantida.</string>
     <string name="off">Não</string>
     <string name="oldest_first">Mais antigos primeiro</string>
@@ -740,7 +739,6 @@
     <string name="from_your_gallery">Da sua galeria</string>
     <string name="delete_n_folders">Excluir %1$s pastas?</string>
     <string name="delete_n_items">Excluir %1$s itens?</string>
-    <string name="folders_contents_move_up">Nada dentro de uma pasta é excluído: seus cadernos e pastas sobem um nível.</string>
     <string name="all_folders">Todas as pastas</string>
     <string name="one_folder_count">1 pasta</string>
     <string name="n_folders_count">%1$s pastas</string>
@@ -783,7 +781,7 @@
     <string name="colours_sky">Céu</string>
     <string name="colours_sage">Sálvia</string>
     <string name="colours_peach">Pêssego</string>
-    <string name="colours_tangerine">Tangerina</string>
+    <string name="colours_tangerine">Laranja</string>
     <string name="recommended">Recomendado</string>
     <string name="your_notebooks_aren_t_backed_up">Seus cadernos não têm backup</string>
     <string name="connect_your_google_drive_to_back">Conecte seu Google Drive e o backup será feito sozinho.</string>

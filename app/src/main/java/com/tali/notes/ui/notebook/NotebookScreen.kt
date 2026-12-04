@@ -902,7 +902,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
       page = vm.page,
       onScroll = { y -> holder.view?.runSafely { scrollViewTo(y) } },
       modifier = Modifier.align(Alignment.CenterEnd).windowInsetsPadding(WindowInsets.safeDrawing)
-        .padding(top = if (viewing) 120.dp else if (narrow) 220.dp else 150.dp, bottom = 84.dp),
+        .padding(top = if (viewing) (if (LocalConfiguration.current.screenWidthDp < com.tali.notes.ui.library.PHONE_DP) 136.dp else 120.dp) else if (narrow) 220.dp else 150.dp, bottom = 84.dp),
     )
     ShowToolbarsButton(vm.focus, Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 26.dp, end = 22.dp)) { vm.focus = false }
 
@@ -1151,7 +1151,7 @@ private fun PdfViewerBar(
         transformOrigin = TransformOrigin(0.5f, if (fromBelow) 1f else 0f)
       }.then(if (key == null) Modifier else Modifier.onGloballyPositioned { onBar(key, it) })
     }
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp)) {
       val about =
         listOfNotNull(
           // "Slides · 7 slides" said it twice: the count says it's slides.
@@ -1162,14 +1162,23 @@ private fun PdfViewerBar(
           },
           if (saved) null else stringResource(R.string.not_saved),
         ).joinToString(" · ")
-      // On a phone the buttons leave the name next to nothing: it has a slim line of its own under them.
-      val below = LocalConfiguration.current.screenWidthDp < 450
-      if (below) FloatingBar(Modifier.align(Alignment.TopStart).padding(top = 60.dp).height(38.dp).arrive(1), crown = CloudCrown.NONE) {
-        Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-          Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-          Text("  $about", style = MaterialTheme.typography.bodySmall, color = c.inkFaint, maxLines = 1)
-        }
+      // On a phone there's just the name, and when it doesn't fit beside Write (or Save), that sits
+      // under the eye and ⋯.
+      val upright = LocalConfiguration.current.screenWidthDp < com.tali.notes.ui.library.PHONE_DP
+      val words = androidx.compose.ui.text.rememberTextMeasurer()
+      val word = stringResource(if (saved) R.string.write else R.string.save)
+      val needed = with(LocalDensity.current) {
+        // Both texts, then everything round them: back, the eye and ⋯, the icon, the sides and the gaps.
+        (words.measure(title, MaterialTheme.typography.titleSmall, maxLines = 1).size.width + words.measure(word, MaterialTheme.typography.labelLarge, maxLines = 1).size.width).toDp() + (57 + 101 + 28 + 28 + 34 + 30).dp
       }
+      val below = upright && needed > maxWidth
+      @Composable
+      fun Main(modifier: Modifier, side: androidx.compose.ui.unit.Dp = 20.dp) {
+        // Saved, it's one of hers: the pen brings the toolbars to write on it. Not saved yet: Save.
+        if (saved) PrimaryButton(word, icon = Icons.Outlined.Edit, modifier = modifier, side = side, onClick = onWrite)
+        else PrimaryButton(word, icon = Icons.Outlined.Save, modifier = modifier, side = side, onClick = onSave)
+      }
+      if (below) Main(Modifier.align(Alignment.TopEnd).padding(top = 60.dp).height(44.dp).widthIn(min = 101.dp).arrive(2), side = 14.dp)
       Row(Modifier.fillMaxWidth().align(Alignment.TopStart), verticalAlignment = Alignment.CenterVertically) {
         FloatingBar(Modifier.height(52.dp).arrive(0), crown = CloudCrown.LITTLE) {
           ToolButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), onClick = onBack)
@@ -1178,10 +1187,10 @@ private fun PdfViewerBar(
         // The name takes only the room the buttons leave: a long one on a phone pushed Write (or
         // Save) and ⋯ off the screen (Ariel's screenshot, 22 Nov 2026). It shortens with … instead.
         Box(Modifier.weight(1f)) {
-        if (!below) FloatingBar(Modifier.height(52.dp).widthIn(max = 380.dp).arrive(1), crown = CloudCrown.NONE) {
+        FloatingBar(Modifier.height(52.dp).widthIn(max = 380.dp).arrive(1), crown = CloudCrown.NONE) {
           Column(Modifier.padding(horizontal = 10.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
+            if (!upright) Text(
               about,
               style = MaterialTheme.typography.bodySmall,
               color = c.inkFaint,
@@ -1192,10 +1201,10 @@ private fun PdfViewerBar(
         }
         }
         Spacer(Modifier.width(10.dp))
-        // Saved, it's one of hers: the pen brings the toolbars to write on it. Not saved yet: Save.
-        if (saved) PrimaryButton(stringResource(R.string.write), icon = Icons.Outlined.Edit, modifier = Modifier.height(52.dp).arrive(2), onClick = onWrite)
-        else PrimaryButton(stringResource(R.string.save), icon = Icons.Outlined.Save, modifier = Modifier.height(52.dp).arrive(2), onClick = onSave)
-        Spacer(Modifier.width(10.dp))
+        if (!below) {
+          Main(Modifier.height(52.dp).arrive(2), side = if (upright) 14.dp else 20.dp)
+          Spacer(Modifier.width(10.dp))
+        }
         Box(Modifier.arrive(3)) {
           var open by remember { mutableStateOf(false) }
           FloatingBar(Modifier.height(52.dp), crown = CloudCrown.SOFT_EDGE) {
