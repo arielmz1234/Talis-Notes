@@ -31,7 +31,7 @@ jobs:
           rec=$!
           sh scripts/ci-shots.sh "iphone iphone 0 - PhoneFixesTests"
           kill -INT $rec; sleep 6
-          sh scripts/ci-shots.sh "iphone iphone 0 - PhoneViewerTests,PhoneTests,LibraryTests" "iphone iphone-he 0 he ScreenshotTests" "ipad ipad 0 - PhoneFixesTests,LibraryTests" || true
+          sh scripts/ci-shots.sh "iphone iphone 0 - PhoneViewerTests,PhoneTests,LibraryTests,PagesTests/testPagesOverview" "iphone iphone-he 0 he ScreenshotTests" "ipad ipad 0 - PhoneFixesTests,LibraryTests,PagesTests/testPagesOverview" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
