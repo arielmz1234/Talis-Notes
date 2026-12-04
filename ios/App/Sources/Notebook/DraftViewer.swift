@@ -82,6 +82,7 @@ struct DraftBar: View {
           // On while looking; turning it off is the same as Write.
           if saved {
             Toggle(isOn: Binding(get: { true }, set: { if !$0 { onWrite() } })) { Label(L("view_only"), systemImage: "eye") }
+              .accessibilityIdentifier("viewer-view-only")
           }
         } label: {
           Image(systemName: "ellipsis").font(.system(size: 19)).foregroundStyle(c.ink).frame(width: 44, height: 44)

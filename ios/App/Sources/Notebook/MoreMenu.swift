@@ -71,6 +71,7 @@ struct MoreMenu<Papers: View>: View {
       }
       row(.system("viewfinder"), L("full_screen"), checked: fullScreen) { fullScreen.toggle() }
       row(.material(.viewOnly), L("view_only"), checked: viewOnly, action: onViewOnly)
+        .accessibilityIdentifier("view-only")
     }
     .padding(.horizontal, 10).padding(.vertical, 8)
     .frame(width: 330)

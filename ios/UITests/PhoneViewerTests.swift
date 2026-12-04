@@ -6,6 +6,7 @@ import XCTest
 @MainActor
 final class PhoneViewerTests: ShotCase {
   private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+  private var english: Bool { (ProcessInfo.processInfo.environment["SHOT_LANG"] ?? "").isEmpty }
 
   private func card(_ app: XCUIApplication, _ title: String) -> XCUIElement {
     app.descendants(matching: .any)["notebook-\(title)"].firstMatch
@@ -31,7 +32,7 @@ final class PhoneViewerTests: ShotCase {
     // Just looking: the name, what it is and its pages, Write; no toolbars.
     XCTAssertTrue(app.buttons["write"].waitForExistence(timeout: 5), "a phone opens it just for looking")
     XCTAssertTrue(app.staticTexts[title].exists, "the viewer names it")
-    XCTAssertTrue(app.staticTexts["Notebook · 1 page"].exists, "what it is and its pages")
+    if english { XCTAssertTrue(app.staticTexts["Notebook · 1 page"].exists, "what it is and its pages") }
     XCTAssertFalse(app.buttons["pen-p1"].exists, "no toolbars while looking")
     shot("pv-a1-viewer")
     assertAllOnScreen(app, "pv-a1-viewer")
@@ -39,9 +40,11 @@ final class PhoneViewerTests: ShotCase {
     app.buttons["more"].firstMatch.tap()
     settle()
     shot("pv-a2-viewer-menu")
-    XCTAssertTrue(app.buttons["Fit to screen"].exists || app.switches["Fit to screen"].exists || app.staticTexts["Fit to screen"].exists, "the short menu")
-    XCTAssertFalse(app.staticTexts["Draw with finger"].exists, "not the writing menu")
-    let viewOnly = app.switches["View only"].exists ? app.switches["View only"].firstMatch : app.buttons["View only"].firstMatch
+    if english {
+      XCTAssertTrue(app.buttons["Fit to screen"].exists || app.switches["Fit to screen"].exists || app.staticTexts["Fit to screen"].exists, "the short menu")
+      XCTAssertFalse(app.staticTexts["Draw with finger"].exists, "not the writing menu")
+    }
+    let viewOnly = app.descendants(matching: .any)["viewer-view-only"].firstMatch
     XCTAssertTrue(viewOnly.exists, "View only in the menu")
     viewOnly.tap()
     settle()
@@ -55,7 +58,7 @@ final class PhoneViewerTests: ShotCase {
     app.buttons["more"].firstMatch.tap()
     settle()
     shot("pv-a3-writing-menu")
-    let row = app.buttons["View only"].firstMatch
+    let row = app.buttons["view-only"].firstMatch
     XCTAssertTrue(row.waitForExistence(timeout: 3))
     row.tap()
     settle()
@@ -102,5 +105,42 @@ final class PhoneViewerTests: ShotCase {
     // Asleep again after a while (1.2 s, 6 here): it takes no touches, so writing at the edge stays writing.
     Thread.sleep(forTimeInterval: 8)
     XCTAssertFalse(thumb.isHittable, "asleep it takes no touches")
+  }
+
+  /// A phone on its side is as wide as an upright tablet (Android lays it out by width): the full
+  /// toolbar with its colours and the notebook's name; upright again, the phone's folded tools.
+  func testPhoneOnItsSide() throws {
+    if isPad { throw XCTSkip("phones only") }
+    continueAfterFailure = true
+    XCUIDevice.shared.orientation = .portrait
+    let app = launch()
+    let title = "Exam revision"
+    XCTAssertTrue(card(app, title).waitForExistence(timeout: 20))
+    card(app, title).tap()
+    settle()
+    if app.buttons["write"].exists {
+      app.buttons["write"].firstMatch.tap()
+      settle()
+    }
+    XCTAssertTrue(app.buttons["tools-button"].waitForExistence(timeout: 4), "upright: the phone's folded tools")
+    XCUIDevice.shared.orientation = .landscapeLeft
+    settle()
+    settle()
+    shot("pv-c1-on-its-side")
+    XCTAssertFalse(app.buttons["tools-button"].exists, "on its side: the tools in the toolbar")
+    XCTAssertTrue(app.buttons["tool-lasso"].exists, "the tools show")
+    XCTAssertTrue(app.descendants(matching: .any)["notebook-title"].exists, "and the notebook's name")
+    // (The library behind the notebook stays in the tree turned sideways, so check the notebook's own.)
+    let screen = app.windows.firstMatch.frame
+    for id in ["back", "more", "tool-lasso", "notebook-title", "pen-p1"] {
+      let e = app.descendants(matching: .any)[id].firstMatch
+      XCTAssertTrue(e.exists && screen.contains(e.frame), "\(id) on screen")
+    }
+    XCUIDevice.shared.orientation = .portrait
+    settle()
+    settle()
+    XCTAssertTrue(app.buttons["tools-button"].waitForExistence(timeout: 4), "upright again: folded")
+    XCTAssertFalse(app.buttons["tool-lasso"].exists)
+    shot("pv-c2-upright-again")
   }
 }
