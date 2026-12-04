@@ -20,10 +20,8 @@ jobs:
             run: "iphone iphone 0 - PhoneFixesTests"
           - name: viewer
             run: "iphone iphone-b 0 - PhoneViewerTests,PhoneTests"
-          - name: library
-            run: "iphone iphone-c 0 - LibraryTests"
           - name: ipad
-            run: "ipad ipad 0 - PhoneFixesTests,LibraryTests,PagesTests/testPagesOverview,PenTests"
+            run: "ipad ipad 0 - LibraryTests,PenTests/testHighlighter"
     steps:
       - uses: actions/checkout@v4
       - run: |

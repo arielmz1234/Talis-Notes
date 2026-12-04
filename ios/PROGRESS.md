@@ -26,8 +26,12 @@ Only on an iPhone:
   glides, and is only on the screen while it's open (`drawerIn`); three clouds that don't overlap; the ⋯ menu is the
   app's own card (`phoneMenu`); Settings' buttons; the viewer bar is just the name, with Write under the eye and ⋯ when
   they don't all fit on one line.
+- The side menu glides in and out softly (`Ease.glide`, started a moment after it's built or the folder picked is laid
+  out). The tools bar's pages slide past each other inside the bar (`BarWindow`); their icons were left beside it.
 
 iPad and iPhone:
+- A highlight on something that has only just opened is simply there (`Glide.born`): the ⋯ menu's paper highlight
+  flashed. A UI test can slow the glides to film them (`-slowMotion 10`).
 - **Deleting a folder deletes everything in it** (`NotesDb.deleteFolder`): the folders inside and all their notebooks,
   which go to Recently deleted. Tangerine is called Orange.
 - A picked folder lights up instead of wearing a check circle. The open folder can be folded away in the side menu, and

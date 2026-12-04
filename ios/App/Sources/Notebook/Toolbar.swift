@@ -480,7 +480,7 @@ struct ToolStrip: View {
   /// right and leave to the left, so going on slides one way and going back the other.
   private func slide(_ i: Int, of pages: [[Item]]) -> AnyTransition {
     let far = Self.item * CGFloat(pages.map(\.count).max() ?? 1)
-    return .asymmetric(insertion: .offset(x: i == 0 ? -far : far), removal: .offset(x: i == pages.count - 1 ? far : -far))
+    return .asymmetric(insertion: .offset(x: i == 0 ? -far : far), removal: .offset(x: i == pages.count - 1 ? far : -far)).combined(with: .opacity)
   }
 }
 

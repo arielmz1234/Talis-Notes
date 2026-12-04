@@ -97,10 +97,12 @@ final class PhoneViewerTests: ShotCase {
     // Dragged: the page travels and the bubble names it.
     let from = thumb.frame
     let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: from.midX, dy: from.midY))
-    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 160)), withVelocity: .slow, thenHoldForDuration: 0.6)
+    // The scroll before may have reached the notebook's end: then it goes back up.
+    let way: CGFloat = from.midY > screen.midY ? -1 : 1
+    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: way * 160)), withVelocity: .slow, thenHoldForDuration: 0.6)
     shot("pv-b2-scroller-dragged")
     Thread.sleep(forTimeInterval: 0.2)
-    XCTAssertGreaterThan(thumb.frame.minY, from.minY + 40, "the thumb went down with the finger")
+    XCTAssertGreaterThan((thumb.frame.minY - from.minY) * way, 40, "the thumb went with the finger")
     // Asleep again after a while (1.2 s, 6 here): it takes no touches, so writing at the edge stays writing.
     Thread.sleep(forTimeInterval: 8)
     XCTAssertFalse(thumb.isHittable, "asleep it takes no touches")
