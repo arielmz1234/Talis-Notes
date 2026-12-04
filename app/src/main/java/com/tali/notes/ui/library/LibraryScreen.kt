@@ -1602,22 +1602,14 @@ private fun Modifier.shrunk(scale: () -> Float): Modifier =
     }
   }
 
-/** "3 selected" with a small check: the sign that she's picking. */
+/** "3 selected", as big as the Select all button's words. */
 @Composable
-private fun PickedChip(count: Int, steady: Boolean = false) {
-  val c = Tali.colors
-  Row(
-    Modifier.clip(CircleShape).background(c.accent).padding(start = 7.dp, end = 11.dp, top = 3.dp, bottom = 3.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Icon(Icons.Outlined.CheckCircle, null, tint = c.onAccent, modifier = Modifier.size(17.dp))
-    Spacer(Modifier.width(5.dp))
-    Box {
-      val style = MaterialTheme.typography.labelLarge
-      // [steady]: as wide as two digits need, so the buttons beside it don't move as the count changes.
-      if (steady) Text(stringResource(R.string.n_selected, 88), style = style, maxLines = 1, modifier = Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {})
-      Text(if (count == 1) stringResource(R.string.t_1_selected) else stringResource(R.string.n_selected, count), style = style, color = c.onAccent, maxLines = 1)
-    }
+private fun PickedCount(count: Int, steady: Boolean = false) {
+  val style = MaterialTheme.typography.labelLarge
+  Box {
+    // [steady]: as wide as two digits need, so the buttons beside it don't move as the count changes.
+    if (steady) Text(stringResource(R.string.n_selected, 88), style = style, maxLines = 1, modifier = Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {})
+    Text(if (count == 1) stringResource(R.string.t_1_selected) else stringResource(R.string.n_selected, count), style = style, color = Tali.colors.ink, maxLines = 1)
   }
 }
 
@@ -1635,7 +1627,7 @@ private fun PickedLine(picked: Int?, today: String, counts: @Composable () -> Un
     label = "pickedLine",
   ) { picking ->
     if (picking) Row(verticalAlignment = Alignment.CenterVertically) {
-      PickedChip(last)
+      PickedCount(last)
       Text("  ·  $today", style = MaterialTheme.typography.bodyLarge, color = c.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     } else counts()
   }
@@ -1687,7 +1679,7 @@ private fun PickBar(
     verticalAlignment = Alignment.CenterVertically,
   ) {
     if (showCount) {
-      PickedChip(count, steady = true)
+      PickedCount(count, steady = true)
       Spacer(Modifier.width(12.dp))
     }
     if (short) Box(Modifier.clip(RoundedCornerShape(15.dp)).background(c.accentSoft)) {
