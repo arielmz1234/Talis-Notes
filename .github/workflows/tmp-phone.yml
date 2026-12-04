@@ -1,0 +1,39 @@
+name: tmp-phone
+on:
+  push:
+    branches: [phone-fixes-ci]
+concurrency:
+  group: tmp-phone
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: ios
+jobs:
+  phone:
+    runs-on: macos-26
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          brew install xcodegen >/dev/null
+          xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project TalisNotes.xcodeproj -scheme TalisNotes -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO > build-log.txt 2>&1 || { grep -E "error:" build-log.txt | sort -u | head -80; tail -20 build-log.txt; exit 1; }
+      - name: Test
+        run: |
+          mkdir -p shots
+          dev=$(sh scripts/sim.sh "iPhone 16" iPhone)
+          xcrun simctl boot "$dev" || true
+          xcrun simctl bootstatus "$dev" -b > /dev/null
+          xcrun simctl io "$dev" recordVideo --codec h264 --force shots/video.mp4 &
+          rec=$!
+          sh scripts/ci-shots.sh "iphone iphone 0 - PhoneFixesTests"
+          kill -INT $rec; sleep 6
+          sh scripts/ci-shots.sh "iphone iphone 0 - PhoneViewerTests,PhoneTests,LibraryTests" "iphone iphone-he 0 he ScreenshotTests" "ipad ipad 0 - PhoneFixesTests,LibraryTests" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-shots
+          path: ios/shots/

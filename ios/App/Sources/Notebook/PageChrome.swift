@@ -117,7 +117,86 @@ struct PageChromeState {
   var zoomAtDown: CGFloat = 1
 }
 
+/// Two fingers sliding up from the notebook's end: a pull for a new page, not a pinch. Writing with a
+/// finger, two fingers move the page, and they never stay exactly as far apart as they landed: the
+/// pinch zoomed a little, and zooming ends a pull, so no page could be added on a phone (the owner,
+/// 4 Dec 2026). The scroll view's pinch waits for this to fail: it does at once when the fingers
+/// spread, close, or go any other way; when they slide up together it takes the touch, and the page
+/// only scrolls.
+final class PagePullGate: UIGestureRecognizer {
+  /// Whether a pull can start now (at the end of a paged notebook, not just looking or typing).
+  var ready: () -> Bool = { false }
+  private var fingers: [UITouch] = []
+  private var from: (mid: CGPoint, apart: CGFloat)?
+
+  override init(target: Any?, action: Selector?) {
+    super.init(target: target, action: action)
+    cancelsTouchesInView = false
+    delaysTouchesBegan = false
+    delaysTouchesEnded = false
+  }
+
+  private func measure() -> (mid: CGPoint, apart: CGFloat) {
+    let a = fingers[0].location(in: nil), b = fingers[1].location(in: nil)
+    return (CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), hypot(a.x - b.x, a.y - b.y))
+  }
+
+  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+    // The scroll goes on once it has begun, whatever else lands.
+    guard state == .possible else { return }
+    guard touches.allSatisfy({ $0.type == .direct }), fingers.count + touches.count <= 2, ready() else {
+      state = .failed
+      return
+    }
+    fingers += touches
+    if fingers.count == 2 { from = measure() }
+  }
+
+  override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+    guard state == .possible, let from else { return }
+    let now = measure()
+    let up = from.mid.y - now.mid.y
+    let side = abs(now.mid.x - from.mid.x)
+    let spread = abs(now.apart - from.apart)
+    if up >= 10, up > side, up > spread * 1.5 {
+      state = .began
+    } else if spread > 16 || side > 16 || up < -8 {
+      state = .failed
+    }
+  }
+
+  override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { finish(touches) }
+  override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { finish(touches) }
+
+  private func finish(_ touches: Set<UITouch>) {
+    guard fingers.contains(where: touches.contains) else { return }
+    state = state == .possible ? .failed : .ended
+  }
+
+  override func reset() {
+    fingers = []
+    from = nil
+    super.reset()
+  }
+
+  // Only the scroll view's pinch minds it; the scroll itself carries on.
+  override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+  override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+  override func shouldBeRequiredToFail(by other: UIGestureRecognizer) -> Bool {
+    other === (view as? UIScrollView)?.pinchGestureRecognizer
+  }
+}
+
 extension NoteCanvas.Coordinator {
+  func installPagePull(on v: UIScrollView) {
+    let gate = PagePullGate(target: nil, action: nil)
+    gate.ready = { [weak self] in
+      guard let self else { return false }
+      return self.paged && !self.parent.viewOnly && self.textEdit.view == nil && self.belowLastPage >= CGFloat(PagePull.rest) - 4
+    }
+    v.addGestureRecognizer(gate)
+  }
+
   func installPageChrome(on v: UIScrollView, above pages: UIView) {
     let chrome = PageChrome(frame: v.bounds)
     v.insertSubview(chrome, aboveSubview: pages)

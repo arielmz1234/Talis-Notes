@@ -8,12 +8,21 @@ struct HoldMenu<Content: View>: View {
   @Environment(\.tali) private var c
 
   var body: some View {
+    // Scrolls when there isn't room for all of it (a phone, a card halfway up): its first and last
+    // rows were cut off.
+    ViewThatFits(in: .vertical) {
+      rows
+      ScrollView { rows }
+    }
+    .frame(width: 280)
+    .environment(\.tali, c)
+    .presentationCompactAdaptation(.popover)
+    .presentationBackground(c.surface)
+  }
+
+  private var rows: some View {
     VStack(alignment: .leading, spacing: 0) { content }
       .padding(.horizontal, 8).padding(.vertical, 8)
-      .frame(width: 280)
-      .environment(\.tali, c)
-      .presentationCompactAdaptation(.popover)
-      .presentationBackground(c.surface)
   }
 }
 
@@ -54,13 +63,13 @@ struct HoldMenuColours: View {
   @Environment(\.tali) private var c
 
   var body: some View {
-    let columns = Array(repeating: GridItem(.fixed(26), spacing: 6), count: 8)
-    LazyVGrid(columns: columns, alignment: .leading, spacing: 6) {
+    let columns = Array(repeating: GridItem(.fixed(24), spacing: 4), count: 9)
+    LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
       ForEach(Covers.all, id: \.self) { col in
         let on = col | 0xFF00_0000 == current | 0xFF00_0000
-        Circle().fill(Color(argb: col)).frame(width: 22, height: 22)
+        Circle().fill(Color(argb: col)).frame(width: 20, height: 20)
           .overlay(Circle().stroke(on ? c.accent : .clear, lineWidth: 2).padding(-3))
-          .frame(width: 26, height: 26)
+          .frame(width: 24, height: 24)
           .contentShape(Circle())
           .onTapGesture { onPick(col) }
           .accessibilityLabel(L("colour"))

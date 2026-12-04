@@ -46,13 +46,24 @@ struct SettingsCard: View {
       Spacer().frame(height: 22)
       ViewThatFits(in: .horizontal) {
         HStack(spacing: 8) {
-          walkthroughs
+          tour()
+          tips()
           Spacer(minLength: 0)
           done
         }
-        VStack(alignment: .trailing, spacing: 8) {
-          HStack(spacing: 8) { walkthroughs }.frame(maxWidth: .infinity, alignment: .leading)
+        // Not room for all three: Tips and tricks above Take the tour, which stays on Done's line.
+        HStack(alignment: .bottom, spacing: 8) {
+          VStack(alignment: .leading, spacing: 8) {
+            tips(wide: true)
+            tour(wide: true)
+          }
+          Spacer(minLength: 0)
           done
+        }
+        VStack(alignment: .leading, spacing: 8) {
+          tips()
+          tour()
+          done.frame(maxWidth: .infinity, alignment: .trailing)
         }
       }
       Spacer().frame(height: 14)
@@ -61,9 +72,23 @@ struct SettingsCard: View {
     }
   }
 
-  @ViewBuilder private var walkthroughs: some View {
-    Button(L("take_the_tour"), action: onTour).buttonStyle(QuietButtonStyle()).accessibilityIdentifier("take-tour")
-    Button(L("tips_and_tricks"), action: onTips).buttonStyle(QuietButtonStyle()).accessibilityIdentifier("tips-and-tricks")
+  private func tour(wide: Bool = false) -> some View {
+    Button(action: onTour) { label(L("take_the_tour"), wide) }.buttonStyle(QuietButtonStyle()).accessibilityIdentifier("take-tour")
+  }
+
+  private func tips(wide: Bool = false) -> some View {
+    Button(action: onTips) { label(L("tips_and_tricks"), wide) }.buttonStyle(QuietButtonStyle()).accessibilityIdentifier("tips-and-tricks")
+  }
+
+  /// [wide]: as wide as the longer of the two, so one above the other they line up.
+  private func label(_ text: String, _ wide: Bool) -> some View {
+    ZStack {
+      if wide {
+        Text(L("take_the_tour")).hidden()
+        Text(L("tips_and_tricks")).hidden()
+      }
+      Text(text)
+    }
   }
 
   private var done: some View {

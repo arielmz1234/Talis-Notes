@@ -121,15 +121,21 @@ struct Sidebar: View {
       .padding(.bottom, 10)
     }
     .padding(.horizontal, 18)
-    .slidingHighlight(nav, selected: lib.shelf, fill: .across([c.lilac, c.sky]), corner: 14)
+    .slidingHighlight(nav, selected: lit, fill: .across([c.lilac, c.sky]), corner: 14)
+    // Opening a folder unfolds the way to it, once; it can be folded away again after that.
+    .onChange(of: lib.shelf) { _, now in
+      guard case .folder(let id) = now else { return }
+      let way = Set(FolderTree.path(to: id, in: lib.folders).map(\.id))
+      if !collapsed.isDisjoint(with: way) { withAnimation(Ease.outStrong(duration: 0.24)) { collapsed.subtract(way) } }
+    }
     .onChange(of: holdingFolder) { _, now in HoldTracker.menu("sidebar", open: now != nil) }
   }
 
   private func folderRow(_ f: Folder) -> some View {
-    let selected = lib.shelf == .folder(f.id)
+    let selected = lit == .folder(f.id)
     let tint = Color(argb: f.color)
     let hasChildren = lib.folders.contains { $0.parentId == f.id }
-    let expanded = !collapsed.contains(f.id) || openPath.contains(f.id)
+    let expanded = !collapsed.contains(f.id)
     return NavRow(
       label: f.name, count: lib.count(in: f.id, deep: true), selected: selected, nav: nav, key: Shelf.folder(f.id),
       fill: .across(folderWashColors(tint, dark: c.isDark)), clipped: true, trailing: hasChildren
@@ -184,16 +190,16 @@ struct Sidebar: View {
     onPicked()
   }
 
-  private var openPath: Set<String> {
-    guard case .folder(let id) = lib.shelf else { return [] }
-    return Set(FolderTree.path(to: id, in: lib.folders).map(\.id))
+  /// The row lit up: the open shelf, or, with the open folder folded away, the folder it's folded into.
+  private var lit: Shelf {
+    guard case .folder(let id) = lib.shelf, let f = FolderTree.path(to: id, in: lib.folders).first(where: { collapsed.contains($0.id) }) else { return lib.shelf }
+    return .folder(f.id)
   }
 
-  /// Folders in tree order; ones inside a folded folder are hidden, unless the open folder is there.
+  /// Folders in tree order; ones inside a folded folder are hidden.
   private var tree: [(folder: Folder, depth: Int)] {
-    let path = openPath
-    return FolderTree.ordered(lib.folders).filter { f, _ in
-      !FolderTree.path(to: f.parentId, in: lib.folders).contains { collapsed.contains($0.id) && !path.contains($0.id) }
+    FolderTree.ordered(lib.folders).filter { f, _ in
+      !FolderTree.path(to: f.parentId, in: lib.folders).contains { collapsed.contains($0.id) }
     }
   }
 }
@@ -453,10 +459,11 @@ struct PressStyle: ButtonStyle {
 
 /// The main action (Android's `PrimaryButton`): 48 pt, 16 pt corners, violet to blue.
 struct PrimaryButtonStyle: ButtonStyle {
+  var side: CGFloat = 20
   @Environment(\.tali) private var c
   func makeBody(configuration: Configuration) -> some View {
     configuration.label.font(TaliType.labelLarge).foregroundStyle(c.onAccent).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-      .padding(.horizontal, 20).frame(minHeight: 48)
+      .padding(.horizontal, side).frame(minHeight: 48)
       .background(RoundedRectangle(cornerRadius: 16).fill(c.accentGradient))
       .scaleEffect(configuration.isPressed ? 0.96 : 1)
       .animation(.easeOut(duration: configuration.isPressed ? 0.09 : 0.16), value: configuration.isPressed)
@@ -469,11 +476,12 @@ struct PrimaryButtonStyle: ButtonStyle {
 /// in light mode the wash is a touch deeper so it shows on the pale sky.
 struct QuietButtonStyle: ButtonStyle {
   var warning = false
+  var side: CGFloat = 18
   @Environment(\.tali) private var c
   func makeBody(configuration: Configuration) -> some View {
     let wash = warning ? c.danger.opacity(c.isDark ? 0.12 : 0.15) : (c.isDark ? c.accentSoft : mix(c.accentSoft, c.accent, 0.12))
     configuration.label.font(TaliType.labelLarge).foregroundStyle(warning ? c.danger : c.accent).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-      .padding(.horizontal, 18).frame(minHeight: 44)
+      .padding(.horizontal, side).frame(minHeight: 44)
       .background(RoundedRectangle(cornerRadius: 14).fill(wash))
       .scaleEffect(configuration.isPressed ? 0.96 : 1)
       .animation(.easeOut(duration: configuration.isPressed ? 0.09 : 0.16), value: configuration.isPressed)

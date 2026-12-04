@@ -561,6 +561,7 @@ struct NoteCanvas: UIViewRepresentable {
     c.installOwnInk(on: v)
     c.installPencilGestures(on: v)
     c.installEndlessPinch(on: v)
+    c.installPagePull(on: v)
     PencilSeen.changed = { [weak c] in c?.applyTool() }
     bridge?.coordinator = c
     v.minimumZoomScale = Coordinator.pagesLeastZoom
@@ -896,7 +897,7 @@ struct NoteCanvas: UIViewRepresentable {
       // This runs on every update of the notebook screen (every frame while the page moves with a
       // menu open), so PencilKit is only told what has changed: set again each time, its tool and
       // drawing gesture were reset every frame.
-      let policy: PKCanvasViewDrawingPolicy
+      var policy: PKCanvasViewDrawingPolicy
       switch parent.settings.fingerDraws {
       case nil:
         let pen = PencilSeen.yes || UIPencilInteraction.prefersPencilOnlyDrawing
@@ -904,6 +905,8 @@ struct NoteCanvas: UIViewRepresentable {
       case true?: policy = .anyInput
       case false?: policy = .pencilOnly
       }
+      // Just looking, nothing is written: one finger scrolls (PencilKit makes it two when fingers write).
+      if parent.viewOnly { policy = .pencilOnly }
       if canvas.drawingPolicy != policy { canvas.drawingPolicy = policy }
       applyFillTool()
       let pans = !parent.viewOnly

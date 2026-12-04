@@ -107,6 +107,7 @@ struct DriftingCloud: View {
   var alpha: Double = 1
   @State private var out = false
   @State private var gone: Double = 0
+  @State private var pressed = false
   @State private var puffStart: Date?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @AppStorage("minimal") private var minimal = false
@@ -122,8 +123,12 @@ struct DriftingCloud: View {
             PuffPlayer(start: start, duration: PuffTiming.burstMist)
           }
         }
-        .contentShape(Ellipse())
-        .onTapGesture(perform: burst)
+        // A UIKit control (see ToolIcon): quick taps this near the top of the screen were often lost.
+        // Over the cloud itself, not the room for its shadow.
+        .overlay(alignment: .top) {
+          TapCatcher(enabled: gone < 0.3, pressed: $pressed, action: burst)
+            .frame(width: width * 0.9, height: width * 0.48)
+        }
         .offset(x: out ? drift : -drift)
         .onAppear {
           guard !reduceMotion, !ProcessInfo.processInfo.arguments.contains("-uitest") else { return }
@@ -180,6 +185,13 @@ struct SkyClouds: View {
         Sparkle(size: 11).offset(x: 230, y: 40)
         Sparkle(size: 13).offset(x: width / 2 - 60, y: 26)
         Sparkle(size: 9, opacity: 0.85).offset(x: width - 230, y: 76)
+      } else if width < Layout.phoneWidth {
+        // A phone: three, clear of each other (one under another couldn't be tapped) and below the
+        // status bar.
+        DriftingCloud(width: width * 0.4, variant: 2, drift: 5, period: 14).offset(x: -22, y: 40)
+        DriftingCloud(width: width * 0.58, variant: 0, drift: 6, period: 19).offset(x: width * 0.4, y: 34)
+        DriftingCloud(width: 90, variant: 1, drift: 5, period: 23, alpha: 0.55).offset(x: width * 0.46, y: 38 + width * 0.29)
+        Sparkle(size: 11).offset(x: width * 0.4, y: 116)
       } else {
         DriftingCloud(width: 90, variant: 1, drift: 5, period: 23, alpha: 0.55).offset(x: 170, y: 110)
         DriftingCloud(width: 180, variant: 2, drift: 8, period: 14).offset(x: -24, y: 18)

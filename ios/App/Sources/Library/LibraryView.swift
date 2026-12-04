@@ -386,7 +386,7 @@ struct LibraryView: View {
   }
 
   private func closeDrawer(_ phone: Bool) {
-    if phone { withAnimation(.easeOut(duration: 0.18)) { drawer = false } }
+    if phone { drawer = false }
   }
 
   private static let listTop = "list-top"
@@ -397,7 +397,7 @@ struct LibraryView: View {
       VStack(alignment: .leading, spacing: 0) {
         if phone {
           Spacer().frame(height: minimal ? 8 : 64)
-          Button { withAnimation(Ease.outStrong(duration: 0.26)) { drawer = true } } label: {
+          Button { drawer = true } label: {
             Image(systemName: "line.3.horizontal").font(.system(size: 20)).foregroundStyle(c.ink)
               .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 14).fill(c.surface.opacity(0.7)))
           }
@@ -409,15 +409,15 @@ struct LibraryView: View {
         }
         // Narrow, there isn't room for all of it on one line: the search and buttons go underneath.
         if phone || width < 732 {
-          heading
+          heading(phone: phone, counts: true)
           Spacer().frame(height: 16)
-          actions(searchWidth: nil)
+          actions(searchWidth: nil, phone: phone)
         } else {
           HStack(alignment: .bottom, spacing: 0) {
-            heading.frame(maxWidth: .infinity, alignment: .leading)
+            heading(phone: false, counts: false).frame(maxWidth: .infinity, alignment: .leading)
             // Offered its room first: picking, the count, Select all, the actions and Done stay on
             // one line beside the heading instead of dropping the count onto a line above.
-            actions(searchWidth: 240).layoutPriority(1)
+            actions(searchWidth: 240, phone: false).layoutPriority(1)
           }
         }
         if let report = crashReport {
@@ -437,6 +437,8 @@ struct LibraryView: View {
         RulerDivider()
         Spacer().frame(height: 22)
       }
+      // The heading keeps its height (a short screen squeezed it, and its words shrank with it).
+      .fixedSize(horizontal: false, vertical: true)
       ScrollViewReader { list in
         ScrollView {
           VStack(spacing: 0) {
@@ -458,8 +460,10 @@ struct LibraryView: View {
     .padding(.horizontal, side)
   }
 
-  private var heading: some View {
-    VStack(alignment: .leading, spacing: 0) {
+  /// [counts]: the search and buttons are underneath, so how many are picked goes here, by the date.
+  private func heading(phone: Bool, counts: Bool) -> some View {
+    let picking = picked != nil
+    return VStack(alignment: .leading, spacing: 0) {
       if lib.shelf != .trash {
         GreetingLine()
         Spacer().frame(height: 2)
@@ -470,10 +474,22 @@ struct LibraryView: View {
         Breadcrumb(path: path) { id in lib.shelf = id.map(Shelf.folder) ?? .all }
         Spacer().frame(height: 4)
       }
-      Text(headingText).font(TaliType.displayLarge).tracking(-1.04).foregroundStyle(c.ink)
+      Text(headingText).modifier(HeadingSize(size: phone && picking ? 34 : 52)).foregroundStyle(c.ink)
         .lineLimit(1).minimumScaleFactor(0.62)
+        .animation(Ease.outStrong(duration: 0.26), value: picking)
       Spacer().frame(height: 6)
-      Text(countLine).font(TaliType.bodyLarge).foregroundStyle(c.inkMuted).lineLimit(2)
+      ZStack(alignment: .leading) {
+        if counts, let n = picked?.count {
+          (Text(pickedCount(n)).font(TaliType.labelLarge).foregroundStyle(c.ink) + Text("  ·  " + today).font(TaliType.bodyLarge).foregroundStyle(c.inkMuted))
+            .lineLimit(1)
+            .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.06)), removal: .opacity.animation(.easeOut(duration: 0.12))))
+            .accessibilityIdentifier("picked-count")
+        } else {
+          Text(countLine).font(TaliType.bodyLarge).foregroundStyle(c.inkMuted).lineLimit(2)
+            .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.06)), removal: .opacity.animation(.easeOut(duration: 0.12))))
+        }
+      }
+      .animation(Ease.outStrong(duration: 0.22), value: picking)
     }
   }
 
@@ -487,12 +503,13 @@ struct LibraryView: View {
     }
   }
 
+  private var today: String { Date().formatted(Date.FormatStyle().weekday(.wide).day().month(.wide)) }
+
   /// "4 notebooks · Monday, 9 November" (or how long Recently deleted keeps things).
   private var countLine: String {
     if lib.shelf == .trash { return L("notebooks_stay_here_for_n_days", trashDays) }
     if lib.shelf == .allFolders {
       let main = lib.folders.filter { $0.parentId == nil }.count
-      let today = Date().formatted(Date.FormatStyle().weekday(.wide).day().month(.wide))
       return L("n_n_2", main == 1 ? L("one_folder_count") : L("n_folders_count", main), today)
     }
     let count: Int
@@ -507,16 +524,15 @@ struct LibraryView: View {
     }
     var counts = count == 1 ? L("t_1_notebook") : L("n_notebooks", count)
     if inside == 1 { counts += L("t_1_folder") } else if inside > 1 { counts += L("n_folders", inside) }
-    let today = Date().formatted(Date.FormatStyle().weekday(.wide).day().month(.wide))
     return L("n_n_2", counts, today)
   }
 
-  @ViewBuilder private func actions(searchWidth: CGFloat?) -> some View {
+  @ViewBuilder private func actions(searchWidth: CGFloat?, phone: Bool) -> some View {
     @Bindable var lib = lib
     ZStack {
       if let chosen = picked {
         PickBar(
-          count: chosen.count, allPicked: !everything.isEmpty && everything.isSubset(of: chosen), folders: lib.folders,
+          count: chosen.count, phone: phone, showCount: searchWidth != nil, allPicked: !everything.isEmpty && everything.isSubset(of: chosen), folders: lib.folders,
           canDuplicate: chosen.contains { !$0.hasPrefix("folder:") },
           onAll: { picked = everything.isSubset(of: chosen) ? [] : everything },
           onMove: { folder in
@@ -585,7 +601,7 @@ struct LibraryView: View {
               let key = "folder:" + f.id
               FolderTile(
                 folder: f, count: lib.count(in: f.id), inner: lib.folders.filter { $0.parentId == f.id }.count,
-                picking: picked != nil, picked: picked?.contains(key) == true)
+                picked: picked?.contains(key) == true)
                 .onTapGesture {
                   if HoldTracker.takeHold() { return }
                   if let chosen = picked { togglePick(key, in: chosen) } else { lib.shelf = .folder(f.id) }
@@ -743,11 +759,15 @@ struct LibraryView: View {
     HoldMenuRow(icon: "trash", label: L("delete"), warning: true) { fromMenu { show(.delete(n)) } }
   }
 
-  @ViewBuilder private var drawerLayer: some View {
-    if drawer {
+  /// Always there, off the left side (the right one in Hebrew and Arabic): it glides in and out, and
+  /// the folders folded in it stay folded. Laid out left to right, so the slide has one direction to work out.
+  private var drawerLayer: some View {
+    let rtl = direction == .rightToLeft
+    let glide = drawer ? Ease.outStrong(duration: 0.3) : Ease.outStrong(duration: 0.24)
+    return ZStack(alignment: rtl ? .topTrailing : .topLeading) {
       c.scrim.ignoresSafeArea()
         .onTapGesture { closeDrawer(true) }
-        .transition(.opacity)
+        .animation(glide) { $0.opacity(drawer ? 1 : 0) }
       sidebar(phone: true)
         .frame(width: 268)
         .frame(maxHeight: .infinity)
@@ -755,9 +775,14 @@ struct LibraryView: View {
           UnevenRoundedRectangle(bottomTrailingRadius: 24, topTrailingRadius: 24)
             .fill(LinearGradient(colors: [c.background, c.sidebarEnd], startPoint: .top, endPoint: .bottom)).ignoresSafeArea()
         )
-        .transition(.move(edge: .leading))
+        .environment(\.layoutDirection, direction)
+        .animation(glide) { $0.offset(x: drawer ? 0 : (rtl ? 300 : -300)) }
     }
+    .environment(\.layoutDirection, .leftToRight)
+    .allowsHitTesting(drawer)
+    .accessibilityHidden(!drawer)
   }
+}
 }
 
 /// "No folder", then every folder in tree order, in a hold menu (Android's move list).
@@ -812,6 +837,9 @@ struct FolderPickList: View {
 /// frosted pill, and Done (Android's `PickBar`).
 struct PickBar: View {
   var count: Int
+  var phone: Bool
+  /// How many are picked is here too when the bar is beside the heading; under it, it's by the date.
+  var showCount: Bool
   var allPicked: Bool
   var folders: [Folder]
   /// Folders picked alone can't be duplicated.
@@ -825,42 +853,42 @@ struct PickBar: View {
   @State private var moving = false
 
   var body: some View {
-    // On one line when it fits; on a phone the actions go under the count rather than cut it short.
+    // Always one line: where the words don't fit (a small phone in some languages), Select all is an icon.
     ViewThatFits(in: .horizontal) {
-      HStack(spacing: 0) {
-        counted
-        Spacer().frame(width: 10)
-        actions
-      }
-      VStack(alignment: .leading, spacing: 10) {
-        counted
-        actions
-      }
+      line(words: true)
+      line(words: false)
     }
   }
 
-  private var counted: some View {
+  private func line(words: Bool) -> some View {
     HStack(spacing: 0) {
-      Text(count == 1 ? L("t_1_selected") : L("n_selected", count)).font(TaliType.titleMedium).foregroundStyle(c.ink).lineLimit(1).fixedSize()
-      Spacer().frame(width: 12)
-      // As wide as the longer of its two words, so the bar keeps its shape (and its one line) when
-      // Select all turns into Select none.
-      Button(action: onAll) {
-        ZStack {
-          Text(L("select_all")).hidden()
-          Text(L("select_none")).hidden()
-          Text(allPicked ? L("select_none") : L("select_all"))
+      if showCount {
+        ZStack(alignment: .leading) {
+          // As wide as two digits need, so the buttons beside it don't move as the count changes.
+          Text(L("n_selected", 88)).hidden()
+          Text(pickedCount(count)).foregroundStyle(c.ink)
         }
+        .font(TaliType.labelLarge).lineLimit(1).fixedSize()
+        Spacer().frame(width: 12)
       }
-      .buttonStyle(QuietButtonStyle())
-    }
-  }
-
-  private var actions: some View {
-    HStack(spacing: 0) {
+      if words {
+        // As wide as the longer of its two words, so nothing moves when Select all turns into Select none.
+        Button(action: onAll) {
+          ZStack {
+            Text(L("select_all")).hidden()
+            Text(L("select_none")).hidden()
+            Text(allPicked ? L("select_none") : L("select_all"))
+          }
+        }
+        .buttonStyle(QuietButtonStyle(side: phone ? 12 : 18))
+      } else {
+        ToolIcon(system: allPicked ? "circle.dashed" : "checkmark.circle", label: allPicked ? L("select_none") : L("select_all"), action: onAll)
+          .background(RoundedRectangle(cornerRadius: 14).fill(c.accentSoft))
+      }
+      gap
       HStack(spacing: 0) {
         Button { moving = true } label: {
-          MaterialIconView(icon: .moveToFolder, color: count > 0 ? c.ink : c.inkFaint.opacity(0.5), size: 22).frame(width: 44, height: 44)
+          MaterialIconView(icon: .moveToFolder, color: count > 0 ? c.ink : c.inkFaint.opacity(0.5), size: 22).frame(width: phone ? 40 : 44, height: 44)
         }
         .buttonStyle(PressStyle(scale: 0.9))
         .disabled(count == 0)
@@ -877,11 +905,33 @@ struct PickBar: View {
         ToolIcon(material: .duplicate, label: L("duplicate"), enabled: count > 0 && canDuplicate, action: onDuplicate)
         ToolIcon(system: "trash", label: L("delete"), enabled: count > 0, action: onDelete).accessibilityIdentifier("pick-delete")
       }
+      .environment(\.toolButtonSize, phone ? 40 : 44)
       .padding(.horizontal, 4)
+      .frame(minHeight: 44)
       .background(RoundedRectangle(cornerRadius: 16).fill(c.surface.opacity(0.72)))
-      Spacer().frame(width: 10)
-      Button(L("done"), action: onDone).buttonStyle(PrimaryButtonStyle())
+      gap
+      Button(L("done"), action: onDone).buttonStyle(PrimaryButtonStyle(side: phone ? 16 : 20))
     }
+  }
+
+  /// On a phone the bar spreads over the screen's width.
+  @ViewBuilder private var gap: some View {
+    if phone { Spacer(minLength: 6) } else { Spacer().frame(width: 10) }
+  }
+}
+
+/// "3 selected".
+func pickedCount(_ n: Int) -> String { n == 1 ? L("t_1_selected") : L("n_selected", n) }
+
+/// The library's big heading, at a size that can glide (smaller while picking on a phone).
+private struct HeadingSize: ViewModifier, Animatable {
+  var size: CGFloat
+  var animatableData: CGFloat {
+    get { size }
+    set { size = newValue }
+  }
+  func body(content: Content) -> some View {
+    content.font(TaliFont.heading(size, .bold, opsz: 72)).tracking(-size * 0.02)
   }
 }
 
