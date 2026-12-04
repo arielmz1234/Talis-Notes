@@ -80,6 +80,47 @@ final class PhoneFixesTests: ShotCase {
     XCTAssertFalse(any(app, "sidebar-folder-Beams").exists, "folded away, though it's open")
   }
 
+  /// Opening a folded folder at the bottom of the side menu brings what's in it onto the screen.
+  func testOpeningAFolderScrolls() {
+    let app = launch(["-manyFolders"])
+    XCTAssertTrue(app.buttons["select"].firstMatch.waitForExistence(timeout: 20))
+    settle()
+    sidebar(app)
+    let list = any(app, "sidebar-folder-Unit 3")
+    list.swipeUp()
+    settle()
+    app.buttons["Fold"].firstMatch.tap()
+    settle()
+    shot("pf-e1-folded")
+    app.buttons["Unfold"].firstMatch.tap()
+    settle()
+    shot("pf-e2-opened")
+    XCTAssertTrue(any(app, "sidebar-folder-Part 3").isHittable, "what's inside came onto the screen")
+  }
+
+  /// Deleting a folder deletes everything in it.
+  func testDeletingAFolder() {
+    let app = launch()
+    XCTAssertTrue(app.buttons["select"].firstMatch.waitForExistence(timeout: 20))
+    settle()
+    sidebar(app)
+    any(app, "sidebar-all-folders").tap()
+    settle()
+    any(app, "folder-Statics").press(forDuration: 1)
+    settle()
+    any(app, "menu-delete-folder").tap()
+    settle()
+    shot("pf-f1-delete-folder")
+    app.buttons["confirm"].firstMatch.tap()
+    Thread.sleep(forTimeInterval: 0.2)
+    shot("pf-f2-mist")
+    settle()
+    sidebar(app)
+    shot("pf-f3-gone")
+    XCTAssertTrue(any(app, "shelf-trash").exists, "its notebooks are in Recently deleted")
+    XCTAssertFalse(any(app, "sidebar-folder-Statics").exists)
+  }
+
   func testMenusWhole() {
     let app = launch()
     XCTAssertTrue(app.buttons["select"].firstMatch.waitForExistence(timeout: 20))

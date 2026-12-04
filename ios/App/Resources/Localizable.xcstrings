@@ -1108,43 +1108,43 @@
         }
       }
     },
-    "folders_contents_move_up": {
+    "folder_goes_with_everything_in_it": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nothing inside a folder is deleted: its notebooks and folders move up a level."
+            "value": "Everything inside is deleted too: its notebooks and the folders in it. The notebooks move to Recently deleted, where you can bring them back for %1$@ days."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se elimina nada de dentro de una carpeta: sus cuadernos y carpetas suben un nivel."
+            "value": "También se borra todo lo que contiene: sus cuadernos y las carpetas de dentro. Los cuadernos pasan a Eliminados recientemente, donde puedes recuperarlos durante %1$@ días."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rien de ce qui est dans un dossier n'est supprimé : ses carnets et dossiers remontent d'un niveau."
+            "value": "Tout ce qu'il contient est supprimé aussi : ses carnets et les dossiers à l'intérieur. Les carnets passent dans Supprimés récemment, où vous pouvez les récupérer pendant %1$@ jours."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nada dentro de uma pasta é excluído: seus cadernos e pastas sobem um nível."
+            "value": "Tudo o que está dentro também é excluído: os cadernos e as pastas. Os cadernos vão para Excluídos recentemente, onde você pode recuperá-los por %1$@ dias."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لا يُحذف شيء داخل المجلد: تنتقل دفاتره ومجلداته مستوى واحدًا للأعلى."
+            "value": "يُحذف كل ما بداخله أيضًا: دفاتره والمجلدات التي فيه. تنتقل الدفاتر إلى «المحذوفة مؤخرًا»، حيث يمكنك استعادتها خلال %1$@ يومًا."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "שום דבר בתוך תיקייה לא נמחק: המחברות והתיקיות שבה עולות רמה אחת."
+            "value": "כל מה שבפנים נמחק גם הוא: המחברות והתיקיות שבתוכה. המחברות יעברו ל\"נמחקו לאחרונה\", ואפשר יהיה להחזיר אותן במשך %1$@ ימים."
           }
         }
       }
@@ -5173,37 +5173,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tangerine"
+            "value": "Orange"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mandarina"
+            "value": "Naranja"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mandarine"
+            "value": "Orange"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tangerina"
+            "value": "Laranja"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يوسفي"
+            "value": "برتقالي"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "מנדרינה"
+            "value": "כתום"
           }
         }
       }
@@ -16971,88 +16971,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "מחברות שפותחים מופיעות כאן, במרחק הקשה."
-          }
-        }
-      }
-    },
-    "nothing_inside_is_deleted_its_notebooks": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nothing inside is deleted. Its notebooks and folders move up into “%1$@”."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se borra nada de lo que contiene. Sus cuadernos y carpetas pasan a «%1$@»."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rien à l'intérieur n'est supprimé. Ses carnets et dossiers remontent dans « %1$@ »."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nada que está dentro é apagado. Os cadernos e pastas dela sobem para “%1$@”."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا يُحذف شيء مما بداخله. تنتقل دفاتره ومجلداته إلى «%1$@»."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "שום דבר בפנים לא נמחק. המחברות והתיקיות שבה עוברות ל\"%1$@\"."
-          }
-        }
-      }
-    },
-    "nothing_inside_is_deleted_its_notebooks_2": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nothing inside is deleted. Its notebooks move back to All notebooks, and its folders to the top level."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se borra nada de lo que contiene. Sus cuadernos vuelven a Todos los cuadernos y sus carpetas al nivel superior."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rien à l'intérieur n'est supprimé. Ses carnets reviennent dans Tous les carnets, et ses dossiers au premier niveau."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nada que está dentro é apagado. Os cadernos dela voltam para Todos os cadernos, e as pastas para o nível principal."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا يُحذف شيء مما بداخله. تعود دفاتره إلى «كل الدفاتر»، ومجلداته إلى المستوى الأعلى."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "שום דבר בפנים לא נמחק. המחברות שבה חוזרות ל\"כל המחברות\", והתיקיות לרמה העליונה."
           }
         }
       }

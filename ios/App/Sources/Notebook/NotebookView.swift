@@ -136,7 +136,7 @@ struct NotebookView: View {
       // by the device: `PhoneWriting.onPhone`.)
       let phoneRow = w < Layout.phoneWidth
       // Upright, a phone's viewer has no room for the name beside its buttons: it goes under them.
-      let nameBelow = PhoneWriting.onPhone && w < 450
+      let upright = PhoneWriting.onPhone && w < 600
       ZStack(alignment: .top) {
         // An endless canvas is paper all the way to the screen's edges; pages lie on the desk.
         Color(uiColor: endless ? paperSpec.paperColor : dark ? UIColor(argb: Int32(bitPattern: 0xFF0E_0C13)) : UIColor(c.desk)).ignoresSafeArea()
@@ -208,7 +208,7 @@ struct NotebookView: View {
             )
           }
           // Writing, it starts under the toolbars (two lines of them on a narrow screen).
-          .padding(.top, (viewing ? 20 + 52 + 12 + (nameBelow ? 46 : 0) : narrow ? 20 + 52 + 18 + 60 + 12 : 20 + 60 + 12) * k)
+          .padding(.top, (viewing ? 20 + 52 + 12 : narrow ? 20 + 52 + 18 + 60 + 12 : 20 + 60 + 12) * k)
           .padding(.bottom, 12)
           .transition(.opacity.combined(with: .offset(x: -24)))
         }
@@ -232,7 +232,7 @@ struct NotebookView: View {
         VStack(spacing: narrow ? 18 : 0) {
           if viewing && draft && !hidden {
             DraftBar(
-              title: title, pages: notebook.pages != nil ? pageCount : nil, kind: notebook.kind, nameBelow: nameBelow, dark: $dark,
+              title: title, pages: notebook.pages != nil ? pageCount : nil, kind: notebook.kind, narrow: upright, dark: $dark,
               onBack: { leavingDraft = true }, onSave: { savingDraft = true },
               onPages: notebook.pages != nil ? { withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true } } : nil,
               onFit: { command = .fitZoom }, onHide: { setHidden(true) })
@@ -241,7 +241,7 @@ struct NotebookView: View {
             // A phone opens everything just for looking: Android's viewer bar, with the item's name,
             // what it is and its pages, Write, and a short ⋯.
             DraftBar(
-              title: title, pages: notebook.pages != nil ? pageCount : nil, kind: notebook.kind, saved: true, nameBelow: nameBelow, dark: $dark,
+              title: title, pages: notebook.pages != nil ? pageCount : nil, kind: notebook.kind, saved: true, narrow: upright, dark: $dark,
               onBack: onBack, onSave: {},
               onPages: notebook.pages != nil ? { withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true } } : nil,
               onFit: { command = .fitZoom }, onHide: { setHidden(true) }, onWrite: startWriting)
@@ -266,7 +266,7 @@ struct NotebookView: View {
             // and ⋯ take a line of their own, still on the right.
             let tight = w < 380
             ViewThatFits(in: .horizontal) {
-              HStack(spacing: tight ? 6 : 10) {
+              HStack(spacing: 0) {
                 if !hidden { leftBars.bar("title", 0, bars).measured { rowWidths.title = $0 } }
                 Spacer(minLength: tight ? 6 : 10)
                 if !hidden { rightBars(showName: !phoneRow).bar("undo", 2, bars) }

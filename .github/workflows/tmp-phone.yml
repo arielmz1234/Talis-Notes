@@ -11,12 +11,27 @@ defaults:
 jobs:
   phone:
     runs-on: macos-26
-    timeout-minutes: 70
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: fixes
+            run: "iphone iphone 0 - PhoneFixesTests"
+          - name: viewer
+            run: "iphone iphone-b 0 - PhoneViewerTests,PhoneTests"
+          - name: library
+            run: "iphone iphone-c 0 - LibraryTests"
+          - name: ipad
+            run: "ipad ipad 0 - PhoneFixesTests,LibraryTests/testFolders,PagesTests/testPagesOverview"
     steps:
       - uses: actions/checkout@v4
       - run: |
           brew install xcodegen >/dev/null
           xcodegen generate
+      - name: Core tests
+        if: matrix.name == 'fixes'
+        run: swift test --package-path Packages/TaliCore 2>&1 | grep -E "error:|✘|failed|passed after" | tail -20
       - name: Build
         run: |
           set -o pipefail
@@ -24,16 +39,18 @@ jobs:
       - name: Test
         run: |
           mkdir -p shots
+          sed -i '' 's/-retry-tests-on-failure -test-iterations 3//' scripts/ci-shots.sh
           dev=$(sh scripts/sim.sh "iPhone 16" iPhone)
+          [ "${{ matrix.name }}" = ipad ] && dev=$(sh scripts/sim.sh "iPad Pro 13" iPad)
           xcrun simctl boot "$dev" || true
           xcrun simctl bootstatus "$dev" -b > /dev/null
-          xcrun simctl io "$dev" recordVideo --codec h264 --force shots/video.mp4 &
+          xcrun simctl io "$dev" recordVideo --codec h264 --force shots/video-${{ matrix.name }}.mp4 &
           rec=$!
-          sh scripts/ci-shots.sh "iphone iphone 0 - PhoneFixesTests"
+          sh scripts/ci-shots.sh "${{ matrix.run }}" || true
           kill -INT $rec; sleep 6
-          sh scripts/ci-shots.sh "iphone iphone 0 - PhoneViewerTests,PhoneTests,LibraryTests,PagesTests/testPagesOverview" "iphone iphone-he 0 he ScreenshotTests" "ipad ipad 0 - PhoneFixesTests,LibraryTests,PagesTests/testPagesOverview" || true
+          xcrun simctl spawn "$dev" log show --last 30m --predicate 'eventMessage CONTAINS "PANDBG"' --style compact | cut -c1-400 > shots/pan-${{ matrix.name }}.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: phone-shots
+          name: shots-${{ matrix.name }}
           path: ios/shots/

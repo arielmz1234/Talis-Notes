@@ -253,23 +253,21 @@ final class Library {
     reload()
   }
 
+  /// If [id], or a folder inside it, is open, goes to the folder it's in (or All notebooks).
+  func leaveFolder(_ id: String) {
+    guard case .folder(let open) = shelf, open == id || FolderTree.descendants(of: id, in: folders).contains(open) else { return }
+    shelf = folder(id)?.parentId.map(Shelf.folder) ?? .all
+  }
+
   func deleteFolder(_ id: String) {
-    // Nothing inside is deleted: its notebooks and folders move up a level, as on Android.
-    let parent = folder(id)?.parentId
-    for n in notebooks + trash where n.folderId == id { try? db.setFolder(n.id, parent) }
-    for var f in folders where f.parentId == id {
-      f.parentId = parent
-      try? db.insert(f)
-    }
-    try? db.deleteFolder(id)
-    if shelf == .folder(id) { shelf = parent.map(Shelf.folder) ?? .all }
+    // Everything in it goes too, as on Android; the notebooks to Recently deleted.
+    leaveFolder(id)
+    try? db.deleteFolder(id, at: nowMillis())
     reload()
-    // What moved up may share a name with what was already there.
-    separateNames()
   }
 
   /// Numbers any notebooks and folders that share a name with an older one in the same place (at
-  /// start-up and after a folder is deleted). The older one keeps the plain name.
+  /// start-up). The older one keeps the plain name.
   private func separateNames() {
     let byAge: (Int64, String, Int64, String) -> Bool = { a, ida, b, idb in a != b ? a < b : ida < idb }
     let books = notebooks.sorted { byAge($0.created, $0.id, $1.created, $1.id) }
@@ -302,6 +300,11 @@ final class Library {
   private func seed() {
     let uni = createFolder(name: "Statics", color: Covers.soft[1], parent: nil)
     _ = createFolder(name: "Calculus", color: Covers.soft[4], parent: nil)
+    if ProcessInfo.processInfo.arguments.contains("-manyFolders") {
+      for i in 1...12 { _ = createFolder(name: "Unit \(i)", color: Covers.soft[i % Covers.soft.count], parent: nil) }
+      let last = folders.first { $0.name == "Unit 12" }
+      for i in 1...3 { _ = createFolder(name: "Part \(i)", color: Covers.soft[0], parent: last?.id) }
+    }
     let titles = ["Beam deflection", "Week 3 lecture", "Truss problems", "Lab report", "Fluid mechanics", "Exam revision"]
     for (i, t) in titles.enumerated() {
       shelf = i < 2 ? .folder(uni.id) : .all

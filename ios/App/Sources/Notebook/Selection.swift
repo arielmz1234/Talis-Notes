@@ -631,7 +631,21 @@ extension NoteCanvas.Coordinator {
 extension NoteCanvas.Coordinator {
   /// Something lands on the canvas (from `NoteCanvasView.hitTest`, before any gesture sees it).
   func touchDown(_ event: UIEvent?) {
+    panDebug(event)
     if event?.allTouches?.contains(where: { $0.type == .pencil && $0.phase == .began }) ?? false { stopScrollForPen() }
+  }
+
+  private func panDebug(_ event: UIEvent?) {
+    guard ProcessInfo.processInfo.arguments.contains("-uitest"), let canvas else { return }
+    let n = event?.allTouches?.count ?? 0
+    for d in [0.02, 0.2, 0.5] {
+      DispatchQueue.main.asyncAfter(deadline: .now() + d) { [weak canvas, weak self] in
+        guard let canvas, let self else { return }
+        let p = canvas.panGestureRecognizer
+        let busy = (canvas.gestureRecognizers ?? []).filter { $0.state != .possible }.map { "\(type(of: $0)):\($0.state.rawValue)" }.joined(separator: ",")
+        NSLog("PANDBG %@", "t\(n) +\(d) view=\(self.parent.viewOnly) pol=\(canvas.drawingPolicy.rawValue) min=\(p.minimumNumberOfTouches) max=\(p.maximumNumberOfTouches) on=\(p.isEnabled) sc=\(canvas.isScrollEnabled) types=\(p.allowedTouchTypes) st=\(p.state.rawValue) touches=\(p.numberOfTouches) off=\(Int(canvas.contentOffset.y)) size=\(Int(canvas.contentSize.height)) ins=\(Int(canvas.contentInset.top)),\(Int(canvas.contentInset.bottom)) busy=\(busy)")
+      }
+    }
   }
 
   /// The pen landing while the page still glides (or is being dragged) stops it where it is, so the

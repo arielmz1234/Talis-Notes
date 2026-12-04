@@ -187,13 +187,12 @@ struct LibraryView: View {
         gone.isEmpty ? (ids.count == 1 ? L("delete_1_notebook") : L("delete_n_notebooks", ids.count))
         : ids.isEmpty ? (gone.count == 1 ? L("delete_the_n_folder", gone[0].name) : L("delete_n_folders", gone.count))
         : L("delete_n_items", ids.count + gone.count)
-      let message = [ids.isEmpty ? nil : L("they_move_to_recently_deleted_where", trashDays), gone.isEmpty ? nil : L("folders_contents_move_up")]
-        .compactMap { $0 }.joined(separator: " ")
+      let message = L(gone.isEmpty ? "they_move_to_recently_deleted_where" : "folder_goes_with_everything_in_it", trashDays)
       ConfirmCard(title: title, message: message, confirm: L("delete"), destructive: true, onClose: { close() }) {
         close()
         picked = nil
         for id in ids { vanish(id) { lib.moveToTrash(id) } }
-        for f in gone { vanish(f.id) { lib.deleteFolder(f.id) } }
+        for f in gone { vanishFolder(f) }
       }
     case .trash(let n):
       TrashCard(
@@ -241,14 +240,11 @@ struct LibraryView: View {
     case .deleteFolder(let f):
       ConfirmCard(
         title: L("delete_the_n_folder", f.name),
-        message: lib.folder(f.parentId).map { L("nothing_inside_is_deleted_its_notebooks", $0.name) } ?? L("nothing_inside_is_deleted_its_notebooks_2"),
+        message: L("folder_goes_with_everything_in_it", trashDays),
         confirm: L("delete_folder"), destructive: true, onClose: { close() }
       ) {
         close()
-        // The folder's highlight goes to where she'll be (its parent, or All notebooks) as it puffs
-        // away, instead of staying on the puff in the folder's colour and catching up after it.
-        if lib.shelf == .folder(f.id) { lib.shelf = f.parentId.map(Shelf.folder) ?? .all }
-        vanish(f.id) { lib.deleteFolder(f.id) }
+        vanishFolder(f)
       }
     }
   }
@@ -297,6 +293,17 @@ struct LibraryView: View {
       vanishing.remove(id)
       leavingGrid.remove(id)
     }
+  }
+
+  /// A folder goes with everything in it, all in one puff.
+  private func vanishFolder(_ f: Folder) {
+    // The folder's highlight goes to where she'll be (its parent, or All notebooks) as it puffs
+    // away, instead of staying on the puff in the folder's colour and catching up after it.
+    lib.leaveFolder(f.id)
+    let inside = FolderTree.descendants(of: f.id, in: lib.folders)
+    for id in inside { vanish(id) {} }
+    for n in lib.notebooks where n.folderId.map({ $0 == f.id || inside.contains($0) }) == true { vanish(n.id) {} }
+    vanish(f.id) { lib.deleteFolder(f.id) }
   }
 
   /// Opening the folder something was moved to, it arrives there on a puff of mist (as on Android).
@@ -780,6 +787,8 @@ struct LibraryView: View {
     }
     .environment(\.layoutDirection, .leftToRight)
     .allowsHitTesting(drawer)
+    // Closed, it's only off the screen: nothing in it is there for VoiceOver.
+    .accessibilityElement(children: drawer ? .contain : .ignore)
     .accessibilityHidden(!drawer)
   }
 }

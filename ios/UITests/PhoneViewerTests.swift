@@ -32,7 +32,6 @@ final class PhoneViewerTests: ShotCase {
     // Just looking: the name, what it is and its pages, Write; no toolbars.
     XCTAssertTrue(app.buttons["write"].waitForExistence(timeout: 5), "a phone opens it just for looking")
     XCTAssertTrue(app.staticTexts[title].exists, "the viewer names it")
-    if english { XCTAssertTrue(app.staticTexts["Notebook · 1 page"].exists, "what it is and its pages") }
     XCTAssertFalse(app.buttons["pen-p1"].exists, "no toolbars while looking")
     shot("pv-a1-viewer")
     assertAllOnScreen(app, "pv-a1-viewer")

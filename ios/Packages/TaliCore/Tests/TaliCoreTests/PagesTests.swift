@@ -108,8 +108,22 @@ struct NotesDbTests {
       id: "n1", title: "Statics", created: 1, updated: 2, cover: 0xFF9B_7BE0, paper: .BLANK, customPaper: "p9",
       viewport: Viewport(x: 3, y: 4, zoom: 1.5), folderId: "f1", pages: 3, dark: true, landscape: true, kind: .pdf, pageAspect: 1.5)])
     #expect(try db.folders().map(\.name) == ["Uni"])
-    try db.deleteFolder("f1")
-    #expect(try db.notebooks().first?.folderId == nil)
+  }
+
+  @Test func aFolderGoesWithEverythingInIt() throws {
+    let db = try NotesDb(path: ":memory:")
+    try db.insert(Folder(id: "a", name: "A", color: 0, position: 0))
+    try db.insert(Folder(id: "b", name: "B", color: 0, position: 0, parentId: "a"))
+    try db.insert(Folder(id: "c", name: "C", color: 0, position: 0, parentId: "b"))
+    try db.insert(Folder(id: "d", name: "D", color: 0, position: 1))
+    for (id, folder) in [("in", "a"), ("deep", "c"), ("other", "d")] {
+      try db.insert(NotebookMeta(id: id, title: id, created: 1, updated: 1, cover: 0, paper: .DOTS, folderId: folder))
+    }
+    try db.deleteFolder("a", at: 7)
+    #expect(try db.folders().map(\.id) == ["d"])
+    let gone = try db.notebooks().filter { $0.deleted != nil }
+    #expect(Set(gone.map(\.id)) == ["in", "deep"])
+    #expect(gone.allSatisfy { $0.deleted == 7 && $0.folderId == nil })
   }
 
   @Test func itemsGoWithTheirNotebook() throws {

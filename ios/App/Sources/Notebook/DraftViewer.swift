@@ -12,8 +12,9 @@ struct DraftBar: View {
   var kind: DocKind = .pdf
   /// One of hers (Write) rather than a draft (Save).
   var saved = false
-  /// Not enough room for the name beside the buttons (a phone held upright): a slim line under them.
-  var nameBelow = false
+  /// A phone held upright: just the name, and when it doesn't fit beside Write (or Save), that sits
+  /// under the eye and ⋯.
+  var narrow = false
   @Binding var dark: Bool
   var onBack: () -> Void
   var onSave: () -> Void
@@ -45,70 +46,75 @@ struct DraftBar: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      HStack(spacing: 10) {
-        FloatingBar(crown: .little) {
-          ToolIcon(system: "arrow.backward", label: L("back"), action: onBack).accessibilityIdentifier("back")
-        }
-        .arrive(0, shown)
-        if nameBelow { Spacer(minLength: 0) } else {
-          FloatingBar(crown: .none) {
-            VStack(alignment: .leading, spacing: 0) {
-              Text(title).font(TaliType.titleSmall).foregroundStyle(c.ink).lineLimit(1)
-              Text(subtitle)
-                .font(TaliType.bodySmall).foregroundStyle(c.inkFaint).lineLimit(1)
-            }
-            .padding(.horizontal, 10)
-          }
-          // The name takes the room the buttons leave (at most 380) and shortens with … (Android's
-          // `Box(Modifier.weight(1f))`): a long one on a phone never pushes Write and ⋯ off the screen.
-          .frame(maxWidth: 380, alignment: .leading)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .arrive(1, shown)
-        }
-        Group {
-          if saved {
-            Button(action: onWrite) { Label(L("write"), systemImage: "pencil").font(TaliType.labelLarge).fixedSize() }
-              .accessibilityIdentifier("write")
-          } else {
-            Button(action: onSave) { Label(L("save"), systemImage: "square.and.arrow.down").font(TaliType.labelLarge).fixedSize() }
-              .accessibilityIdentifier("draft-save")
+    Group {
+      if narrow {
+        ViewThatFits(in: .horizontal) {
+          line(withMain: true)
+          VStack(alignment: .trailing, spacing: 8) {
+            line(withMain: false)
+            main(minWidth: 72)
           }
         }
-        .buttonStyle(PrimaryButtonStyle())
-        .frame(height: 52)
-        .arrive(2, shown)
-        FloatingBar(crown: .softEdge) {
-          ToolIcon(material: .hide, label: L("hide_toolbars"), action: onHide).accessibilityIdentifier("hide-toolbars")
-          Menu {
-            if let onPages { Button(L("all_pages"), systemImage: "square.grid.2x2", action: onPages) }
-            Button(L("fit_to_screen"), systemImage: "arrow.up.left.and.arrow.down.right", action: onFit)
-            Toggle(isOn: $dark) { Label(L("dark_paper"), systemImage: "moon") }
-            // On while looking; turning it off is the same as Write.
-            if saved {
-              Toggle(isOn: Binding(get: { true }, set: { if !$0 { onWrite() } })) { Label(L("view_only"), systemImage: "eye") }
-                .accessibilityIdentifier("viewer-view-only")
-            }
-          } label: {
-            Image(systemName: "ellipsis").font(.system(size: 19)).foregroundStyle(c.ink).frame(width: 44, height: 44)
-          }
-          .accessibilityLabel(L("more"))
-          .accessibilityIdentifier("more")
-        }
-        .arrive(3, shown)
-      }
-      if nameBelow {
-        FloatingBar(crown: .none, height: 38) {
-          HStack(spacing: 8) {
-            Text(title).font(TaliType.titleSmall).foregroundStyle(c.ink).lineLimit(1)
-            Text(subtitle).font(TaliType.bodySmall).foregroundStyle(c.inkFaint).lineLimit(1).fixedSize()
-          }
-          .padding(.horizontal, 10)
-        }
-        .arrive(1, shown)
+      } else {
+        line(withMain: true)
       }
     }
     .onAppear { shown = true }
+  }
+
+  private func line(withMain: Bool) -> some View {
+    HStack(spacing: 10) {
+      FloatingBar(crown: .little) {
+        ToolIcon(system: "arrow.backward", label: L("back"), action: onBack).accessibilityIdentifier("back")
+      }
+      .arrive(0, shown)
+      FloatingBar(crown: .none) {
+        VStack(alignment: .leading, spacing: 0) {
+          Text(title).font(TaliType.titleSmall).foregroundStyle(c.ink).lineLimit(1)
+          if !narrow { Text(subtitle).font(TaliType.bodySmall).foregroundStyle(c.inkFaint).lineLimit(1) }
+        }
+        .padding(.horizontal, 10)
+      }
+      // The name takes the room the buttons leave (at most 380) and shortens with … (Android's
+      // `Box(Modifier.weight(1f))`): a long one on a phone never pushes Write and ⋯ off the screen.
+      .frame(maxWidth: 380, alignment: .leading)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .arrive(1, shown)
+      if withMain { main().frame(height: 52) }
+      FloatingBar(crown: .softEdge) {
+        ToolIcon(material: .hide, label: L("hide_toolbars"), action: onHide).accessibilityIdentifier("hide-toolbars")
+        Menu {
+          if let onPages { Button(L("all_pages"), systemImage: "square.grid.2x2", action: onPages) }
+          Button(L("fit_to_screen"), systemImage: "arrow.up.left.and.arrow.down.right", action: onFit)
+          Toggle(isOn: $dark) { Label(L("dark_paper"), systemImage: "moon") }
+          // On while looking; turning it off is the same as Write.
+          if saved {
+            Toggle(isOn: Binding(get: { true }, set: { if !$0 { onWrite() } })) { Label(L("view_only"), systemImage: "eye") }
+              .accessibilityIdentifier("viewer-view-only")
+          }
+        } label: {
+          Image(systemName: "ellipsis").font(.system(size: 19)).foregroundStyle(c.ink).frame(width: 44, height: 44)
+        }
+        .accessibilityLabel(L("more"))
+        .accessibilityIdentifier("more")
+      }
+      .arrive(3, shown)
+    }
+  }
+
+  /// Write (one of hers) or Save (not saved yet).
+  private func main(minWidth: CGFloat? = nil) -> some View {
+    Group {
+      if saved {
+        Button(action: onWrite) { Label(L("write"), systemImage: "pencil").font(TaliType.labelLarge).fixedSize().frame(minWidth: minWidth) }
+          .accessibilityIdentifier("write")
+      } else {
+        Button(action: onSave) { Label(L("save"), systemImage: "square.and.arrow.down").font(TaliType.labelLarge).fixedSize().frame(minWidth: minWidth) }
+          .accessibilityIdentifier("draft-save")
+      }
+    }
+    .buttonStyle(PrimaryButtonStyle(side: narrow ? 14 : 20))
+    .arrive(2, shown)
   }
 }
 

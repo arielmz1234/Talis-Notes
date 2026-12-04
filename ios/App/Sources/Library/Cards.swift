@@ -62,6 +62,7 @@ struct Sidebar: View {
       }
       .accessibilityIdentifier("sidebar-all-folders")
       Spacer().frame(height: 6)
+      ScrollViewReader { scroller in
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
           if lib.folders.isEmpty {
@@ -81,6 +82,14 @@ struct Sidebar: View {
       }
       .scrollIndicators(.hidden)
       .slidingClip(in: nav)
+      // Opening a folded folder brings what's in it onto the screen; a new folder comes into view too.
+      .onChange(of: collapsed) { old, now in
+        if let f = tree.last(where: { old.subtracting(now).contains($0.folder.id) })?.folder { reveal(f.id, scroller) }
+      }
+      .onChange(of: fresh) { _, now in
+        if let f = tree.last(where: { now.contains($0.folder.id) })?.folder { reveal(f.id, scroller) }
+      }
+      }
       if !lib.trash.isEmpty {
         NavRow(label: L("recently_deleted"), count: lib.trash.count, selected: lib.shelf == .trash, nav: nav, key: Shelf.trash) {
           Image(systemName: "trash").font(.system(size: 16)).foregroundStyle(lib.shelf == .trash ? c.blue : c.inkMuted)
@@ -183,6 +192,20 @@ struct Sidebar: View {
   private func fromMenu(_ action: @escaping () -> Void) {
     holdingFolder = nil
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: action)
+  }
+
+  /// Scrolls just enough to show the last of what's in [id], once it's laid out; never past the folder itself.
+  private func reveal(_ id: String, _ scroller: ScrollViewProxy) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+      let inside = FolderTree.descendants(of: id, in: lib.folders)
+      let rows = tree.map(\.folder.id)
+      let last = rows.last { inside.contains($0) }
+      withAnimation(Ease.outStrong(duration: 0.26)) {
+        scroller.scrollTo(last ?? id)
+        // More than fits: from the folder down.
+        if let last, let a = rows.firstIndex(of: id), let b = rows.firstIndex(of: last), b - a >= 5 { scroller.scrollTo(id, anchor: .top) }
+      }
+    }
   }
 
   private func pick(_ s: Shelf) {

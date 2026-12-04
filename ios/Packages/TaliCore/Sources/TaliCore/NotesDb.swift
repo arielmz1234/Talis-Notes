@@ -147,10 +147,13 @@ public final class NotesDb: @unchecked Sendable {
       [.text(f.id), .text(f.name), .int(Int64(Int32(bitPattern: f.color))), .int(f.created), .int(Int64(f.position)), f.parentId.map(Value.text) ?? .null])
   }
 
-  public func deleteFolder(_ id: String) throws {
-    try run("UPDATE notebooks SET folder_id=NULL WHERE folder_id=?", [.text(id)])
-    try run("UPDATE folders SET parent_id=NULL WHERE parent_id=?", [.text(id)])
-    try run("DELETE FROM folders WHERE id=?", [.text(id)])
+  /// Deletes a folder and everything in it, the folders inside it too. The notebooks go to Recently
+  /// deleted at [when] (ones already there keep their own date), in no folder.
+  public func deleteFolder(_ id: String, at when: Int64) throws {
+    for f in [id] + FolderTree.descendants(of: id, in: try folders()) {
+      try run("UPDATE notebooks SET deleted=COALESCE(deleted, ?), folder_id=NULL WHERE folder_id=?", [.int(when), .text(f)])
+      try run("DELETE FROM folders WHERE id=?", [.text(f)])
+    }
   }
 
   // MARK: Items
