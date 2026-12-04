@@ -137,7 +137,7 @@ fun MainToolbar(
     }
     // The pen's settings (style, size, colour) open from the little arrow.
     val turn by animateFloatAsState(if (penSettingsOpen) 180f else 0f, label = "turn")
-    val arrowWash by animateColorAsState(if (penSettingsOpen) c.accentSoft else Color.Transparent, tween(200), label = "arrowWash")
+    val arrowWash by animateColorAsState(if (penSettingsOpen) c.accentSoft else c.accentSoft.copy(alpha = 0f), tween(200), label = "arrowWash")
     Box(
       Modifier.size(28.dp, 44.dp).clip(RoundedCornerShape(10.dp)).background(arrowWash).clickable(onClickLabel = stringResource(R.string.pen_settings), role = Role.Button, onClick = onPenSettings),
       contentAlignment = Alignment.Center,

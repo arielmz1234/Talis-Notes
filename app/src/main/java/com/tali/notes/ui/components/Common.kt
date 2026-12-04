@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,7 +112,7 @@ fun ToolButton(icon: ImageVector, label: String, selected: Boolean = false, enab
   val c = Tali.colors
   val interaction = remember { MutableInteractionSource() }
   val pressed by interaction.collectIsPressedAsState()
-  val wash by animateColorAsState(if (selected && selection == null) (if (blue) c.blueSoft else c.accentSoft) else Color.Transparent, tween(200), label = "wash")
+  val wash by animateColorAsState(if (selected && selection == null) (if (blue) c.blueSoft else c.accentSoft) else (if (blue) c.blueSoft else c.accentSoft).copy(alpha = 0f), tween(200), label = "wash")
   val tint by animateColorAsState(
     when {
       !enabled -> c.inkFaint.copy(alpha = 0.5f)
@@ -244,7 +245,7 @@ fun ButtonRow(
 }
 
 @Composable
-fun PrimaryButton(text: String, icon: ImageVector? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun PrimaryButton(text: String, icon: ImageVector? = null, modifier: Modifier = Modifier, side: Dp = 20.dp, onClick: () -> Unit) {
   val c = Tali.colors
   val interaction = remember { MutableInteractionSource() }
   val pressed by interaction.collectIsPressedAsState()
@@ -255,7 +256,7 @@ fun PrimaryButton(text: String, icon: ImageVector? = null, modifier: Modifier = 
       .clip(RoundedCornerShape(16.dp))
       .background(c.accentBrush)
       .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-      .padding(horizontal = 20.dp),
+      .padding(horizontal = side),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     if (icon != null) {
@@ -266,8 +267,9 @@ fun PrimaryButton(text: String, icon: ImageVector? = null, modifier: Modifier = 
   }
 }
 
+/** [orElse]: another word this button turns into; it's always wide enough for both, so nothing beside it moves. */
 @Composable
-fun QuietButton(text: String, modifier: Modifier = Modifier, color: Color = Tali.colors.ink, onClick: () -> Unit) {
+fun QuietButton(text: String, modifier: Modifier = Modifier, color: Color = Tali.colors.ink, side: Dp = 18.dp, orElse: String? = null, onClick: () -> Unit) {
   val c = Tali.colors
   // A soft lilac pill (a faint wash of its own colour for a warning like Delete), no outline: a thin
   // grey border all but vanished on the sky and on white cards. It presses in like the main button.
@@ -283,9 +285,10 @@ fun QuietButton(text: String, modifier: Modifier = Modifier, color: Color = Tali
       .clip(RoundedCornerShape(14.dp))
       .background(wash)
       .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-      .padding(horizontal = 18.dp),
+      .padding(horizontal = side),
     contentAlignment = Alignment.Center,
   ) {
+    if (orElse != null) Text(orElse, style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {})
     Text(text, style = MaterialTheme.typography.labelLarge, color = if (color == c.ink) c.accent else color)
   }
 }

@@ -8,7 +8,14 @@ import com.tali.notes.R
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Deselect
+import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.togetherWith
@@ -273,6 +280,14 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   val phone = LocalConfiguration.current.screenWidthDp < PHONE_DP
   var drawer by remember { mutableStateOf(false) }
   if (!phone) drawer = false
+  // The folders folded away in the side menu (kept here: on a phone the menu itself comes and goes).
+  // Opening a folder unfolds the way to it, once: its arrow can fold it again while it's open.
+  var collapsed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(setOf<String>()) }
+  var unfoldedFor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+  LaunchedEffect(selected) {
+    if (selected != unfoldedFor) collapsed = collapsed - folderPath(folders, selected).map { it.id }.toSet()
+    unfoldedFor = selected
+  }
   androidx.activity.compose.BackHandler(enabled = drawer) { drawer = false }
   val sidebar: @Composable () -> Unit = {
     Sidebar(
@@ -281,6 +296,8 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       starredCount = all.count { it.id in settings.starredNotebooks },
       trashCount = trash.size,
       selected = selected,
+      collapsed = collapsed,
+      onFold = { id -> collapsed = if (id in collapsed) collapsed - id else collapsed + id },
       onSelect = { vm.selectedFolder.value = it; drawer = false },
       onNewFolder = { newFolder = NewFolderRequest(it) },
       onRenameFolder = { renamingFolder = it },
@@ -307,6 +324,10 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
         ) { Icon(Icons.Outlined.Menu, stringResource(R.string.folders), tint = c.ink) }
         Spacer(Modifier.height(12.dp))
       } else Spacer(Modifier.height(if (minimal) 36.dp else 112.dp))
+      // Upright there isn't room for the heading and the buttons on one line: the buttons go underneath.
+      val stacked = LocalConfiguration.current.screenWidthDp < 1000
+      // Picking on a phone, the title makes way.
+      val title by animateFloatAsState(if (phone && picked != null) 0.62f else 1f, tween(260, easing = com.tali.notes.ui.components.EaseOutStrong), label = "title")
       val heading: @Composable (Modifier) -> Unit = { mod ->
         Column(mod) {
           if (!inTrash) {
@@ -319,7 +340,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
             Breadcrumb(path, onSelect = { vm.selectedFolder.value = it })
             Spacer(Modifier.height(4.dp))
           }
-          com.tali.notes.ui.components.FitText(if (inTrash) stringResource(R.string.recently_deleted) else if (inStarred) stringResource(R.string.starred_notebooks) else if (inAllFolders) stringResource(R.string.all_folders) else currentFolder?.name ?: stringResource(R.string.all_notebooks), style = MaterialTheme.typography.displayLarge, color = c.ink)
+          com.tali.notes.ui.components.FitText(if (inTrash) stringResource(R.string.recently_deleted) else if (inStarred) stringResource(R.string.starred_notebooks) else if (inAllFolders) stringResource(R.string.all_folders) else currentFolder?.name ?: stringResource(R.string.all_notebooks), style = MaterialTheme.typography.displayLarge, color = c.ink, modifier = Modifier.shrunk { title })
           Spacer(Modifier.height(6.dp))
           val today = remember { com.tali.notes.appLocale().let { SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(it, "EEEEdMMMM"), it) }.format(Date()) }
           val count = if (inStarred) all.count { it.id in settings.starredNotebooks } else if (currentFolder == null) all.size else all.count { it.folderId == currentFolder.id }
@@ -330,13 +351,13 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
             else -> stringResource(R.string.n_folders, inside)
           }
           val mainFolders = folders.count { it.parentId == null }
-          Text(
+          PickedLine(if (stacked) picked?.size else null, today) { Text(
             if (inTrash) stringResource(R.string.notebooks_stay_here_for_n_days, NotesRepository.TRASH_DAYS)
             else if (inAllFolders) stringResource(R.string.n_n_2, if (mainFolders == 1) stringResource(R.string.one_folder_count) else stringResource(R.string.n_folders_count, mainFolders), today)
             else stringResource(R.string.n_n_2, counts, today),
             style = MaterialTheme.typography.bodyLarge,
             color = c.inkMuted,
-          )
+          ) }
         }
       }
       val actions: @Composable (Modifier) -> Unit = { mod ->
@@ -350,6 +371,8 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
               val chosen = picked.orEmpty()
               PickBar(
                 count = chosen.size,
+                phone = phone,
+                showCount = !stacked,
                 allPicked = (notebooks.isNotEmpty() || tileFolders.isNotEmpty()) && notebooks.all { it.id in chosen } && tileFolders.all { folderPick(it.id) in chosen },
                 folders = folders,
                 canDuplicate = pickedNotebooks.isNotEmpty(),
@@ -394,8 +417,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
           }
         }
       }
-      // Held upright there isn't room for all of it on one line: the search and button go underneath.
-      if (LocalConfiguration.current.screenWidthDp < 1000) {
+      if (stacked) {
         heading(Modifier)
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) { actions(Modifier.weight(1f)) }
@@ -731,6 +753,8 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       onDismiss = { deletingFolder = null },
     ) {
       deletingFolder = null
+      // Out of it straight away, so the highlight moves as it goes, not after its mist.
+      if (selected == f.id) vm.selectedFolder.value = f.parentId
       vanish(f.id) { vm.deleteFolder(f.id) }
     }
   }
@@ -762,6 +786,8 @@ private fun Sidebar(
   starredCount: Int,
   trashCount: Int,
   selected: String?,
+  collapsed: Set<String>,
+  onFold: (String) -> Unit,
   onSelect: (String?) -> Unit,
   onNewFolder: (parentId: String?) -> Unit,
   onRenameFolder: (Folder) -> Unit,
@@ -777,10 +803,12 @@ private fun Sidebar(
   // No panel colour of its own: the sidebar shares the page, so there's no seam to see.
   // One highlight glides between All notebooks, the folders and Recently deleted, taking on each folder's colour.
   val nav = rememberSlidingSelection()
+  // The open folder, or the folder it's folded away in.
+  val lit = remember(folders, selected, collapsed) { folderPath(folders, selected).firstOrNull { it.id in collapsed }?.id ?: selected }
   Box(Modifier.width(268.dp).fillMaxHeight()) {
   Column(
     Modifier.fillMaxSize()
-      .slidingHighlight(nav, selected ?: ALL_NOTEBOOKS, c.washBrush, 14.dp)
+      .slidingHighlight(nav, lit ?: ALL_NOTEBOOKS, c.washBrush, 14.dp)
       // Not the keyboard's: Settings and Recently deleted stay where they are while she types.
       // (safeDrawing minus the keyboard isn't it: that also takes the navigation bar's gap away while it's up.)
       .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
@@ -847,24 +875,22 @@ private fun Sidebar(
       }
       // A tree: folders inside folders sit indented under them, and fold away with the arrow.
       val tree = remember(folders) { folderTree(folders) }
-      var collapsed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(setOf<String>()) }
-      val openPath = remember(folders, selected) { folderPath(folders, selected).map { it.id }.toSet() }
       tree.forEach { (f, depth) ->
-        val hidden = folderPath(folders, f.parentId).any { it.id in collapsed && it.id !in openPath }
+        val hidden = folderPath(folders, f.parentId).any { it.id in collapsed }
         if (hidden) return@forEach
         val hasChildren = folders.any { it.parentId == f.id }
-        val expanded = f.id !in collapsed || f.id in openPath
+        val expanded = f.id !in collapsed
         var menu by remember { mutableStateOf(false) }
         PuffBox(leaving = f.id in vanishing, appearing = f.id in fresh, modifier = Modifier.padding(start = (depth * 16).dp)) {
         Box {
           NavRow(
             wash = folderWash(Color(f.color)),
             icon = {
-              Icon(if (selected == f.id) Icons.Outlined.FolderOpen else Icons.Outlined.Folder, null, tint = Color(f.color), modifier = Modifier.size(20.dp))
+              Icon(if (lit == f.id) Icons.Outlined.FolderOpen else Icons.Outlined.Folder, null, tint = Color(f.color), modifier = Modifier.size(20.dp))
             },
             label = f.name,
             count = notebooks.count { it.folderId == f.id || it.folderId in descendants(folders, f.id) },
-            selected = selected == f.id,
+            selected = lit == f.id,
             nav = nav,
             key = f.id,
             onClick = { onSelect(f.id) },
@@ -872,9 +898,7 @@ private fun Sidebar(
             trailing = if (!hasChildren) null else {
               {
                 Box(
-                  Modifier.size(28.dp).clip(CircleShape).clickable(onClickLabel = if (expanded) stringResource(R.string.fold) else stringResource(R.string.unfold)) {
-                    collapsed = if (f.id in collapsed) collapsed - f.id else collapsed + f.id
-                  },
+                  Modifier.size(28.dp).clip(CircleShape).clickable(onClickLabel = if (expanded) stringResource(R.string.fold) else stringResource(R.string.unfold)) { onFold(f.id) },
                   contentAlignment = Alignment.Center,
                 ) {
                   Icon(if (expanded) Icons.Outlined.KeyboardArrowDown else Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = c.inkFaint, modifier = Modifier.size(18.dp))
@@ -1442,9 +1466,10 @@ private fun FolderTile(
   var menu by remember { mutableStateOf(false) }
   val interaction = remember { MutableInteractionSource() }
   val pressed by interaction.collectIsPressedAsState()
-  // Picked, it sits a little lower with an accent outline, as a picked notebook does.
-  val scale by animateFloatAsState(if (pressed) 0.97f else if (picked) 0.955f else 1f, label = "press")
-  val edge by androidx.compose.animation.animateColorAsState(if (picked) c.accent else c.line, tween(160), label = "pickEdge")
+  val scale by animateFloatAsState(if (pressed) 0.97f else 1f, label = "press")
+  // Picked, it lights up: an accent outline, a wash and a glow round it. Nothing sits on the tile
+  // itself, so its name and what it holds read just as before.
+  val lit by animateFloatAsState(if (picked) 1f else 0f, tween(180), label = "pickLit")
   val shape = RoundedCornerShape(18.dp)
   val tint = Color(f.color)
   val count = notebooks.count { it.folderId == f.id }
@@ -1454,11 +1479,25 @@ private fun FolderTile(
       Modifier.scale(scale)
         .fillMaxWidth()
         .height(76.dp)
+        .drawBehind {
+          // The glow: soft rings fading outwards.
+          if (lit > 0f) for (i in 1..5) {
+            val out = i * 1.6.dp.toPx()
+            drawRoundRect(
+              c.accent.copy(alpha = 0.06f * lit),
+              Offset(-out, -out),
+              Size(size.width + 2 * out, size.height + 2 * out),
+              CornerRadius(18.dp.toPx() + out),
+            )
+          }
+        }
         .shadow(8.dp, shape, ambientColor = c.blue.copy(alpha = 0.13f), spotColor = c.accent.copy(alpha = 0.16f))
         .clip(shape)
         .background(c.surface)
         .background(Brush.horizontalGradient(listOf(tint.copy(alpha = 0.22f), tint.copy(alpha = 0.06f))))
-        .border(if (picked) 2.5.dp else 1.dp, edge, shape)
+        .background(c.accent.copy(alpha = 0.14f * lit))
+        .border((1f + 2f * lit).dp, androidx.compose.ui.graphics.lerp(c.line, c.accent, lit), shape)
+        .semantics { if (picking) this.selected = picked }
         .combinedClickable(interactionSource = interaction, indication = null, onClick = { if (picking) onPick() else onOpen() }, onLongClick = { if (picking) onPick() else menu = true })
         .padding(horizontal = 16.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -1480,16 +1519,6 @@ private fun FolderTile(
           style = MaterialTheme.typography.bodySmall,
           color = c.inkFaint,
         )
-      }
-    }
-    if (picking) {
-      // While picking, a check circle in the corner: filled when picked.
-      val fill by androidx.compose.animation.animateColorAsState(if (picked) c.accent else Color.White.copy(alpha = 0.85f), tween(150), label = "pickFill")
-      Box(
-        Modifier.align(Alignment.CenterEnd).padding(end = 14.dp).size(28.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(fill).border(1.5.dp, if (picked) c.accent else c.inkFaint, CircleShape),
-        contentAlignment = Alignment.Center,
-      ) {
-        if (picked) Icon(Icons.Outlined.Check, stringResource(R.string.picked), tint = Color.White, modifier = Modifier.size(18.dp))
       }
     }
     FolderMenu(f, menu, { menu = false }, onNewFolder, onRename, onRecolor, onMove, onDelete, onSelect = onPick)
@@ -1559,13 +1588,69 @@ private fun MoveTarget(label: String, icon: ImageVector, tint: Color, depth: Int
   }
 }
 
+/** Drawn at [scale] of its size from its top corner, taking up only that much height. */
+private fun Modifier.shrunk(scale: () -> Float): Modifier =
+  this.layout { measurable, constraints ->
+    val p = measurable.measure(constraints)
+    val s = scale()
+    layout(p.width, (p.height * s).toInt()) {
+      p.placeRelativeWithLayer(0, 0) {
+        scaleX = s
+        scaleY = s
+        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) 1f else 0f, 0f)
+      }
+    }
+  }
+
+/** "3 selected" with a small check: the sign that she's picking. */
+@Composable
+private fun PickedChip(count: Int, steady: Boolean = false) {
+  val c = Tali.colors
+  Row(
+    Modifier.clip(CircleShape).background(c.accent).padding(start = 7.dp, end = 11.dp, top = 3.dp, bottom = 3.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(Icons.Outlined.CheckCircle, null, tint = c.onAccent, modifier = Modifier.size(17.dp))
+    Spacer(Modifier.width(5.dp))
+    Box {
+      val style = MaterialTheme.typography.labelLarge
+      // [steady]: as wide as two digits need, so the buttons beside it don't move as the count changes.
+      if (steady) Text(stringResource(R.string.n_selected, 88), style = style, maxLines = 1, modifier = Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {})
+      Text(if (count == 1) stringResource(R.string.t_1_selected) else stringResource(R.string.n_selected, count), style = style, color = c.onAccent, maxLines = 1)
+    }
+  }
+}
+
+/** The line under the title: [counts], or while picking (where it sits right above the buttons) how many are picked, and the date. */
+@Composable
+private fun PickedLine(picked: Int?, today: String, counts: @Composable () -> Unit) {
+  val c = Tali.colors
+  // What's fading out keeps its last number.
+  var last by remember { mutableStateOf(0) }
+  if (picked != null) last = picked
+  androidx.compose.animation.AnimatedContent(
+    targetState = picked != null,
+    transitionSpec = { fadeIn(tween(200, delayMillis = 60)).togetherWith(fadeOut(tween(120))) },
+    contentAlignment = Alignment.CenterStart,
+    label = "pickedLine",
+  ) { picking ->
+    if (picking) Row(verticalAlignment = Alignment.CenterVertically) {
+      PickedChip(last)
+      Text("  ·  $today", style = MaterialTheme.typography.bodyLarge, color = c.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    } else counts()
+  }
+}
+
 /**
- * In place of the search and New notebook while picking: how many are picked, then Select all,
- * Move to folder, Duplicate, Delete and Done.
+ * In place of the search and + while picking, always on one line: Select all, then Move to folder,
+ * Duplicate and Delete, and Done. How many are picked is here too when there's room ([showCount]);
+ * otherwise it's by the date, just above.
  */
 @Composable
 private fun PickBar(
   count: Int,
+  phone: Boolean,
+  showCount: Boolean,
   allPicked: Boolean,
   folders: List<Folder>,
   canDuplicate: Boolean = true,
@@ -1577,18 +1662,46 @@ private fun PickBar(
 ) {
   val c = Tali.colors
   var moving by remember { mutableStateOf(false) }
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(if (count == 1) stringResource(R.string.t_1_selected) else stringResource(R.string.n_selected, count), style = MaterialTheme.typography.titleMedium, color = c.ink)
-    Spacer(Modifier.width(12.dp))
-    QuietButton(if (allPicked) stringResource(R.string.select_none) else stringResource(R.string.select_all), onClick = onAll)
-    Spacer(Modifier.width(10.dp))
+  val all = stringResource(R.string.select_all)
+  val none = stringResource(R.string.select_none)
+  val done = stringResource(R.string.done)
+  val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+  val label = MaterialTheme.typography.labelLarge
+  val density = androidx.compose.ui.platform.LocalDensity.current
+  // On a phone everything is a little tighter; where the words still don't fit (some languages), Select all is an icon.
+  val side = if (phone) 12.dp else 18.dp
+  val gap = if (phone) 8.dp else 10.dp
+  val tool = if (phone) 40.dp else com.tali.notes.ui.components.LocalToolButtonSize.current
+  val words = remember(all, none, done, label, density) {
+    fun w(s: String) = measurer.measure(s, label, maxLines = 1, softWrap = false).size.width
+    with(density) { (maxOf(w(all), w(none)) + w(done)).toDp() }
+  }
+  var room by remember { mutableStateOf(androidx.compose.ui.unit.Dp.Infinity) }
+  val short = phone && room < words + side * 2 + 32.dp + tool * 3 + 8.dp + gap * 2
+  Row(
+    Modifier.layout { m, k ->
+      if (k.hasBoundedWidth) room = k.maxWidth.toDp()
+      val p = m.measure(k)
+      layout(p.width, p.height) { p.placeRelative(0, 0) }
+    }.then(if (phone) Modifier.fillMaxWidth() else Modifier),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    if (showCount) {
+      PickedChip(count, steady = true)
+      Spacer(Modifier.width(12.dp))
+    }
+    if (short) Box(Modifier.clip(RoundedCornerShape(15.dp)).background(c.accentSoft)) {
+      com.tali.notes.ui.components.ToolButton(if (allPicked) Icons.Outlined.Deselect else Icons.Outlined.SelectAll, if (allPicked) none else all, size = 46.dp, onClick = onAll)
+    }
+    else QuietButton(if (allPicked) none else all, side = side, orElse = if (allPicked) all else none, onClick = onAll)
+    if (phone) Spacer(Modifier.weight(1f)) else Spacer(Modifier.width(gap))
     // The actions together in one frosted pill, so they read as a group on the sky.
     Row(
       Modifier.clip(RoundedCornerShape(16.dp)).background(c.surface.copy(alpha = 0.72f)).padding(horizontal = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
     Box {
-      com.tali.notes.ui.components.ToolButton(Icons.AutoMirrored.Outlined.DriveFileMove, stringResource(R.string.move_to_folder), enabled = count > 0) { moving = true }
+      com.tali.notes.ui.components.ToolButton(Icons.AutoMirrored.Outlined.DriveFileMove, stringResource(R.string.move_to_folder), enabled = count > 0, size = tool) { moving = true }
       DropdownMenu(expanded = moving, onDismissRequest = { moving = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surface) {
         Text(stringResource(R.string.move_to), style = MaterialTheme.typography.labelSmall, color = c.inkFaint, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         DropdownMenuItem(text = { Text(stringResource(R.string.no_folder)) }, leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.AllNotebooks, null, tint = c.inkMuted) }, onClick = { moving = false; onMove(null) })
@@ -1602,11 +1715,11 @@ private fun PickBar(
         }
       }
     }
-    com.tali.notes.ui.components.ToolButton(Icons.Outlined.ContentCopy, stringResource(R.string.duplicate), enabled = count > 0 && canDuplicate, onClick = onDuplicate)
-    com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete), enabled = count > 0, onClick = onDelete)
+    com.tali.notes.ui.components.ToolButton(Icons.Outlined.ContentCopy, stringResource(R.string.duplicate), enabled = count > 0 && canDuplicate, size = tool, onClick = onDuplicate)
+    com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete), enabled = count > 0, size = tool, onClick = onDelete)
     }
-    Spacer(Modifier.width(10.dp))
-    PrimaryButton(stringResource(R.string.done), onClick = onDone)
+    if (phone) Spacer(Modifier.weight(1f)) else Spacer(Modifier.width(gap))
+    PrimaryButton(done, side = if (phone) 16.dp else 20.dp, onClick = onDone)
   }
 }
 

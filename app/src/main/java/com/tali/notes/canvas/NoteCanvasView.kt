@@ -2379,6 +2379,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
               maxPointers = 2
               multiTapMoved = false
               fingerDownTime = e.downTime
+              // Moving the page starts here, not with the finger that was about to write: from the end
+              // of the notebook the two can pull for a new page too.
+              startMoving(e)
+              slidePull = pulling
               startPinch(e)
             }
             isDrawingMode() -> Unit
@@ -5696,14 +5700,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     // them (once our copies show) by the time the page slides.
     if (e.actionMasked == MotionEvent.ACTION_DOWN) shadowWaitingInk(HIDE_AFTER_FRAMES)
     if (e.actionMasked == MotionEvent.ACTION_DOWN) {
-      velocity?.recycle()
-      velocity = VelocityTracker.obtain().also { it.addMovement(e) }
-      zoomAtDown = camera.zoom
-      // Only a pull that starts at the end of the notebook can open space for a new page; a
-      // fast scroll down just stops there.
-      pulling = !viewOnly && pageCount != null && pullDp() >= REST_DP - 4f
-      // Whatever already showed below the last page (zoomed out, it can be a lot) isn't a pull.
-      pullOffset = if (pulling) max(0f, pullDp() - REST_DP) else 0f
+      startMoving(e)
+      slidePull = false
       fingerStart = Pt(e.x, e.y)
       fingerDownTime = SystemClock.uptimeMillis()
       maxPointers = 1
@@ -5866,6 +5864,18 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     if (animating) postInvalidateOnAnimation()
   }
 
+  /** Fingers begin to move the page. */
+  private fun startMoving(e: MotionEvent) {
+    velocity?.recycle()
+    velocity = VelocityTracker.obtain().also { it.addMovement(e) }
+    zoomAtDown = camera.zoom
+    // Only a pull that starts at the end of the notebook can open space for a new page; a
+    // fast scroll down just stops there.
+    pulling = !viewOnly && pageCount != null && pullDp() >= REST_DP - 4f
+    // Whatever already showed below the last page (zoomed out, it can be a lot) isn't a pull.
+    pullOffset = if (pulling) max(0f, pullDp() - REST_DP) else 0f
+  }
+
   private fun drawPadlock(canvas: Canvas, cx: Float, cy: Float, alpha: Float, scale: Float, open: Float, progress: Float = -1f) =
     LockGlyph.draw(canvas, density, darkPaper || deskIsDark(), cx, cy, alpha, scale, open, progress, accentColor)
 
@@ -5946,8 +5956,12 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         // Measured from where the fingers landed, so a slow drag still counts as moving.
         if (hypot(fx - tapStartFocus.x, fy - tapStartFocus.y) > touchSlop || kotlin.math.abs(span - tapStartSpan) > touchSlop) multiTapMoved = true
         camera.pan(fx - lastFocusX, resisted(fy - lastFocusY))
+        // Writing with a finger, two fingers are how she pulls for a new page, and they drift apart or
+        // together as they slide: that only zooms once it's clearly a pinch.
+        if (slidePull && kotlin.math.abs(span - tapStartSpan) > 7f * density + 0.5f * kotlin.math.abs(fy - tapStartFocus.y)) slidePull = false
         val r = resist
-        if (r != null && span > 10f) {
+        if (slidePull) Unit
+        else if (r != null && span > 10f) {
           val want = r.shownFor(span)
           camera.zoomAround(fx, fy, want / camera.zoom)
           // Held at the closest zoom (or the floor): carry on from there, so pinching back acts at once.
@@ -6135,7 +6149,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       else camera.x.coerceIn(-margin - inset, pageLayout.width + margin - viewW)
     val minY = -topClearance / camera.zoom
     // A little room under the last page; more while her fingers pull at it (or it springs back).
-    val room = if (pulling || cameraAnimator?.isRunning == true) MAX_PULL_DP else REST_DP
+    // [pullOffset]: a page shorter than the screen already shows room below it.
+    val room = if (pulling || cameraAnimator?.isRunning == true) MAX_PULL_DP + pullOffset else REST_DP
     val maxY = maxOf(minY, lastPageBottom(n) + room / camera.zoom - viewH)
     val y = camera.y.coerceIn(minY, maxY)
     if (x != camera.x || y != camera.y) camera.set(Viewport(x, y, camera.zoom))
@@ -6152,6 +6167,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
   /** Fingers are on the page and started at its end (so it may be pulled past the last page). */
   private var pulling = false
+
+  /** Two fingers moving the page while a finger writes, from the notebook's end: sliding, until they clearly pinch. */
+  private var slidePull = false
 
   /** How much showed below the last page already when the pull began (not part of the pull). */
   private var pullOffset = 0f
@@ -6178,11 +6196,14 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     if (pull >= ADD_PULL_DP) {
       setPages(n + 1)
       performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+      // Pages shorter than the screen: pulled further than the new end, it glides back to it.
+      val end = maxOf(-topClearance / camera.zoom, lastPageBottom(n + 1) + REST_DP / camera.zoom - height / camera.scale)
+      if (camera.y > end) animateCamera(Viewport(camera.x, end, camera.zoom))
       invalidate()
       return true
     }
     val viewH = height / camera.scale
-    animateCamera(Viewport(camera.x, lastPageBottom(n) + REST_DP / camera.zoom - viewH, camera.zoom))
+    animateCamera(Viewport(camera.x, lastPageBottom(n) + (REST_DP + pullOffset) / camera.zoom - viewH, camera.zoom))
     return true
   }
 

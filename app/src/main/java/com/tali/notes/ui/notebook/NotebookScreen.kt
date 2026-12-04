@@ -1152,6 +1152,24 @@ private fun PdfViewerBar(
       }.then(if (key == null) Modifier else Modifier.onGloballyPositioned { onBar(key, it) })
     }
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp)) {
+      val about =
+        listOfNotNull(
+          // "Slides · 7 slides" said it twice: the count says it's slides.
+          if (saved && kind != com.tali.notes.data.DocKind.SLIDES) com.tali.notes.ui.library.kindLabel(kind) else null,
+          pages?.let {
+            if (kind == com.tali.notes.data.DocKind.SLIDES) { if (it == 1) stringResource(R.string.t_1_slide) else stringResource(R.string.n_slides, it) }
+            else if (it == 1) stringResource(R.string.t_1_page) else stringResource(R.string.n_pages, it)
+          },
+          if (saved) null else stringResource(R.string.not_saved),
+        ).joinToString(" · ")
+      // On a phone the buttons leave the name next to nothing: it has a slim line of its own under them.
+      val below = LocalConfiguration.current.screenWidthDp < 450
+      if (below) FloatingBar(Modifier.align(Alignment.TopStart).padding(top = 60.dp).height(38.dp).arrive(1), crown = CloudCrown.NONE) {
+        Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+          Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+          Text("  $about", style = MaterialTheme.typography.bodySmall, color = c.inkFaint, maxLines = 1)
+        }
+      }
       Row(Modifier.fillMaxWidth().align(Alignment.TopStart), verticalAlignment = Alignment.CenterVertically) {
         FloatingBar(Modifier.height(52.dp).arrive(0), crown = CloudCrown.LITTLE) {
           ToolButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), onClick = onBack)
@@ -1160,19 +1178,11 @@ private fun PdfViewerBar(
         // The name takes only the room the buttons leave: a long one on a phone pushed Write (or
         // Save) and ⋯ off the screen (Ariel's screenshot, 22 Nov 2026). It shortens with … instead.
         Box(Modifier.weight(1f)) {
-        FloatingBar(Modifier.height(52.dp).widthIn(max = 380.dp).arrive(1), crown = CloudCrown.NONE) {
+        if (!below) FloatingBar(Modifier.height(52.dp).widthIn(max = 380.dp).arrive(1), crown = CloudCrown.NONE) {
           Column(Modifier.padding(horizontal = 10.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-              listOfNotNull(
-                // "Slides · 7 slides" said it twice: the count says it's slides.
-                if (saved && kind != com.tali.notes.data.DocKind.SLIDES) com.tali.notes.ui.library.kindLabel(kind) else null,
-                pages?.let {
-                  if (kind == com.tali.notes.data.DocKind.SLIDES) { if (it == 1) stringResource(R.string.t_1_slide) else stringResource(R.string.n_slides, it) }
-                  else if (it == 1) stringResource(R.string.t_1_page) else stringResource(R.string.n_pages, it)
-                },
-                if (saved) null else stringResource(R.string.not_saved),
-              ).joinToString(" · "),
+              about,
               style = MaterialTheme.typography.bodySmall,
               color = c.inkFaint,
               maxLines = 1,
@@ -1541,7 +1551,7 @@ private fun MenuTile(icon: ImageVector, label: String, modifier: Modifier = Modi
 @Composable
 private fun MenuChip(icon: ImageVector, label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
   val c = Tali.colors
-  val wash by animateColorAsState(if (on) c.accentSoft else Color.Transparent, tween(200), label = "chip")
+  val wash by animateColorAsState(if (on) c.accentSoft else c.accentSoft.copy(alpha = 0f), tween(200), label = "chip")
   Row(
     modifier.heightIn(min = 38.dp).clip(RoundedCornerShape(12.dp)).background(wash).border(1.dp, if (on) Color.Transparent else c.line, RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -1986,7 +1996,7 @@ private fun MainToolbarPhone(toolbar: @Composable (Modifier, ToolbarPart, (@Comp
   val label = stringResource(R.string.more_tools)
   toolbar(Modifier, ToolbarPart.PENS) {
     val busy = tool != Tool.PEN
-    val wash by animateColorAsState(if (open || busy) c.blueSoft else Color.Transparent, tween(200), label = "toolsWash")
+    val wash by animateColorAsState(if (open || busy) c.blueSoft else c.blueSoft.copy(alpha = 0f), tween(200), label = "toolsWash")
     val turn by animateFloatAsState(if (open) 180f else 0f, tween(220, easing = com.tali.notes.ui.components.EaseOutStrong), label = "toolsTurn")
     Row(
       Modifier.height(44.dp).clip(RoundedCornerShape(14.dp)).background(wash).clickable(onClickLabel = label, role = Role.Button, onClick = onToggle).padding(start = 8.dp, end = 4.dp),
@@ -2006,10 +2016,29 @@ private fun MainToolbarPhone(toolbar: @Composable (Modifier, ToolbarPart, (@Comp
   }
   AnimatedVisibility(
     open,
-    enter = fadeIn(tween(160)) + expandVertically(tween(240, easing = com.tali.notes.ui.components.EaseOutStrong), expandFrom = Alignment.Top),
-    exit = fadeOut(tween(120)) + shrinkVertically(tween(180, easing = com.tali.notes.ui.components.EaseOutStrong), shrinkTowards = Alignment.Top),
+    // Not clipped, and faded draw by draw below: a clip or an offscreen layer cut off the cloud bumps
+    // round the bar until it had finished opening, so they popped in after it.
+    enter = expandVertically(tween(240, easing = com.tali.notes.ui.components.EaseOutStrong), expandFrom = Alignment.Top, clip = false),
+    exit = shrinkVertically(tween(180, easing = com.tali.notes.ui.components.EaseOutStrong), shrinkTowards = Alignment.Top, clip = false),
   ) {
-    Column {
+    val shown by transition.animateFloat(
+      transitionSpec = {
+        if (targetState == androidx.compose.animation.EnterExitState.Visible) tween(240, easing = com.tali.notes.ui.components.EaseOutStrong)
+        else tween(150, easing = com.tali.notes.ui.components.EaseOutStrong)
+      },
+      label = "phoneTools",
+    ) { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
+    Column(
+      Modifier.graphicsLayer {
+        alpha = shown
+        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+        translationY = (shown - 1f) * 14.dp.toPx()
+        val sc = 0.96f + 0.04f * shown
+        scaleX = sc
+        scaleY = sc
+        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+      }
+    ) {
       Spacer(Modifier.height(6.dp))
       toolbar(Modifier, ToolbarPart.TOOLS, null)
     }

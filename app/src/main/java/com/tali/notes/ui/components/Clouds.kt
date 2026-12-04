@@ -218,10 +218,10 @@ fun Cloud(modifier: Modifier = Modifier, width: Dp = 160.dp, variant: Int = 0, a
   Box(
     modifier.size(width, width * 0.5f).pointerInput(Unit) {
       detectTapGestures { at ->
-        // Only the cloud itself, not the empty corners of its box; not while it's still away.
+        // The cloud itself and just round it, not the far corners of its box; not while it's still away.
         val dx = (at.x - size.width / 2f) / (size.width / 2f)
         val dy = (at.y - size.height / 2f) / (size.height / 2f)
-        if (dx * dx + dy * dy <= 1f && gone.value < 0.3f) bursts++
+        if (dx * dx + dy * dy <= 1.3f && gone.value < 0.3f) bursts++
       }
     }
   ) {
@@ -306,6 +306,14 @@ fun BoxScope.SkyClouds(widthDp: Int = 1334) {
 /** The same sky for a narrow screen (a tablet held upright): three big clouds spread by width, one small one far away. */
 @Composable
 private fun BoxScope.CompactSkyClouds(widthDp: Int) {
+  if (widthDp < 600) {
+    // A phone: just three, none over another (a tap on one covered by another's box did nothing).
+    DriftingCloud(Modifier.align(Alignment.TopStart).offset(x = (-22).dp, y = 20.dp), width = (widthDp * 0.4f).dp, variant = 2, driftDp = 5f, periodMs = 14000, burstable = true)
+    DriftingCloud(Modifier.align(Alignment.TopStart).offset(x = (widthDp * 0.4f).dp, y = 14.dp), width = (widthDp * 0.58f).dp, variant = 0, driftDp = 7f, periodMs = 19000, burstable = true)
+    DriftingCloud(Modifier.align(Alignment.TopStart).offset(x = (widthDp * 0.46f).dp, y = (18f + widthDp * 0.29f).dp), width = 90.dp, variant = 1, driftDp = 5f, periodMs = 23000, alpha = 0.55f, burstable = true)
+    Sparkle(Modifier.align(Alignment.TopStart).offset(x = (widthDp * 0.4f).dp, y = 96.dp), size = 11.dp, color = Color.White)
+    return
+  }
   DriftingCloud(Modifier.align(Alignment.TopStart).offset(x = 170.dp, y = 110.dp), width = 90.dp, variant = 1, driftDp = 5f, periodMs = 23000, alpha = 0.55f, burstable = true)
   DriftingCloud(Modifier.align(Alignment.TopStart).offset(x = (-24).dp, y = 18.dp), width = 180.dp, variant = 2, driftDp = 8f, periodMs = 14000, burstable = true)
   DriftingCloud(Modifier.align(Alignment.TopStart).offset(x = (widthDp * 0.36f).dp, y = 10.dp), width = 230.dp, variant = 0, driftDp = 12f, periodMs = 19000, burstable = true)

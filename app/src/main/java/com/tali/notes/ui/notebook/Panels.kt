@@ -369,7 +369,7 @@ private fun FilterChips(content: @Composable () -> Unit) {
 private fun FilterChip(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
   val c = Tali.colors
   val shape = RoundedCornerShape(12.dp)
-  val wash by animateColorAsState(if (on) c.blueSoft else Color.Transparent, tween(200), label = "chipWash")
+  val wash by animateColorAsState(if (on) c.blueSoft else c.blueSoft.copy(alpha = 0f), tween(200), label = "chipWash")
   val edge by animateColorAsState(if (on) c.sky else c.line, tween(200), label = "chipEdge")
   val ink by animateColorAsState(if (on) c.blue else c.inkMuted, tween(200), label = "chipInk")
   Row(
@@ -570,7 +570,7 @@ private fun ShapePacksDialog(settings: AppSettings, current: ShapeKind, vm: Note
       Column(Modifier.width(250.dp).verticalScroll(rememberScrollState())) {
         packs.forEach { p ->
           val on = p.id == shown
-          val wash by animateColorAsState(if (on) c.accentSoft else Color.Transparent, tween(200), label = "subject")
+          val wash by animateColorAsState(if (on) c.accentSoft else c.accentSoft.copy(alpha = 0f), tween(200), label = "subject")
           Row(
             Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp)).background(wash).clickable { shown = p.id }.padding(start = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
