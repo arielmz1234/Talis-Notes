@@ -15,6 +15,13 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 4 Dec 2026: pages glide into place when let go (built and tested in CI, not tried on a real iPad or iPhone)
+
+Moving pages in the pages overview froze for a moment with the page hanging where it was dropped. The move itself is
+unchanged and takes as long; now the dropped pages glide into their places first (0.22 s), everything comes to rest
+(0.18 s), and only then is the notebook laid out again (`PageLanding`, `finishMove` in `PagesOverview.swift`; Android's
+`Landing`). Touches on the pages wait meanwhile; closing the pages or leaving the app mid-glide still makes the move, once.
+
 ## 4 Dec 2026: the iPhone works as the Android phone (Mac: tested on iPhone 17 Pro, iPhone SE and iPad Pro 13 simulators, not tried on a real iPhone)
 
 Branch `iphone-port`. The Android phone app (items 67, 68b, 69b, 73, 83 of `../CLAUDE.md`) is the reference.
