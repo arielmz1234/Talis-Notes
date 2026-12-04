@@ -63,13 +63,16 @@ struct HoldMenuColours: View {
   @Environment(\.tali) private var c
 
   var body: some View {
-    let columns = Array(repeating: GridItem(.fixed(24), spacing: 4), count: 9)
-    LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
+    // Smaller on a phone, so they take two rows.
+    let phone = PhoneWriting.onPhone
+    let cell: CGFloat = phone ? 24 : 26
+    let columns = Array(repeating: GridItem(.fixed(cell), spacing: phone ? 4 : 6), count: phone ? 9 : 8)
+    LazyVGrid(columns: columns, alignment: .leading, spacing: phone ? 8 : 6) {
       ForEach(Covers.all, id: \.self) { col in
         let on = col | 0xFF00_0000 == current | 0xFF00_0000
-        Circle().fill(Color(argb: col)).frame(width: 20, height: 20)
+        Circle().fill(Color(argb: col)).frame(width: cell - 4, height: cell - 4)
           .overlay(Circle().stroke(on ? c.accent : .clear, lineWidth: 2).padding(-3))
-          .frame(width: 24, height: 24)
+          .frame(width: cell, height: cell)
           .contentShape(Circle())
           .onTapGesture { onPick(col) }
           .accessibilityLabel(L("colour"))

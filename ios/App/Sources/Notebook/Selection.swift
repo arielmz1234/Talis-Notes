@@ -634,19 +634,6 @@ extension NoteCanvas.Coordinator {
     if event?.allTouches?.contains(where: { $0.type == .pencil && $0.phase == .began }) ?? false { stopScrollForPen() }
   }
 
-  func panDebug(_ t: UITouch) {
-    guard ProcessInfo.processInfo.arguments.contains("-uitest"), let canvas, parent.viewOnly else { return }
-    let all = t.gestureRecognizers ?? []
-    for d in [0, 0.01, 0.03, 0.08, 0.15, 0.25, 0.4] {
-      DispatchQueue.main.asyncAfter(deadline: .now() + d) { [weak canvas] in
-        guard let canvas else { return }
-        let list = all.map { g in "\(type(of: g))@\(g.view.map { String(describing: type(of: $0)).prefix(18) } ?? "-"):\(g.state.rawValue)\(g.isEnabled ? "" : "x")" }
-        NSLog("PANDBG %@", "+\(d) phase=\(t.phase.rawValue) at=\(t.location(in: nil)) off=\(Int(canvas.contentOffset.y)) pan=\(canvas.panGestureRecognizer.state.rawValue) n=\(all.count)")
-        for k in stride(from: 0, to: list.count, by: 8) { NSLog("PANDBG   %@", list[k..<min(k + 8, list.count)].joined(separator: " ")) }
-      }
-    }
-  }
-
   /// The pen landing while the page still glides (or is being dragged) stops it where it is, so the
   /// stroke is written on the page as it stands; it used to be written while the page slid under it.
   /// Only Apple Pencil: a finger landing is the scroll view's own business, as before.

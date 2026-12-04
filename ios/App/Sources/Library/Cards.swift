@@ -20,7 +20,8 @@ struct Sidebar: View {
   var vanishing: Set<String> = []
   var fresh: Set<String> = []
   @AppStorage("minimal") private var minimal = false
-  @State private var collapsed: Set<String> = []
+  /// The folders folded away (the library keeps it: a phone's side menu comes and goes).
+  @Binding var collapsed: Set<String>
   /// The folder whose hold menu is open.
   @State private var holdingFolder: String?
   /// Where the folder rows are, for the list's hold, and the one sinking as it's held.
@@ -131,12 +132,6 @@ struct Sidebar: View {
     }
     .padding(.horizontal, 18)
     .slidingHighlight(nav, selected: lit, fill: .across([c.lilac, c.sky]), corner: 14)
-    // Opening a folder unfolds the way to it, once; it can be folded away again after that.
-    .onChange(of: lib.shelf) { _, now in
-      guard case .folder(let id) = now else { return }
-      let way = Set(FolderTree.path(to: id, in: lib.folders).map(\.id))
-      if !collapsed.isDisjoint(with: way) { withAnimation(Ease.outStrong(duration: 0.24)) { collapsed.subtract(way) } }
-    }
     .onChange(of: holdingFolder) { _, now in HoldTracker.menu("sidebar", open: now != nil) }
   }
 

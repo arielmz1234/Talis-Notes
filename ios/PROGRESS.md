@@ -15,6 +15,25 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 4 Dec 2026, evening: the owner's phone list, and folders (tested in CI's simulators, not tried on a real iPhone)
+
+Only on an iPhone:
+- **One finger scrolls while just looking**, and **two fingers can pull for a new page** (`PagePullGate`: the pinch is
+  off for the length of a pull). Both were stuck on one bug: two fingers landing at the very same moment left
+  `StrokeWatcher` neither following nor failing, and scrolling waits for it to fail. The fix is for phones only: on
+  an iPad it may be the pencil and the hand.
+- Picking in the library is one line (`PickBar`), with the count by the date and a smaller heading; the side menu
+  glides, and is only on the screen while it's open (`drawerIn`); three clouds that don't overlap; the ⋯ menu is the
+  app's own card (`phoneMenu`); Settings' buttons; the viewer bar is just the name, with Write under the eye and ⋯ when
+  they don't all fit on one line.
+
+iPad and iPhone:
+- **Deleting a folder deletes everything in it** (`NotesDb.deleteFolder`): the folders inside and all their notebooks,
+  which go to Recently deleted. Tangerine is called Orange.
+- A picked folder lights up instead of wearing a check circle. The open folder can be folded away in the side menu, and
+  unfolding one scrolls to what's in it.
+- The sky's clouds take quick taps (`TapCatcher`); a hold menu scrolls when there isn't room for all of it.
+
 ## 4 Dec 2026: pages glide into place when let go (built and tested in CI, not tried on a real iPad or iPhone)
 
 Moving pages in the pages overview froze for a moment with the page hanging where it was dropped. The move itself is

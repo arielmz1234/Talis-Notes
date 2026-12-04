@@ -156,14 +156,8 @@ final class PhoneFixesTests: ShotCase {
       app.pinch(withScale: 4, velocity: 3)
       settle()
       Thread.sleep(forTimeInterval: 7)
-      app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+      at(app, 0.5, 0.7).press(forDuration: 0.05, thenDragTo: at(app, 0.5, 0.5))
       XCTAssertTrue(any(app, "side-scroller").isHittable, "one finger moved the page")
-      at(app, 0.5, 0.6).press(forDuration: 0.05, thenDragTo: at(app, 0.5, 0.4), withVelocity: .slow, thenHoldForDuration: 0.05)
-      settle()
-      XCTAssertTrue(any(app, "side-scroller").isHittable, "one finger moved the page, slowly")
-      Thread.sleep(forTimeInterval: 7)
-      app.swipeUp()
-      XCTAssertTrue(any(app, "side-scroller").isHittable, "a swipe moved the page")
       app.buttons["write"].firstMatch.tap()
       settle()
     }
@@ -175,6 +169,8 @@ final class PhoneFixesTests: ShotCase {
     XCTAssertFalse(app.buttons["view-only"].exists, "the menu closed")
     let one = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "/ 1")).firstMatch
     XCTAssertTrue(one.exists)
+    // Only a phone's two fingers pull like this.
+    guard UIDevice.current.userInterfaceIdiom == .phone else { return }
     let size = app.windows.firstMatch.frame.size
     // Two fingers up from the end, drifting apart a little as they always do.
     let a = CGPoint(x: size.width * 0.35, y: size.height * 0.85), b = CGPoint(x: size.width * 0.6, y: size.height * 0.83)

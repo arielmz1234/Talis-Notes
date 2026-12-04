@@ -128,6 +128,8 @@ final class PagePullGate: UIGestureRecognizer {
   var ready: () -> Bool = { false }
   private var fingers: [UITouch] = []
   private var from: (mid: CGPoint, apart: CGFloat)?
+  /// The pinch, while a pull has it off.
+  private weak var stopped: UIGestureRecognizer?
 
   override init(target: Any?, action: Selector?) {
     super.init(target: target, action: action)
@@ -160,6 +162,12 @@ final class PagePullGate: UIGestureRecognizer {
     let spread = abs(now.apart - from.apart)
     if up >= 10, up > side, up > spread * 1.5 {
       state = .began
+      // Off until they lift: only told to wait, it still woke up as the fingers drifted, and the
+      // page stopped partway through the pull.
+      if let pinch = (view as? UIScrollView)?.pinchGestureRecognizer, pinch.isEnabled {
+        pinch.isEnabled = false
+        stopped = pinch
+      }
     } else if spread > 16 || side > 16 || up < -8 {
       state = .failed
     }
@@ -176,6 +184,8 @@ final class PagePullGate: UIGestureRecognizer {
   override func reset() {
     fingers = []
     from = nil
+    stopped?.isEnabled = true
+    stopped = nil
     super.reset()
   }
 

@@ -47,6 +47,9 @@ struct LibraryView: View {
   /// What + is adding, shown in a pill at the bottom.
   @State private var adding = AddingModel()
   @State private var drawer = false
+  /// The phone's side menu is on the screen: open, or sliding in or out.
+  @State private var drawerIn = false
+  @State private var collapsed: Set<String> = []
   /// Picking several notebooks (Select): the ones ticked, or nil when not picking.
   @State private var picked: Set<String>?
   /// The notebook whose hold menu is open.
@@ -91,8 +94,14 @@ struct LibraryView: View {
           }
           main(width: phone ? geo.size.width : geo.size.width - 268, phone: phone)
         }
-        if phone { drawerLayer }
+        if phone, drawerIn { drawerLayer.transition(.identity).onAppear { drawer = true } }
       }
+    }
+    // Opening a folder unfolds the way to it, once; it can be folded away again after that.
+    .onChange(of: lib.shelf) { _, now in
+      guard case .folder(let id) = now else { return }
+      let way = Set(FolderTree.path(to: id, in: lib.folders).map(\.id))
+      if !collapsed.isDisjoint(with: way) { withAnimation(Ease.outStrong(duration: 0.24)) { collapsed.subtract(way) } }
     }
     // The keyboard (search, a name being typed) moves nothing in the library: it covers what's below.
     .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -389,11 +398,19 @@ struct LibraryView: View {
       onDeleteFolder: { show(.deleteFolder($0)) },
       onPicked: { closeDrawer(phone) },
       onBackups: { show(.backups) }, onSettings: { show(.settings) },
-      vanishing: vanishing, fresh: fresh)
+      vanishing: vanishing, fresh: fresh, collapsed: $collapsed)
+  }
+
+  private func openDrawer() {
+    // Put on the screen first (off its side), it glides in from there.
+    if drawerIn { drawer = true } else { drawerIn = true }
   }
 
   private func closeDrawer(_ phone: Bool) {
-    if phone { drawer = false }
+    guard phone else { return }
+    drawer = false
+    // Slid away, it's taken off the screen (VoiceOver still found it there).
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if !drawer { drawerIn = false } }
   }
 
   private static let listTop = "list-top"
@@ -404,7 +421,7 @@ struct LibraryView: View {
       VStack(alignment: .leading, spacing: 0) {
         if phone {
           Spacer().frame(height: minimal ? 8 : 64)
-          Button { drawer = true } label: {
+          Button { openDrawer() } label: {
             Image(systemName: "line.3.horizontal").font(.system(size: 20)).foregroundStyle(c.ink)
               .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 14).fill(c.surface.opacity(0.7)))
           }
@@ -766,8 +783,7 @@ struct LibraryView: View {
     HoldMenuRow(icon: "trash", label: L("delete"), warning: true) { fromMenu { show(.delete(n)) } }
   }
 
-  /// Always there, off the left side (the right one in Hebrew and Arabic): it glides in and out, and
-  /// the folders folded in it stay folded. Laid out left to right, so the slide has one direction to work out.
+  /// Glides in from the left side (the right one in Hebrew and Arabic) and out again. Laid out left to right, so the slide has one direction to work out.
   private var drawerLayer: some View {
     let rtl = direction == .rightToLeft
     let glide = drawer ? Ease.outStrong(duration: 0.3) : Ease.outStrong(duration: 0.24)
@@ -784,8 +800,6 @@ struct LibraryView: View {
         )
         .environment(\.layoutDirection, direction)
         .animation(glide) { $0.offset(x: drawer ? 0 : (rtl ? 300 : -300)) }
-        // Closed, it's only off the screen: not there for VoiceOver either, once it has slid away.
-        .animation(drawer ? nil : .linear(duration: 0.01).delay(0.25)) { $0.opacity(drawer ? 1 : 0) }
     }
     .environment(\.layoutDirection, .leftToRight)
     .allowsHitTesting(drawer)

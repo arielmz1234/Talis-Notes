@@ -561,7 +561,7 @@ struct NoteCanvas: UIViewRepresentable {
     c.installOwnInk(on: v)
     c.installPencilGestures(on: v)
     c.installEndlessPinch(on: v)
-    c.installPagePull(on: v)
+    if PhoneWriting.onPhone { c.installPagePull(on: v) }
     PencilSeen.changed = { [weak c] in c?.applyTool() }
     bridge?.coordinator = c
     v.minimumZoomScale = Coordinator.pagesLeastZoom
@@ -905,8 +905,8 @@ struct NoteCanvas: UIViewRepresentable {
       case true?: policy = .anyInput
       case false?: policy = .pencilOnly
       }
-      // Just looking, nothing is written: one finger scrolls (PencilKit makes it two when fingers write).
-      if parent.viewOnly { policy = .pencilOnly }
+      // Just looking on a phone, nothing is written: one finger scrolls (PencilKit makes it two when fingers write).
+      if parent.viewOnly, PhoneWriting.onPhone { policy = .pencilOnly }
       if canvas.drawingPolicy != policy { canvas.drawingPolicy = policy }
       applyFillTool()
       let pans = !parent.viewOnly
