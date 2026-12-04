@@ -925,7 +925,7 @@ func pickedCount(_ n: Int) -> String { n == 1 ? L("t_1_selected") : L("n_selecte
 /// The library's big heading, at a size that can glide (smaller while picking on a phone).
 private struct HeadingSize: ViewModifier, Animatable {
   var size: CGFloat
-  var animatableData: CGFloat {
+  nonisolated var animatableData: CGFloat {
     get { size }
     set { size = newValue }
   }
