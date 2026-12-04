@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -260,6 +261,23 @@ fun PagesOverview(
     land()
     onDismiss()
   }
+  @Composable
+  fun SelectAll() {
+    val chosen = picked.orEmpty()
+    QuietButton(if (chosen.size == count) stringResource(R.string.select_none) else stringResource(R.string.select_all)) { picked = if (chosen.size == count) emptySet() else (0 until count).toSet() }
+  }
+  /** Duplicate and delete the picked pages. */
+  @Composable
+  fun PickedTools() {
+    val chosen = picked.orEmpty()
+    Row(Modifier.clip(RoundedCornerShape(16.dp)).background(c.sunken.copy(alpha = 0.7f)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+      com.tali.notes.ui.components.ToolButton(Icons.Outlined.ContentCopy, stringResource(R.string.duplicate), enabled = chosen.isNotEmpty()) {
+        onRearrange(com.tali.notes.canvas.Pages.withCopies(count, chosen), if (chosen.size == 1) tr(R.string.page_duplicated) else tr(R.string.n_pages_duplicated, chosen.size))
+        picked = null
+      }
+      com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete), enabled = chosen.isNotEmpty()) { deletingPicked = true }
+    }
+  }
   Dialog(onDismissRequest = { if (peek != null) peek = null else if (picked != null) picked = null else close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
     com.tali.notes.ui.components.KeepFullScreen()
     // A deleted page's puff drifts out over the panel's edge freely instead of being cut off by the grid.
@@ -283,43 +301,74 @@ fun PagesOverview(
           .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
           .padding(start = 28.dp, end = 28.dp, top = 24.dp)
       ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.pages), style = MaterialTheme.typography.titleLarge, color = c.ink)
+        if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < com.tali.notes.ui.library.PHONE_DP) {
+          // On a phone the picking buttons don't fit beside the title. They take the hint's place under
+          // it, at the same height: holding a page picks it, and the pages must stay under the finger.
+          val picking = picked != null
+          val shown by androidx.compose.animation.core.animateFloatAsState(if (picking) 1f else 0f, tween(180), label = "pagesPicking")
+          Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            val n = picked?.size
+            com.tali.notes.ui.components.FitText(
+              if (n == null) stringResource(R.string.pages) else if (n == 1) stringResource(R.string.t_1_selected) else stringResource(R.string.n_selected, n),
+              style = MaterialTheme.typography.titleLarge,
+              color = c.ink,
+              modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            if (picking) PrimaryButton(stringResource(R.string.done)) { picked = null }
+            else {
+              if (count > 1) {
+                QuietButton(stringResource(R.string.select)) { picked = emptySet() }
+                Spacer(Modifier.width(8.dp))
+              }
+              QuietButton(stringResource(R.string.done), onClick = ::close)
+            }
+          }
+          Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
             Text(
-              if (picked != null) stringResource(R.string.tap_pages_to_pick_them)
-              else (if (count == 1) stringResource(R.string.t_1_page) else stringResource(R.string.n_pages, count)) + stringResource(R.string.tap_a_page_to_look_closer),
+              (if (count == 1) stringResource(R.string.t_1_page) else stringResource(R.string.n_pages, count)) + stringResource(R.string.tap_a_page_to_look_closer),
               style = MaterialTheme.typography.bodyMedium,
               color = c.inkMuted,
+              modifier = Modifier.graphicsLayer { alpha = 1f - shown },
             )
+            if (picking) Row(Modifier.fillMaxWidth().graphicsLayer { alpha = shown }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+              SelectAll()
+              PickedTools()
+            }
           }
-          androidx.compose.animation.AnimatedContent(
-            targetState = picked != null,
-            transitionSpec = { (fadeIn(tween(180, delayMillis = 60)) + androidx.compose.animation.slideInVertically(tween(220, easing = com.tali.notes.ui.components.EaseOutStrong)) { it / 3 }).togetherWith(fadeOut(tween(120))) },
-            label = "pagesActions",
-          ) { picking ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              if (picking) {
-                val chosen = picked.orEmpty()
-                Text(if (chosen.size == 1) stringResource(R.string.t_1_selected) else stringResource(R.string.n_selected, chosen.size), style = MaterialTheme.typography.titleMedium, color = c.ink)
-                Spacer(Modifier.width(12.dp))
-                QuietButton(if (chosen.size == count) stringResource(R.string.select_none) else stringResource(R.string.select_all)) { picked = if (chosen.size == count) emptySet() else (0 until count).toSet() }
-                Spacer(Modifier.width(10.dp))
-                Row(Modifier.clip(RoundedCornerShape(16.dp)).background(c.sunken.copy(alpha = 0.7f)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                  com.tali.notes.ui.components.ToolButton(Icons.Outlined.ContentCopy, stringResource(R.string.duplicate), enabled = chosen.isNotEmpty()) {
-                    onRearrange(com.tali.notes.canvas.Pages.withCopies(count, chosen), if (chosen.size == 1) tr(R.string.page_duplicated) else tr(R.string.n_pages_duplicated, chosen.size))
-                    picked = null
+        } else {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+              Text(stringResource(R.string.pages), style = MaterialTheme.typography.titleLarge, color = c.ink)
+              Text(
+                if (picked != null) stringResource(R.string.tap_pages_to_pick_them)
+                else (if (count == 1) stringResource(R.string.t_1_page) else stringResource(R.string.n_pages, count)) + stringResource(R.string.tap_a_page_to_look_closer),
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.inkMuted,
+              )
+            }
+            androidx.compose.animation.AnimatedContent(
+              targetState = picked != null,
+              transitionSpec = { (fadeIn(tween(180, delayMillis = 60)) + androidx.compose.animation.slideInVertically(tween(220, easing = com.tali.notes.ui.components.EaseOutStrong)) { it / 3 }).togetherWith(fadeOut(tween(120))) },
+              label = "pagesActions",
+            ) { picking ->
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                if (picking) {
+                  val chosen = picked.orEmpty()
+                  Text(if (chosen.size == 1) stringResource(R.string.t_1_selected) else stringResource(R.string.n_selected, chosen.size), style = MaterialTheme.typography.titleMedium, color = c.ink)
+                  Spacer(Modifier.width(12.dp))
+                  SelectAll()
+                  Spacer(Modifier.width(10.dp))
+                  PickedTools()
+                  Spacer(Modifier.width(10.dp))
+                  PrimaryButton(stringResource(R.string.done)) { picked = null }
+                } else {
+                  if (count > 1) {
+                    QuietButton(stringResource(R.string.select)) { picked = emptySet() }
+                    Spacer(Modifier.width(8.dp))
                   }
-                  com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete), enabled = chosen.isNotEmpty()) { deletingPicked = true }
+                  QuietButton(stringResource(R.string.done), onClick = ::close)
                 }
-                Spacer(Modifier.width(10.dp))
-                PrimaryButton(stringResource(R.string.done)) { picked = null }
-              } else {
-                if (count > 1) {
-                  QuietButton(stringResource(R.string.select)) { picked = emptySet() }
-                  Spacer(Modifier.width(8.dp))
-                }
-                QuietButton(stringResource(R.string.done), onClick = ::close)
               }
             }
           }
