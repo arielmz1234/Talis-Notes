@@ -17,11 +17,9 @@ jobs:
       matrix:
         include:
           - name: fixes
-            run: "iphone iphone 0 - PhoneFixesTests"
+            run: "iphone iphone 0 - PhoneFixesTests/testPagesScrollAfterAMove"
           - name: viewer
-            run: "iphone iphone-b 0 - PhoneViewerTests,PhoneTests"
-          - name: ipad
-            run: "ipad ipad 0 - LibraryTests,PenTests/testHighlighter"
+            run: "iphone iphone-b 0 - PhoneViewerTests"
     steps:
       - uses: actions/checkout@v4
       - run: |

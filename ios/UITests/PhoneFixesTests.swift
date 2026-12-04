@@ -144,6 +144,46 @@ final class PhoneFixesTests: ShotCase {
     shot("pf-c3-clouds-gone")
   }
 
+  /// The pages still scroll after one was moved, and the picking buttons are on one line.
+  func testPagesScrollAfterAMove() throws {
+    guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("phones only") }
+    let app = launch()
+    XCTAssertTrue(any(app, "notebook-Exam revision").waitForExistence(timeout: 20))
+    settle()
+    any(app, "notebook-Exam revision").tap()
+    settle()
+    app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "/ 1")).firstMatch.tap()
+    settle()
+    for _ in 0..<7 {
+      let add = app.buttons["Add a page"].firstMatch
+      if !add.isHittable { app.swipeUp() }
+      add.tap()
+      settle()
+    }
+    app.swipeDown(velocity: .fast)
+    app.swipeDown(velocity: .fast)
+    settle()
+    let first = app.buttons["Look at page 1"].firstMatch
+    func scrolls(_ when: String) {
+      let before = first.frame.minY
+      at(app, 0.4, 0.75).press(forDuration: 0.02, thenDragTo: at(app, 0.4, 0.5))
+      settle()
+      XCTAssertLessThan(first.exists ? first.frame.minY : -1000, before - 60, "the pages scroll \(when)")
+      at(app, 0.4, 0.5).press(forDuration: 0.02, thenDragTo: at(app, 0.4, 0.85))
+      settle()
+    }
+    scrolls("to begin with")
+    first.press(forDuration: 0.8, thenDragTo: app.buttons["Look at page 4"].firstMatch)
+    settle()
+    settle()
+    shot("pf-g1-moved")
+    scrolls("after a move")
+    app.buttons["pages-select"].firstMatch.tap()
+    settle()
+    shot("pf-g2-picking")
+    XCTAssertEqual(app.buttons["Select all"].firstMatch.frame.midY, app.buttons["Delete"].firstMatch.frame.midY, accuracy: 4, "one line")
+  }
+
   /// The side menu and the tools' pages moving, slowed down for the video.
   func testSlowMotion() throws {
     guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("phones only") }

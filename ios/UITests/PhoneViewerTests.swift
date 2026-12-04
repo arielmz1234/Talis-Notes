@@ -49,11 +49,13 @@ final class PhoneViewerTests: ShotCase {
     settle()
     XCTAssertTrue(app.buttons["pen-p1"].waitForExistence(timeout: 4), "unticking View only brings the toolbars")
     XCTAssertFalse(app.buttons["write"].exists)
-    // Remembered: it opens ready to write.
+    // Opened again, it's just for looking again.
     reopen(app, title)
-    XCTAssertTrue(app.buttons["pen-p1"].waitForExistence(timeout: 4), "opens ready to write once she chose Write")
-    XCTAssertFalse(app.buttons["write"].exists)
-    // ⋯ › View only while writing, and that's remembered too.
+    XCTAssertTrue(app.buttons["write"].waitForExistence(timeout: 4), "a phone opens it for looking every time")
+    XCTAssertFalse(app.buttons["pen-p1"].exists)
+    app.buttons["write"].firstMatch.tap()
+    settle()
+    // ⋯ › View only while writing.
     app.buttons["more"].firstMatch.tap()
     settle()
     shot("pv-a3-writing-menu")
@@ -62,10 +64,6 @@ final class PhoneViewerTests: ShotCase {
     row.tap()
     settle()
     XCTAssertTrue(app.buttons["write"].waitForExistence(timeout: 4), "View only goes back to looking")
-    reopen(app, title)
-    XCTAssertTrue(app.buttons["write"].waitForExistence(timeout: 4), "View only is remembered on the phone")
-    XCTAssertFalse(app.buttons["pen-p1"].exists)
-    shot("pv-a4-view-only-kept")
   }
 
   /// Zoomed in, the page moving wakes the thumb on the right; dragging it travels through the

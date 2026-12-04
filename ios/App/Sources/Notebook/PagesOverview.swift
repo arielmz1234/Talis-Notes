@@ -259,37 +259,75 @@ struct PagesOverview: View {
   private var header: some View {
     ViewThatFits(in: .horizontal) {
       HStack(alignment: .center) {
-        heading
+        heading(stacked: false)
         Spacer(minLength: 12)
         actions
       }
+      // Always as tall, so a page held to pick it stays under the finger.
       VStack(alignment: .leading, spacing: 10) {
-        heading
-        actions.frame(maxWidth: .infinity, alignment: .trailing)
+        heading(stacked: true)
+        Group {
+          if let chosen = picked {
+            // One line, whatever the language: where the words don't fit, Select all is an icon.
+            ViewThatFits(in: .horizontal) {
+              pickLine(chosen, words: true)
+              pickLine(chosen, words: false)
+            }
+            .transition(.opacity)
+          } else {
+            actions.frame(maxWidth: .infinity, alignment: .trailing)
+          }
+        }
+        .frame(height: 48)
       }
     }
     .animation(Ease.outStrong(duration: 0.22), value: picked != nil)
   }
 
-  private var heading: some View {
-    VStack(alignment: .leading, spacing: 2) {
+  /// With the buttons under it, how many are picked takes the hint's place.
+  private func heading(stacked: Bool) -> some View {
+    let hint = (count == 1 ? L("t_1_page") : L("n_pages", count)) + L("tap_a_page_to_look_closer")
+    return VStack(alignment: .leading, spacing: 2) {
       Text(L("pages")).font(TaliType.titleLarge).foregroundStyle(c.ink)
-      Text(picked != nil ? L("tap_pages_to_pick_them") : (count == 1 ? L("t_1_page") : L("n_pages", count)) + L("tap_a_page_to_look_closer"))
-        .font(TaliType.bodyMedium).foregroundStyle(c.inkMuted)
+      if stacked, let n = picked?.count {
+        Text(hint).font(TaliType.bodyMedium).hidden()
+          .overlay(alignment: .topLeading) { Text(n == 1 ? L("t_1_selected") : L("n_selected", n)).font(TaliType.labelLarge).foregroundStyle(c.ink).fixedSize() }
+      } else {
+        Text(picked != nil ? L("tap_pages_to_pick_them") : hint).font(TaliType.bodyMedium).foregroundStyle(c.inkMuted)
+      }
+    }
+  }
+
+  private func pickLine(_ chosen: Set<Int>, words: Bool) -> some View {
+    let all = chosen.count == count
+    let pick = { picked = all ? [] : Set(0..<count) }
+    return HStack(spacing: 8) {
+      if words {
+        Button(action: pick) {
+          // As wide as the longer of its two words, so nothing moves as it changes.
+          ZStack {
+            Text(L("select_all")).hidden()
+            Text(L("select_none")).hidden()
+            Text(all ? L("select_none") : L("select_all"))
+          }
+        }
+        .buttonStyle(QuietButtonStyle(side: 10))
+      } else {
+        ToolIcon(system: all ? "circle.dashed" : "checkmark.circle", label: all ? L("select_none") : L("select_all"), action: pick)
+          .background(RoundedRectangle(cornerRadius: 14).fill(c.accentSoft))
+      }
+      Spacer(minLength: 0)
+      pickedTools(chosen).environment(\.toolButtonSize, 38)
+      Button(L("done")) { picked = nil }.buttonStyle(PrimaryButtonStyle(side: 14)).fixedSize()
     }
   }
 
   @ViewBuilder private var actions: some View {
     if let chosen = picked {
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: 10) {
-          pickedCount(chosen)
-          pickedButtons(chosen)
-        }
-        VStack(alignment: .trailing, spacing: 8) {
-          pickedCount(chosen)
-          pickedButtons(chosen)
-        }
+      HStack(spacing: 10) {
+        pickedCount(chosen)
+        pickedTools(chosen)
+        Button(L("done")) { picked = nil }.buttonStyle(PrimaryButtonStyle()).fixedSize()
       }
       .transition(.opacity.combined(with: .offset(y: 8)))
     } else {
@@ -309,19 +347,17 @@ struct PagesOverview: View {
     }
   }
 
-  private func pickedButtons(_ chosen: Set<Int>) -> some View {
-    HStack(spacing: 10) {
-      HStack(spacing: 0) {
-        ToolIcon(system: "doc.on.doc", label: L("duplicate"), enabled: !chosen.isEmpty) {
-          picked = nil
-          onRearrange(Pages.withCopies(count, chosen), chosen.count == 1 ? L("page_duplicated") : L("n_pages_duplicated", chosen.count))
-        }
-        ToolIcon(system: "trash", label: L("delete"), enabled: !chosen.isEmpty) { withAnimation(Ease.outStrong(duration: 0.22)) { deletingPicked = true } }
+  private func pickedTools(_ chosen: Set<Int>) -> some View {
+    HStack(spacing: 0) {
+      ToolIcon(system: "doc.on.doc", label: L("duplicate"), enabled: !chosen.isEmpty) {
+        picked = nil
+        onRearrange(Pages.withCopies(count, chosen), chosen.count == 1 ? L("page_duplicated") : L("n_pages_duplicated", chosen.count))
       }
-      .padding(.horizontal, 4)
-      .background(RoundedRectangle(cornerRadius: 16).fill(c.sunken.opacity(0.7)))
-      Button(L("done")) { picked = nil }.buttonStyle(PrimaryButtonStyle()).fixedSize()
+      ToolIcon(system: "trash", label: L("delete"), enabled: !chosen.isEmpty) { withAnimation(Ease.outStrong(duration: 0.22)) { deletingPicked = true } }
     }
+    .padding(.horizontal, 4)
+    .frame(minHeight: 44)
+    .background(RoundedRectangle(cornerRadius: 16).fill(c.sunken.opacity(0.7)))
   }
 
   private var addTile: some View {
@@ -467,6 +503,23 @@ struct PagesOverview: View {
     }
     // New pictures are made once the notebook says it has moved them (`pagesChanged`), never before.
     DispatchQueue.main.async { onRearrange(o, l.message) }
+    panDebug("moved")
+  }
+
+  private func panDebug(_ what: String) {
+    guard ProcessInfo.processInfo.arguments.contains("-uitest") else { return }
+    for d in [0.3, 2.0, 6.0] {
+      DispatchQueue.main.asyncAfter(deadline: .now() + d) {
+        func walk(_ v: UIView) {
+          if let s = v as? UIScrollView {
+            NSLog("PANDBG %@", "\(what)+\(d) \(type(of: s)) on=\(s.isScrollEnabled) pan=\(s.panGestureRecognizer.isEnabled)/\(s.panGestureRecognizer.state.rawValue) frame=\(s.frame.integral) size=\(s.contentSize) off=\(s.contentOffset) touches=\(s.isUserInteractionEnabled)")
+          }
+          v.subviews.forEach(walk)
+        }
+        for s in UIApplication.shared.connectedScenes { (s as? UIWindowScene)?.windows.forEach(walk) }
+        NSLog("PANDBG %@", "held=\(String(describing: held)) landing=\(landing != nil) order=\(String(describing: order))")
+      }
+    }
   }
 }
 

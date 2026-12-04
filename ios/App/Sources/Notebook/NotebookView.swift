@@ -523,8 +523,7 @@ struct NotebookView: View {
     .persistentSystemOverlays(fullScreen ? .hidden : .automatic)
   }
 
-  /// Write: the viewer leaves and the toolbars come in, remembered for this item (on a phone, on
-  /// the phone only).
+  /// Write: the viewer leaves and the toolbars come in, remembered for this item (not on a phone).
   private func startWriting() {
     withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
       viewing = false
@@ -1009,16 +1008,16 @@ func penName(_ t: PenType) -> String {
   }
 }
 
-/// Which notebooks this phone writes in straight away (Android's `phone_view` prefs): kept on the
-/// phone only, never synced, so the tablet isn't affected.
+/// What opens just for looking, and what's ready to write in.
 @MainActor
 enum PhoneWriting {
   static var onPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
-  /// On a phone everything opens for looking until Write; on a tablet a PDF, picture or scan does
-  /// until she first taps Write there (Android's `writeOn`), and anything set to View only.
+  /// On a phone everything opens for looking, every time (a finger writes there, and it's easy to
+  /// draw by accident); Write lasts until the notebook is closed. On a tablet a PDF, picture or scan
+  /// does until she first taps Write there (Android's `writeOn`), and anything set to View only.
   static func opensViewOnly(_ id: String, kind: DocKind = .notebook) -> Bool {
-    if onPhone { return !(UserDefaults.standard.stringArray(forKey: "phoneWriting") ?? []).contains(id) }
+    if onPhone { return true }
     if kind != .notebook && !(UserDefaults.standard.stringArray(forKey: "writeOn") ?? []).contains(id) { return true }
     return ViewOnly.contains(id)
   }
@@ -1029,31 +1028,14 @@ enum PhoneWriting {
     return CGFloat(room)
   }()
 
-  static func startWriting(_ id: String) {
-    let key = onPhone ? "phoneWriting" : "writeOn"
-    var list = UserDefaults.standard.stringArray(forKey: key) ?? []
-    if !list.contains(id) { list.append(id) }
-    UserDefaults.standard.set(list, forKey: key)
-  }
-
-  /// Android's `setViewOnly`: on a phone only the phone's own list changes (View only takes the item
-  /// out of it, Write puts it in), so the tablet's choices are left alone; on a tablet Write also
-  /// counts as the first Write for a PDF, picture or scan.
+  /// Android's `setViewOnly`: nothing is kept on a phone; on a tablet Write also counts as the first
+  /// Write for a PDF, picture or scan.
   static func setViewOnly(_ id: String, _ on: Bool) {
-    if onPhone {
-      var list = UserDefaults.standard.stringArray(forKey: "phoneWriting") ?? []
-      list.removeAll { $0 == id }
-      if !on { list.append(id) }
-      UserDefaults.standard.set(list, forKey: "phoneWriting")
-      return
-    }
-    if on {
-      var list = UserDefaults.standard.stringArray(forKey: "writeOn") ?? []
-      list.removeAll { $0 == id }
-      UserDefaults.standard.set(list, forKey: "writeOn")
-    } else {
-      startWriting(id)
-    }
+    if onPhone { return }
+    var list = UserDefaults.standard.stringArray(forKey: "writeOn") ?? []
+    list.removeAll { $0 == id }
+    if !on { list.append(id) }
+    UserDefaults.standard.set(list, forKey: "writeOn")
     ViewOnly.set(id, on)
   }
 }
