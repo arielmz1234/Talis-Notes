@@ -15,6 +15,11 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 5 Dec 2026: the phone's ⋯ menu folds away smoothly (built in CI, not tried: the owner asked for no tests)
+
+Closing it ran the opening's curve in 0.16 s, so it was gone in the first frames. It now shrinks back into its corner
+and fades evenly. On a phone, *Fewer* under its papers also folds smoothly, the tiles rolling up (`FoldWindow`).
+
 ## 4 Dec 2026, evening: the owner's phone list, and folders (tested in CI's simulators, not tried on a real iPhone)
 
 Only on an iPhone:

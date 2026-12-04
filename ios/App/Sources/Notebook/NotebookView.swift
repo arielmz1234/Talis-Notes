@@ -752,14 +752,13 @@ struct NotebookView: View {
         .clipShape(RoundedRectangle(cornerRadius: 22))
         .shadow(color: .black.opacity(barColors.isDark ? 0.5 : 0.16), radius: 18, y: 8)
         .padding(.top, top).padding(.trailing, 16)
-        .transition(
-          .asymmetric(
-            insertion: .opacity.combined(with: .scale(scale: 0.9, anchor: .topTrailing)),
-            removal: .opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing))))
+        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .topTrailing)))
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-    .animation(Ease.outStrong(duration: moreOpen ? 0.24 : 0.16), value: moreOpen)
+    // It folds back into its corner evenly: with the opening's curve it was all but gone in the first
+    // frames, a jump (the owner, 5 Dec 2026).
+    .animation(moreOpen ? Ease.outStrong(duration: 0.24) : .easeInOut(duration: 0.22 * Ease.slow), value: moreOpen)
   }
 
   private var moreMenu: some View {
