@@ -783,7 +783,6 @@ struct LibraryView: View {
     .accessibilityHidden(!drawer)
   }
 }
-}
 
 /// "No folder", then every folder in tree order, in a hold menu (Android's move list).
 /// Where to move something, in the app's own card (Android's move drop-down, not the system's
