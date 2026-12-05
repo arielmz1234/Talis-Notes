@@ -173,7 +173,6 @@ struct NewPaperCard: View {
       .padding(.horizontal, 14).frame(height: 44)
       .background(RoundedRectangle(cornerRadius: 14).fill(c.sunken.opacity(0.7)))
       .submitLabel(.done)
-      .onSubmit(save)
       .accessibilityIdentifier("paper-name")
   }
 

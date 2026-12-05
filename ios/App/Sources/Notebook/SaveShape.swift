@@ -45,7 +45,7 @@ struct SaveShapeCard: View {
       Spacer().frame(height: 18)
       TextField("", text: $name, prompt: Text(L("name_e_g_i_beam")).foregroundStyle(c.inkFaint))
         .font(TaliType.bodyLarge).foregroundStyle(c.ink).tint(c.accent)
-        .focused($focused).submitLabel(.done).onSubmit { onSave(name) }
+        .focused($focused).submitLabel(.done).onSubmit { focused = false }
         .padding(.horizontal, 16).frame(height: 52)
         .background(RoundedRectangle(cornerRadius: 14).fill(c.background))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(c.line, lineWidth: 1))

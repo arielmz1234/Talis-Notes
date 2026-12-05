@@ -169,7 +169,7 @@ struct SaveDraftCard: View {
         .font(TaliType.titleMedium).foregroundStyle(c.ink)
         .focused($focused)
         .submitLabel(.done)
-        .onSubmit { onSave(name, folder) }
+        .onSubmit { focused = false }
         .padding(.horizontal, 14).frame(height: 48)
         .background(RoundedRectangle(cornerRadius: 14).fill(c.sunken))
         .accessibilityIdentifier("draft-name")
