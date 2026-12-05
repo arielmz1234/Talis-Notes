@@ -648,7 +648,7 @@ private struct LookChoices: View {
               .frame(height: columns == 2 ? 84 : 64)
               .background(RoundedRectangle(cornerRadius: 12).fill(c.sunken))
               .overlay(RoundedRectangle(cornerRadius: 12).stroke(c.accent.opacity(on ? 1 : 0), lineWidth: 2))
-              Text(name(l)).font(TaliType.labelMedium).foregroundStyle(on ? c.ink : c.inkMuted).lineLimit(1)
+              Text(name(l)).font(TaliType.labelMedium).foregroundStyle(on ? c.ink : c.inkMuted).lineLimit(1).minimumScaleFactor(0.62)
             }
             .padding(4)
             .contentShape(Rectangle())
