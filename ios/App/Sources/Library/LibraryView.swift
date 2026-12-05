@@ -506,6 +506,7 @@ struct LibraryView: View {
     }
     // The heading keeps its height (a short screen squeezed it, and its words shrank with it).
     .fixedSize(horizontal: false, vertical: true)
+  }
 
   /// [counts]: the search and buttons are underneath, so how many are picked goes here, by the date.
   private func heading(phone: Bool, counts: Bool) -> some View {
