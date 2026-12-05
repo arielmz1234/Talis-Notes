@@ -134,9 +134,7 @@ private struct CameraPart: View {
   @State private var focus: (at: CGPoint, start: Date)?
   @State private var blink = 0.0
   @State private var zoomAtPinch: CGFloat = 1
-  /// Flipping: the picture dims, the other camera comes on under the veil, then it clears; the button
-  /// gives a half turn meanwhile.
-  @State private var veil = 0.0
+  /// Flipping (`LiveCamera.flipAnimated`): the button gives a half turn meanwhile.
   @State private var spin = 0.0
   @State private var flipping = false
 
@@ -164,7 +162,6 @@ private struct CameraPart: View {
           }
           .allowsHitTesting(false)
         }
-        CameraScreen.night.opacity(veil * 0.85).ignoresSafeArea().allowsHitTesting(false)
         Color.white.opacity(blink).ignoresSafeArea().allowsHitTesting(false)
         if camera.state != .running { NoCamera(state: camera.state) { camera.askAgain() } }
         VStack {
@@ -232,14 +229,7 @@ private struct CameraPart: View {
     guard !flipping, !camera.taking else { return }
     flipping = true
     withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.38)) { spin += 180 }
-    withAnimation(.easeIn(duration: 0.14)) { veil = 1 }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-      camera.flip()
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-        withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.26)) { veil = 0 }
-        flipping = false
-      }
-    }
+    camera.flipAnimated { flipping = false }
   }
 
   private func take() {
@@ -312,6 +302,39 @@ final class LiveCamera {
 
   private static func camera(_ position: AVCaptureDevice.Position) -> AVCaptureDevice? {
     AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position)
+  }
+
+  /// The flip as the iPad's own camera does it: the picture blurs and turns over like a card around
+  /// its middle (dark behind it), the cameras swap while it's edge-on, and the blur clears once the
+  /// other camera has been on a moment.
+  func flipAnimated(_ done: @escaping @MainActor () -> Void) {
+    guard state == .running, !taking, let view = preview?.delegate as? UIView else {
+      flip()
+      return done()
+    }
+    let blur = UIVisualEffectView(effect: nil)
+    blur.frame = view.bounds
+    blur.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    view.addSubview(blur)
+    var card = CATransform3DIdentity
+    card.m34 = -1 / 900
+    UIView.animate(withDuration: 0.1) { blur.effect = UIBlurEffect(style: .dark) }
+    UIView.animate(withDuration: 0.2, delay: 0.05, options: .curveEaseIn) {
+      view.transform3D = CATransform3DRotate(card, .pi / 2, 0, 1, 0)
+    } completion: { _ in
+      self.flip()
+      view.transform3D = CATransform3DRotate(card, -.pi / 2, 0, 1, 0)
+      UIView.animate(withDuration: 0.24, delay: 0, options: .curveEaseOut) {
+        view.transform3D = CATransform3DIdentity
+      } completion: { _ in
+        UIView.animate(withDuration: 0.3, delay: 0.3, options: .curveEaseOut) {
+          blur.effect = nil
+        } completion: { _ in
+          blur.removeFromSuperview()
+          done()
+        }
+      }
+    }
   }
 
   /// Back to front camera or the other way.

@@ -29,6 +29,9 @@
 - **The camera can flip to the front camera** (both apps, the owner's request): a button right beside the shutter
   (left of it upright, above it when wide), only when the device has both cameras (`LiveCamera.flip`). Front photos
   skip the learned half turn and don't teach it. Not tried: the simulator has no camera.
+- **The camera flips like the iPad's own camera** (the owner's video): the picture blurs and turns over like a card
+  around its middle with dark behind it, the cameras swap while it's edge-on, and the blur clears a moment after
+  (`LiveCamera.flipAnimated`: a `UIVisualEffectView` on the preview's view and its `transform3D`). Built in CI only.
 
 ## 5 Dec 2026, night: menus close on a press outside, swipes never slide the page (tested in CI's simulators, not tried on a real iPad or iPhone)
 
