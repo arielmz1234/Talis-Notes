@@ -89,7 +89,9 @@ struct LibraryView: View {
         if !minimal {
           ZStack(alignment: .topLeading) {
             SkyBand(height: 360)
-            SkyClouds(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing)
+            // On a short screen the clouds ride in the list, behind the heading (`main`): back here,
+            // the list covering the whole screen took every tap and they couldn't be burst.
+            if !short { SkyClouds(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing) }
           }
           .ignoresSafeArea()
         }
@@ -100,7 +102,7 @@ struct LibraryView: View {
           if !phone {
             sidebar(phone: false).frame(width: 268)
           }
-          main(width: mainWidth, phone: phone, short: short).frame(width: mainWidth)
+          main(width: mainWidth, phone: phone, short: short, insets: geo.safeAreaInsets).frame(width: mainWidth)
         }
         .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         if phone, drawerIn { drawerLayer.transition(.identity) }
@@ -437,7 +439,7 @@ struct LibraryView: View {
 
   private static let listTop = "list-top"
 
-  @ViewBuilder private func main(width: CGFloat, phone: Bool, short: Bool) -> some View {
+  @ViewBuilder private func main(width: CGFloat, phone: Bool, short: Bool, insets: EdgeInsets) -> some View {
     let side: CGFloat = phone ? 16 : 36
     VStack(alignment: .leading, spacing: 0) {
       // On a short screen (a phone on its side) the heading scrolls away with the notebooks.
@@ -446,7 +448,15 @@ struct LibraryView: View {
         ScrollView {
           VStack(spacing: 0) {
             Color.clear.frame(height: 0).id(Self.listTop)
-            if short { top(width: width, phone: phone, short: true).frame(maxWidth: .infinity, alignment: .leading) }
+            if short {
+              top(width: width, phone: phone, short: true).frame(maxWidth: .infinity, alignment: .leading)
+                .background(alignment: .topLeading) {
+                  if !minimal {
+                    SkyClouds(width: width + insets.leading + insets.trailing)
+                      .offset(x: -(side + insets.leading), y: -insets.top)
+                  }
+                }
+            }
             content(phone: phone).padding(.bottom, 40)
               .holdsCards(holdSpots, allowed: { shownNow($0) }) { held($0) }
           }
@@ -459,7 +469,7 @@ struct LibraryView: View {
       // Cut along the top only, as Compose's grid is: cards slide under the ruler, not over the
       // heading, while their shadows keep room at the sides and the list runs on under the home bar.
       .scrollClipDisabled()
-      .mask(Rectangle().padding(.horizontal, -48).padding(.bottom, -200))
+      .mask(Rectangle().padding(.horizontal, short ? -400 : -48).padding(.bottom, -200))
     }
     .padding(.horizontal, side)
   }
