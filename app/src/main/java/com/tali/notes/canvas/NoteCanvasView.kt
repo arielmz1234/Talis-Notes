@@ -1858,7 +1858,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   /** Whether a touch at [screen] lands on the active shape's dots or on the selection (to move, resize or turn it). */
   private fun grabsEdit(screen: Pt): Boolean {
     val hit = HANDLE_HIT_DP * density
-    lineJoint()?.let { j -> if (camera.toScreen(j.at).dist(screen) < hit) return true }
+    if (lineJoints().any { camera.toScreen(it.at).dist(screen) < hit }) return true
     currentActiveShape()?.let { shape -> if (handleAt(shape, screen) >= 0) return true }
     val sb = selectionBounds ?: return false
     val r = screenRect(sb, Affine.IDENTITY).apply { inset(-8f * density, -8f * density) }
@@ -2498,13 +2498,15 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     selectionBounds?.let { sb ->
       if (eraserOverride) return@let
       val r = screenRect(sb, Affine.IDENTITY).apply { inset(-8f * density, -8f * density) }
-      lineJoint()?.let { j ->
+      lineJoints().minByOrNull { camera.toScreen(it.at).dist(screen) }?.let { j ->
         val d = camera.toScreen(j.at).dist(screen)
         if (d < HANDLE_HIT_DP * density && d <= resizeChip(r).dist(screen) && d <= moveChip(r).dist(screen)) {
           jointDrag = j
           jointGrab = j.at - p
           jointScale = 1f
           jointPreview = null
+          snapTargets = gatherSnapTargets(selection.map { it.id }.toSet())
+          snap = newSnap()
           dragTransform = Affine.IDENTITY
           tiles.hidden = selection.map { it.id }.toSet()
           mode = Mode.JOINT_SELECTION
@@ -2765,7 +2767,15 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         if (len < 0.01f) return
         val dir = (j.at - j.pivot) * (1f / len)
         var k = ((world(e, idx) + jointGrab - j.pivot).dot(dir) / len).coerceIn(0.05f, 20f)
-        if (abs(k - 1f) < 0.02f) k = 1f
+        // The joint's end snaps like one line's end: onto an edge it reaches along its line, else
+        // lining up (along the line) with other shapes' sides, middles and corners.
+        val raw = j.pivot + dir * (len * k)
+        val onEdge = Snap.alongLine(j.pivot, raw, snapTargets, snap)
+        val lined = if (onEdge == null) Snap.alongAngle(j.pivot, raw, snapTargets, snap).takeIf { it.second.isNotEmpty() } else null
+        val snapped = onEdge ?: lined?.first
+        if (snapped != null) k = ((snapped - j.pivot).dot(dir) / len).coerceIn(0.05f, 20f)
+        else if (abs(k - 1f) < 0.02f) k = 1f
+        showSnap(onEdge?.let { listOf(SnapGuide.Touch(it)) } ?: lined?.second.orEmpty())
         jointScale = k
         jointPreview = selection.mapIndexed { i, item -> (item as? ShapeItem)?.let { lengthened(it, j.fixedA[i], k) } ?: item }
         invalidate()
@@ -3069,6 +3079,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       }
       Mode.JOINT_SELECTION -> {
         val moved = jointPreview
+        endSnap()
         jointDrag = null
         jointPreview = null
         tiles.hidden = emptySet()
@@ -5129,7 +5140,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
    * or shorter by the same share of its length, each along its own direction; [fixedA] says, for
    * each line in the selection, whether its first end stays put (otherwise its second does).
    */
-  private class LineJoint(val pivot: Pt, val at: Pt, val fixedA: List<Boolean>)
+  private class LineJoint(val pivot: Pt, val at: Pt, val fixedA: List<Boolean>, val meets: Boolean = false, private val other: LineJoint? = null) {
+    /** The same lines' joint at the longest line's other end. */
+    val flipped: LineJoint? get() = other
+  }
 
   private var jointDrag: LineJoint? = null
   private var jointGrab = Pt.ZERO
@@ -5142,8 +5156,15 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
    * Two or more lines picked up together get one joint that lengthens or shortens them all
    * together, like one line's end dot does for one. Where lines meet at a point (arrows from one
    * joint of a truss) that end of each stays put; the others keep their back end (the one behind,
-   * along the longest line). The joint sits on the longest line's free end.
+   * along the longest line). The joint sits on the longest line's free end; with no meeting point
+   * both ends of the longest line have one, each stretching them all from the other side (Tali,
+   * 5 Dec 2026: only one end could be dragged).
    */
+  private fun lineJoints(): List<LineJoint> {
+    val j = lineJoint() ?: return emptyList()
+    return listOfNotNull(j, j.flipped.takeIf { !j.meets })
+  }
+
   private fun lineJoint(): LineJoint? {
     if (selection.size < 2 || cropping != null) return null
     val ends = selection.map { lineEnds(it) ?: return null }
@@ -5179,7 +5200,13 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         else -> a.dot(dir) <= b.dot(dir)
       }
     }
-    return LineJoint(pivot, at, fixedA)
+    val flippedA = ends.mapIndexed { i, (a, b) ->
+      when {
+        i == longest -> !longFixedA
+        else -> a.dot(dir) > b.dot(dir)
+      }
+    }
+    return LineJoint(pivot, at, fixedA, meet != null, LineJoint(at, pivot, flippedA, false, null))
   }
 
   /** [item] made [k] times as long, from its first end ([fixedA]) or its second, along its own direction. */
@@ -5217,6 +5244,20 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
   /** The joint of several lines: a dashed line from the fixed end (a small ring) to the joint (a dot in a halo), and while dragged how long they now are. */
   private fun drawLineJoint(canvas: Canvas) {
+    if (mode != Mode.JOINT_SELECTION) {
+      val all = lineJoints()
+      // Two joints (one at each end): both dots, no fixed-end ring.
+      if (all.size > 1) {
+        val a = camera.toScreen(all[0].at)
+        val b = camera.toScreen(all[1].at)
+        jointGuide.color = handleColor
+        jointGuide.alpha = 150
+        jointGuide.strokeWidth = 1.5f * density
+        canvas.drawLine(a.x, a.y, b.x, b.y, jointGuide)
+        for (p in listOf(a, b)) drawJointDot(canvas, p)
+        return
+      }
+    }
     val j = (if (mode == Mode.JOINT_SELECTION) jointDrag else lineJoint()) ?: return
     val pivot = camera.toScreen(j.pivot)
     val at = camera.toScreen(if (mode == Mode.JOINT_SELECTION) j.pivot + (j.at - j.pivot) * jointScale else j.at)
@@ -5229,12 +5270,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     jointRing.strokeWidth = 2f * density
     jointRing.alpha = 255
     canvas.drawCircle(pivot.x, pivot.y, 4f * density, jointRing)
-    jointRing.alpha = 70
-    jointRing.strokeWidth = 5f * density
-    canvas.drawCircle(at.x, at.y, 11.5f * density, jointRing)
-    drawHandle(canvas, at.x, at.y, 7f)
-    jointDot.color = handleColor
-    canvas.drawCircle(at.x, at.y, 2.6f * density, jointDot)
+    drawJointDot(canvas, at)
     if (mode == Mode.JOINT_SELECTION) {
       val label = "${Math.round(jointScale * 100)}%"
       angleText.textSize = 13f * density
@@ -5249,6 +5285,17 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       canvas.drawRoundRect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, h / 2, h / 2, angleBubble)
       canvas.drawText(label, cx, cy + 4.5f * density, angleText)
     }
+  }
+
+  /** A joint's dot: a dot in a halo. */
+  private fun drawJointDot(canvas: Canvas, at: Pt) {
+    jointRing.color = handleColor
+    jointRing.alpha = 70
+    jointRing.strokeWidth = 5f * density
+    canvas.drawCircle(at.x, at.y, 11.5f * density, jointRing)
+    drawHandle(canvas, at.x, at.y, 7f)
+    jointDot.color = handleColor
+    canvas.drawCircle(at.x, at.y, 2.6f * density, jointDot)
   }
 
   /**
