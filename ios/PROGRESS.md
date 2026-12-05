@@ -15,6 +15,11 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 5 Dec 2026, view mode (built in CI, not run)
+
+- The eye's mist plays on a phone just looking (the phone's viewer bar is keyed "viewer", which `setHidden` only used for drafts).
+- View mode's ⋯ has Export PDF (`ViewerMenu(onExport:)`, opens the same `ExportCard`).
+
 ## 5 Dec 2026, cleanup (core tests and build in CI)
 
 - Removed code nothing used: the old `FolderMenu` and `ColourPalette` (the hold menu is `FolderHoldMenu`), `subfoldersOfOpenFolder`, `seeThrough`, `storedPicture`, `hasDrawingPicked`, `pickedStrokes`, `StillPress`, `outStrongAnimation`, TaliCore's `SlideColor.withAlpha` and `SlideGeometry.hasPreset`. Android item 117.
