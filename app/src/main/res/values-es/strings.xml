@@ -774,6 +774,7 @@
     <string name="cam_discard_body">Las páginas tomadas aquí aún no se han guardado.</string>
     <string name="cam_discard">Descartar</string>
     <string name="cam_flash">Flash</string>
+    <string name="cam_flip">Cambiar de cámara</string>
     <string name="cam_take">Tomar foto</string>
     <string name="updated_from_drive_n">Al día con Google Drive: %1$d actualizados</string>
     <string name="made_by_n">Hecho por %1$s</string>

@@ -70,6 +70,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.CropFree
+import androidx.compose.material.icons.outlined.Cameraswitch
 import androidx.compose.material.icons.outlined.FlashAuto
 import androidx.compose.material.icons.outlined.FlashOff
 import androidx.compose.material.icons.outlined.FlashOn
@@ -90,8 +91,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.animateFloat
@@ -143,7 +146,10 @@ import com.tali.notes.ui.library.ConfirmDialog
 import java.io.File
 import java.util.concurrent.Executors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 
 /**
@@ -341,11 +347,18 @@ private fun CameraPart(
     }
   var camera by remember { mutableStateOf<Camera?>(null) }
   var failed by remember { mutableStateOf(false) }
-  LaunchedEffect(granted) {
+  // The front camera (the flip button, shown when there are both); the back one first.
+  var front by remember { mutableStateOf(false) }
+  var canFlip by remember { mutableStateOf(false) }
+  LaunchedEffect(granted, front) {
     if (!granted) return@LaunchedEffect
     runCatching {
         val provider = withContext(Dispatchers.IO) { ProcessCameraProvider.getInstance(context).get() }
-        val selector = if (provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
+        val hasBack = provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)
+        val hasFront = provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
+        canFlip = hasBack && hasFront
+        if (front && !hasFront) front = false
+        val selector = if ((front || !hasBack) && hasFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
         val p = Preview.Builder().setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(fourThree).build()).build()
         p.surfaceProvider = preview.surfaceProvider
         provider.unbindAll()
@@ -360,8 +373,38 @@ private fun CameraPart(
   val sound = remember { MediaActionSound().apply { load(MediaActionSound.SHUTTER_CLICK) } }
   DisposableEffect(Unit) { onDispose { sound.release() } }
   var flash by remember { mutableStateOf(ImageCapture.FLASH_MODE_OFF) }
+  // Flipping: the picture blurs and dims, the other camera comes on under the veil, then it clears;
+  // the button gives a half turn meanwhile.
+  val veil = remember { Animatable(0f) }
+  val spin = remember { Animatable(0f) }
+  var flipping by remember { mutableStateOf(false) }
+  // The last frame before flipping, held blurred while the cameras swap (the preview goes black meanwhile).
+  var still by remember { mutableStateOf<ImageBitmap?>(null) }
+  fun flip() {
+    if (taking || flipping || camera == null) return
+    flipping = true
+    val old = camera
+    still = runCatching { preview.bitmap?.asImageBitmap() }.getOrNull()
+    scope.launch {
+      launch { spin.animateTo(spin.targetValue + 180f, tween(380, easing = EaseOutStrong)) }
+      veil.animateTo(1f, tween(140))
+      front = !front
+      // Cleared once the other camera's picture is flowing (not only bound: its first frames come later).
+      withTimeoutOrNull(2500) {
+        snapshotFlow { camera }.first { it !== old && it != null }
+        while (preview.previewStreamState.value != PreviewView.StreamState.STREAMING) delay(16)
+        // "Streaming" comes before the first picture on some cameras: wait until it shows something.
+        while (!showsPicture(preview)) delay(50)
+      }
+      // Its first frames reach the screen a moment after they reach the preview.
+      delay(350)
+      veil.animateTo(0f, tween(320, easing = EaseOutStrong))
+      still = null
+      flipping = false
+    }
+  }
   fun take() {
-    if (taking || camera == null) return
+    if (taking || flipping || camera == null) return
     taking = true
     runCatching { sound.play(MediaActionSound.SHUTTER_CLICK) }
     scope.launch {
@@ -372,7 +415,9 @@ private fun CameraPart(
     // Turned for the way the screen is now, so the picture comes out the way she sees it.
     val held = preview.display?.rotation ?: Surface.ROTATION_0
     capture.targetRotation = held
-    val learned = learnedTurn(context, held)
+    // A half turn learned for this tablet's back camera; the front one comes out as it should.
+    val selfie = front
+    val learned = if (selfie) 0 else learnedTurn(context, held)
     capture.takePicture(
       worker,
       object : ImageCapture.OnImageCapturedCallback() {
@@ -380,7 +425,7 @@ private fun CameraPart(
           val rotation = image.imageInfo.rotationDegrees
           val raw = runCatching { image.toBitmap() }.onFailure { android.util.Log.w("Camera", "decode", it) }.getOrNull()
           image.close()
-          val s = raw?.let { runCatching { prepare(PageImage.turned(PageImage.scaledTo(it, MAX_SIDE), rotation / 90 + learned)).copy(held = held) }.onFailure { android.util.Log.w("Camera", "prepare", it) }.getOrNull() }
+          val s = raw?.let { runCatching { prepare(PageImage.turned(PageImage.scaledTo(it, MAX_SIDE), rotation / 90 + learned)).copy(held = held.takeUnless { selfie }) }.onFailure { android.util.Log.w("Camera", "prepare", it) }.getOrNull() }
           scope.launch {
             taking = false
             if (s != null) onTaken(s)
@@ -424,6 +469,7 @@ private fun CameraPart(
         }
     ) {
       if (granted) AndroidView({ preview }, Modifier.fillMaxSize())
+      still?.let { Image(it, null, Modifier.fillMaxSize().graphicsLayer { alpha = veil.value }.blur(28.dp), contentScale = ContentScale.FillBounds) }
       // The focus ring and the shutter's flash.
       Canvas(Modifier.fillMaxSize()) {
         focus?.let { f ->
@@ -433,6 +479,7 @@ private fun CameraPart(
             drawCircle(Color.White.copy(alpha = (1f - t) * 0.9f), r, f, style = Stroke(1.5.dp.toPx()))
           }
         }
+        if (veil.value > 0f) drawRect(NIGHT.copy(alpha = veil.value * 0.35f))
         if (blink.value > 0f) drawRect(Color.White.copy(alpha = blink.value))
       }
     }
@@ -466,6 +513,9 @@ private fun CameraPart(
         }
       }
     }
+    val flipSlot: @Composable () -> Unit = {
+      if (canFlip) Box(Modifier.graphicsLayer { rotationZ = spin.value }) { RoundButton(Icons.Outlined.Cameraswitch, stringResource(R.string.cam_flip), onClick = ::flip) }
+    }
     val saveSlot: @Composable () -> Unit = {
       AnimatedVisibility(pages.isNotEmpty(), enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut() + scaleOut(targetScale = 0.9f)) {
         pages.lastOrNull()?.let { SavePill(it.thumb, pages.size, onSave) }
@@ -478,8 +528,13 @@ private fun CameraPart(
         verticalArrangement = Arrangement.SpaceBetween,
       ) {
         Spacer(Modifier.height(52.dp))
-        Spacer(Modifier.size(52.dp))
-        Shutter(taking, enabled = granted && camera != null, onClick = ::take)
+        // The flip button just above the shutter, the save pill as far below it (the shutter stays in the middle).
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) { flipSlot() }
+          Spacer(Modifier.height(20.dp))
+          Shutter(taking, enabled = granted && camera != null, onClick = ::take)
+          Spacer(Modifier.height(72.dp))
+        }
         Box(Modifier.height(64.dp), contentAlignment = Alignment.Center) { saveSlot() }
         Spacer(Modifier.height(1.dp))
       }
@@ -488,7 +543,8 @@ private fun CameraPart(
         edge.align(Alignment.BottomCenter).fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Spacer(Modifier.weight(1f))
+        // The flip button right beside the shutter.
+        Box(Modifier.weight(1f).padding(end = 28.dp), contentAlignment = Alignment.CenterEnd) { flipSlot() }
         Shutter(taking, enabled = granted && camera != null, onClick = ::take)
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { saveSlot() }
       }
@@ -929,6 +985,18 @@ private fun hasCamera(context: Context) = ContextCompat.checkSelfPermission(cont
  * remembered for that way of holding the tablet and later pictures come out turned already; another
  * half turn undoes it. Quarter turns aren't learned: a page taken sideways is often on purpose.
  */
+/** The preview shows a picture (not the black it goes while the camera changes). */
+private fun showsPicture(preview: PreviewView): Boolean {
+  val b = preview.bitmap ?: return false
+  val small = Bitmap.createScaledBitmap(b, 16, 16, true)
+  var bright = 0
+  for (y in 0 until 16) for (x in 0 until 16) {
+    val c = small.getPixel(x, y)
+    bright = maxOf(bright, (c shr 16 and 255) + (c shr 8 and 255) + (c and 255))
+  }
+  return bright > 60
+}
+
 private fun learnedTurn(context: Context, held: Int): Int = context.getSharedPreferences("camera", Context.MODE_PRIVATE).getInt("turn$held", 0)
 
 private fun learnTurn(context: Context, held: Int) {

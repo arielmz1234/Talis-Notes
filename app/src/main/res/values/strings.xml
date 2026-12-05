@@ -774,6 +774,7 @@
     <string name="cam_discard_body">The pages taken here aren\'t saved yet.</string>
     <string name="cam_discard">Discard</string>
     <string name="cam_flash">Flash</string>
+    <string name="cam_flip">Switch camera</string>
     <string name="cam_take">Take picture</string>
     <string name="updated_from_drive_n">Up to date with Google Drive: %1$d updated</string>
     <string name="made_by_n">Made by %1$s</string>

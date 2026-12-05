@@ -775,6 +775,7 @@
     <string name="cam_discard_body">הדפים שצולמו כאן עוד לא נשמרו.</string>
     <string name="cam_discard">ויתור</string>
     <string name="cam_flash">פלאש</string>
+    <string name="cam_flip">החלפת מצלמה</string>
     <string name="cam_take">צילום</string>
     <string name="updated_from_drive_n">מעודכן מול Google Drive: %1$d עודכנו</string>
     <string name="made_by_n">נוצר על ידי %1$s</string>
