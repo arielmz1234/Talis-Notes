@@ -30,7 +30,7 @@ extension View {
   }
 
   /// Glass when the Glass style is on (and on iOS 26), else [fallback] drawn behind.
-  @ViewBuilder func glassOr(_ glass: Bool, in shape: some Shape, tint: Color? = nil, interactive: Bool = false, @ViewBuilder fallback: () -> some View) -> some View {
+  @ViewBuilder func glassOr<F: View>(_ glass: Bool, in shape: some Shape, tint: Color? = nil, interactive: Bool = false, @ViewBuilder fallback: () -> F) -> some View {
     if glass && GlassLook.available {
       taliGlass(in: shape, tint: tint, interactive: interactive)
     } else {
