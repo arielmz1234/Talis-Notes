@@ -104,6 +104,12 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.composed
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -300,7 +306,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     SkyClouds(LocalConfiguration.current.screenWidthDp)
   }
   // On a phone the folders slide in from the side (☰ by the heading) instead of standing beside the notebooks.
-  val phone = LocalConfiguration.current.screenWidthDp < PHONE_DP
+  val phone = LocalConfiguration.current.smallestScreenWidthDp < PHONE_DP
   var drawer by remember { mutableStateOf(false) }
   if (!phone) drawer = false
   // The folders folded away in the side menu (kept here: on a phone the menu itself comes and goes).
@@ -337,10 +343,15 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     if (!phone) sidebar()
     Box(Modifier.weight(1f).fillMaxHeight()) {
     // The keyboard (search, a name being typed) moves nothing in the library: it covers what's below.
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)).padding(start = if (phone) 16.dp else 36.dp, end = if (phone) 16.dp else 36.dp)) {
+    val header = remember { CollapsingHeader() }
+    // A short screen (a phone on its side): the heading slides up out of the way as the notebooks
+    // scroll, and comes back as they scroll back to the top. Fixed, it filled the screen.
+    val short = LocalConfiguration.current.screenHeightDp < SHORT_DP
+    Column(Modifier.fillMaxSize().then(if (short) Modifier.nestedScroll(header) else Modifier).windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)).padding(start = if (phone) 16.dp else 36.dp, end = if (phone) 16.dp else 36.dp)) {
+      Column(Modifier.collapsing(short, header)) {
       if (phone) {
         // Room for the sky, with the way to the folders at the top.
-        Spacer(Modifier.height(if (minimal) 8.dp else 64.dp))
+        Spacer(Modifier.height(if (minimal) 8.dp else if (short) 32.dp else 64.dp))
         Box(
           Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(c.surface.copy(alpha = 0.7f)).clickable(onClickLabel = stringResource(R.string.folders)) { drawer = true },
           contentAlignment = Alignment.Center,
@@ -504,15 +515,16 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       Spacer(Modifier.height(18.dp))
       RulerDivider()
       Spacer(Modifier.height(22.dp))
+      }
 
       // Folders inside the open folder show as tiles above its notebooks.
       val subfolders = tileFolders
       when {
-        all.isEmpty() && !inTrash && folders.isEmpty() -> EmptyLibrary(onCreate = { creating = true })
-        notebooks.isEmpty() && query.isNotBlank() -> Text(stringResource(R.string.no_notebooks_match_n, query), style = MaterialTheme.typography.bodyLarge, color = c.inkMuted)
-        notebooks.isEmpty() && inStarred -> EmptyStarred()
-        notebooks.isEmpty() && subfolders.isEmpty() && currentFolder != null && !inAllFolders -> EmptyFolder(onCreate = { creating = true }, onNewFolder = { newFolder = NewFolderRequest(currentFolder.id) })
-        notebooks.isEmpty() && subfolders.isEmpty() && !inAllFolders -> EmptyLibrary(onCreate = { creating = true })
+        all.isEmpty() && !inTrash && folders.isEmpty() -> ShortScroll(short) { EmptyLibrary(onCreate = { creating = true }) }
+        notebooks.isEmpty() && query.isNotBlank() -> ShortScroll(short) { Text(stringResource(R.string.no_notebooks_match_n, query), style = MaterialTheme.typography.bodyLarge, color = c.inkMuted) }
+        notebooks.isEmpty() && inStarred -> ShortScroll(short) { EmptyStarred() }
+        notebooks.isEmpty() && subfolders.isEmpty() && currentFolder != null && !inAllFolders -> ShortScroll(short) { EmptyFolder(onCreate = { creating = true }, onNewFolder = { newFolder = NewFolderRequest(currentFolder.id) }) }
+        notebooks.isEmpty() && subfolders.isEmpty() && !inAllFolders -> ShortScroll(short) { EmptyLibrary(onCreate = { creating = true }) }
         else -> {
           // Each place starts at its top (the grid held on to a notebook there before, with the folder tiles above it out of sight).
           val grid = androidx.compose.runtime.key(selected) { androidx.compose.foundation.lazy.grid.rememberLazyGridState() }
@@ -824,16 +836,20 @@ private fun Sidebar(
   val nav = rememberSlidingSelection()
   // The open folder, or the folder it's folded away in.
   val lit = remember(folders, selected, collapsed) { folderPath(folders, selected).firstOrNull { it.id in collapsed }?.id ?: selected }
+  // A phone on its side: the whole menu scrolls as one (the folders' own list had no height left).
+  val short = LocalConfiguration.current.screenHeightDp < SHORT_DP
   Box(Modifier.width(268.dp).fillMaxHeight()) {
   Column(
     Modifier.fillMaxSize()
+      .then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier)
       .slidingHighlight(nav, lit ?: ALL_NOTEBOOKS, c.washBrush, 14.dp)
       // Not the keyboard's: Settings and Recently deleted stay where they are while she types.
       // (safeDrawing minus the keyboard isn't it: that also takes the navigation bar's gap away while it's up.)
       .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
       .padding(horizontal = 18.dp)
   ) {
-    Spacer(Modifier.height(if (com.tali.notes.theme.LocalMinimal.current) 44.dp else 120.dp))
+    // A phone on its side has little height: the folders and Settings need it more than the sky does.
+    Spacer(Modifier.height(if (short) 16.dp else if (com.tali.notes.theme.LocalMinimal.current) 44.dp else 120.dp))
     Wordmark(Modifier.padding(start = 8.dp))
     Spacer(Modifier.height(30.dp))
     NavRow(
@@ -899,7 +915,7 @@ private fun Sidebar(
       val y = if (bottom > scroll.value + scroll.viewportSize) minOf(bottom - scroll.viewportSize, top) else if (top < scroll.value) top else return@LaunchedEffect
       scroll.animateScrollTo(y.toInt(), tween(260, easing = com.tali.notes.ui.components.EaseOutStrong))
     }
-    Column(Modifier.weight(1f).verticalScroll(scroll)) {
+    Column(if (short) Modifier else Modifier.weight(1f).verticalScroll(scroll)) {
       if (folders.isEmpty()) {
         Text(
           stringResource(R.string.make_a_folder_for_each_course),
@@ -1598,7 +1614,7 @@ private fun MoveFolderDialog(f: Folder, folders: List<Folder>, onDismiss: () -> 
   DialogCard(onDismiss, width = 460) {
     Text(stringResource(R.string.move_n, f.name), style = MaterialTheme.typography.titleLarge, color = c.ink)
     Spacer(Modifier.height(12.dp))
-    Column(Modifier.weight(1f, fill = false).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+    Column((if (LocalWholeCard.current) Modifier else Modifier.weight(1f, fill = false)).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
       MoveTarget(stringResource(R.string.top_level), com.tali.notes.ui.components.TaliIcons.AllNotebooks, c.inkMuted, depth = 0, current = f.parentId == null) { onMove(null) }
       folderTree(folders).filter { it.first.id !in blocked }.forEach { (target, depth) ->
         MoveTarget(target.name, Icons.Outlined.Folder, Color(target.color), depth = depth + 1, current = target.id == f.parentId) { onMove(target.id) }
@@ -1880,3 +1896,56 @@ private const val PICKED_FOLDER = "folder:"
 
 /** Narrower than this (a phone): the folders become a drawer. */
 internal const val PHONE_DP = 600
+
+/** Under this height (dp, a phone on its side) the library's heading slides away as the notebooks scroll. */
+internal const val SHORT_DP = 500
+
+/** On a short screen, [content] scrolls (and, scrolling, slides the heading away first). */
+@Composable
+private fun ShortScroll(on: Boolean, content: @Composable () -> Unit) {
+  if (on) Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) { content() } else content()
+}
+
+/**
+ * The library's heading on a short screen: the notebooks' scrolling moves it up out of sight first
+ * (and brings it back once they're at their top again), as a collapsing bar does.
+ */
+internal class CollapsingHeader : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+  var height by mutableIntStateOf(0)
+  var offset by mutableFloatStateOf(0f)
+
+  override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+    if (available.y >= 0f) return Offset.Zero
+    val to = (offset + available.y).coerceIn(-height.toFloat(), 0f)
+    val used = to - offset
+    offset = to
+    return Offset(0f, used)
+  }
+
+  override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+    if (available.y <= 0f) return Offset.Zero
+    val to = (offset + available.y).coerceIn(-height.toFloat(), 0f)
+    val used = to - offset
+    offset = to
+    return Offset(0f, used)
+  }
+}
+
+/** Lays the heading out [CollapsingHeader.offset] higher, taking only the room still showing; a drag on it moves it too. */
+private fun Modifier.collapsing(on: Boolean, header: CollapsingHeader): Modifier =
+  if (!on) this else composed {
+    val drag = androidx.compose.foundation.gestures.rememberScrollableState { d ->
+      val to = (header.offset + d).coerceIn(-header.height.toFloat(), 0f)
+      val used = to - header.offset
+      header.offset = to
+      used
+    }
+    this.scrollable(drag, androidx.compose.foundation.gestures.Orientation.Vertical)
+      .clipToBounds()
+      .layout { measurable, constraints ->
+        val p = measurable.measure(constraints.copy(maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+        header.height = p.height
+        val off = header.offset.coerceIn(-p.height.toFloat(), 0f).toInt()
+        layout(p.width, p.height + off) { p.place(0, off) }
+      }
+  }

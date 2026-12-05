@@ -560,7 +560,7 @@ private fun ShapePacksDialog(settings: AppSettings, current: ShapeKind, vm: Note
   val packs = com.tali.notes.model.ShapePacks.all
   var shown by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(packs.firstOrNull { it.id in settings.starredPacks }?.id ?: packs.first().id) }
   val pack = packs.first { it.id == shown }
-  com.tali.notes.ui.library.DialogCard(onDismiss, width = 860) {
+  com.tali.notes.ui.library.DialogCard(onDismiss, width = 860, scrollsWhole = false) {
     Text(stringResource(R.string.more_shapes), style = MaterialTheme.typography.titleLarge, color = c.ink)
     Spacer(Modifier.height(4.dp))
     Text(stringResource(R.string.star_a_subject_to_keep_its), style = MaterialTheme.typography.bodySmall, color = c.inkMuted)

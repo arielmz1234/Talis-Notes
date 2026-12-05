@@ -1,5 +1,7 @@
 package com.tali.notes.ui.library
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -168,10 +170,16 @@ private fun Words(step: TourStep, modifier: Modifier) {
 @Composable
 private fun PictureFrame(content: @Composable (Modifier) -> Unit) {
   val c = Tali.colors
-  Box(
-    Modifier.size(280.dp, 230.dp).clip(RoundedCornerShape(22.dp)).background(c.surface).border(1.dp, c.line, RoundedCornerShape(22.dp)),
-    contentAlignment = Alignment.Center,
-  ) { content(Modifier.size(240.dp, 200.dp)) }
+  // A phone on its side: the picture shrinks, so the card (and its Next) fits the screen without scrolling.
+  val k = if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < SHORT_DP) 0.6f else 1f
+  Box(Modifier.size(280.dp * k, 230.dp * k), contentAlignment = Alignment.Center) {
+    Box(
+      Modifier.requiredSize(280.dp, 230.dp)
+        .graphicsLayer { scaleX = k; scaleY = k }
+        .clip(RoundedCornerShape(22.dp)).background(c.surface).border(1.dp, c.line, RoundedCornerShape(22.dp)),
+      contentAlignment = Alignment.Center,
+    ) { content(Modifier.size(240.dp, 200.dp)) }
+  }
 }
 
 /** One dot per step; the current one is a wider pill. Tapping a dot goes there. */

@@ -57,6 +57,8 @@ import com.tali.notes.ui.components.Segmented
 import com.tali.notes.ui.components.ToggleRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.graphics.Color
@@ -71,7 +73,7 @@ import com.tali.notes.ui.components.slidingOption
 import com.tali.notes.ui.components.ButtonRow
 
 @Composable
-fun DialogCard(onDismiss: () -> Unit, width: Int = 520, dim: Boolean = true, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+fun DialogCard(onDismiss: () -> Unit, width: Int = 520, dim: Boolean = true, scrollsWhole: Boolean = true, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
   val c = Tali.colors
   // The dialog's window fills the screen and the card is laid out inside it. A wrap-content window
   // had to be resized and re-centred by the system on every frame when the card's height animated
@@ -85,14 +87,24 @@ fun DialogCard(onDismiss: () -> Unit, width: Int = 520, dim: Boolean = true, con
       androidx.compose.runtime.SideEffect { window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND) }
     }
     com.tali.notes.ui.components.KeepFullScreen()
-    androidx.compose.foundation.layout.Box(
+    // A phone on its side: a card taller than the screen scrolls as a whole, so every part of it can
+    // be reached (its own scrolling middle had almost no height left). [scrollsWhole] off keeps a card
+    // that sizes its own scrolling parts to the screen (the subjects' shapes) as it was.
+    val whole = scrollsWhole && androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < SHORT_DP
+    androidx.compose.foundation.layout.BoxWithConstraints(
       Modifier.fillMaxSize()
+        .then(if (whole) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+    ) {
+    androidx.compose.foundation.layout.Box(
+      Modifier.fillMaxWidth()
+        .then(if (whole) Modifier.heightIn(min = maxHeight) else Modifier.fillMaxHeight())
         // A tap around the card closes it, as before.
         .pointerInput(onDismiss) { detectTapGestures { onDismiss() } }
         .windowInsetsPadding(WindowInsets.safeDrawing)
-        .padding(24.dp),
+        .padding(horizontal = 24.dp, vertical = if (whole) 8.dp else 24.dp),
       contentAlignment = Alignment.Center,
     ) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalWholeCard provides whole) {
       // A theme change (from Settings) eases the card's colours over instead of switching at once.
       // One card changing colour: a cross-fade of two copies showed through mid-way (the owner, 3 Dec 2026).
       com.tali.notes.theme.TaliColorsScope(easedColors(Tali.colors)) {
@@ -109,8 +121,13 @@ fun DialogCard(onDismiss: () -> Unit, width: Int = 520, dim: Boolean = true, con
       }
       }
     }
+    }
+    }
   }
 }
+
+/** Inside a card that scrolls as a whole (a phone on its side): its parts don't scroll on their own. */
+internal val LocalWholeCard = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** Where the eased colours are coming from and going to (plain fields: they change with [easedColors]'s own clock). */
 private class ColorEase(var from: com.tali.notes.theme.TaliColors, var to: com.tali.notes.theme.TaliColors, var pending: Boolean = false)
@@ -199,7 +216,7 @@ fun NewNotebookDialog(
   val create = { onCreate(NewNotebook(title.text.ifBlank { suggestedName }, paper, custom, paged, dark, cover, landscape = paged && landscape)) }
   DialogCard(onDismiss, width = 640) {
     // The choices scroll and give way first, so Cancel and Create below always fit on screen.
-    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+    Column(if (LocalWholeCard.current) Modifier else Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
       Row(verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
           Text(stringResource(R.string.new_notebook), style = MaterialTheme.typography.titleLarge, color = c.ink)
@@ -350,5 +367,6 @@ fun ConfirmDialog(title: String, body: String, confirm: String, destructive: Boo
  */
 @Composable
 fun androidx.compose.foundation.layout.ColumnScope.CardBody(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-  Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()), content = content)
+  if (LocalWholeCard.current) Column(content = content)
+  else Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()), content = content)
 }
