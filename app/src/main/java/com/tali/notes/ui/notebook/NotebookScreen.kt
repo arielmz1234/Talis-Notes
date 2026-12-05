@@ -1235,41 +1235,29 @@ private fun PdfViewerBar(
             ToolButton(Icons.Outlined.MoreHoriz, stringResource(R.string.more)) { open = true }
           }
           DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surface, offset = androidx.compose.ui.unit.DpOffset(0.dp, 6.dp)) {
-            if (onPages != null) {
-              DropdownMenuItem(
-                text = { Text(stringResource(R.string.all_pages)) },
-                leadingIcon = { Icon(Icons.Outlined.GridView, null) },
-                onClick = {
+            // Built like the writing ⋯ menu (tiles, a chip, a tick row), with only the viewer's choices.
+            Column(Modifier.width(330.dp).padding(horizontal = 10.dp, vertical = 4.dp)) {
+              Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (onPages != null) {
+                  MenuTile(Icons.Outlined.AutoStories, stringResource(R.string.all_pages), Modifier.weight(1f)) {
+                    open = false
+                    onPages()
+                  }
+                }
+                MenuTile(com.tali.notes.ui.components.TaliIcons.WholePage, stringResource(R.string.fit_to_screen), Modifier.weight(1f)) {
                   open = false
-                  onPages()
-                },
-              )
-            }
-            DropdownMenuItem(
-              text = { Text(stringResource(R.string.fit_to_screen)) },
-              leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.WholePage, null) },
-              onClick = {
-                open = false
-                onFit()
-              },
-            )
-            DropdownMenuItem(
-              text = { Text(stringResource(R.string.dark_paper)) },
-              leadingIcon = { Icon(Icons.Outlined.DarkMode, null) },
-              trailingIcon = { if (darkPaper) Icon(Icons.Outlined.Check, null, tint = c.accent) },
-              onClick = { onDarkPaper(!darkPaper) },
-            )
-            // On while looking; turning it off is the same as Write.
-            if (saved) {
-              DropdownMenuItem(
-                text = { Text(stringResource(R.string.view_only)) },
-                leadingIcon = { Icon(Icons.Outlined.Visibility, null) },
-                trailingIcon = { Icon(Icons.Outlined.Check, null, tint = c.accent) },
-                onClick = {
+                  onFit()
+                }
+              }
+              MenuChip(Icons.Outlined.DarkMode, stringResource(R.string.dark_paper), darkPaper, Modifier.fillMaxWidth().padding(top = 8.dp)) { onDarkPaper(!darkPaper) }
+              // On while looking; turning it off is the same as Write.
+              if (saved) {
+                HorizontalDivider(color = c.line, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                MenuSwitchRow(Icons.Outlined.Visibility, stringResource(R.string.view_only), checked = true) {
                   open = false
                   onWrite()
-                },
-              )
+                }
+              }
             }
           }
         }
