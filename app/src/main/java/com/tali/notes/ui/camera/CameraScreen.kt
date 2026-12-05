@@ -70,6 +70,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.CropFree
+import androidx.compose.material.icons.outlined.Cameraswitch
 import androidx.compose.material.icons.outlined.FlashAuto
 import androidx.compose.material.icons.outlined.FlashOff
 import androidx.compose.material.icons.outlined.FlashOn
@@ -90,8 +91,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.animateFloat
@@ -118,6 +121,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -143,7 +149,10 @@ import com.tali.notes.ui.library.ConfirmDialog
 import java.io.File
 import java.util.concurrent.Executors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 
 /**
@@ -341,11 +350,18 @@ private fun CameraPart(
     }
   var camera by remember { mutableStateOf<Camera?>(null) }
   var failed by remember { mutableStateOf(false) }
-  LaunchedEffect(granted) {
+  // The front camera (the flip button, shown when there are both); the back one first.
+  var front by remember { mutableStateOf(false) }
+  var canFlip by remember { mutableStateOf(false) }
+  LaunchedEffect(granted, front) {
     if (!granted) return@LaunchedEffect
     runCatching {
         val provider = withContext(Dispatchers.IO) { ProcessCameraProvider.getInstance(context).get() }
-        val selector = if (provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
+        val hasBack = provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)
+        val hasFront = provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
+        canFlip = hasBack && hasFront
+        if (front && !hasFront) front = false
+        val selector = if ((front || !hasBack) && hasFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
         val p = Preview.Builder().setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(fourThree).build()).build()
         p.surfaceProvider = preview.surfaceProvider
         provider.unbindAll()
@@ -360,8 +376,42 @@ private fun CameraPart(
   val sound = remember { MediaActionSound().apply { load(MediaActionSound.SHUTTER_CLICK) } }
   DisposableEffect(Unit) { onDispose { sound.release() } }
   var flash by remember { mutableStateOf(ImageCapture.FLASH_MODE_OFF) }
+  // Flipping, as the iPad's own camera does it: the last frame freezes blurred and turns over like a
+  // card (dark behind it), the other camera comes on underneath, and the frozen frame fades away once
+  // its picture shows; the button gives a half turn meanwhile.
+  val veil = remember { Animatable(0f) }
+  val turn = remember { Animatable(0f) }
+  val spin = remember { Animatable(0f) }
+  var flipping by remember { mutableStateOf(false) }
+  // The last frame before flipping, held blurred while the cameras swap (the preview goes black meanwhile).
+  var still by remember { mutableStateOf<ImageBitmap?>(null) }
+  fun flip() {
+    if (taking || flipping || camera == null) return
+    flipping = true
+    val old = camera
+    still = runCatching { preview.bitmap?.asImageBitmap() }.getOrNull()
+    scope.launch {
+      launch { spin.animateTo(spin.targetValue + 180f, tween(380, easing = EaseOutStrong)) }
+      veil.snapTo(1f)
+      turn.snapTo(0f)
+      front = !front
+      turn.animateTo(180f, tween(440, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+      // Cleared once the other camera's picture is flowing (not only bound: its first frames come later).
+      withTimeoutOrNull(2500) {
+        snapshotFlow { camera }.first { it !== old && it != null }
+        while (preview.previewStreamState.value != PreviewView.StreamState.STREAMING) delay(16)
+        // "Streaming" comes before the first picture on some cameras: wait until it shows something.
+        while (!showsPicture(preview)) delay(50)
+      }
+      // Its first frames reach the screen a moment after they reach the preview.
+      delay(250)
+      veil.animateTo(0f, tween(320, easing = EaseOutStrong))
+      still = null
+      flipping = false
+    }
+  }
   fun take() {
-    if (taking || camera == null) return
+    if (taking || flipping || camera == null) return
     taking = true
     runCatching { sound.play(MediaActionSound.SHUTTER_CLICK) }
     scope.launch {
@@ -372,7 +422,9 @@ private fun CameraPart(
     // Turned for the way the screen is now, so the picture comes out the way she sees it.
     val held = preview.display?.rotation ?: Surface.ROTATION_0
     capture.targetRotation = held
-    val learned = learnedTurn(context, held)
+    // A half turn learned for this tablet's back camera; the front one comes out as it should.
+    val selfie = front
+    val learned = if (selfie) 0 else learnedTurn(context, held)
     capture.takePicture(
       worker,
       object : ImageCapture.OnImageCapturedCallback() {
@@ -380,7 +432,7 @@ private fun CameraPart(
           val rotation = image.imageInfo.rotationDegrees
           val raw = runCatching { image.toBitmap() }.onFailure { android.util.Log.w("Camera", "decode", it) }.getOrNull()
           image.close()
-          val s = raw?.let { runCatching { prepare(PageImage.turned(PageImage.scaledTo(it, MAX_SIDE), rotation / 90 + learned)).copy(held = held) }.onFailure { android.util.Log.w("Camera", "prepare", it) }.getOrNull() }
+          val s = raw?.let { runCatching { prepare(PageImage.turned(PageImage.scaledTo(it, MAX_SIDE), rotation / 90 + learned)).copy(held = held.takeUnless { selfie }) }.onFailure { android.util.Log.w("Camera", "prepare", it) }.getOrNull() }
           scope.launch {
             taking = false
             if (s != null) onTaken(s)
@@ -424,6 +476,25 @@ private fun CameraPart(
         }
     ) {
       if (granted) AndroidView({ preview }, Modifier.fillMaxSize())
+      if (veil.value > 0f) {
+        // Dark behind the turning card, hiding the preview while the cameras swap.
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil.value }.background(NIGHT))
+        still?.let {
+          Image(
+            it, null,
+            Modifier.fillMaxSize()
+              .graphicsLayer {
+                alpha = veil.value
+                // Past edge-on, the card's other side: the same frame, the right way round.
+                val t = turn.value
+                rotationY = if (t <= 90f) t else t - 180f
+                cameraDistance = 10f * density
+              }
+              .blur(28.dp),
+            contentScale = ContentScale.FillBounds,
+          )
+        }
+      }
       // The focus ring and the shutter's flash.
       Canvas(Modifier.fillMaxSize()) {
         focus?.let { f ->
@@ -433,6 +504,7 @@ private fun CameraPart(
             drawCircle(Color.White.copy(alpha = (1f - t) * 0.9f), r, f, style = Stroke(1.5.dp.toPx()))
           }
         }
+        if (veil.value > 0f) drawRect(NIGHT.copy(alpha = veil.value * 0.2f))
         if (blink.value > 0f) drawRect(Color.White.copy(alpha = blink.value))
       }
     }
@@ -466,29 +538,40 @@ private fun CameraPart(
         }
       }
     }
+    val flipSlot: @Composable () -> Unit = {
+      if (canFlip) Box(Modifier.graphicsLayer { rotationZ = spin.value }) { RoundButton(Icons.Outlined.Cameraswitch, stringResource(R.string.cam_flip), onClick = ::flip) }
+    }
     val saveSlot: @Composable () -> Unit = {
       AnimatedVisibility(pages.isNotEmpty(), enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut() + scaleOut(targetScale = 0.9f)) {
         pages.lastOrNull()?.let { SavePill(it.thumb, pages.size, onSave) }
       }
     }
     if (wide) {
+      // The shutter in the very middle from top to bottom, the flip button just above it and the save
+      // pill below. Across: the middle of the dark strip beside the picture (4:3), but never nearer the
+      // edge than the system bars allow, so on a phone it keeps close to the edge and out of the picture.
+      val density = LocalDensity.current
+      val endInset = with(density) { WindowInsets.safeDrawing.getRight(this, LayoutDirection.Ltr).toDp() }
+      val strip = ((maxWidth - maxHeight * 4f / 3f) / 2).coerceAtLeast(0.dp)
+      val margin = if (endInset > 0.dp) 8.dp else 24.dp
+      val x = minOf(maxWidth - strip / 2, maxWidth - endInset - margin - 42.dp)
       Column(
-        edge.align(Alignment.CenterEnd).fillMaxHeight().width(120.dp),
+        Modifier.offset(x = x - 100.dp, y = maxHeight / 2 - 42.dp - 72.dp).width(200.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween,
       ) {
-        Spacer(Modifier.height(52.dp))
-        Spacer(Modifier.size(52.dp))
+        Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) { flipSlot() }
+        Spacer(Modifier.height(20.dp))
         Shutter(taking, enabled = granted && camera != null, onClick = ::take)
-        Box(Modifier.height(64.dp), contentAlignment = Alignment.Center) { saveSlot() }
-        Spacer(Modifier.height(1.dp))
+        Spacer(Modifier.height(32.dp))
+        Box(Modifier.height(56.dp), contentAlignment = Alignment.Center) { saveSlot() }
       }
     } else {
       Row(
         edge.align(Alignment.BottomCenter).fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Spacer(Modifier.weight(1f))
+        // The flip button right beside the shutter.
+        Box(Modifier.weight(1f).padding(end = 28.dp), contentAlignment = Alignment.CenterEnd) { flipSlot() }
         Shutter(taking, enabled = granted && camera != null, onClick = ::take)
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { saveSlot() }
       }
@@ -551,10 +634,13 @@ private fun EditPart(
 
   BoxWithConstraints(Modifier.fillMaxSize().background(NIGHT).windowInsetsPadding(WindowInsets.safeDrawing)) {
     val wide = maxWidth > maxHeight
+    // A phone on its side: everything on one screen (four looks in a row, tighter spacing).
+    val short = maxHeight < 500.dp
     val panel: @Composable (Modifier) -> Unit = { m ->
       EditPanel(
         modifier = m,
         wide = wide,
+        short = short,
         step = step,
         pages = pages,
         working = working || turning,
@@ -590,7 +676,7 @@ private fun EditPart(
     if (wide)
       Row(Modifier.fillMaxSize()) {
         picture(Modifier.weight(1f).fillMaxHeight())
-        Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) { panel(Modifier.padding(16.dp).width(300.dp)) }
+        Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) { panel(Modifier.padding(if (short) 8.dp else 16.dp).width(300.dp)) }
       }
     else
       Column(Modifier.fillMaxSize()) {
@@ -604,6 +690,7 @@ private fun EditPart(
 private fun EditPanel(
   modifier: Modifier,
   wide: Boolean,
+  short: Boolean,
   step: Step,
   pages: Int,
   working: Boolean,
@@ -620,14 +707,14 @@ private fun EditPanel(
   onSave: () -> Unit,
 ) {
   val c = Tali.colors
-  Column(modifier.quietSurface().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+  Column(modifier.quietSurface().padding(if (short) 14.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(if (short) 10.dp else 14.dp)) {
     Text(stringResource(if (step == Step.CROP) R.string.cam_crop else R.string.cam_look), style = MaterialTheme.typography.titleLarge, color = c.ink)
     if (step == Step.CROP) {
       Text(stringResource(R.string.cam_corners), style = MaterialTheme.typography.bodyMedium, color = c.inkMuted)
     } else {
-      LookChoices(look, samples, columns = if (wide) 2 else 4, onLook)
+      LookChoices(look, samples, columns = if (wide && !short) 2 else 4, onLook)
     }
-    if (wide) Spacer(Modifier.height(8.dp))
+    if (wide && !short) Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
       SmallTool(Icons.Outlined.Replay, stringResource(R.string.cam_retake), Modifier.weight(1f), onRetake)
       SmallTool(Icons.AutoMirrored.Outlined.RotateRight, stringResource(R.string.cam_turn), Modifier.weight(1f), onTurn)
@@ -707,7 +794,7 @@ private fun LookChoices(look: Look, samples: Map<Look, ImageBitmap>, columns: In
               samples[l]?.let { Image(it, null, Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Fit) }
             }
             Spacer(Modifier.height(4.dp))
-            Text(stringResource(lookName(l)), style = MaterialTheme.typography.labelMedium, color = if (on) c.ink else c.inkMuted, maxLines = 1)
+            com.tali.notes.ui.components.FitText(stringResource(lookName(l)), style = MaterialTheme.typography.labelMedium, color = if (on) c.ink else c.inkMuted)
           }
         }
       }
@@ -929,6 +1016,18 @@ private fun hasCamera(context: Context) = ContextCompat.checkSelfPermission(cont
  * remembered for that way of holding the tablet and later pictures come out turned already; another
  * half turn undoes it. Quarter turns aren't learned: a page taken sideways is often on purpose.
  */
+/** The preview shows a picture (not the black it goes while the camera changes). */
+private fun showsPicture(preview: PreviewView): Boolean {
+  val b = preview.bitmap ?: return false
+  val small = Bitmap.createScaledBitmap(b, 16, 16, true)
+  var bright = 0
+  for (y in 0 until 16) for (x in 0 until 16) {
+    val c = small.getPixel(x, y)
+    bright = maxOf(bright, (c shr 16 and 255) + (c shr 8 and 255) + (c and 255))
+  }
+  return bright > 60
+}
+
 private fun learnedTurn(context: Context, held: Int): Int = context.getSharedPreferences("camera", Context.MODE_PRIVATE).getInt("turn$held", 0)
 
 private fun learnTurn(context: Context, held: Int) {

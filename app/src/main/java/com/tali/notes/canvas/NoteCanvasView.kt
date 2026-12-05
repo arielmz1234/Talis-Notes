@@ -1858,7 +1858,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   /** Whether a touch at [screen] lands on the active shape's dots or on the selection (to move, resize or turn it). */
   private fun grabsEdit(screen: Pt): Boolean {
     val hit = HANDLE_HIT_DP * density
-    lineJoint()?.let { j -> if (camera.toScreen(j.at).dist(screen) < hit) return true }
+    if (lineJoints().any { camera.toScreen(it.at).dist(screen) < hit }) return true
     currentActiveShape()?.let { shape -> if (handleAt(shape, screen) >= 0) return true }
     val sb = selectionBounds ?: return false
     val r = screenRect(sb, Affine.IDENTITY).apply { inset(-8f * density, -8f * density) }
@@ -2379,6 +2379,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
               maxPointers = 2
               multiTapMoved = false
               fingerDownTime = e.downTime
+              // Moving the page starts here, not with the finger that was about to write: from the end
+              // of the notebook the two can pull for a new page too.
+              startMoving(e)
+              slidePull = pulling
               startPinch(e)
             }
             isDrawingMode() -> Unit
@@ -2494,13 +2498,15 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     selectionBounds?.let { sb ->
       if (eraserOverride) return@let
       val r = screenRect(sb, Affine.IDENTITY).apply { inset(-8f * density, -8f * density) }
-      lineJoint()?.let { j ->
+      lineJoints().minByOrNull { camera.toScreen(it.at).dist(screen) }?.let { j ->
         val d = camera.toScreen(j.at).dist(screen)
         if (d < HANDLE_HIT_DP * density && d <= resizeChip(r).dist(screen) && d <= moveChip(r).dist(screen)) {
           jointDrag = j
           jointGrab = j.at - p
           jointScale = 1f
           jointPreview = null
+          snapTargets = gatherSnapTargets(selection.map { it.id }.toSet())
+          snap = newSnap()
           dragTransform = Affine.IDENTITY
           tiles.hidden = selection.map { it.id }.toSet()
           mode = Mode.JOINT_SELECTION
@@ -2576,11 +2582,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       clearSelection()
       // Landing away from what's picked up only puts it down and writes nothing, as a tap away
       // does in other notes apps (the owner, 1 Dec 2026: after hold-to-shape, tapping away left a
-      // dot; the iPad app does the same). The lasso still starts a new loop straight away.
-      if (tool != Tool.LASSO && !eraserOverride) {
-        mode = Mode.IGNORE
-        return
-      }
+      // dot; the iPad app does the same), whatever the tool, the lasso and the eraser too (5 Dec 2026).
+      mode = Mode.IGNORE
+      return
     }
 
     val effective = if (eraserOverride) Tool.ERASER else tool
@@ -2752,6 +2756,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
           edgeFrameAt = 0L
           postOnAnimation(edgeStep)
         }
+        if (edgeRest == null) edgeRest = EdgeRest(dragScreen, e.eventTime, density)
         invalidate()
       }
       Mode.JOINT_SELECTION -> {
@@ -2762,7 +2767,15 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         if (len < 0.01f) return
         val dir = (j.at - j.pivot) * (1f / len)
         var k = ((world(e, idx) + jointGrab - j.pivot).dot(dir) / len).coerceIn(0.05f, 20f)
-        if (abs(k - 1f) < 0.02f) k = 1f
+        // The joint's end snaps like one line's end: onto an edge it reaches along its line, else
+        // lining up (along the line) with other shapes' sides, middles and corners.
+        val raw = j.pivot + dir * (len * k)
+        val onEdge = Snap.alongLine(j.pivot, raw, snapTargets, snap)
+        val lined = if (onEdge == null) Snap.alongAngle(j.pivot, raw, snapTargets, snap).takeIf { it.second.isNotEmpty() } else null
+        val snapped = onEdge ?: lined?.first
+        if (snapped != null) k = ((snapped - j.pivot).dot(dir) / len).coerceIn(0.05f, 20f)
+        else if (abs(k - 1f) < 0.02f) k = 1f
+        showSnap(onEdge?.let { listOf(SnapGuide.Touch(it)) } ?: lined?.second.orEmpty())
         jointScale = k
         jointPreview = selection.mapIndexed { i, item -> (item as? ShapeItem)?.let { lengthened(it, j.fixedA[i], k) } ?: item }
         invalidate()
@@ -3066,6 +3079,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       }
       Mode.JOINT_SELECTION -> {
         val moved = jointPreview
+        endSnap()
         jointDrag = null
         jointPreview = null
         tiles.hidden = emptySet()
@@ -3415,6 +3429,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       postOnAnimation(edgeStep)
     }
   }
+  /** How a selection is being carried (a new one for each drag). */
+  private var edgeRest: EdgeRest? = null
   private var edgeSince = 0L
   private var edgeFrameAt = 0L
 
@@ -3438,16 +3454,18 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       val memo = carriedMemo
       if (mode != Mode.MOVE_SELECTION && memo == null) {
         edgeScrolling = false
+        edgeRest = null
         return
       }
       val now = SystemClock.uptimeMillis()
+      val settled = memo != null || edgeRest?.settled(dragScreen, now) == true
       val v = if (memo != null) edgeVelocity(memo, memo = true) else edgeVelocity(dragScreen)
       if (v.x == 0f && v.y == 0f) {
         edgeSince = 0L
       } else {
         if (edgeSince == 0L) edgeSince = now
         // Passing an edge on the way somewhere doesn't scroll; resting there does.
-        if (now - edgeSince >= (if (memo != null) MEMO_EDGE_DWELL_MS else EDGE_DWELL_MS) && edgeFrameAt != 0L) {
+        if (settled && now - edgeSince >= (if (memo != null) MEMO_EDGE_DWELL_MS else EDGE_DWELL_MS) && edgeFrameAt != 0L) {
           val dt = ((now - edgeFrameAt).coerceAtMost(32L)) / 1000f
           camera.pan(-v.x * dt, -v.y * dt)
           afterCameraMove()
@@ -5122,7 +5140,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
    * or shorter by the same share of its length, each along its own direction; [fixedA] says, for
    * each line in the selection, whether its first end stays put (otherwise its second does).
    */
-  private class LineJoint(val pivot: Pt, val at: Pt, val fixedA: List<Boolean>)
+  private class LineJoint(val pivot: Pt, val at: Pt, val fixedA: List<Boolean>, val meets: Boolean = false, private val other: LineJoint? = null) {
+    /** The same lines' joint at the longest line's other end. */
+    val flipped: LineJoint? get() = other
+  }
 
   private var jointDrag: LineJoint? = null
   private var jointGrab = Pt.ZERO
@@ -5135,8 +5156,15 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
    * Two or more lines picked up together get one joint that lengthens or shortens them all
    * together, like one line's end dot does for one. Where lines meet at a point (arrows from one
    * joint of a truss) that end of each stays put; the others keep their back end (the one behind,
-   * along the longest line). The joint sits on the longest line's free end.
+   * along the longest line). The joint sits on the longest line's free end; with no meeting point
+   * both ends of the longest line have one, each stretching them all from the other side (Tali,
+   * 5 Dec 2026: only one end could be dragged).
    */
+  private fun lineJoints(): List<LineJoint> {
+    val j = lineJoint() ?: return emptyList()
+    return listOfNotNull(j, j.flipped.takeIf { !j.meets })
+  }
+
   private fun lineJoint(): LineJoint? {
     if (selection.size < 2 || cropping != null) return null
     val ends = selection.map { lineEnds(it) ?: return null }
@@ -5172,7 +5200,13 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         else -> a.dot(dir) <= b.dot(dir)
       }
     }
-    return LineJoint(pivot, at, fixedA)
+    val flippedA = ends.mapIndexed { i, (a, b) ->
+      when {
+        i == longest -> !longFixedA
+        else -> a.dot(dir) > b.dot(dir)
+      }
+    }
+    return LineJoint(pivot, at, fixedA, meet != null, LineJoint(at, pivot, flippedA, false, null))
   }
 
   /** [item] made [k] times as long, from its first end ([fixedA]) or its second, along its own direction. */
@@ -5210,6 +5244,20 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
   /** The joint of several lines: a dashed line from the fixed end (a small ring) to the joint (a dot in a halo), and while dragged how long they now are. */
   private fun drawLineJoint(canvas: Canvas) {
+    if (mode != Mode.JOINT_SELECTION) {
+      val all = lineJoints()
+      // Two joints (one at each end): both dots, no fixed-end ring.
+      if (all.size > 1) {
+        val a = camera.toScreen(all[0].at)
+        val b = camera.toScreen(all[1].at)
+        jointGuide.color = handleColor
+        jointGuide.alpha = 150
+        jointGuide.strokeWidth = 1.5f * density
+        canvas.drawLine(a.x, a.y, b.x, b.y, jointGuide)
+        for (p in listOf(a, b)) drawJointDot(canvas, p)
+        return
+      }
+    }
     val j = (if (mode == Mode.JOINT_SELECTION) jointDrag else lineJoint()) ?: return
     val pivot = camera.toScreen(j.pivot)
     val at = camera.toScreen(if (mode == Mode.JOINT_SELECTION) j.pivot + (j.at - j.pivot) * jointScale else j.at)
@@ -5222,12 +5270,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     jointRing.strokeWidth = 2f * density
     jointRing.alpha = 255
     canvas.drawCircle(pivot.x, pivot.y, 4f * density, jointRing)
-    jointRing.alpha = 70
-    jointRing.strokeWidth = 5f * density
-    canvas.drawCircle(at.x, at.y, 11.5f * density, jointRing)
-    drawHandle(canvas, at.x, at.y, 7f)
-    jointDot.color = handleColor
-    canvas.drawCircle(at.x, at.y, 2.6f * density, jointDot)
+    drawJointDot(canvas, at)
     if (mode == Mode.JOINT_SELECTION) {
       val label = "${Math.round(jointScale * 100)}%"
       angleText.textSize = 13f * density
@@ -5242,6 +5285,17 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       canvas.drawRoundRect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, h / 2, h / 2, angleBubble)
       canvas.drawText(label, cx, cy + 4.5f * density, angleText)
     }
+  }
+
+  /** A joint's dot: a dot in a halo. */
+  private fun drawJointDot(canvas: Canvas, at: Pt) {
+    jointRing.color = handleColor
+    jointRing.alpha = 70
+    jointRing.strokeWidth = 5f * density
+    canvas.drawCircle(at.x, at.y, 11.5f * density, jointRing)
+    drawHandle(canvas, at.x, at.y, 7f)
+    jointDot.color = handleColor
+    canvas.drawCircle(at.x, at.y, 2.6f * density, jointDot)
   }
 
   /**
@@ -5696,14 +5750,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     // them (once our copies show) by the time the page slides.
     if (e.actionMasked == MotionEvent.ACTION_DOWN) shadowWaitingInk(HIDE_AFTER_FRAMES)
     if (e.actionMasked == MotionEvent.ACTION_DOWN) {
-      velocity?.recycle()
-      velocity = VelocityTracker.obtain().also { it.addMovement(e) }
-      zoomAtDown = camera.zoom
-      // Only a pull that starts at the end of the notebook can open space for a new page; a
-      // fast scroll down just stops there.
-      pulling = !viewOnly && pageCount != null && pullDp() >= REST_DP - 4f
-      // Whatever already showed below the last page (zoomed out, it can be a lot) isn't a pull.
-      pullOffset = if (pulling) max(0f, pullDp() - REST_DP) else 0f
+      startMoving(e)
+      slidePull = false
       fingerStart = Pt(e.x, e.y)
       fingerDownTime = SystemClock.uptimeMillis()
       maxPointers = 1
@@ -5866,6 +5914,18 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     if (animating) postInvalidateOnAnimation()
   }
 
+  /** Fingers begin to move the page. */
+  private fun startMoving(e: MotionEvent) {
+    velocity?.recycle()
+    velocity = VelocityTracker.obtain().also { it.addMovement(e) }
+    zoomAtDown = camera.zoom
+    // Only a pull that starts at the end of the notebook can open space for a new page; a
+    // fast scroll down just stops there.
+    pulling = !viewOnly && pageCount != null && pullDp() >= REST_DP - 4f
+    // Whatever already showed below the last page (zoomed out, it can be a lot) isn't a pull.
+    pullOffset = if (pulling) max(0f, pullDp() - REST_DP) else 0f
+  }
+
   private fun drawPadlock(canvas: Canvas, cx: Float, cy: Float, alpha: Float, scale: Float, open: Float, progress: Float = -1f) =
     LockGlyph.draw(canvas, density, darkPaper || deskIsDark(), cx, cy, alpha, scale, open, progress, accentColor)
 
@@ -5946,8 +6006,12 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         // Measured from where the fingers landed, so a slow drag still counts as moving.
         if (hypot(fx - tapStartFocus.x, fy - tapStartFocus.y) > touchSlop || kotlin.math.abs(span - tapStartSpan) > touchSlop) multiTapMoved = true
         camera.pan(fx - lastFocusX, resisted(fy - lastFocusY))
+        // Writing with a finger, two fingers are how she pulls for a new page, and they drift apart or
+        // together as they slide: that only zooms once it's clearly a pinch.
+        if (slidePull && kotlin.math.abs(span - tapStartSpan) > 7f * density + 0.5f * kotlin.math.abs(fy - tapStartFocus.y)) slidePull = false
         val r = resist
-        if (r != null && span > 10f) {
+        if (slidePull) Unit
+        else if (r != null && span > 10f) {
           val want = r.shownFor(span)
           camera.zoomAround(fx, fy, want / camera.zoom)
           // Held at the closest zoom (or the floor): carry on from there, so pinching back acts at once.
@@ -6135,7 +6199,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       else camera.x.coerceIn(-margin - inset, pageLayout.width + margin - viewW)
     val minY = -topClearance / camera.zoom
     // A little room under the last page; more while her fingers pull at it (or it springs back).
-    val room = if (pulling || cameraAnimator?.isRunning == true) MAX_PULL_DP else REST_DP
+    // [pullOffset]: a page shorter than the screen already shows room below it.
+    val room = if (pulling || cameraAnimator?.isRunning == true) MAX_PULL_DP + pullOffset else REST_DP
     val maxY = maxOf(minY, lastPageBottom(n) + room / camera.zoom - viewH)
     val y = camera.y.coerceIn(minY, maxY)
     if (x != camera.x || y != camera.y) camera.set(Viewport(x, y, camera.zoom))
@@ -6152,6 +6217,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
   /** Fingers are on the page and started at its end (so it may be pulled past the last page). */
   private var pulling = false
+
+  /** Two fingers moving the page while a finger writes, from the notebook's end: sliding, until they clearly pinch. */
+  private var slidePull = false
 
   /** How much showed below the last page already when the pull began (not part of the pull). */
   private var pullOffset = 0f
@@ -6178,11 +6246,14 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     if (pull >= ADD_PULL_DP) {
       setPages(n + 1)
       performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+      // Pages shorter than the screen: pulled further than the new end, it glides back to it.
+      val end = maxOf(-topClearance / camera.zoom, lastPageBottom(n + 1) + REST_DP / camera.zoom - height / camera.scale)
+      if (camera.y > end) animateCamera(Viewport(camera.x, end, camera.zoom))
       invalidate()
       return true
     }
     val viewH = height / camera.scale
-    animateCamera(Viewport(camera.x, lastPageBottom(n) + REST_DP / camera.zoom - viewH, camera.zoom))
+    animateCamera(Viewport(camera.x, lastPageBottom(n) + (REST_DP + pullOffset) / camera.zoom - viewH, camera.zoom))
     return true
   }
 

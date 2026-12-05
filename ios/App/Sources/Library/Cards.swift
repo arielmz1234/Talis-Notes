@@ -20,7 +20,8 @@ struct Sidebar: View {
   var vanishing: Set<String> = []
   var fresh: Set<String> = []
   @AppStorage("minimal") private var minimal = false
-  @State private var collapsed: Set<String> = []
+  /// The folders folded away (the library keeps it: a phone's side menu comes and goes).
+  @Binding var collapsed: Set<String>
   /// The folder whose hold menu is open.
   @State private var holdingFolder: String?
   /// Where the folder rows are, for the list's hold, and the one sinking as it's held.
@@ -28,9 +29,39 @@ struct Sidebar: View {
   @State private var sinking: String?
   @Namespace private var nav
 
+  @Environment(\.verticalSizeClass) private var heightClass
+
   var body: some View {
+    // A phone on its side has little height: the whole menu scrolls as one (a list of its own
+    // between the rows above and Settings below had room for one folder).
+    if heightClass == .compact {
+      ScrollView { column(short: true) }.scrollIndicators(.hidden)
+    } else {
+      column(short: false)
+    }
+  }
+
+  private var folderStack: some View {
     VStack(alignment: .leading, spacing: 0) {
-      Spacer().frame(height: minimal ? 44 : 120)
+      if lib.folders.isEmpty {
+        Text(L("make_a_folder_for_each_course")).font(TaliType.bodySmall).foregroundStyle(c.inkFaint)
+          .padding(.horizontal, 10).padding(.vertical, 6)
+        Button(L("new_folder")) { onNewFolder(nil) }.font(TaliType.labelLarge).foregroundStyle(c.accent)
+          .padding(.horizontal, 10).padding(.vertical, 6)
+      }
+      ForEach(tree, id: \.folder.id) { f, depth in folderRow(f).padding(.leading, CGFloat(depth) * 16) }
+    }
+    .holdsCards(holdSpots, allowed: { key in lib.folders.contains { $0.id == (key.base as? String) } }) { key in
+      guard let id = key.base as? String else { return }
+      sinking = id
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { if sinking == id { sinking = nil } }
+      holdingFolder = id
+    }
+  }
+
+  private func column(short: Bool) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Spacer().frame(height: short ? 16 : minimal ? 44 : 120)
       Wordmark().padding(.leading, 8)
       Spacer().frame(height: 30)
       NavRow(label: L("all_notebooks"), count: lib.notebooks.count, selected: lib.shelf == .all, nav: nav, key: Shelf.all) {
@@ -62,25 +93,23 @@ struct Sidebar: View {
       }
       .accessibilityIdentifier("sidebar-all-folders")
       Spacer().frame(height: 6)
-      ScrollView {
-        VStack(alignment: .leading, spacing: 0) {
-          if lib.folders.isEmpty {
-            Text(L("make_a_folder_for_each_course")).font(TaliType.bodySmall).foregroundStyle(c.inkFaint)
-              .padding(.horizontal, 10).padding(.vertical, 6)
-            Button(L("new_folder")) { onNewFolder(nil) }.font(TaliType.labelLarge).foregroundStyle(c.accent)
-              .padding(.horizontal, 10).padding(.vertical, 6)
-          }
-          ForEach(tree, id: \.folder.id) { f, depth in folderRow(f).padding(.leading, CGFloat(depth) * 16) }
-        }
-        .holdsCards(holdSpots, allowed: { key in lib.folders.contains { $0.id == (key.base as? String) } }) { key in
-          guard let id = key.base as? String else { return }
-          sinking = id
-          DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { if sinking == id { sinking = nil } }
-          holdingFolder = id
+      if short {
+        folderStack
+        Spacer().frame(height: 12)
+      } else {
+        ScrollViewReader { scroller in
+          ScrollView { folderStack }
+            .scrollIndicators(.hidden)
+            .slidingClip(in: nav)
+            // Opening a folded folder brings what's in it onto the screen; a new folder comes into view too.
+            .onChange(of: collapsed) { old, now in
+              if let f = tree.last(where: { old.subtracting(now).contains($0.folder.id) })?.folder { reveal(f.id, scroller) }
+            }
+            .onChange(of: fresh) { _, now in
+              if let f = tree.last(where: { now.contains($0.folder.id) })?.folder { reveal(f.id, scroller) }
+            }
         }
       }
-      .scrollIndicators(.hidden)
-      .slidingClip(in: nav)
       if !lib.trash.isEmpty {
         NavRow(label: L("recently_deleted"), count: lib.trash.count, selected: lib.shelf == .trash, nav: nav, key: Shelf.trash) {
           Image(systemName: "trash").font(.system(size: 16)).foregroundStyle(lib.shelf == .trash ? c.blue : c.inkMuted)
@@ -121,15 +150,15 @@ struct Sidebar: View {
       .padding(.bottom, 10)
     }
     .padding(.horizontal, 18)
-    .slidingHighlight(nav, selected: lib.shelf, fill: .across([c.lilac, c.sky]), corner: 14)
+    .slidingHighlight(nav, selected: lit, fill: .across([c.lilac, c.sky]), corner: 14)
     .onChange(of: holdingFolder) { _, now in HoldTracker.menu("sidebar", open: now != nil) }
   }
 
   private func folderRow(_ f: Folder) -> some View {
-    let selected = lib.shelf == .folder(f.id)
+    let selected = lit == .folder(f.id)
     let tint = Color(argb: f.color)
     let hasChildren = lib.folders.contains { $0.parentId == f.id }
-    let expanded = !collapsed.contains(f.id) || openPath.contains(f.id)
+    let expanded = !collapsed.contains(f.id)
     return NavRow(
       label: f.name, count: lib.count(in: f.id, deep: true), selected: selected, nav: nav, key: Shelf.folder(f.id),
       fill: .across(folderWashColors(tint, dark: c.isDark)), clipped: true, trailing: hasChildren
@@ -179,21 +208,35 @@ struct Sidebar: View {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: action)
   }
 
+  /// Scrolls just enough to show the last of what's in [id], once it's laid out; never past the folder itself.
+  private func reveal(_ id: String, _ scroller: ScrollViewProxy) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+      let inside = FolderTree.descendants(of: id, in: lib.folders)
+      let rows = tree.map(\.folder.id)
+      let last = rows.last { inside.contains($0) }
+      withAnimation(Ease.outStrong(duration: 0.26)) {
+        scroller.scrollTo(last ?? id)
+        // More than fits: from the folder down.
+        if let last, let a = rows.firstIndex(of: id), let b = rows.firstIndex(of: last), b - a >= 5 { scroller.scrollTo(id, anchor: .top) }
+      }
+    }
+  }
+
   private func pick(_ s: Shelf) {
     lib.shelf = s
     onPicked()
   }
 
-  private var openPath: Set<String> {
-    guard case .folder(let id) = lib.shelf else { return [] }
-    return Set(FolderTree.path(to: id, in: lib.folders).map(\.id))
+  /// The row lit up: the open shelf, or, with the open folder folded away, the folder it's folded into.
+  private var lit: Shelf {
+    guard case .folder(let id) = lib.shelf, let f = FolderTree.path(to: id, in: lib.folders).first(where: { collapsed.contains($0.id) }) else { return lib.shelf }
+    return .folder(f.id)
   }
 
-  /// Folders in tree order; ones inside a folded folder are hidden, unless the open folder is there.
+  /// Folders in tree order; ones inside a folded folder are hidden.
   private var tree: [(folder: Folder, depth: Int)] {
-    let path = openPath
-    return FolderTree.ordered(lib.folders).filter { f, _ in
-      !FolderTree.path(to: f.parentId, in: lib.folders).contains { collapsed.contains($0.id) && !path.contains($0.id) }
+    FolderTree.ordered(lib.folders).filter { f, _ in
+      !FolderTree.path(to: f.parentId, in: lib.folders).contains { collapsed.contains($0.id) }
     }
   }
 }
@@ -453,10 +496,11 @@ struct PressStyle: ButtonStyle {
 
 /// The main action (Android's `PrimaryButton`): 48 pt, 16 pt corners, violet to blue.
 struct PrimaryButtonStyle: ButtonStyle {
+  var side: CGFloat = 20
   @Environment(\.tali) private var c
   func makeBody(configuration: Configuration) -> some View {
     configuration.label.font(TaliType.labelLarge).foregroundStyle(c.onAccent).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-      .padding(.horizontal, 20).frame(minHeight: 48)
+      .padding(.horizontal, side).frame(minHeight: 48)
       .background(RoundedRectangle(cornerRadius: 16).fill(c.accentGradient))
       .scaleEffect(configuration.isPressed ? 0.96 : 1)
       .animation(.easeOut(duration: configuration.isPressed ? 0.09 : 0.16), value: configuration.isPressed)
@@ -469,11 +513,12 @@ struct PrimaryButtonStyle: ButtonStyle {
 /// in light mode the wash is a touch deeper so it shows on the pale sky.
 struct QuietButtonStyle: ButtonStyle {
   var warning = false
+  var side: CGFloat = 18
   @Environment(\.tali) private var c
   func makeBody(configuration: Configuration) -> some View {
     let wash = warning ? c.danger.opacity(c.isDark ? 0.12 : 0.15) : (c.isDark ? c.accentSoft : mix(c.accentSoft, c.accent, 0.12))
     configuration.label.font(TaliType.labelLarge).foregroundStyle(warning ? c.danger : c.accent).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-      .padding(.horizontal, 18).frame(minHeight: 44)
+      .padding(.horizontal, side).frame(minHeight: 44)
       .background(RoundedRectangle(cornerRadius: 14).fill(wash))
       .scaleEffect(configuration.isPressed ? 0.96 : 1)
       .animation(.easeOut(duration: configuration.isPressed ? 0.09 : 0.16), value: configuration.isPressed)

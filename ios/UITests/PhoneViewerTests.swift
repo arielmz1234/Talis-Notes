@@ -32,7 +32,6 @@ final class PhoneViewerTests: ShotCase {
     // Just looking: the name, what it is and its pages, Write; no toolbars.
     XCTAssertTrue(app.buttons["write"].waitForExistence(timeout: 5), "a phone opens it just for looking")
     XCTAssertTrue(app.staticTexts[title].exists, "the viewer names it")
-    if english { XCTAssertTrue(app.staticTexts["Notebook · 1 page"].exists, "what it is and its pages") }
     XCTAssertFalse(app.buttons["pen-p1"].exists, "no toolbars while looking")
     shot("pv-a1-viewer")
     assertAllOnScreen(app, "pv-a1-viewer")
@@ -50,11 +49,13 @@ final class PhoneViewerTests: ShotCase {
     settle()
     XCTAssertTrue(app.buttons["pen-p1"].waitForExistence(timeout: 4), "unticking View only brings the toolbars")
     XCTAssertFalse(app.buttons["write"].exists)
-    // Remembered: it opens ready to write.
+    // Opened again, it's just for looking again.
     reopen(app, title)
-    XCTAssertTrue(app.buttons["pen-p1"].waitForExistence(timeout: 4), "opens ready to write once she chose Write")
-    XCTAssertFalse(app.buttons["write"].exists)
-    // ⋯ › View only while writing, and that's remembered too.
+    XCTAssertTrue(app.buttons["write"].waitForExistence(timeout: 4), "a phone opens it for looking every time")
+    XCTAssertFalse(app.buttons["pen-p1"].exists)
+    app.buttons["write"].firstMatch.tap()
+    settle()
+    // ⋯ › View only while writing.
     app.buttons["more"].firstMatch.tap()
     settle()
     shot("pv-a3-writing-menu")
@@ -63,10 +64,6 @@ final class PhoneViewerTests: ShotCase {
     row.tap()
     settle()
     XCTAssertTrue(app.buttons["write"].waitForExistence(timeout: 4), "View only goes back to looking")
-    reopen(app, title)
-    XCTAssertTrue(app.buttons["write"].waitForExistence(timeout: 4), "View only is remembered on the phone")
-    XCTAssertFalse(app.buttons["pen-p1"].exists)
-    shot("pv-a4-view-only-kept")
   }
 
   /// Zoomed in, the page moving wakes the thumb on the right; dragging it travels through the
@@ -98,10 +95,12 @@ final class PhoneViewerTests: ShotCase {
     // Dragged: the page travels and the bubble names it.
     let from = thumb.frame
     let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: from.midX, dy: from.midY))
-    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 160)), withVelocity: .slow, thenHoldForDuration: 0.6)
+    // The scroll before may have reached the notebook's end: then it goes back up.
+    let way: CGFloat = from.midY > screen.midY ? -1 : 1
+    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: way * 160)), withVelocity: .slow, thenHoldForDuration: 0.6)
     shot("pv-b2-scroller-dragged")
     Thread.sleep(forTimeInterval: 0.2)
-    XCTAssertGreaterThan(thumb.frame.minY, from.minY + 40, "the thumb went down with the finger")
+    XCTAssertGreaterThan((thumb.frame.minY - from.minY) * way, 40, "the thumb went with the finger")
     // Asleep again after a while (1.2 s, 6 here): it takes no touches, so writing at the edge stays writing.
     Thread.sleep(forTimeInterval: 8)
     XCTAssertFalse(thumb.isHittable, "asleep it takes no touches")

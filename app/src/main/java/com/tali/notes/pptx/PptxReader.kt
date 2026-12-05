@@ -570,7 +570,7 @@ internal class PptxReader(val pkg: OfficePackage) {
       else Reflection((r.long("stA") ?: 100000) / 100000f, (r.long("endA") ?: 0) / 100000f, (r.long("endPos") ?: 100000) / 100000f, (r.long("dist") ?: 0) / EMU, -sy)
     }
     if (soft <= 0.1f && glow == null && reflection == null) return null
-    return Effects(soft.toFloat(), glow, reflection)
+    return Effects(soft, glow, reflection)
   }
 
   // ---- text ----

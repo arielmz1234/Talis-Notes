@@ -78,6 +78,8 @@ struct NotebookView: View {
   /// One endless page instead of A4 pages, switched from the ⋯ menu.
   @State private var endless: Bool
   @State private var moreOpen = false
+  /// The viewer's ⋯ card (just looking).
+  @State private var viewerMenuOpen = false
   /// What the lasso picked up (window coordinates), a held spot offering Paste, and a hint line.
   @State private var selection: SelectionInfo?
   /// Where it is on screen, watched by the menu alone (it changes every frame of a scroll or zoom).
@@ -87,6 +89,8 @@ struct NotebookView: View {
   @State private var textBar: TextBarInfo?
   /// The phone's tools are dropped down: they sit over the text box's bar until a tool is chosen.
   @State private var phoneToolsOpen = false
+  /// Changes to fold the phone's tools away.
+  @State private var foldPhoneTools = 0
   /// A picture just taken with the screenshot lasso, waiting to be saved, shared or copied.
   @State private var screenshot: URL?
   @AppStorage(LassoSettings.Key.free) private var lassoFree = false
@@ -135,6 +139,8 @@ struct NotebookView: View {
       // on its side gets the upright tablet's toolbars, as on Android. (Opening just for looking goes
       // by the device: `PhoneWriting.onPhone`.)
       let phoneRow = w < Layout.phoneWidth
+      // Upright, a phone's viewer has no room for the name beside its buttons: it goes under them.
+      let upright = PhoneWriting.onPhone && w < 600
       ZStack(alignment: .top) {
         // An endless canvas is paper all the way to the screen's edges; pages lie on the desk.
         Color(uiColor: endless ? paperSpec.paperColor : dark ? UIColor(argb: Int32(bitPattern: 0xFF0E_0C13)) : UIColor(c.desk)).ignoresSafeArea()
@@ -171,6 +177,11 @@ struct NotebookView: View {
           onHint: { show($0) },
           onTextBar: { textBar = $0 },
           onPasteOffer: { p in withAnimation(.easeOut(duration: 0.16)) { pasteOffer = p } },
+          menuOpen: panel != nil || phoneToolsOpen,
+          onCloseMenus: {
+            withAnimation(.easeOut(duration: 0.1)) { panel = nil }
+            if phoneToolsOpen { foldPhoneTools &+= 1 }
+          },
           onPencil: pencilGesture,
           onScreenshot: { url in withAnimation(Ease.outStrong(duration: 0.24)) { screenshot = url } },
           onView: { p, z in
@@ -230,19 +241,19 @@ struct NotebookView: View {
         VStack(spacing: narrow ? 18 : 0) {
           if viewing && draft && !hidden {
             DraftBar(
-              title: title, pages: notebook.pages != nil ? pageCount : nil, kind: notebook.kind, dark: $dark,
+              title: title, pages: notebook.pages != nil ? pageCount : nil, kind: notebook.kind, narrow: upright, dark: $dark,
               onBack: { leavingDraft = true }, onSave: { savingDraft = true },
               onPages: notebook.pages != nil ? { withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true } } : nil,
-              onFit: { command = .fitZoom }, onHide: { setHidden(true) })
+              onFit: { command = .fitZoom }, onHide: { setHidden(true) }, onMore: { viewerMenuOpen = true })
             .bar("viewer", 0, viewerBars)
           } else if viewing && !hidden && PhoneWriting.onPhone {
             // A phone opens everything just for looking: Android's viewer bar, with the item's name,
             // what it is and its pages, Write, and a short ⋯.
             DraftBar(
-              title: title, pages: notebook.pages != nil ? pageCount : nil, kind: notebook.kind, saved: true, dark: $dark,
+              title: title, pages: notebook.pages != nil ? pageCount : nil, kind: notebook.kind, saved: true, narrow: upright, dark: $dark,
               onBack: onBack, onSave: {},
               onPages: notebook.pages != nil ? { withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true } } : nil,
-              onFit: { command = .fitZoom }, onHide: { setHidden(true) }, onWrite: startWriting)
+              onFit: { command = .fitZoom }, onHide: { setHidden(true) }, onWrite: startWriting, onMore: { viewerMenuOpen = true })
             .bar("viewer", 0, viewerBars)
           } else if viewing && !hidden {
             HStack(spacing: 10) {
@@ -264,7 +275,7 @@ struct NotebookView: View {
             // and ⋯ take a line of their own, still on the right.
             let tight = w < 380
             ViewThatFits(in: .horizontal) {
-              HStack(spacing: tight ? 6 : 10) {
+              HStack(spacing: 0) {
                 if !hidden { leftBars.bar("title", 0, bars).measured { rowWidths.title = $0 } }
                 Spacer(minLength: tight ? 6 : 10)
                 if !hidden { rightBars(showName: !phoneRow).bar("undo", 2, bars) }
@@ -378,11 +389,15 @@ struct NotebookView: View {
           .transition(.opacity)
         }
         if let at = pasteOffer {
-          // A tap anywhere else takes the offer away.
+          // A press anywhere else takes the offer away.
           Color.clear.contentShape(Rectangle()).ignoresSafeArea()
-            .onTapGesture { withAnimation(.easeOut(duration: 0.12)) { pasteOffer = nil } }
+            .gesture(DragGesture(minimumDistance: 0).onChanged { _ in withAnimation(.easeOut(duration: 0.12)) { pasteOffer = nil } })
           PasteBubble(at: at) { command = .paste }.ignoresSafeArea()
         }
+        if PhoneWriting.onPhone {
+          phoneMenu(top: 80 * k, room: geo.size.height - 80 * k - 12).zIndex(6)
+        }
+        viewerMenuLayer(top: 80 * k, room: geo.size.height - 80 * k - 12).zIndex(6)
         if showPages {
           ZStack {
             c.scrim.ignoresSafeArea().onTapGesture { withAnimation(.easeOut(duration: 0.16)) { showPages = false } }
@@ -518,8 +533,7 @@ struct NotebookView: View {
     .persistentSystemOverlays(fullScreen ? .hidden : .automatic)
   }
 
-  /// Write: the viewer leaves and the toolbars come in, remembered for this item (on a phone, on
-  /// the phone only).
+  /// Write: the viewer leaves and the toolbars come in, remembered for this item (not on a phone).
   private func startWriting() {
     withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
       viewing = false
@@ -581,7 +595,9 @@ struct NotebookView: View {
   private func setHidden(_ h: Bool) {
     // Only what's on screen: the viewer's bar while just looking, the toolbars while writing, and
     // the page strip when it's there.
-    let shown = viewing ? Array(viewerBars.frames.filter { draft ? $0.key == "viewer" : $0.key != "viewer" }.values) : Array(bars.frames.values)
+    // A draft and a phone show one viewer bar ("viewer"); an iPad just looking shows its pieces.
+    let oneBar = draft || PhoneWriting.onPhone
+    let shown = viewing ? Array(viewerBars.frames.filter { oneBar ? $0.key == "viewer" : $0.key != "viewer" }.values) : Array(bars.frames.values)
     let shot = BarPuff(spots: shown + (stripWanted ? Array(stripBar.frames.values) : []), strength: h ? 0.85 : 0.5)
     puff = shot
     withAnimation(Ease.outStrong(duration: 0.26)) {
@@ -650,7 +666,7 @@ struct NotebookView: View {
       }, onInsert: { panel = nil; inserting = $0 }, memos: memos,
       onVoice: { panel = nil; memos.mic(hint: show) }, showColors: showColors, compactTools: compact,
       toolsRoom: PhoneWriting.narrowerForTests ?? toolsRoom, darkPaper: dark, onStripWidth: { rowWidths.strip = $0 },
-      onToolsOpen: { phoneToolsOpen = $0 })
+      onToolsOpen: { phoneToolsOpen = $0 }, foldTools: foldPhoneTools)
   }
 
   private func saveShape() {
@@ -731,6 +747,126 @@ struct NotebookView: View {
         }
   }
 
+  /// A phone's ⋯ menu: a card under the corner; a tap anywhere else closes it. It scrolls when it's
+  /// taller than the room ([room]: from its top to the bottom of the screen).
+  private func phoneMenu(top: CGFloat, room: CGFloat) -> some View {
+    ZStack(alignment: .topTrailing) {
+      if moreOpen {
+        Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+          // Any press, not only a tap: a stroke begun outside closes it too.
+          .gesture(DragGesture(minimumDistance: 0).onChanged { _ in if moreOpen { moreOpen = false } })
+          .accessibilityHidden(true)
+        CappedHeight(limit: room) {
+          ScrollView { moreMenu }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
+        }
+        .frame(width: 330)
+        .background(barColors.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .shadow(color: .black.opacity(barColors.isDark ? 0.5 : 0.16), radius: 18, y: 8)
+        .padding(.top, top).padding(.trailing, 16)
+        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .topTrailing)))
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+    // It folds back into its corner evenly: with the opening's curve it was all but gone in the first
+    // frames, a jump (the owner, 5 Dec 2026).
+    .animation(moreOpen ? Ease.outStrong(duration: 0.24) : .easeInOut(duration: 0.22 * Ease.slow), value: moreOpen)
+  }
+
+  /// The viewer's ⋯ card, under the corner like the phone's writing ⋯; a press anywhere else closes it.
+  private func viewerMenuLayer(top: CGFloat, room: CGFloat) -> some View {
+    ZStack(alignment: .topTrailing) {
+      if viewerMenuOpen && viewing && !hidden {
+        Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+          .gesture(DragGesture(minimumDistance: 0).onChanged { _ in if viewerMenuOpen { viewerMenuOpen = false } })
+          .accessibilityHidden(true)
+        CappedHeight(limit: room) {
+          ScrollView {
+            ViewerMenu(
+              onPages: notebook.pages != nil ? {
+                viewerMenuOpen = false
+                withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true }
+              } : nil,
+              onFit: {
+                viewerMenuOpen = false
+                command = .fitZoom
+              },
+              onExport: {
+                viewerMenuOpen = false
+                withAnimation(Ease.outStrong(duration: 0.24)) { exporting = true }
+              },
+              dark: $dark, saved: !draft,
+              onWrite: {
+                viewerMenuOpen = false
+                startWriting()
+              })
+          }
+          .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
+        }
+        .background(barColors.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .shadow(color: .black.opacity(barColors.isDark ? 0.5 : 0.16), radius: 18, y: 8)
+        .padding(.top, top).padding(.trailing, 16)
+        .environment(\.tali, barColors)
+        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .topTrailing)))
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+    .animation(viewerMenuOpen ? Ease.outStrong(duration: 0.24) : .easeInOut(duration: 0.22 * Ease.slow), value: viewerMenuOpen)
+  }
+
+  private var moreMenu: some View {
+    MoreMenu(
+      paged: !endless,
+      locked: bridge.coordinator?.lockedCount ?? 0,
+      onUnlockAll: {
+        moreOpen = false
+        command = .unlockAll
+      },
+      papers: {
+        // Five across the menu (four papers and More), as on Android.
+        PaperPicker(
+          choice: paperChoice, customs: PaperSettings.shared.customPapers, tileWidth: 57, perRow: 5, dark: dark || barColors.isDark,
+          onAdd: { openPaperCard(.new) },
+          onRemove: { PaperSettings.shared.remove($0.id) },
+          onEditCurrent: {
+            if let id = customPaper, let p = PaperSettings.shared.custom(id) { openPaperCard(.edit(p)) } else { openPaperCard(.builtIn(paper)) }
+          })
+      },
+      dark: $dark,
+      fingerDraws: Binding(get: { fingerDraws }, set: { fingerDrawsRaw = $0 == nil ? -1 : ($0! ? 1 : 0) }),
+      smartUndo: $smartUndo, between: $between,
+      pageGuides: Binding(get: { PaperSettings.shared.pageGuides }, set: { PaperSettings.shared.pageGuides = $0 }), fullScreen: $fullScreen,
+      onEndless: { on in
+        endless = on
+        command = .setEndless(on)
+        show(on ? L("endless_canvas_write_anywhere") : L("a4_pages"))
+      },
+      onPages: {
+        moreOpen = false
+        withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true }
+      },
+      onExport: {
+        moreOpen = false
+        withAnimation(Ease.outStrong(duration: 0.24)) { exporting = true }
+      },
+      onFit: {
+        moreOpen = false
+        command = .fitZoom
+      },
+      viewOnly: viewing,
+      onViewOnly: {
+        moreOpen = false
+        if viewing { return startWriting() }
+        PhoneWriting.setViewOnly(notebook.id, true)
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+          panel = nil
+          viewing = true
+        }
+      }
+    )
+  }
+
   /// The eye and ⋯, always in the top-right corner.
   private var cornerBar: some View {
       FloatingBar(crown: .softEdge) {
@@ -739,56 +875,9 @@ struct NotebookView: View {
         // ⋯ always last, in the top-right corner.
         ToolIcon(system: "ellipsis", label: L("more")) { moreOpen = true }
           .accessibilityIdentifier("more")
-          .popover(isPresented: $moreOpen, arrowEdge: .top) {
-            MoreMenu(
-              paged: !endless,
-              locked: bridge.coordinator?.lockedCount ?? 0,
-              onUnlockAll: {
-                moreOpen = false
-                command = .unlockAll
-              },
-              papers: {
-                // Five across the menu (four papers and More), as on Android.
-                PaperPicker(
-                  choice: paperChoice, customs: PaperSettings.shared.customPapers, tileWidth: 57, perRow: 5, dark: dark || barColors.isDark,
-                  onAdd: { openPaperCard(.new) },
-                  onRemove: { PaperSettings.shared.remove($0.id) },
-                  onEditCurrent: {
-                    if let id = customPaper, let p = PaperSettings.shared.custom(id) { openPaperCard(.edit(p)) } else { openPaperCard(.builtIn(paper)) }
-                  })
-              },
-              dark: $dark,
-              fingerDraws: Binding(get: { fingerDraws }, set: { fingerDrawsRaw = $0 == nil ? -1 : ($0! ? 1 : 0) }),
-              smartUndo: $smartUndo, between: $between,
-              pageGuides: Binding(get: { PaperSettings.shared.pageGuides }, set: { PaperSettings.shared.pageGuides = $0 }), fullScreen: $fullScreen,
-              onEndless: { on in
-                endless = on
-                command = .setEndless(on)
-                show(on ? L("endless_canvas_write_anywhere") : L("a4_pages"))
-              },
-              onPages: {
-                moreOpen = false
-                withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true }
-              },
-              onExport: {
-                moreOpen = false
-                withAnimation(Ease.outStrong(duration: 0.24)) { exporting = true }
-              },
-              onFit: {
-                moreOpen = false
-                command = .fitZoom
-              },
-              viewOnly: viewing,
-              onViewOnly: {
-                moreOpen = false
-                if viewing { return startWriting() }
-                PhoneWriting.setViewOnly(notebook.id, true)
-                withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
-                  panel = nil
-                  viewing = true
-                }
-              }
-            )
+          // On a phone it's a card of our own (`phoneMenu`): the system's popover showed pale corners round it.
+          .popover(isPresented: PhoneWriting.onPhone ? .constant(false) : $moreOpen, arrowEdge: .top) {
+            moreMenu
             .environment(\.tali, barColors)
             .presentationCompactAdaptation(.popover)
             // The menu's own surface (Android's white or mist menu), not the system's popover colour.
@@ -799,7 +888,21 @@ struct NotebookView: View {
   }
 }
 
-/// A floating bar (Android's `FloatingBar`): a cloud surface with 22 pt corners, 52 pt tall.
+/// As tall as its content (a scroll view's), up to [limit].
+struct CappedHeight: SwiftUI.Layout {
+  var limit: CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard let v = subviews.first else { return .zero }
+    let ideal = v.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+    return CGSize(width: ideal.width, height: min(ideal.height, limit))
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+  }
+}
+
 /// Its content as wide as it wants up to [limit], or the room offered when that's less (a plain
 /// `.frame(maxWidth:)` fills whatever room it's offered, leaving blank space beside a short name).
 struct UpTo: SwiftUI.Layout {
@@ -827,6 +930,7 @@ struct PillRow<Content: View>: View {
   var body: some View { HStack(spacing: gap) { content } }
 }
 
+/// A floating bar (Android's `FloatingBar`): a cloud surface with 22 pt corners, 52 pt tall.
 struct FloatingBar<Content: View>: View {
   var crown: CloudCrown = .none
   var height: CGFloat = 52
@@ -945,6 +1049,7 @@ struct ToolIcon: View {
     .accessibilityAddTraits(.isButton)
     .accessibilityLabel(label)
     .accessibilityAction { if enabled { action() } }
+    .disabled(!enabled)
   }
 }
 
@@ -959,16 +1064,16 @@ func penName(_ t: PenType) -> String {
   }
 }
 
-/// Which notebooks this phone writes in straight away (Android's `phone_view` prefs): kept on the
-/// phone only, never synced, so the tablet isn't affected.
+/// What opens just for looking, and what's ready to write in.
 @MainActor
 enum PhoneWriting {
   static var onPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
-  /// On a phone everything opens for looking until Write; on a tablet a PDF, picture or scan does
-  /// until she first taps Write there (Android's `writeOn`), and anything set to View only.
+  /// On a phone everything opens for looking, every time (a finger writes there, and it's easy to
+  /// draw by accident); Write lasts until the notebook is closed. On a tablet a PDF, picture or scan
+  /// does until she first taps Write there (Android's `writeOn`), and anything set to View only.
   static func opensViewOnly(_ id: String, kind: DocKind = .notebook) -> Bool {
-    if onPhone { return !(UserDefaults.standard.stringArray(forKey: "phoneWriting") ?? []).contains(id) }
+    if onPhone { return true }
     if kind != .notebook && !(UserDefaults.standard.stringArray(forKey: "writeOn") ?? []).contains(id) { return true }
     return ViewOnly.contains(id)
   }
@@ -979,31 +1084,14 @@ enum PhoneWriting {
     return CGFloat(room)
   }()
 
-  static func startWriting(_ id: String) {
-    let key = onPhone ? "phoneWriting" : "writeOn"
-    var list = UserDefaults.standard.stringArray(forKey: key) ?? []
-    if !list.contains(id) { list.append(id) }
-    UserDefaults.standard.set(list, forKey: key)
-  }
-
-  /// Android's `setViewOnly`: on a phone only the phone's own list changes (View only takes the item
-  /// out of it, Write puts it in), so the tablet's choices are left alone; on a tablet Write also
-  /// counts as the first Write for a PDF, picture or scan.
+  /// Android's `setViewOnly`: nothing is kept on a phone; on a tablet Write also counts as the first
+  /// Write for a PDF, picture or scan.
   static func setViewOnly(_ id: String, _ on: Bool) {
-    if onPhone {
-      var list = UserDefaults.standard.stringArray(forKey: "phoneWriting") ?? []
-      list.removeAll { $0 == id }
-      if !on { list.append(id) }
-      UserDefaults.standard.set(list, forKey: "phoneWriting")
-      return
-    }
-    if on {
-      var list = UserDefaults.standard.stringArray(forKey: "writeOn") ?? []
-      list.removeAll { $0 == id }
-      UserDefaults.standard.set(list, forKey: "writeOn")
-    } else {
-      startWriting(id)
-    }
+    if onPhone { return }
+    var list = UserDefaults.standard.stringArray(forKey: "writeOn") ?? []
+    list.removeAll { $0 == id }
+    if !on { list.append(id) }
+    UserDefaults.standard.set(list, forKey: "writeOn")
     ViewOnly.set(id, on)
   }
 }

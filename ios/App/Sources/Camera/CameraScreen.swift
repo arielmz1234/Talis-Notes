@@ -134,6 +134,9 @@ private struct CameraPart: View {
   @State private var focus: (at: CGPoint, start: Date)?
   @State private var blink = 0.0
   @State private var zoomAtPinch: CGFloat = 1
+  /// Flipping (`LiveCamera.flipAnimated`): the button gives a half turn meanwhile.
+  @State private var spin = 0.0
+  @State private var flipping = false
 
   var body: some View {
     GeometryReader { geo in
@@ -173,25 +176,30 @@ private struct CameraPart: View {
         }
         .padding(20)
         if wide {
-          HStack {
-            Spacer()
-            VStack {
-              Spacer()
-              Shutter(busy: camera.taking, enabled: camera.state == .running, action: take)
-              Spacer().frame(height: 24)
-              saveSlot.frame(height: 64)
-              Spacer()
-            }
-            .frame(width: 120)
-          }
-          .padding(20)
+          // The shutter in the very middle from top to bottom, the flip button just above it and the
+          // save pill below. Across: the middle of the dark strip beside the picture (4:3), but never
+          // nearer the edge than the safe area allows, so on a phone it keeps close to the edge and
+          // out of the picture.
+          let ins = geo.safeAreaInsets
+          let fullW = geo.size.width + ins.leading + ins.trailing
+          let fullH = geo.size.height + ins.top + ins.bottom
+          let strip = max(0, (fullW - fullH * 4 / 3) / 2)
+          let margin: CGFloat = ins.trailing > 0 ? 8 : 24
+          let x = min(fullW - strip / 2, fullW - ins.trailing - margin - 42) - ins.leading
+          Shutter(busy: camera.taking, enabled: camera.state == .running, action: take)
+            .overlay(alignment: .top) { flipSlot.frame(height: 52).fixedSize().offset(y: -72) }
+            .overlay(alignment: .bottom) { saveSlot.fixedSize().offset(y: 88) }
+            .position(x: x, y: fullH / 2 - ins.top)
         } else {
           VStack {
             Spacer()
             HStack {
-              Spacer().frame(maxWidth: .infinity)
+              // The flip button right beside the shutter.
+              flipSlot.padding(.trailing, 28).frame(maxWidth: .infinity, alignment: .trailing)
               Shutter(busy: camera.taking, enabled: camera.state == .running, action: take)
-              saveSlot.frame(maxWidth: .infinity, alignment: .trailing)
+              // Its side keeps its width with nothing saved yet, so the shutter stays in the middle
+              // (an empty slot took no room and pushed the shutter to the right).
+              Color.clear.frame(maxWidth: .infinity).frame(height: 56).overlay(alignment: .trailing) { saveSlot }
             }
           }
           .padding(20)
@@ -202,13 +210,31 @@ private struct CameraPart: View {
     .onDisappear { camera.stop() }
   }
 
+  @ViewBuilder private var flipSlot: some View {
+    if camera.canFlip {
+      RoundButton(icon: "arrow.triangle.2.circlepath.camera", label: L("cam_flip"), action: flip)
+        .rotationEffect(.degrees(spin))
+        .accessibilityIdentifier("camera-flip")
+    } else {
+      Color.clear.frame(width: 52, height: 52)
+    }
+  }
+
   @ViewBuilder private var saveSlot: some View {
     if let last = pages.last {
       SavePill(thumb: last, count: pages.count, action: onSave).transition(.opacity.combined(with: .scale(scale: 0.9)))
     }
   }
 
+  private func flip() {
+    guard !flipping, !camera.taking else { return }
+    flipping = true
+    withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.38)) { spin += 180 }
+    camera.flipAnimated { flipping = false }
+  }
+
   private func take() {
+    guard !flipping else { return }
     blink = 0.7
     withAnimation(.easeOut(duration: 0.26)) { blink = 0 }
     camera.take { image, held in
@@ -233,6 +259,9 @@ final class LiveCamera {
   private(set) var state = State.starting
   private(set) var taking = false
   private(set) var hasFlash = false
+  /// The front camera is in use (the flip button, shown when there are both).
+  private(set) var front = false
+  private(set) var canFlip = false
   var flash = Flash.off
   private(set) var zoomFactor: CGFloat = 1
 
@@ -250,7 +279,8 @@ final class LiveCamera {
         state = .denied
         return
       }
-      guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) ?? AVCaptureDevice.default(for: .video),
+      canFlip = Self.camera(.back) != nil && Self.camera(.front) != nil
+      guard let d = Self.camera(.back) ?? AVCaptureDevice.default(for: .video),
         let input = try? AVCaptureDeviceInput(device: d)
       else {
         state = .failed
@@ -269,6 +299,67 @@ final class LiveCamera {
       Self.queue.async { s.startRunning() }
       state = .running
     }
+  }
+
+  private static func camera(_ position: AVCaptureDevice.Position) -> AVCaptureDevice? {
+    AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position)
+  }
+
+  /// The flip as the iPad's own camera does it: the picture blurs and turns over like a card around
+  /// its middle (dark behind it), the cameras swap while it's edge-on, and the blur clears once the
+  /// other camera has been on a moment.
+  func flipAnimated(_ done: @escaping @MainActor () -> Void) {
+    guard state == .running, !taking, let view = preview?.delegate as? UIView else {
+      flip()
+      return done()
+    }
+    let blur = UIVisualEffectView(effect: nil)
+    blur.frame = view.bounds
+    blur.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    view.addSubview(blur)
+    var card = CATransform3DIdentity
+    card.m34 = -1 / 900
+    UIView.animate(withDuration: 0.1) { blur.effect = UIBlurEffect(style: .dark) }
+    UIView.animate(withDuration: 0.2, delay: 0.05, options: .curveEaseIn) {
+      view.transform3D = CATransform3DRotate(card, .pi / 2, 0, 1, 0)
+    } completion: { _ in
+      self.flip()
+      view.transform3D = CATransform3DRotate(card, -.pi / 2, 0, 1, 0)
+      UIView.animate(withDuration: 0.24, delay: 0, options: .curveEaseOut) {
+        view.transform3D = CATransform3DIdentity
+      } completion: { _ in
+        UIView.animate(withDuration: 0.3, delay: 0.3, options: .curveEaseOut) {
+          blur.effect = nil
+        } completion: { _ in
+          blur.removeFromSuperview()
+          done()
+        }
+      }
+    }
+  }
+
+  /// Back to front camera or the other way.
+  func flip() {
+    guard state == .running, !taking, let next = Self.camera(front ? .back : .front),
+      let input = try? AVCaptureDeviceInput(device: next)
+    else { return }
+    session.beginConfiguration()
+    for old in session.inputs { session.removeInput(old) }
+    if session.canAddInput(input) {
+      session.addInput(input)
+    } else if let device, let back = try? AVCaptureDeviceInput(device: device), session.canAddInput(back) {
+      session.addInput(back)
+      session.commitConfiguration()
+      return
+    }
+    session.commitConfiguration()
+    device = next
+    front.toggle()
+    hasFlash = next.hasFlash
+    zoomFactor = 1
+    turning = nil
+    rotation = nil
+    if let preview { follow(next, preview) }
   }
 
   /// The preview turns with the device, so it stays level in landscape too, not only in portrait.
@@ -329,6 +420,7 @@ final class LiveCamera {
     guard state == .running, !taking else { return }
     taking = true
     let held = UIDevice.current.orientation.rawValue
+    let selfie = front
     if let angle = rotation?.videoRotationAngleForHorizonLevelCapture, let conn = output.connection(with: .video), conn.isVideoRotationAngleSupported(angle) {
       conn.videoRotationAngle = angle
     }
@@ -340,8 +432,9 @@ final class LiveCamera {
         guard let self else { return }
         self.taking = false
         self.delegate = nil
-        let image = data.flatMap(UIImage.init(data:)).map { $0.upright(maxSide: PageImaging.maxSide).turned(CameraTurns.learned(held)) }
-        done(image, held)
+        // A half turn learned for the back camera; the front one comes out as it should.
+        let image = data.flatMap(UIImage.init(data:)).map { $0.upright(maxSide: PageImaging.maxSide).turned(selfie ? 0 : CameraTurns.learned(held)) }
+        done(image, selfie ? nil : held)
       }
     }
     delegate = d
@@ -427,6 +520,8 @@ private struct EditPart: View {
   var body: some View {
     GeometryReader { geo in
       let wide = geo.size.width > geo.size.height
+      // A phone on its side: everything on one screen (four looks in a row, tighter spacing).
+      let short = geo.size.height < Layout.shortHeight
       let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
       layout {
         ZStack {
@@ -439,8 +534,8 @@ private struct EditPart: View {
         .animation(.easeOut(duration: 0.18), value: step)
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        panel(wide: wide)
-          .padding(16)
+        panel(wide: wide, short: short)
+          .padding(short ? 8 : 16)
           .frame(width: wide ? 332 : nil)
           .frame(maxHeight: wide ? .infinity : nil)
       }
@@ -472,15 +567,15 @@ private struct EditPart: View {
     var quad: Quad
   }
 
-  private func panel(wide: Bool) -> some View {
-    VStack(alignment: .leading, spacing: 14) {
+  private func panel(wide: Bool, short: Bool) -> some View {
+    VStack(alignment: .leading, spacing: short ? 10 : 14) {
       Text(step == .crop ? L("cam_crop") : L("cam_look")).font(TaliType.titleLarge).foregroundStyle(c.ink)
       if step == .crop {
         Text(L("cam_corners")).font(TaliType.bodyMedium).foregroundStyle(c.inkMuted)
       } else {
-        LookChoices(look: $shot.look, samples: samples, columns: wide ? 2 : 4)
+        LookChoices(look: $shot.look, samples: samples, columns: wide && !short ? 2 : 4)
       }
-      if wide { Spacer().frame(height: 8) }
+      if wide && !short { Spacer().frame(height: 8) }
       HStack(spacing: 8) {
         SmallTool(icon: "arrow.counterclockwise", label: L("cam_retake"), action: onRetake)
         SmallTool(icon: "rotate.right", label: L("cam_turn"), action: turn)
@@ -510,7 +605,7 @@ private struct EditPart: View {
         .accessibilityIdentifier("cam-next")
       }
     }
-    .padding(20)
+    .padding(short ? 14 : 20)
     .quietSurface()
   }
 
@@ -553,7 +648,7 @@ private struct LookChoices: View {
               .frame(height: columns == 2 ? 84 : 64)
               .background(RoundedRectangle(cornerRadius: 12).fill(c.sunken))
               .overlay(RoundedRectangle(cornerRadius: 12).stroke(c.accent.opacity(on ? 1 : 0), lineWidth: 2))
-              Text(name(l)).font(TaliType.labelMedium).foregroundStyle(on ? c.ink : c.inkMuted).lineLimit(1)
+              Text(name(l)).font(TaliType.labelMedium).foregroundStyle(on ? c.ink : c.inkMuted).lineLimit(1).minimumScaleFactor(0.62)
             }
             .padding(4)
             .contentShape(Rectangle())

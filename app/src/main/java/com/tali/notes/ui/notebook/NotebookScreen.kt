@@ -10,6 +10,8 @@ import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.ui.draw.rotate
 import androidx.compose.material.icons.outlined.Fullscreen
 import com.tali.notes.ui.components.TaliIcons
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material.icons.outlined.FormatColorFill
@@ -508,8 +510,29 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     // Voice memos beside the pages, over the canvas and under the toolbars.
     holder.view?.let { canvas -> if (doc != null) VoiceMemoLayer(vm, canvas) }
 
-    // Tapping the page closes an open panel instead of drawing.
-    if (vm.panel != null) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { vm.panel = null } })
+    // With a tool's panel (or the phone's tools) open, a press on the page only closes it, whatever
+    // it goes on to do: the whole touch is kept from the canvas, to its last finger up.
+    var closing by remember { mutableStateOf(false) }
+    if (vm.panel != null || (toolsOpen && !viewing) || closing) {
+      Box(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+          awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false).consume()
+            closing = true
+            vm.panel = null
+            toolsOpen = false
+            try {
+              do {
+                val event = awaitPointerEvent()
+                event.changes.forEach { it.consume() }
+              } while (event.changes.any { it.pressed })
+            } finally {
+              closing = false
+            }
+          }
+        }
+      )
+    }
 
     // The toolbars slide in as the notebook opens (no cloud: she opens notebooks all day). Hiding
     // or showing them puffs a cloud where each bar is, measured from the bars themselves.
@@ -841,6 +864,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
       onSave = { savingPdf = {} },
       onPages = if (paged) ({ pagesOpen = true }) else null,
       onFit = { holder.view?.runSafely { fitContent() } },
+      onExport = { exporting = true },
       onDarkPaper = vm::setDark,
     ) {
       HintPill(vm.hint, onDone = { vm.hint = null }, modifier = Modifier.align(Alignment.BottomCenter))
@@ -874,7 +898,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
       stripGlide = false
       view.setLeftInset(roomNow, refit = true, glide = glide)
     }
-    if (stripShown && doc != null) {
+    if (stripShown) {
       SlideStrip(
         vm = vm,
         doc = doc,
@@ -902,7 +926,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
       page = vm.page,
       onScroll = { y -> holder.view?.runSafely { scrollViewTo(y) } },
       modifier = Modifier.align(Alignment.CenterEnd).windowInsetsPadding(WindowInsets.safeDrawing)
-        .padding(top = if (viewing) 120.dp else if (narrow) 220.dp else 150.dp, bottom = 84.dp),
+        .padding(top = if (viewing) (if (LocalConfiguration.current.screenWidthDp < com.tali.notes.ui.library.PHONE_DP) 136.dp else 120.dp) else if (narrow) 220.dp else 150.dp, bottom = 84.dp),
     )
     ShowToolbarsButton(vm.focus, Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 26.dp, end = 22.dp)) { vm.focus = false }
 
@@ -1123,6 +1147,7 @@ private fun PdfViewerBar(
   onSave: () -> Unit,
   onPages: (() -> Unit)?,
   onFit: () -> Unit,
+  onExport: () -> Unit,
   onDarkPaper: (Boolean) -> Unit,
   onHide: () -> Unit,
   /** Where each of its pieces sits, for the eye's puff. */
@@ -1151,7 +1176,34 @@ private fun PdfViewerBar(
         transformOrigin = TransformOrigin(0.5f, if (fromBelow) 1f else 0f)
       }.then(if (key == null) Modifier else Modifier.onGloballyPositioned { onBar(key, it) })
     }
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp)) {
+      val about =
+        listOfNotNull(
+          // "Slides · 7 slides" said it twice: the count says it's slides.
+          if (saved && kind != com.tali.notes.data.DocKind.SLIDES) com.tali.notes.ui.library.kindLabel(kind) else null,
+          pages?.let {
+            if (kind == com.tali.notes.data.DocKind.SLIDES) { if (it == 1) stringResource(R.string.t_1_slide) else stringResource(R.string.n_slides, it) }
+            else if (it == 1) stringResource(R.string.t_1_page) else stringResource(R.string.n_pages, it)
+          },
+          if (saved) null else stringResource(R.string.not_saved),
+        ).joinToString(" · ")
+      // On a phone there's just the name, and when it doesn't fit beside Write (or Save), that sits
+      // under the eye and ⋯.
+      val upright = LocalConfiguration.current.screenWidthDp < com.tali.notes.ui.library.PHONE_DP
+      val words = androidx.compose.ui.text.rememberTextMeasurer()
+      val word = stringResource(if (saved) R.string.write else R.string.save)
+      val needed = with(LocalDensity.current) {
+        // Both texts, then everything round them: back, the eye and ⋯, the icon, the sides and the gaps.
+        (words.measure(title, MaterialTheme.typography.titleSmall, maxLines = 1).size.width + words.measure(word, MaterialTheme.typography.labelLarge, maxLines = 1).size.width).toDp() + (57 + 101 + 28 + 28 + 34 + 30).dp
+      }
+      val below = upright && needed > maxWidth
+      @Composable
+      fun Main(modifier: Modifier, side: androidx.compose.ui.unit.Dp = 20.dp) {
+        // Saved, it's one of hers: the pen brings the toolbars to write on it. Not saved yet: Save.
+        if (saved) PrimaryButton(word, icon = Icons.Outlined.Edit, modifier = modifier, side = side, onClick = onWrite)
+        else PrimaryButton(word, icon = Icons.Outlined.Save, modifier = modifier, side = side, onClick = onSave)
+      }
+      if (below) Main(Modifier.align(Alignment.TopEnd).padding(top = 60.dp).height(44.dp).widthIn(min = 101.dp).arrive(2), side = 14.dp)
       Row(Modifier.fillMaxWidth().align(Alignment.TopStart), verticalAlignment = Alignment.CenterVertically) {
         FloatingBar(Modifier.height(52.dp).arrive(0), crown = CloudCrown.LITTLE) {
           ToolButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), onClick = onBack)
@@ -1163,16 +1215,8 @@ private fun PdfViewerBar(
         FloatingBar(Modifier.height(52.dp).widthIn(max = 380.dp).arrive(1), crown = CloudCrown.NONE) {
           Column(Modifier.padding(horizontal = 10.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-              listOfNotNull(
-                // "Slides · 7 slides" said it twice: the count says it's slides.
-                if (saved && kind != com.tali.notes.data.DocKind.SLIDES) com.tali.notes.ui.library.kindLabel(kind) else null,
-                pages?.let {
-                  if (kind == com.tali.notes.data.DocKind.SLIDES) { if (it == 1) stringResource(R.string.t_1_slide) else stringResource(R.string.n_slides, it) }
-                  else if (it == 1) stringResource(R.string.t_1_page) else stringResource(R.string.n_pages, it)
-                },
-                if (saved) null else stringResource(R.string.not_saved),
-              ).joinToString(" · "),
+            if (!upright) Text(
+              about,
               style = MaterialTheme.typography.bodySmall,
               color = c.inkFaint,
               maxLines = 1,
@@ -1182,10 +1226,10 @@ private fun PdfViewerBar(
         }
         }
         Spacer(Modifier.width(10.dp))
-        // Saved, it's one of hers: the pen brings the toolbars to write on it. Not saved yet: Save.
-        if (saved) PrimaryButton(stringResource(R.string.write), icon = Icons.Outlined.Edit, modifier = Modifier.height(52.dp).arrive(2), onClick = onWrite)
-        else PrimaryButton(stringResource(R.string.save), icon = Icons.Outlined.Save, modifier = Modifier.height(52.dp).arrive(2), onClick = onSave)
-        Spacer(Modifier.width(10.dp))
+        if (!below) {
+          Main(Modifier.height(52.dp).arrive(2), side = if (upright) 14.dp else 20.dp)
+          Spacer(Modifier.width(10.dp))
+        }
         Box(Modifier.arrive(3)) {
           var open by remember { mutableStateOf(false) }
           FloatingBar(Modifier.height(52.dp), crown = CloudCrown.SOFT_EDGE) {
@@ -1193,41 +1237,33 @@ private fun PdfViewerBar(
             ToolButton(Icons.Outlined.MoreHoriz, stringResource(R.string.more)) { open = true }
           }
           DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surface, offset = androidx.compose.ui.unit.DpOffset(0.dp, 6.dp)) {
-            if (onPages != null) {
-              DropdownMenuItem(
-                text = { Text(stringResource(R.string.all_pages)) },
-                leadingIcon = { Icon(Icons.Outlined.GridView, null) },
-                onClick = {
+            // Built like the writing ⋯ menu (tiles, a chip, a tick row), with only the viewer's choices.
+            Column(Modifier.width(330.dp).padding(horizontal = 10.dp, vertical = 4.dp)) {
+              Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (onPages != null) {
+                  MenuTile(Icons.Outlined.AutoStories, stringResource(R.string.all_pages), Modifier.weight(1f)) {
+                    open = false
+                    onPages()
+                  }
+                }
+                MenuTile(com.tali.notes.ui.components.TaliIcons.WholePage, stringResource(R.string.fit_to_screen), Modifier.weight(1f)) {
                   open = false
-                  onPages()
-                },
-              )
-            }
-            DropdownMenuItem(
-              text = { Text(stringResource(R.string.fit_to_screen)) },
-              leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.WholePage, null) },
-              onClick = {
-                open = false
-                onFit()
-              },
-            )
-            DropdownMenuItem(
-              text = { Text(stringResource(R.string.dark_paper)) },
-              leadingIcon = { Icon(Icons.Outlined.DarkMode, null) },
-              trailingIcon = { if (darkPaper) Icon(Icons.Outlined.Check, null, tint = c.accent) },
-              onClick = { onDarkPaper(!darkPaper) },
-            )
-            // On while looking; turning it off is the same as Write.
-            if (saved) {
-              DropdownMenuItem(
-                text = { Text(stringResource(R.string.view_only)) },
-                leadingIcon = { Icon(Icons.Outlined.Visibility, null) },
-                trailingIcon = { Icon(Icons.Outlined.Check, null, tint = c.accent) },
-                onClick = {
+                  onFit()
+                }
+                MenuTile(Icons.Outlined.IosShare, stringResource(R.string.export_pdf), Modifier.weight(1f)) {
+                  open = false
+                  onExport()
+                }
+              }
+              MenuChip(Icons.Outlined.DarkMode, stringResource(R.string.dark_paper), darkPaper, Modifier.fillMaxWidth().padding(top = 8.dp)) { onDarkPaper(!darkPaper) }
+              // On while looking; turning it off is the same as Write.
+              if (saved) {
+                HorizontalDivider(color = c.line, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                MenuSwitchRow(Icons.Outlined.Visibility, stringResource(R.string.view_only), checked = true) {
                   open = false
                   onWrite()
-                },
-              )
+                }
+              }
             }
           }
         }
@@ -1249,7 +1285,7 @@ private fun SavePdfDialog(title: String, folders: List<com.tali.notes.data.Folde
     Spacer(Modifier.height(6.dp))
     Text(stringResource(R.string.it_goes_into_your_notebooks_ready), style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
     Spacer(Modifier.height(16.dp))
-    TitleField(name, { name = it }, placeholder = stringResource(R.string.notebook_name)) { onSave(name.text, folderId) }
+    TitleField(name, { name = it }, placeholder = stringResource(R.string.notebook_name))
     if (folders.isNotEmpty()) {
       Spacer(Modifier.height(14.dp))
       FolderChoice(folders, folderId) { folderId = it }
@@ -1541,7 +1577,7 @@ private fun MenuTile(icon: ImageVector, label: String, modifier: Modifier = Modi
 @Composable
 private fun MenuChip(icon: ImageVector, label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
   val c = Tali.colors
-  val wash by animateColorAsState(if (on) c.accentSoft else Color.Transparent, tween(200), label = "chip")
+  val wash by animateColorAsState(if (on) c.accentSoft else c.accentSoft.copy(alpha = 0f), tween(200), label = "chip")
   Row(
     modifier.heightIn(min = 38.dp).clip(RoundedCornerShape(12.dp)).background(wash).border(1.dp, if (on) Color.Transparent else c.line, RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -1828,7 +1864,7 @@ private fun SaveShapeDialog(geometry: ShapeGeometry, onDismiss: () -> Unit, onSa
       }
     }
     Spacer(Modifier.height(18.dp))
-    TitleField(value, { value = it }, stringResource(R.string.name_e_g_i_beam)) { onSave(value.text) }
+    TitleField(value, { value = it }, stringResource(R.string.name_e_g_i_beam))
     Spacer(Modifier.height(24.dp))
     ButtonRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
       QuietButton(stringResource(R.string.cancel), onClick = onDismiss)
@@ -1986,7 +2022,7 @@ private fun MainToolbarPhone(toolbar: @Composable (Modifier, ToolbarPart, (@Comp
   val label = stringResource(R.string.more_tools)
   toolbar(Modifier, ToolbarPart.PENS) {
     val busy = tool != Tool.PEN
-    val wash by animateColorAsState(if (open || busy) c.blueSoft else Color.Transparent, tween(200), label = "toolsWash")
+    val wash by animateColorAsState(if (open || busy) c.blueSoft else c.blueSoft.copy(alpha = 0f), tween(200), label = "toolsWash")
     val turn by animateFloatAsState(if (open) 180f else 0f, tween(220, easing = com.tali.notes.ui.components.EaseOutStrong), label = "toolsTurn")
     Row(
       Modifier.height(44.dp).clip(RoundedCornerShape(14.dp)).background(wash).clickable(onClickLabel = label, role = Role.Button, onClick = onToggle).padding(start = 8.dp, end = 4.dp),
@@ -2006,10 +2042,29 @@ private fun MainToolbarPhone(toolbar: @Composable (Modifier, ToolbarPart, (@Comp
   }
   AnimatedVisibility(
     open,
-    enter = fadeIn(tween(160)) + expandVertically(tween(240, easing = com.tali.notes.ui.components.EaseOutStrong), expandFrom = Alignment.Top),
-    exit = fadeOut(tween(120)) + shrinkVertically(tween(180, easing = com.tali.notes.ui.components.EaseOutStrong), shrinkTowards = Alignment.Top),
+    // Not clipped, and faded draw by draw below: a clip or an offscreen layer cut off the cloud bumps
+    // round the bar until it had finished opening, so they popped in after it.
+    enter = expandVertically(tween(240, easing = com.tali.notes.ui.components.EaseOutStrong), expandFrom = Alignment.Top, clip = false),
+    exit = shrinkVertically(tween(180, easing = com.tali.notes.ui.components.EaseOutStrong), shrinkTowards = Alignment.Top, clip = false),
   ) {
-    Column {
+    val shown by transition.animateFloat(
+      transitionSpec = {
+        if (targetState == androidx.compose.animation.EnterExitState.Visible) tween(240, easing = com.tali.notes.ui.components.EaseOutStrong)
+        else tween(150, easing = com.tali.notes.ui.components.EaseOutStrong)
+      },
+      label = "phoneTools",
+    ) { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
+    Column(
+      Modifier.graphicsLayer {
+        alpha = shown
+        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+        translationY = (shown - 1f) * 14.dp.toPx()
+        val sc = 0.96f + 0.04f * shown
+        scaleX = sc
+        scaleY = sc
+        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+      }
+    ) {
       Spacer(Modifier.height(6.dp))
       toolbar(Modifier, ToolbarPart.TOOLS, null)
     }

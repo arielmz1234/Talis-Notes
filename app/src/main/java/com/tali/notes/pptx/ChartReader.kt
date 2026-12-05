@@ -58,7 +58,7 @@ internal class ChartReader(private val reader: PptxReader, private val path: Str
     // Labels on: each part PowerPoint shows. A part the file leaves out counts as shown (PowerPoint
     // reads a missing switch as on; its own files always write every one).
     val labelsOn = labels != null && labels.child("delete")?.flag("val") != true
-    fun shows(name: String) = labelsOn && (labels!!.child(name)?.flag("val") ?: true)
+    fun shows(name: String) = labelsOn && (labels.child(name)?.flag("val") ?: true)
     val pieLike = kind == ChartKind.PIE || kind == ChartKind.DOUGHNUT
     val showVal = shows("showVal")
     val showPct = pieLike && shows("showPercent")

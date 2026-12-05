@@ -2,19 +2,19 @@ import SwiftUI
 import TaliCore
 
 /// A name field (Android's `TitleField`): 52 pt, 14 pt corners on the page colour, the placeholder
-/// in faint ink. It takes the keyboard when it appears, with what's there already picked.
+/// in faint ink. It takes the keyboard when it appears, with what's there already picked. Done on
+/// the keyboard only puts the keyboard away: the card's own button makes or saves it.
 struct TitleField: View {
   @Binding var text: String
   var placeholder: String
   var autoFocus = true
-  var onDone: () -> Void
   @Environment(\.tali) private var c
   @FocusState private var focused: Bool
 
   var body: some View {
     TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(c.inkFaint))
       .font(TaliType.bodyLarge).foregroundStyle(c.ink).tint(c.accent)
-      .focused($focused).submitLabel(.done).onSubmit(onDone)
+      .focused($focused).submitLabel(.done).onSubmit { focused = false }
       .padding(.horizontal, 16).frame(height: 52)
       .background(RoundedRectangle(cornerRadius: 14).fill(c.background))
       .overlay(RoundedRectangle(cornerRadius: 14).stroke(c.line, lineWidth: 1))
@@ -43,7 +43,7 @@ struct NameCard: View {
     DialogCard {
       Text(title).font(TaliType.titleLarge).foregroundStyle(c.ink)
       Spacer().frame(height: 18)
-      TitleField(text: $text, placeholder: placeholder) { onConfirm(text) }
+      TitleField(text: $text, placeholder: placeholder)
         .accessibilityIdentifier("name-field")
       Spacer().frame(height: 24)
       CardButtons {
@@ -104,7 +104,7 @@ struct NewFolderCard: View {
         Text(title).font(TaliType.titleLarge).foregroundStyle(c.ink)
       }
       Spacer().frame(height: 18)
-      TitleField(text: $name, placeholder: placeholder) { create() }
+      TitleField(text: $name, placeholder: placeholder)
         .accessibilityIdentifier("folder-name")
       Spacer().frame(height: 16)
       SectionLabel(text: L("colour"))

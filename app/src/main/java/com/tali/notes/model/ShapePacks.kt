@@ -196,8 +196,6 @@ private fun draw(block: Draw.() -> Unit): ShapeGeometry = Draw().apply(block).bu
 
 private fun symbol(id: String, label: String, block: Draw.() -> Unit) = PackShape(id, label, PackMode.SYMBOL, draw(block))
 
-private fun stretch(id: String, label: String, block: Draw.() -> Unit) = PackShape(id, label, PackMode.STRETCH, draw(block))
-
 private fun along(id: String, label: String, block: Draw.() -> Unit) = PackShape(id, label, PackMode.LINE, draw(block))
 
 private fun builtIn(kind: ShapeKind) = PackShape("kind-${kind.name}", kind.label, PackMode.SYMBOL, kind = kind)

@@ -145,13 +145,11 @@ fun SettingsDialog(settings: AppSettings, onTheme: (ThemeMode) -> Unit, onColors
     )
     }
     Spacer(Modifier.height(22.dp))
-    ButtonRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+    SettingsButtons {
       // The walk through the app, again.
       com.tali.notes.ui.components.QuietButton(stringResource(R.string.take_the_tour), onClick = onTour)
-      Spacer(Modifier.width(8.dp))
       // The smaller things the app can do, and how to use or turn them on.
       com.tali.notes.ui.components.QuietButton(stringResource(R.string.tips_and_tricks), onClick = onFeatures)
-      Spacer(Modifier.weight(1f))
       PrimaryButton(stringResource(R.string.done), onClick = onDismiss)
     }
     // Who made it, and which version this is.
@@ -163,6 +161,42 @@ fun SettingsDialog(settings: AppSettings, onTheme: (ThemeMode) -> Unit, onColors
       modifier = Modifier.fillMaxWidth(),
       textAlign = androidx.compose.ui.text.style.TextAlign.Center,
     )
+  }
+}
+
+/**
+ * The card's three buttons (the tour, the tips, Done) on one line. When they don't fit, the tips go
+ * above the tour, the two as wide as each other, and the tour stays on Done's line.
+ */
+@Composable
+private fun SettingsButtons(content: @Composable () -> Unit) {
+  androidx.compose.ui.layout.Layout(content, Modifier.fillMaxWidth()) { views, limits ->
+    val gap = 8.dp.roundToPx()
+    val room = limits.maxWidth
+    val (tour, tips, done) = views.map { it.maxIntrinsicWidth(limits.maxHeight) }
+    val free = androidx.compose.ui.unit.Constraints()
+    if (tour + tips + done + 2 * gap <= room) {
+      val p = views.map { it.measure(free) }
+      val h = p.maxOf { it.height }
+      return@Layout layout(room, h) {
+        p[0].placeRelative(0, (h - p[0].height) / 2)
+        p[1].placeRelative(p[0].width + gap, (h - p[1].height) / 2)
+        p[2].placeRelative(room - p[2].width, (h - p[2].height) / 2)
+      }
+    }
+    // Too wide even for the tour beside Done (very large text): Done takes a line of its own.
+    val beside = maxOf(tour, tips) + gap + done <= room
+    val wide = androidx.compose.ui.unit.Constraints.fixedWidth(minOf(maxOf(tour, tips), room))
+    val a = views[0].measure(wide)
+    val b = views[1].measure(wide)
+    val d = views[2].measure(free.copy(maxWidth = room))
+    val top = b.height + gap
+    val line = if (beside) maxOf(a.height, d.height) else a.height
+    layout(room, top + line + if (beside) 0 else gap + d.height) {
+      b.placeRelative(0, (line - a.height) / 2)
+      a.placeRelative(0, top + (line - a.height) / 2)
+      d.placeRelative(room - d.width, if (beside) top + (line - d.height) / 2 else top + line + gap)
+    }
   }
 }
 

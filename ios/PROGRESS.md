@@ -15,6 +15,102 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 5 Dec 2026, view mode (built in CI, not run)
+
+- The eye's mist plays on a phone just looking (the phone's viewer bar is keyed "viewer", which `setHidden` only used for drafts).
+- View mode's ⋯ has Export PDF (`ViewerMenu(onExport:)`, opens the same `ExportCard`).
+
+## 5 Dec 2026, cleanup (core tests and build in CI)
+
+- Removed code nothing used: the old `FolderMenu` and `ColourPalette` (the hold menu is `FolderHoldMenu`), `subfoldersOfOpenFolder`, `seeThrough`, `storedPicture`, `hasDrawingPicked`, `pickedStrokes`, `StillPress`, `outStrongAnimation`, TaliCore's `SlideColor.withAlpha` and `SlideGeometry.hasPreset`. Android item 117.
+
+## 5 Dec 2026, late night: the owner's last list (built in CI, not run)
+
+- View mode's ⋯ looks like the writing ⋯ (`MenuParts`: tiles, the Dark paper chip, a tick for View only).
+- A phone on its side: + scrolls its row to the top so the whole menu shows; picking keeps its buttons together at the right; no sky cloud behind ☰ (`SkyClouds(clearOfMenu)`); the tour and Tips cards are smaller.
+- An upright iPhone's name fields open the keyboard again (the keyboard shrank the overlay, which flipped the card into its sideways layout and lost focus; now `verticalSizeClass` and `wholeCard`).
+- Done on the keyboard only puts it away in every name card; the card's button makes or saves.
+- Android item 116 has the same.
+
+## 5 Dec 2026, night: the owner's iPhone report (built in CI, not run)
+
+- **View mode's ⋯ is our own menu** (`ViewerMenu` in `DraftViewer.swift`, shown by `NotebookView.viewerMenuLayer`): All pages, Fit to screen, Dark paper, View only.
+- **A phone on its side**: the library is pinned to the safe area (a notebook and the + ran off the right), the side menu scrolls as one (folders were cut off), and the sky clouds sit behind the heading inside the list, so they can be tapped.
+- **Camera**: the shutter is centred upright (iPhone and iPad; an empty Save slot pushed it right), and the Look step fits one screen sideways (four looks across, names shrink to fit).
+- Android item 115 has the same fixes on Android.
+
+## 5 Dec 2026, evening: phones held sideways, camera buttons sideways (built in CI, not run)
+
+- **A phone on its side gets the phone's library** (by the screen's shorter side). On a short screen the heading scrolls away with the notebooks, the side menu starts higher, and cards that don't fit scroll as a whole (`DialogOverlay`, `CardBody` as a `ViewThatFits`). Android item 114.
+- **The camera held sideways**: the shutter is centred top to bottom in the dark strip beside the picture (close to the edge on a phone), flip above it, Save below, never over the picture.
+- The card flip for the camera switch (like the iPad's own camera).
+- Checked: the ipa built in CI (run 47537049972); the owner tries it on his iPhone and iPad.
+
+## 5 Dec 2026, afternoon: lines stretched together, the highlighter under shapes (tested in CI's simulators, not tried on a real iPad)
+
+- **Several lines picked up together stretch together** (Android item 111; the iPad had no line joint at all):
+  `TaliCore/LineJoint.swift` (`LineJointTests`) and `SelectionEdit.swift`. Unless they meet at a point, the longest
+  line has a dot at each end, each stretching them all from the other side; the dragged end snaps like a line's end
+  (onto an edge it reaches, else lining up with sides, middles and corners). A "%" badge while dragging; one undo step.
+  UI test `SelectingTests/testLinesStretchTogether`.
+- **The highlighter always goes under shapes, text and pictures once written** (Tali's video: it stayed over a shape
+  drawn before it, since the page was drawn by z). As on Android, every highlighter mark and highlighter shape is drawn
+  first, over the fills (`NoteCanvas.swift`); while being written it still shows on top. UI test
+  `SelectingTests/testHighlighterGoesUnderShapes`. PDF export draws the same way.
+- **The camera can flip to the front camera** (both apps, the owner's request): a button right beside the shutter
+  (left of it upright, above it when wide), only when the device has both cameras (`LiveCamera.flip`). Front photos
+  skip the learned half turn and don't teach it. Not tried: the simulator has no camera.
+- **The camera flips like the iPad's own camera** (the owner's video): the picture blurs and turns over like a card
+  around its middle with dark behind it, the cameras swap while it's edge-on, and the blur clears a moment after
+  (`LiveCamera.flipAnimated`: a `UIVisualEffectView` on the preview's view and its `transform3D`). Built in CI only.
+
+## 5 Dec 2026, night: menus close on a press outside, swipes never slide the page (tested in CI's simulators, not tried on a real iPad or iPhone)
+
+- **With any menu open, a press outside it only closes it** (the owner, both apps): a tool's panel, the phone's tools
+  bar, what's picked up with its menu, whatever the tool (`dismisses` in `SelectionEdit.swift`). So with the Shapes
+  tool, the press after a shape is drawn only puts that shape down.
+- **A hard swipe of what's picked up never slides the notebook.** Two causes: ending near a screen edge set off the
+  scrolling meant for resting there (`EdgeScroll.settle`: it waits until the selection has been carried, and starts
+  slowly), and the scroll view's own pan came back on before the touch was quite over (`freePage`).
+- iPhone: the pages overview scrolls after a page is moved (one UIKit hold, `PageHold`, instead of a gesture per page);
+  its picking buttons are on one line; everything opens just for looking every time.
+- Grey buttons in the bars (Undo with nothing to undo) tell VoiceOver they're disabled.
+
+## 5 Dec 2026: the phone's ⋯ menu folds away smoothly (built in CI, not tried: the owner asked for no tests)
+
+Closing it ran the opening's curve in 0.16 s, so it was gone in the first frames. It now shrinks back into its corner
+and fades evenly. On a phone, *Fewer* under its papers also folds smoothly, the tiles rolling up (`FoldWindow`).
+
+## 4 Dec 2026, evening: the owner's phone list, and folders (tested in CI's simulators, not tried on a real iPhone)
+
+Only on an iPhone:
+- **One finger scrolls while just looking**, and **two fingers can pull for a new page** (`PagePullGate`: the pinch is
+  off for the length of a pull). Both were stuck on one bug: two fingers landing at the very same moment left
+  `StrokeWatcher` neither following nor failing, and scrolling waits for it to fail. The fix is for phones only: on
+  an iPad it may be the pencil and the hand.
+- Picking in the library is one line (`PickBar`), with the count by the date and a smaller heading; the side menu
+  glides, and is only on the screen while it's open (`drawerIn`); three clouds that don't overlap; the ⋯ menu is the
+  app's own card (`phoneMenu`); Settings' buttons; the viewer bar is just the name, with Write under the eye and ⋯ when
+  they don't all fit on one line.
+- The side menu glides in and out softly (`Ease.glide`, started a moment after it's built or the folder picked is laid
+  out). The tools bar's pages slide past each other inside the bar (`BarWindow`); their icons were left beside it.
+
+iPad and iPhone:
+- A highlight on something that has only just opened is simply there (`Glide.born`): the ⋯ menu's paper highlight
+  flashed. A UI test can slow the glides to film them (`-slowMotion 10`).
+- **Deleting a folder deletes everything in it** (`NotesDb.deleteFolder`): the folders inside and all their notebooks,
+  which go to Recently deleted. Tangerine is called Orange.
+- A picked folder lights up instead of wearing a check circle. The open folder can be folded away in the side menu, and
+  unfolding one scrolls to what's in it.
+- The sky's clouds take quick taps (`TapCatcher`); a hold menu scrolls when there isn't room for all of it.
+
+## 4 Dec 2026: pages glide into place when let go (built and tested in CI, not tried on a real iPad or iPhone)
+
+Moving pages in the pages overview froze for a moment with the page hanging where it was dropped. The move itself is
+unchanged and takes as long; now the dropped pages glide into their places first (0.22 s), everything comes to rest
+(0.18 s), and only then is the notebook laid out again (`PageLanding`, `finishMove` in `PagesOverview.swift`; Android's
+`Landing`). Touches on the pages wait meanwhile; closing the pages or leaving the app mid-glide still makes the move, once.
+
 ## 4 Dec 2026: the iPhone works as the Android phone (Mac: tested on iPhone 17 Pro, iPhone SE and iPad Pro 13 simulators, not tried on a real iPhone)
 
 Branch `iphone-port`. The Android phone app (items 67, 68b, 69b, 73, 83 of `../CLAUDE.md`) is the reference.

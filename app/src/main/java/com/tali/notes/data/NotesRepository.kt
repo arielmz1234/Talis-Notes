@@ -395,24 +395,30 @@ class NotesRepository(private val context: Context) {
   }
 
   /**
-   * Deletes a folder. Nothing inside is lost: its notebooks and folders move up into the folder it
-   * was in (or to the top level).
+   * Deletes a folder and everything in it, the folders inside it too. The notebooks go to Recently
+   * deleted (brought back, they're in no folder).
    */
   fun deleteFolder(id: String) {
     scope.launch {
-      val parent = _folders.value.firstOrNull { it.id == id }?.parentId
       val w = db.writableDatabase
       w.beginTransaction()
       try {
-        w.execSQL("UPDATE notebooks SET folder_id = ? WHERE folder_id = ?", arrayOf(parent, id))
-        w.execSQL("UPDATE folders SET parent_id = ? WHERE parent_id = ?", arrayOf(parent, id))
-        w.delete("folders", "id=?", arrayOf(id))
+        // The folder, then the folders inside it, level by level.
+        val gone = LinkedHashSet(listOf(id))
+        var level = listOf(id)
+        while (level.isNotEmpty()) {
+          level = level.flatMap { p -> w.rawQuery("SELECT id FROM folders WHERE parent_id=?", arrayOf(p)).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } } }.filter { gone.add(it) }
+        }
+        val now = System.currentTimeMillis()
+        for (f in gone) {
+          // Already in Recently deleted, a notebook keeps its own date there.
+          w.execSQL("UPDATE notebooks SET deleted = COALESCE(deleted, ?), folder_id = NULL WHERE folder_id = ?", arrayOf<Any>(now, f))
+          w.delete("folders", "id=?", arrayOf(f))
+        }
         w.setTransactionSuccessful()
       } finally {
         w.endTransaction()
       }
-      // What moved up may share a name with what was already there.
-      separateNames()
       reload()
       _revision.value++
     }

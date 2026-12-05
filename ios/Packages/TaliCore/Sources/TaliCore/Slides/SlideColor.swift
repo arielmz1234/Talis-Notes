@@ -65,8 +65,6 @@ extension PPT {
       return q(a) << 24 | q(r) << 16 | q(g) << 8 | q(b)
     }
 
-    public static func withAlpha(_ c: UInt32, _ alpha: Double) -> UInt32 { argb(a(c) * alpha, r(c), g(c), b(c)) }
-
     static func toLinear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
     static func toGamma(_ c: Double) -> Double { c <= 0.0031308 ? c * 12.92 : 1.055 * pow(c, 1 / 2.4) - 0.055 }
 

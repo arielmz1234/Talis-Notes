@@ -23,6 +23,12 @@ enum PaperChoice: Hashable {
   }
 }
 
+/// Cuts what's under the papers, [below] them, and nothing at the top or sides.
+private struct FoldWindow: Shape {
+  var below: CGFloat
+  func path(in r: CGRect) -> Path { Path(CGRect(x: r.minX - 1000, y: r.minY - 1000, width: r.width + 2000, height: r.height + 1000 + below)) }
+}
+
 /// The papers to choose from (Android's `PaperPicker`): as many tiles as fit on one row (up to
 /// [perRow]) with More at the end; More unfolds the rest, her own papers and Your own underneath.
 /// Blank, Lines and Grid come first; the paper in use takes the first place when it isn't on the
@@ -93,6 +99,8 @@ struct PaperPicker: View {
       }
     }
     .slidingHighlight(glide, selected: choice, fill: .color(c.accentSoft), corner: 10)
+    // On a phone, folding rolls the other papers up under what's below them.
+    .clipShape(FoldWindow(below: PhoneWriting.onPhone ? 2 : 1000))
     // As wide as the room it's offered, whatever the tiles would like: measured from its own tiles,
     // a first layout with every tile (before the width was known) made the new-notebook card wider
     // than a small phone's screen, and the width it then read was that overflow.
@@ -169,7 +177,7 @@ struct PaperPicker: View {
 
   private var moreTile: some View {
     Button {
-      withAnimation(Ease.outStrong(duration: expanded ? 0.18 : 0.26)) { expanded.toggle() }
+      withAnimation(PhoneWriting.onPhone ? Ease.glide(duration: 0.3) : Ease.outStrong(duration: expanded ? 0.18 : 0.26)) { expanded.toggle() }
     } label: {
       VStack(spacing: 4) {
         RoundedRectangle(cornerRadius: 8).fill(c.sunken)

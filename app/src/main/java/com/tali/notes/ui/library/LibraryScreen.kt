@@ -8,7 +8,22 @@ import com.tali.notes.R
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Deselect
+import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.togetherWith
@@ -97,6 +112,12 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.composed
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -114,6 +135,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -209,6 +231,19 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     knownFolders?.let { old -> (ids - old).let { new -> if (new.size == 1) freshFolders = new } }
     knownFolders = ids
   }
+  // Its mist plays once: later on (folded away and opened again) it's a folder like the others.
+  LaunchedEffect(freshFolders) {
+    if (freshFolders.isEmpty()) return@LaunchedEffect
+    kotlinx.coroutines.delay(1200)
+    freshFolders = emptySet()
+  }
+  // So does what was just added, though its "Added" pill stays longer.
+  var shownAdded by remember { mutableStateOf<String?>(null) }
+  LaunchedEffect(adding?.added) {
+    val id = adding?.added ?: return@LaunchedEffect
+    kotlinx.coroutines.delay(1200)
+    shownAdded = id
+  }
   var renamingFolder by remember { mutableStateOf<Folder?>(null) }
   var deletingFolder by remember { mutableStateOf<Folder?>(null) }
   var backups by remember { mutableStateOf(false) }
@@ -224,6 +259,15 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     else if (inAllFolders) folders.filter { it.parentId == null }
     else if (currentFolder == null) emptyList()
     else folders.filter { it.parentId == currentFolder.id }
+  // A folder goes with everything in it, all in one puff.
+  fun vanishFolder(f: Folder) {
+    val inside = descendants(folders, f.id) + f.id
+    // Out of it straight away, so the highlight moves as it goes, not after its mist.
+    if (selected in inside) vm.selectedFolder.value = f.parentId
+    (inside - f.id).forEach { vanish(it) {} }
+    all.filter { it.folderId in inside }.forEach { vanish(it.id) {} }
+    vanish(f.id) { vm.deleteFolder(f.id) }
+  }
   // Picked folders sit in [picked] beside notebooks, by this mark.
   fun folderPick(id: String) = PICKED_FOLDER + id
   // Moved out of the folder on screen, a notebook puffs away (under All notebooks and Starred it
@@ -265,14 +309,27 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   com.tali.notes.ui.components.PuffLayerHost(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to c.background, 0.7f to c.background, 1f to c.sidebarEnd))) {
   // The minimal look has no sky clouds, and everything sits higher up in their place.
   val minimal = com.tali.notes.theme.LocalMinimal.current
+  // A short screen (a phone on its side): the heading slides up out of the way as the notebooks
+  // scroll, and comes back as they scroll back to the top. Fixed, it filled the screen.
+  val short = LocalConfiguration.current.screenHeightDp < SHORT_DP
   if (!minimal) {
     SkyBand(height = 360.dp)
-    SkyClouds(LocalConfiguration.current.screenWidthDp)
+    // On a short screen the clouds ride in the heading (below): back here, the heading, which takes
+    // drags to scroll the notebooks, took their taps too and they couldn't be burst.
+    if (!short) SkyClouds(LocalConfiguration.current.screenWidthDp)
   }
   // On a phone the folders slide in from the side (☰ by the heading) instead of standing beside the notebooks.
-  val phone = LocalConfiguration.current.screenWidthDp < PHONE_DP
+  val phone = LocalConfiguration.current.smallestScreenWidthDp < PHONE_DP
   var drawer by remember { mutableStateOf(false) }
   if (!phone) drawer = false
+  // The folders folded away in the side menu (kept here: on a phone the menu itself comes and goes).
+  // Opening a folder unfolds the way to it, once: its arrow can fold it again while it's open.
+  var collapsed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(setOf<String>()) }
+  var unfoldedFor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+  LaunchedEffect(selected) {
+    if (selected != unfoldedFor) collapsed = collapsed - folderPath(folders, selected).map { it.id }.toSet()
+    unfoldedFor = selected
+  }
   androidx.activity.compose.BackHandler(enabled = drawer) { drawer = false }
   val sidebar: @Composable () -> Unit = {
     Sidebar(
@@ -281,6 +338,8 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       starredCount = all.count { it.id in settings.starredNotebooks },
       trashCount = trash.size,
       selected = selected,
+      collapsed = collapsed,
+      onFold = { id -> collapsed = if (id in collapsed) collapsed - id else collapsed + id },
       onSelect = { vm.selectedFolder.value = it; drawer = false },
       onNewFolder = { newFolder = NewFolderRequest(it) },
       onRenameFolder = { renamingFolder = it },
@@ -297,16 +356,56 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     if (!phone) sidebar()
     Box(Modifier.weight(1f).fillMaxHeight()) {
     // The keyboard (search, a name being typed) moves nothing in the library: it covers what's below.
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)).padding(start = if (phone) 16.dp else 36.dp, end = if (phone) 16.dp else 36.dp)) {
+    val header = remember { CollapsingHeader() }
+    // Where the heading sits on the screen (px: from its start side, from the top), so the clouds in
+    // it are placed as they are on the whole screen.
+    var headerAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    // Where the search and + row starts inside the heading (px), for + on a short screen.
+    var actionsWindowY by remember { mutableFloatStateOf(0f) }
+    val actionsTop = { actionsWindowY - headerAt.y - header.offset }
+    val headerScope = rememberCoroutineScope()
+    val rtl = LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val windowWidth = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
+    Column(Modifier.fillMaxSize().then(if (short) Modifier.nestedScroll(header) else Modifier).windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)).padding(start = if (phone) 16.dp else 36.dp, end = if (phone) 16.dp else 36.dp)) {
+      Box(
+        Modifier
+          .then(if (short) Modifier.onGloballyPositioned {
+            val at = it.positionInWindow()
+            headerAt = androidx.compose.ui.geometry.Offset(if (rtl) windowWidth - at.x - it.size.width else at.x, at.y)
+          } else Modifier)
+          .collapsing(short, header) { headerAt.y }
+      ) {
+      if (short && !minimal) {
+        // The sky's clouds, placed as they would be on the whole screen, sliding away with the heading.
+        val screen = LocalConfiguration.current.screenWidthDp
+        Box(Modifier.matchParentSize()) {
+          Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset { IntOffset(-headerAt.x.toInt(), -headerAt.y.toInt()) }.size(screen.dp, 360.dp)) {
+            SkyClouds(screen, clearOfMenu = phone)
+          }
+        }
+      }
+      // Only the clouds reach the screen's top; the heading itself is cut under the status bar as it slides away.
+      val barBottom = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
+      Column(
+        if (short) Modifier.drawWithContent {
+          // On screen: from the heading's top at rest, down to the bar's edge as it slides up (never cutting it at rest).
+          val cut = minOf(barBottom, headerAt.y - header.offset)
+          clipRect(left = -1e5f, top = cut - headerAt.y - header.offset, right = 1e5f, bottom = 1e5f) { this@drawWithContent.drawContent() }
+        } else Modifier
+      ) {
       if (phone) {
         // Room for the sky, with the way to the folders at the top.
-        Spacer(Modifier.height(if (minimal) 8.dp else 64.dp))
+        Spacer(Modifier.height(if (minimal) 8.dp else if (short) 32.dp else 64.dp))
         Box(
           Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(c.surface.copy(alpha = 0.7f)).clickable(onClickLabel = stringResource(R.string.folders)) { drawer = true },
           contentAlignment = Alignment.Center,
         ) { Icon(Icons.Outlined.Menu, stringResource(R.string.folders), tint = c.ink) }
         Spacer(Modifier.height(12.dp))
       } else Spacer(Modifier.height(if (minimal) 36.dp else 112.dp))
+      // Upright there isn't room for the heading and the buttons on one line: the buttons go underneath.
+      val stacked = LocalConfiguration.current.screenWidthDp < 1000
+      // Picking on a phone, the title makes way.
+      val title by animateFloatAsState(if (phone && picked != null) 0.62f else 1f, tween(260, easing = com.tali.notes.ui.components.EaseOutStrong), label = "title")
       val heading: @Composable (Modifier) -> Unit = { mod ->
         Column(mod) {
           if (!inTrash) {
@@ -319,7 +418,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
             Breadcrumb(path, onSelect = { vm.selectedFolder.value = it })
             Spacer(Modifier.height(4.dp))
           }
-          com.tali.notes.ui.components.FitText(if (inTrash) stringResource(R.string.recently_deleted) else if (inStarred) stringResource(R.string.starred_notebooks) else if (inAllFolders) stringResource(R.string.all_folders) else currentFolder?.name ?: stringResource(R.string.all_notebooks), style = MaterialTheme.typography.displayLarge, color = c.ink)
+          com.tali.notes.ui.components.FitText(if (inTrash) stringResource(R.string.recently_deleted) else if (inStarred) stringResource(R.string.starred_notebooks) else if (inAllFolders) stringResource(R.string.all_folders) else currentFolder?.name ?: stringResource(R.string.all_notebooks), style = MaterialTheme.typography.displayLarge, color = c.ink, modifier = Modifier.shrunk { title })
           Spacer(Modifier.height(6.dp))
           val today = remember { com.tali.notes.appLocale().let { SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(it, "EEEEdMMMM"), it) }.format(Date()) }
           val count = if (inStarred) all.count { it.id in settings.starredNotebooks } else if (currentFolder == null) all.size else all.count { it.folderId == currentFolder.id }
@@ -330,13 +429,13 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
             else -> stringResource(R.string.n_folders, inside)
           }
           val mainFolders = folders.count { it.parentId == null }
-          Text(
+          PickedLine(if (stacked) picked?.size else null, today) { Text(
             if (inTrash) stringResource(R.string.notebooks_stay_here_for_n_days, NotesRepository.TRASH_DAYS)
             else if (inAllFolders) stringResource(R.string.n_n_2, if (mainFolders == 1) stringResource(R.string.one_folder_count) else stringResource(R.string.n_folders_count, mainFolders), today)
             else stringResource(R.string.n_n_2, counts, today),
             style = MaterialTheme.typography.bodyLarge,
             color = c.inkMuted,
-          )
+          ) }
         }
       }
       val actions: @Composable (Modifier) -> Unit = { mod ->
@@ -350,6 +449,8 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
               val chosen = picked.orEmpty()
               PickBar(
                 count = chosen.size,
+                phone = phone,
+                showCount = !stacked,
                 allPicked = (notebooks.isNotEmpty() || tileFolders.isNotEmpty()) && notebooks.all { it.id in chosen } && tileFolders.all { folderPick(it.id) in chosen },
                 folders = folders,
                 canDuplicate = pickedNotebooks.isNotEmpty(),
@@ -368,6 +469,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                 onDuplicate = { pickedNotebooks.forEach { vm.duplicate(it) }; picked = null },
                 onDelete = { deletingPicked = true },
                 onDone = { picked = null },
+                sideways = short,
               )
             } else {
               SearchField(query, onChange = { vm.query.value = it }, modifier = mod)
@@ -388,17 +490,22 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                   onNotebook = { creating = true },
                   onFiles = vm::addFiles,
                   onPhotos = vm::addPhotos,
+                  // A phone on its side: the heading slides up until this row is at the top, so the
+                  // whole card shows under the +.
+                  onOpen = { if (short) headerScope.launch { header.reveal(actionsTop()) } },
                 )
               }
             }
           }
         }
       }
-      // Held upright there isn't room for all of it on one line: the search and button go underneath.
-      if (LocalConfiguration.current.screenWidthDp < 1000) {
+      if (stacked) {
         heading(Modifier)
         Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) { actions(Modifier.weight(1f)) }
+        Row(
+          Modifier.then(if (short) Modifier.onGloballyPositioned { actionsWindowY = it.positionInWindow().y } else Modifier),
+          verticalAlignment = Alignment.CenterVertically,
+        ) { actions(Modifier.weight(1f)) }
       } else {
         Row(verticalAlignment = Alignment.Bottom) {
           heading(Modifier.weight(1f))
@@ -459,17 +566,22 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       Spacer(Modifier.height(18.dp))
       RulerDivider()
       Spacer(Modifier.height(22.dp))
+      }
+      }
 
       // Folders inside the open folder show as tiles above its notebooks.
       val subfolders = tileFolders
       when {
-        all.isEmpty() && !inTrash && folders.isEmpty() -> EmptyLibrary(onCreate = { creating = true })
-        notebooks.isEmpty() && query.isNotBlank() -> Text(stringResource(R.string.no_notebooks_match_n, query), style = MaterialTheme.typography.bodyLarge, color = c.inkMuted)
-        notebooks.isEmpty() && inStarred -> EmptyStarred()
-        notebooks.isEmpty() && subfolders.isEmpty() && currentFolder != null && !inAllFolders -> EmptyFolder(onCreate = { creating = true }, onNewFolder = { newFolder = NewFolderRequest(currentFolder.id) })
-        notebooks.isEmpty() && subfolders.isEmpty() && !inAllFolders -> EmptyLibrary(onCreate = { creating = true })
+        all.isEmpty() && !inTrash && folders.isEmpty() -> ShortScroll(short) { EmptyLibrary(onCreate = { creating = true }) }
+        notebooks.isEmpty() && query.isNotBlank() -> ShortScroll(short) { Text(stringResource(R.string.no_notebooks_match_n, query), style = MaterialTheme.typography.bodyLarge, color = c.inkMuted) }
+        notebooks.isEmpty() && inStarred -> ShortScroll(short) { EmptyStarred() }
+        notebooks.isEmpty() && subfolders.isEmpty() && currentFolder != null && !inAllFolders -> ShortScroll(short) { EmptyFolder(onCreate = { creating = true }, onNewFolder = { newFolder = NewFolderRequest(currentFolder.id) }) }
+        notebooks.isEmpty() && subfolders.isEmpty() && !inAllFolders -> ShortScroll(short) { EmptyLibrary(onCreate = { creating = true }) }
         else -> {
+          // Each place starts at its top (the grid held on to a notebook there before, with the folder tiles above it out of sight).
+          val grid = androidx.compose.runtime.key(selected) { androidx.compose.foundation.lazy.grid.rememberLazyGridState() }
           LazyVerticalGrid(
+            state = grid,
             columns = GridCells.Adaptive(if (phone) 150.dp else 210.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalArrangement = Arrangement.spacedBy(28.dp),
@@ -511,7 +623,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
               }
             }
             items(notebooks, key = { it.id }) { nb ->
-              PuffBox(leaving = nb.id in vanishing || nb.id in leavingGrid, appearing = nb.id == adding?.added || (currentFolder != null && arrived[nb.id] == currentFolder.id)) {
+              PuffBox(leaving = nb.id in vanishing || nb.id in leavingGrid, appearing = (nb.id == adding?.added && nb.id != shownAdded) || (currentFolder != null && arrived[nb.id] == currentFolder.id)) {
               val chosen = picked
               NotebookCard(
                 nb,
@@ -594,10 +706,8 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
           else -> stringResource(R.string.delete_n_items, ids.size + gone.size)
         },
       body =
-        listOfNotNull(
-          if (ids.isNotEmpty()) stringResource(R.string.they_move_to_recently_deleted_where, NotesRepository.TRASH_DAYS) else null,
-          if (gone.isNotEmpty()) stringResource(R.string.folders_contents_move_up) else null,
-        ).joinToString(" "),
+        if (gone.isEmpty()) stringResource(R.string.they_move_to_recently_deleted_where, NotesRepository.TRASH_DAYS)
+        else stringResource(R.string.folder_goes_with_everything_in_it, NotesRepository.TRASH_DAYS),
       confirm = stringResource(R.string.delete),
       destructive = true,
       onDismiss = { deletingPicked = false },
@@ -605,7 +715,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       deletingPicked = false
       picked = null
       ids.forEach { id -> vanish(id) { vm.delete(id) } }
-      gone.forEach { f -> vanish(f.id) { vm.deleteFolder(f.id) } }
+      gone.forEach { vanishFolder(it) }
     }
   }
   deleting?.let { nb ->
@@ -722,16 +832,13 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   deletingFolder?.let { f ->
     ConfirmDialog(
       title = stringResource(R.string.delete_the_n_folder, f.name),
-      body = folders.firstOrNull { it.id == f.parentId }.let { parent ->
-        if (parent != null) stringResource(R.string.nothing_inside_is_deleted_its_notebooks, parent.name)
-        else stringResource(R.string.nothing_inside_is_deleted_its_notebooks_2)
-      },
+      body = stringResource(R.string.folder_goes_with_everything_in_it, NotesRepository.TRASH_DAYS),
       confirm = stringResource(R.string.delete_folder),
       destructive = true,
       onDismiss = { deletingFolder = null },
     ) {
       deletingFolder = null
-      vanish(f.id) { vm.deleteFolder(f.id) }
+      vanishFolder(f)
     }
   }
 }
@@ -762,6 +869,8 @@ private fun Sidebar(
   starredCount: Int,
   trashCount: Int,
   selected: String?,
+  collapsed: Set<String>,
+  onFold: (String) -> Unit,
   onSelect: (String?) -> Unit,
   onNewFolder: (parentId: String?) -> Unit,
   onRenameFolder: (Folder) -> Unit,
@@ -777,16 +886,22 @@ private fun Sidebar(
   // No panel colour of its own: the sidebar shares the page, so there's no seam to see.
   // One highlight glides between All notebooks, the folders and Recently deleted, taking on each folder's colour.
   val nav = rememberSlidingSelection()
+  // The open folder, or the folder it's folded away in.
+  val lit = remember(folders, selected, collapsed) { folderPath(folders, selected).firstOrNull { it.id in collapsed }?.id ?: selected }
+  // A phone on its side: the whole menu scrolls as one (the folders' own list had no height left).
+  val short = LocalConfiguration.current.screenHeightDp < SHORT_DP
   Box(Modifier.width(268.dp).fillMaxHeight()) {
   Column(
     Modifier.fillMaxSize()
-      .slidingHighlight(nav, selected ?: ALL_NOTEBOOKS, c.washBrush, 14.dp)
+      .then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+      .slidingHighlight(nav, lit ?: ALL_NOTEBOOKS, c.washBrush, 14.dp)
       // Not the keyboard's: Settings and Recently deleted stay where they are while she types.
       // (safeDrawing minus the keyboard isn't it: that also takes the navigation bar's gap away while it's up.)
       .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
       .padding(horizontal = 18.dp)
   ) {
-    Spacer(Modifier.height(if (com.tali.notes.theme.LocalMinimal.current) 44.dp else 120.dp))
+    // A phone on its side has little height: the folders and Settings need it more than the sky does.
+    Spacer(Modifier.height(if (short) 16.dp else if (com.tali.notes.theme.LocalMinimal.current) 44.dp else 120.dp))
     Wordmark(Modifier.padding(start = 8.dp))
     Spacer(Modifier.height(30.dp))
     NavRow(
@@ -830,7 +945,29 @@ private fun Sidebar(
       },
     )
     Spacer(Modifier.height(6.dp))
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+    // A tree: folders inside folders sit indented under them, and fold away with the arrow.
+    val tree = remember(folders) { folderTree(folders) }
+    val rows = remember(folders, collapsed) { tree.filter { (f, _) -> folderPath(folders, f.parentId).none { it.id in collapsed } } }
+    // Opening a folded folder brings what's in it onto the screen; a new folder comes into view too.
+    val scroll = rememberScrollState()
+    val rowPx = with(LocalDensity.current) { NAV_ROW.toPx() }
+    var wasCollapsed by remember { mutableStateOf(collapsed) }
+    LaunchedEffect(collapsed, fresh) {
+      val opened = wasCollapsed - collapsed
+      wasCollapsed = collapsed
+      val from = rows.indexOfLast { it.first.id in opened || it.first.id in fresh }
+      if (from < 0) return@LaunchedEffect
+      val inside = descendants(folders, rows[from].first.id)
+      val to = rows.indexOfLast { it.first.id in inside }.coerceAtLeast(from)
+      // The new rows are laid out first.
+      androidx.compose.runtime.withFrameNanos {}
+      androidx.compose.runtime.withFrameNanos {}
+      val top = from * rowPx
+      val bottom = (to + 1) * rowPx
+      val y = if (bottom > scroll.value + scroll.viewportSize) minOf(bottom - scroll.viewportSize, top) else if (top < scroll.value) top else return@LaunchedEffect
+      scroll.animateScrollTo(y.toInt(), tween(260, easing = com.tali.notes.ui.components.EaseOutStrong))
+    }
+    Column(if (short) Modifier else Modifier.weight(1f).verticalScroll(scroll)) {
       if (folders.isEmpty()) {
         Text(
           stringResource(R.string.make_a_folder_for_each_course),
@@ -845,26 +982,20 @@ private fun Sidebar(
           modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onNewFolder(null) }.padding(horizontal = 10.dp, vertical = 6.dp),
         )
       }
-      // A tree: folders inside folders sit indented under them, and fold away with the arrow.
-      val tree = remember(folders) { folderTree(folders) }
-      var collapsed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(setOf<String>()) }
-      val openPath = remember(folders, selected) { folderPath(folders, selected).map { it.id }.toSet() }
-      tree.forEach { (f, depth) ->
-        val hidden = folderPath(folders, f.parentId).any { it.id in collapsed && it.id !in openPath }
-        if (hidden) return@forEach
+      rows.forEach { (f, depth) ->
         val hasChildren = folders.any { it.parentId == f.id }
-        val expanded = f.id !in collapsed || f.id in openPath
+        val expanded = f.id !in collapsed
         var menu by remember { mutableStateOf(false) }
         PuffBox(leaving = f.id in vanishing, appearing = f.id in fresh, modifier = Modifier.padding(start = (depth * 16).dp)) {
         Box {
           NavRow(
             wash = folderWash(Color(f.color)),
             icon = {
-              Icon(if (selected == f.id) Icons.Outlined.FolderOpen else Icons.Outlined.Folder, null, tint = Color(f.color), modifier = Modifier.size(20.dp))
+              Icon(if (lit == f.id) Icons.Outlined.FolderOpen else Icons.Outlined.Folder, null, tint = Color(f.color), modifier = Modifier.size(20.dp))
             },
             label = f.name,
             count = notebooks.count { it.folderId == f.id || it.folderId in descendants(folders, f.id) },
-            selected = selected == f.id,
+            selected = lit == f.id,
             nav = nav,
             key = f.id,
             onClick = { onSelect(f.id) },
@@ -872,9 +1003,7 @@ private fun Sidebar(
             trailing = if (!hasChildren) null else {
               {
                 Box(
-                  Modifier.size(28.dp).clip(CircleShape).clickable(onClickLabel = if (expanded) stringResource(R.string.fold) else stringResource(R.string.unfold)) {
-                    collapsed = if (f.id in collapsed) collapsed - f.id else collapsed + f.id
-                  },
+                  Modifier.size(28.dp).clip(CircleShape).clickable(onClickLabel = if (expanded) stringResource(R.string.fold) else stringResource(R.string.unfold)) { onFold(f.id) },
                   contentAlignment = Alignment.Center,
                 ) {
                   Icon(if (expanded) Icons.Outlined.KeyboardArrowDown else Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = c.inkFaint, modifier = Modifier.size(18.dp))
@@ -1005,7 +1134,7 @@ private fun NewFolderDialog(title: String, placeholder: String, initialColor: In
       Text(title, style = MaterialTheme.typography.titleLarge, color = c.ink)
     }
     Spacer(Modifier.height(18.dp))
-    TitleField(name, { name = it }, placeholder) { onCreate(name.text.ifBlank { placeholder }, color) }
+    TitleField(name, { name = it }, placeholder)
     Spacer(Modifier.height(16.dp))
     SectionLabel(stringResource(R.string.colour))
     Spacer(Modifier.height(6.dp))
@@ -1018,6 +1147,9 @@ private fun NewFolderDialog(title: String, placeholder: String, initialColor: In
   }
 }
 
+/** How tall each row in the sidebar is. */
+private val NAV_ROW = 44.dp
+
 /** The sidebar's "All notebooks" entry, in the same keyspace as folder ids. */
 private const val ALL_NOTEBOOKS = "\u0000all"
 
@@ -1028,7 +1160,7 @@ private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int?, sel
   Row(
     Modifier.slidingOption(nav, key, wash)
       .fillMaxWidth()
-      .height(44.dp)
+      .height(NAV_ROW)
       .clip(RoundedCornerShape(14.dp))
       .combinedClickable(interactionSource = null, indication = null, role = Role.Tab, onClick = onClick, onLongClick = onLongClick)
       .padding(start = 12.dp, end = if (trailing != null) 4.dp else 12.dp),
@@ -1442,9 +1574,10 @@ private fun FolderTile(
   var menu by remember { mutableStateOf(false) }
   val interaction = remember { MutableInteractionSource() }
   val pressed by interaction.collectIsPressedAsState()
-  // Picked, it sits a little lower with an accent outline, as a picked notebook does.
-  val scale by animateFloatAsState(if (pressed) 0.97f else if (picked) 0.955f else 1f, label = "press")
-  val edge by androidx.compose.animation.animateColorAsState(if (picked) c.accent else c.line, tween(160), label = "pickEdge")
+  val scale by animateFloatAsState(if (pressed) 0.97f else 1f, label = "press")
+  // Picked, it lights up: an accent outline, a wash and a glow round it. Nothing sits on the tile
+  // itself, so its name and what it holds read just as before.
+  val lit by animateFloatAsState(if (picked) 1f else 0f, tween(180), label = "pickLit")
   val shape = RoundedCornerShape(18.dp)
   val tint = Color(f.color)
   val count = notebooks.count { it.folderId == f.id }
@@ -1454,11 +1587,25 @@ private fun FolderTile(
       Modifier.scale(scale)
         .fillMaxWidth()
         .height(76.dp)
+        .drawBehind {
+          // The glow: soft rings fading outwards.
+          if (lit > 0f) for (i in 1..5) {
+            val out = i * 1.6.dp.toPx()
+            drawRoundRect(
+              c.accent.copy(alpha = 0.06f * lit),
+              Offset(-out, -out),
+              Size(size.width + 2 * out, size.height + 2 * out),
+              CornerRadius(18.dp.toPx() + out),
+            )
+          }
+        }
         .shadow(8.dp, shape, ambientColor = c.blue.copy(alpha = 0.13f), spotColor = c.accent.copy(alpha = 0.16f))
         .clip(shape)
         .background(c.surface)
         .background(Brush.horizontalGradient(listOf(tint.copy(alpha = 0.22f), tint.copy(alpha = 0.06f))))
-        .border(if (picked) 2.5.dp else 1.dp, edge, shape)
+        .background(c.accent.copy(alpha = 0.14f * lit))
+        .border((1f + 2f * lit).dp, androidx.compose.ui.graphics.lerp(c.line, c.accent, lit), shape)
+        .semantics { if (picking) this.selected = picked }
         .combinedClickable(interactionSource = interaction, indication = null, onClick = { if (picking) onPick() else onOpen() }, onLongClick = { if (picking) onPick() else menu = true })
         .padding(horizontal = 16.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -1480,16 +1627,6 @@ private fun FolderTile(
           style = MaterialTheme.typography.bodySmall,
           color = c.inkFaint,
         )
-      }
-    }
-    if (picking) {
-      // While picking, a check circle in the corner: filled when picked.
-      val fill by androidx.compose.animation.animateColorAsState(if (picked) c.accent else Color.White.copy(alpha = 0.85f), tween(150), label = "pickFill")
-      Box(
-        Modifier.align(Alignment.CenterEnd).padding(end = 14.dp).size(28.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(fill).border(1.5.dp, if (picked) c.accent else c.inkFaint, CircleShape),
-        contentAlignment = Alignment.Center,
-      ) {
-        if (picked) Icon(Icons.Outlined.Check, stringResource(R.string.picked), tint = Color.White, modifier = Modifier.size(18.dp))
       }
     }
     FolderMenu(f, menu, { menu = false }, onNewFolder, onRename, onRecolor, onMove, onDelete, onSelect = onPick)
@@ -1529,7 +1666,7 @@ private fun MoveFolderDialog(f: Folder, folders: List<Folder>, onDismiss: () -> 
   DialogCard(onDismiss, width = 460) {
     Text(stringResource(R.string.move_n, f.name), style = MaterialTheme.typography.titleLarge, color = c.ink)
     Spacer(Modifier.height(12.dp))
-    Column(Modifier.weight(1f, fill = false).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+    Column((if (LocalWholeCard.current) Modifier else Modifier.weight(1f, fill = false)).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
       MoveTarget(stringResource(R.string.top_level), com.tali.notes.ui.components.TaliIcons.AllNotebooks, c.inkMuted, depth = 0, current = f.parentId == null) { onMove(null) }
       folderTree(folders).filter { it.first.id !in blocked }.forEach { (target, depth) ->
         MoveTarget(target.name, Icons.Outlined.Folder, Color(target.color), depth = depth + 1, current = target.id == f.parentId) { onMove(target.id) }
@@ -1559,13 +1696,61 @@ private fun MoveTarget(label: String, icon: ImageVector, tint: Color, depth: Int
   }
 }
 
+/** Drawn at [scale] of its size from its top corner, taking up only that much height. */
+private fun Modifier.shrunk(scale: () -> Float): Modifier =
+  this.layout { measurable, constraints ->
+    val p = measurable.measure(constraints)
+    val s = scale()
+    layout(p.width, (p.height * s).toInt()) {
+      p.placeRelativeWithLayer(0, 0) {
+        scaleX = s
+        scaleY = s
+        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) 1f else 0f, 0f)
+      }
+    }
+  }
+
+/** "3 selected", as big as the Select all button's words. */
+@Composable
+private fun PickedCount(count: Int, steady: Boolean = false) {
+  val style = MaterialTheme.typography.labelLarge
+  Box {
+    // [steady]: as wide as two digits need, so the buttons beside it don't move as the count changes.
+    if (steady) Text(stringResource(R.string.n_selected, 88), style = style, maxLines = 1, modifier = Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {})
+    Text(if (count == 1) stringResource(R.string.t_1_selected) else stringResource(R.string.n_selected, count), style = style, color = Tali.colors.ink, maxLines = 1)
+  }
+}
+
+/** The line under the title: [counts], or while picking (where it sits right above the buttons) how many are picked, and the date. */
+@Composable
+private fun PickedLine(picked: Int?, today: String, counts: @Composable () -> Unit) {
+  val c = Tali.colors
+  // What's fading out keeps its last number.
+  var last by remember { mutableStateOf(0) }
+  if (picked != null) last = picked
+  androidx.compose.animation.AnimatedContent(
+    targetState = picked != null,
+    transitionSpec = { fadeIn(tween(200, delayMillis = 60)).togetherWith(fadeOut(tween(120))) },
+    contentAlignment = Alignment.CenterStart,
+    label = "pickedLine",
+  ) { picking ->
+    if (picking) Row(verticalAlignment = Alignment.CenterVertically) {
+      PickedCount(last)
+      Text("  ·  $today", style = MaterialTheme.typography.bodyLarge, color = c.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    } else counts()
+  }
+}
+
 /**
- * In place of the search and New notebook while picking: how many are picked, then Select all,
- * Move to folder, Duplicate, Delete and Done.
+ * In place of the search and + while picking, always on one line: Select all, then Move to folder,
+ * Duplicate and Delete, and Done. How many are picked is here too when there's room ([showCount]);
+ * otherwise it's by the date, just above.
  */
 @Composable
 private fun PickBar(
   count: Int,
+  phone: Boolean,
+  showCount: Boolean,
   allPicked: Boolean,
   folders: List<Folder>,
   canDuplicate: Boolean = true,
@@ -1574,21 +1759,53 @@ private fun PickBar(
   onDuplicate: () -> Unit,
   onDelete: () -> Unit,
   onDone: () -> Unit,
+  /** A phone on its side: the buttons sit together at the end instead of spreading over the width. */
+  sideways: Boolean = false,
 ) {
   val c = Tali.colors
   var moving by remember { mutableStateOf(false) }
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(if (count == 1) stringResource(R.string.t_1_selected) else stringResource(R.string.n_selected, count), style = MaterialTheme.typography.titleMedium, color = c.ink)
-    Spacer(Modifier.width(12.dp))
-    QuietButton(if (allPicked) stringResource(R.string.select_none) else stringResource(R.string.select_all), onClick = onAll)
-    Spacer(Modifier.width(10.dp))
+  val spread = phone && !sideways
+  val all = stringResource(R.string.select_all)
+  val none = stringResource(R.string.select_none)
+  val done = stringResource(R.string.done)
+  val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+  val label = MaterialTheme.typography.labelLarge
+  val density = androidx.compose.ui.platform.LocalDensity.current
+  // On a phone everything is a little tighter; where the words still don't fit (some languages), Select all is an icon.
+  val side = if (phone) 12.dp else 18.dp
+  val gap = if (phone) 8.dp else 10.dp
+  val tool = if (phone) 40.dp else com.tali.notes.ui.components.LocalToolButtonSize.current
+  val words = remember(all, none, done, label, density) {
+    fun w(s: String) = measurer.measure(s, label, maxLines = 1, softWrap = false).size.width
+    with(density) { (maxOf(w(all), w(none)) + w(done)).toDp() }
+  }
+  var room by remember { mutableStateOf(androidx.compose.ui.unit.Dp.Infinity) }
+  val short = phone && room < words + side * 2 + 32.dp + tool * 3 + 8.dp + gap * 2
+  Row(
+    Modifier.layout { m, k ->
+      if (k.hasBoundedWidth) room = k.maxWidth.toDp()
+      val p = m.measure(k)
+      layout(p.width, p.height) { p.placeRelative(0, 0) }
+    }.then(if (phone) Modifier.fillMaxWidth() else Modifier),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    if (showCount) {
+      PickedCount(count, steady = true)
+      Spacer(Modifier.width(12.dp))
+    }
+    if (phone && sideways) Spacer(Modifier.weight(1f))
+    if (short) Box(Modifier.clip(RoundedCornerShape(15.dp)).background(c.accentSoft)) {
+      com.tali.notes.ui.components.ToolButton(if (allPicked) Icons.Outlined.Deselect else Icons.Outlined.SelectAll, if (allPicked) none else all, size = 46.dp, onClick = onAll)
+    }
+    else QuietButton(if (allPicked) none else all, side = side, orElse = if (allPicked) all else none, onClick = onAll)
+    if (spread) Spacer(Modifier.weight(1f)) else Spacer(Modifier.width(gap))
     // The actions together in one frosted pill, so they read as a group on the sky.
     Row(
       Modifier.clip(RoundedCornerShape(16.dp)).background(c.surface.copy(alpha = 0.72f)).padding(horizontal = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
     Box {
-      com.tali.notes.ui.components.ToolButton(Icons.AutoMirrored.Outlined.DriveFileMove, stringResource(R.string.move_to_folder), enabled = count > 0) { moving = true }
+      com.tali.notes.ui.components.ToolButton(Icons.AutoMirrored.Outlined.DriveFileMove, stringResource(R.string.move_to_folder), enabled = count > 0, size = tool) { moving = true }
       DropdownMenu(expanded = moving, onDismissRequest = { moving = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surface) {
         Text(stringResource(R.string.move_to), style = MaterialTheme.typography.labelSmall, color = c.inkFaint, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         DropdownMenuItem(text = { Text(stringResource(R.string.no_folder)) }, leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.AllNotebooks, null, tint = c.inkMuted) }, onClick = { moving = false; onMove(null) })
@@ -1602,11 +1819,11 @@ private fun PickBar(
         }
       }
     }
-    com.tali.notes.ui.components.ToolButton(Icons.Outlined.ContentCopy, stringResource(R.string.duplicate), enabled = count > 0 && canDuplicate, onClick = onDuplicate)
-    com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete), enabled = count > 0, onClick = onDelete)
+    com.tali.notes.ui.components.ToolButton(Icons.Outlined.ContentCopy, stringResource(R.string.duplicate), enabled = count > 0 && canDuplicate, size = tool, onClick = onDuplicate)
+    com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete), enabled = count > 0, size = tool, onClick = onDelete)
     }
-    Spacer(Modifier.width(10.dp))
-    PrimaryButton(stringResource(R.string.done), onClick = onDone)
+    if (spread) Spacer(Modifier.weight(1f)) else Spacer(Modifier.width(gap))
+    PrimaryButton(done, side = if (phone) 16.dp else 20.dp, onClick = onDone)
   }
 }
 
@@ -1735,3 +1952,68 @@ private const val PICKED_FOLDER = "folder:"
 
 /** Narrower than this (a phone): the folders become a drawer. */
 internal const val PHONE_DP = 600
+
+/** Under this height (dp, a phone on its side) the library's heading slides away as the notebooks scroll. */
+internal const val SHORT_DP = 500
+
+/** On a short screen, [content] scrolls (and, scrolling, slides the heading away first). */
+@Composable
+private fun ShortScroll(on: Boolean, content: @Composable () -> Unit) {
+  if (on) Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) { content() } else content()
+}
+
+/**
+ * The library's heading on a short screen: the notebooks' scrolling moves it up out of sight first
+ * (and brings it back once they're at their top again), as a collapsing bar does.
+ */
+internal class CollapsingHeader : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+  var height by mutableIntStateOf(0)
+  var offset by mutableFloatStateOf(0f)
+
+  /** Slides the heading up until what starts [top] px down it is at the top (never down again). */
+  suspend fun reveal(top: Float) {
+    val to = (-top).coerceIn(-height.toFloat(), 0f)
+    if (to >= offset) return
+    androidx.compose.animation.core.animate(offset, to, animationSpec = androidx.compose.animation.core.tween(300, easing = com.tali.notes.ui.components.EaseOutStrong)) { v, _ -> offset = v }
+  }
+
+  override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+    if (available.y >= 0f) return Offset.Zero
+    val to = (offset + available.y).coerceIn(-height.toFloat(), 0f)
+    val used = to - offset
+    offset = to
+    return Offset(0f, used)
+  }
+
+  override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+    if (available.y <= 0f) return Offset.Zero
+    val to = (offset + available.y).coerceIn(-height.toFloat(), 0f)
+    val used = to - offset
+    offset = to
+    return Offset(0f, used)
+  }
+}
+
+/** Lays the heading out [CollapsingHeader.offset] higher, taking only the room still showing; a drag on it moves it too. */
+private fun Modifier.collapsing(on: Boolean, header: CollapsingHeader, skyTop: () -> Float): Modifier =
+  if (!on) this else composed {
+    val drag = androidx.compose.foundation.gestures.rememberScrollableState { d ->
+      val to = (header.offset + d).coerceIn(-header.height.toFloat(), 0f)
+      val used = to - header.offset
+      header.offset = to
+      used
+    }
+    this.scrollable(drag, androidx.compose.foundation.gestures.Orientation.Vertical)
+      // Cut along the top only, so the clouds inside it reach the screen's sides. The cut starts at
+      // the screen's top and comes down to the bars' edge as the heading slides away.
+      .drawWithContent {
+        val top = minOf(0f, -skyTop() - header.offset)
+        clipRect(left = -1e5f, top = top, right = 1e5f, bottom = 1e5f) { this@drawWithContent.drawContent() }
+      }
+      .layout { measurable, constraints ->
+        val p = measurable.measure(constraints.copy(maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+        header.height = p.height
+        val off = header.offset.coerceIn(-p.height.toFloat(), 0f).toInt()
+        layout(p.width, p.height + off) { p.place(0, off) }
+      }
+  }

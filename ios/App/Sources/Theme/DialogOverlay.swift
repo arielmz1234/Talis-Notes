@@ -9,6 +9,10 @@ struct DialogOverlay<Card: View>: View {
   var onClose: () -> Void
   @ViewBuilder var card: Card
   @Environment(\.tali) private var c
+  /// A phone on its side. Read from the size class, never from the room left: the keyboard coming
+  /// up on an upright phone shrank the room below the limit, the card swapped layouts, and the name
+  /// field it was typing in was made again and lost the keyboard (the owner, 5 Dec 2026).
+  @Environment(\.verticalSizeClass) private var heightClass
 
   var body: some View {
     ZStack {
@@ -17,12 +21,28 @@ struct DialogOverlay<Card: View>: View {
         .transition(.opacity)
         .accessibilityHidden(true)
       GeometryReader { geo in
-        card
-          // Never wider than the screen less 24 pt each side, whatever its contents would like.
-          .frame(maxWidth: max(geo.size.width - 48, 0))
-          .frame(width: geo.size.width, height: geo.size.height)
+        if heightClass == .compact {
+          // A phone on its side: a card taller than the screen scrolls as a whole, so every part of
+          // it can be reached (its own scrolling middle had no room left). A tap beside it still closes.
+          ScrollView {
+            card
+              .frame(maxWidth: max(geo.size.width - 48, 0))
+              .padding(.vertical, 12)
+              .frame(width: geo.size.width)
+              .frame(minHeight: geo.size.height)
+              .background(Color.clear.contentShape(Rectangle()).onTapGesture(perform: onClose))
+              .environment(\.wholeCard, true)
+          }
+          .scrollBounceBehavior(.basedOnSize)
+          .scrollIndicators(.hidden)
+        } else {
+          card
+            // Never wider than the screen less 24 pt each side, whatever its contents would like.
+            .frame(maxWidth: max(geo.size.width - 48, 0))
+            .frame(width: geo.size.width, height: geo.size.height)
+            .padding(.vertical, 24)
+        }
       }
-      .padding(.vertical, 24)
         .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96)), removal: .opacity.combined(with: .scale(scale: 0.98))))
     }
     .accessibilityAddTraits(.isModal)
@@ -33,12 +53,13 @@ struct DialogOverlay<Card: View>: View {
 /// 28 pt inside, as wide as the screen allows up to [width].
 struct DialogCard<Content: View>: View {
   var width: CGFloat = 520
+  var padding: CGFloat = 28
   @ViewBuilder var content: Content
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) { content }
       .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(28)
+      .padding(padding)
       .cloudSurface(radius: 24, crown: .none, shadowDepth: 12)
       .frame(maxWidth: width)
   }
@@ -50,16 +71,25 @@ struct CardBody<Content: View>: View {
   var maxHeight: CGFloat = .infinity
   @ViewBuilder var content: Content
 
+  @Environment(\.wholeCard) private var wholeCard
+
   var body: some View {
-    ScrollView {
+    // A phone on its side scrolls the whole card instead (`DialogOverlay`), so the middle doesn't.
+    // (One layout or the other, never swapped while open: a swap made its name field again and the
+    // keyboard dropped.)
+    if wholeCard {
       VStack(alignment: .leading, spacing: 0) { content }
-        // Room at the sides, as Compose leaves across a scroll, for a gliding ring overshooting the last option.
-        .padding(.horizontal, 6)
+    } else {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) { content }
+          // Room at the sides, as Compose leaves across a scroll, for a gliding ring overshooting the last option.
+          .padding(.horizontal, 6)
+      }
+      .padding(.horizontal, -6)
+      .scrollBounceBehavior(.basedOnSize)
+      .frame(maxHeight: maxHeight)
+      .fixedSize(horizontal: false, vertical: true)
     }
-    .padding(.horizontal, -6)
-    .scrollBounceBehavior(.basedOnSize)
-    .frame(maxHeight: maxHeight)
-    .fixedSize(horizontal: false, vertical: true)
   }
 }
 
@@ -72,4 +102,9 @@ struct CardButtons<Content: View>: View {
       content
     }
   }
+}
+
+/// Inside a card that scrolls as a whole (a phone on its side): its parts don't scroll on their own.
+extension EnvironmentValues {
+  @Entry var wholeCard = false
 }

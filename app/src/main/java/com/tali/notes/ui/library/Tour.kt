@@ -1,5 +1,7 @@
 package com.tali.notes.ui.library
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -105,7 +107,9 @@ internal fun StepsCard(steps: List<TourStep>, onDone: () -> Unit, finish: Int, h
   var at by rememberSaveable { mutableIntStateOf(0) }
   val last = at == steps.lastIndex
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-  DialogCard(onDismiss = onDone, width = 760) {
+  // A phone on its side: a smaller card all round (picture, words, spacing), so it sits well inside the screen.
+  val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < SHORT_DP
+  DialogCard(onDismiss = onDone, width = if (short) 620 else 760, padding = if (short) 20 else 28) {
     // The step counter and Skip, along the top.
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       val counter = stringResource(R.string.tour_step_n_of_n, at + 1, steps.size)
@@ -113,7 +117,7 @@ internal fun StepsCard(steps: List<TourStep>, onDone: () -> Unit, finish: Int, h
       // Skip stays on the last step when its button goes somewhere else (the tour's Settings).
       if (!last || onFinish !== onDone) Text(stringResource(R.string.tour_skip), style = MaterialTheme.typography.labelLarge, color = c.accent, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onDone).padding(horizontal = 10.dp, vertical = 6.dp))
     }
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(if (short) 2.dp else 6.dp))
     // Forward slides in from the reading side's end: from the right in English, the left in Hebrew.
     AnimatedContent(
       targetState = at,
@@ -130,19 +134,19 @@ internal fun StepsCard(steps: List<TourStep>, onDone: () -> Unit, finish: Int, h
         if (maxWidth > 560.dp) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             PictureFrame { step.picture(it) }
-            Spacer(Modifier.width(26.dp))
-            Words(step, Modifier.weight(1f))
+            Spacer(Modifier.width(if (short) 18.dp else 26.dp))
+            Words(step, Modifier.weight(1f), short)
           }
         } else {
           Column(horizontalAlignment = Alignment.CenterHorizontally) {
             PictureFrame { step.picture(it) }
             Spacer(Modifier.height(16.dp))
-            Words(step, Modifier.fillMaxWidth())
+            Words(step, Modifier.fillMaxWidth(), short)
           }
         }
       }
     }
-    Spacer(Modifier.height(18.dp))
+    Spacer(Modifier.height(if (short) 10.dp else 18.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       Dots(at, steps.size, Modifier.weight(1f)) { at = it }
       if (at > 0) {
@@ -155,12 +159,12 @@ internal fun StepsCard(steps: List<TourStep>, onDone: () -> Unit, finish: Int, h
 }
 
 @Composable
-private fun Words(step: TourStep, modifier: Modifier) {
+private fun Words(step: TourStep, modifier: Modifier, short: Boolean = false) {
   val c = Tali.colors
   Column(modifier) {
-    Text(stringResource(step.title), style = MaterialTheme.typography.headlineSmall, color = c.ink)
-    Spacer(Modifier.height(10.dp))
-    Text(stringResource(step.body), style = MaterialTheme.typography.bodyLarge, color = c.inkMuted)
+    Text(stringResource(step.title), style = if (short) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, color = c.ink)
+    Spacer(Modifier.height(if (short) 6.dp else 10.dp))
+    Text(stringResource(step.body), style = if (short) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, color = c.inkMuted)
   }
 }
 
@@ -168,10 +172,16 @@ private fun Words(step: TourStep, modifier: Modifier) {
 @Composable
 private fun PictureFrame(content: @Composable (Modifier) -> Unit) {
   val c = Tali.colors
-  Box(
-    Modifier.size(280.dp, 230.dp).clip(RoundedCornerShape(22.dp)).background(c.surface).border(1.dp, c.line, RoundedCornerShape(22.dp)),
-    contentAlignment = Alignment.Center,
-  ) { content(Modifier.size(240.dp, 200.dp)) }
+  // A phone on its side: the picture shrinks, so the card (and its Next) fits the screen without scrolling.
+  val k = if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < SHORT_DP) 0.48f else 1f
+  Box(Modifier.size(280.dp * k, 230.dp * k), contentAlignment = Alignment.Center) {
+    Box(
+      Modifier.requiredSize(280.dp, 230.dp)
+        .graphicsLayer { scaleX = k; scaleY = k }
+        .clip(RoundedCornerShape(22.dp)).background(c.surface).border(1.dp, c.line, RoundedCornerShape(22.dp)),
+      contentAlignment = Alignment.Center,
+    ) { content(Modifier.size(240.dp, 200.dp)) }
+  }
 }
 
 /** One dot per step; the current one is a wider pill. Tapping a dot goes there. */
@@ -576,7 +586,7 @@ internal fun ColoursPicture(modifier: Modifier) {
   Canvas(modifier) {
     val w = size.width
     val h = size.height
-    // Lilac, Sky, Sage, Peach and Tangerine: each family's sky and its accent.
+    // Lilac, Sky, Sage, Peach and Orange: each family's sky and its accent.
     val skies = listOf(
       Color(0xFFD9CCF7) to Color(0xFF8E6CF0),
       Color(0xFFCFE2F7) to Color(0xFF3B82D6),

@@ -10,8 +10,6 @@ import org.w3c.dom.Element
  * shade in linear light, luminance and saturation in HSL.
  */
 class ColorScheme(private val theme: Map<String, Int>, private val map: Map<String, String>) {
-  fun withMap(override: Map<String, String>?): ColorScheme = if (override.isNullOrEmpty()) this else ColorScheme(theme, map + override)
-
   /** A scheme name (bg1, tx1, accent1, dk2…) as a colour. */
   fun scheme(name: String): Int? {
     val mapped = map[name] ?: name
@@ -73,8 +71,6 @@ class ColorScheme(private val theme: Map<String, Int>, private val map: Map<Stri
       fun q(v: Float) = (v.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
       return (q(a) shl 24) or (q(r) shl 16) or (q(g) shl 8) or q(b)
     }
-
-    fun withAlpha(c: Int, alpha: Float): Int = argb(a(c) * alpha, r(c), g(c), b(c))
 
     private fun toLinear(c: Float) = if (c <= 0.04045f) c / 12.92f else ((c + 0.055f) / 1.055f).toDouble().pow(2.4).toFloat()
 

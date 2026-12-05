@@ -412,7 +412,7 @@ fun NewPaperDialog(onDismiss: () -> Unit, importImage: suspend (Uri) -> String?,
     Row(verticalAlignment = Alignment.CenterVertically) {
       Text(if (editing != null) stringResource(R.string.edit_paper) else stringResource(R.string.your_own_paper), style = MaterialTheme.typography.titleLarge, color = c.ink)
       Spacer(Modifier.width(20.dp))
-      Box(Modifier.weight(1f)) { TitleField(name, { name = it }, if (picture) stringResource(R.string.name_e_g_weekly_planner) else stringResource(R.string.name_e_g_wide_lines), autoFocus = false) { save() } }
+      Box(Modifier.weight(1f)) { TitleField(name, { name = it }, if (picture) stringResource(R.string.name_e_g_weekly_planner) else stringResource(R.string.name_e_g_wide_lines), autoFocus = false) }
     }
     Spacer(Modifier.height(14.dp))
     Segmented(listOf(false, true), picture, { if (it) tr(R.string.from_a_picture) else tr(R.string.design_a_pattern) }, { picture = it }, Modifier.fillMaxWidth())

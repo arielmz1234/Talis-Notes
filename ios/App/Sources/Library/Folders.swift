@@ -137,25 +137,6 @@ struct Breadcrumb: View {
   }
 }
 
-/// A folder's hold menu (Android's `FolderMenu`): a folder inside, rename, move, its colour, delete.
-struct FolderMenu: View {
-  var folder: Folder
-  var onNewFolder: () -> Void
-  var onRename: () -> Void
-  var onMove: () -> Void
-  var onRecolor: (UInt32) -> Void
-  var onDelete: () -> Void
-
-  var body: some View {
-    Button(action: onNewFolder) { Label(L("new_folder_inside"), systemImage: "folder.badge.plus") }
-    Button(action: onRename) { Label(L("rename"), systemImage: "pencil") }
-    Button(action: onMove) { Label(L("move_to_2"), systemImage: "folder") }.accessibilityIdentifier("menu-move-folder")
-    ColourPalette(current: folder.color, onPick: onRecolor)
-    Divider()
-    Button(role: .destructive, action: onDelete) { Label(L("delete_folder"), systemImage: "trash") }.accessibilityIdentifier("menu-delete-folder")
-  }
-}
-
 /// A folder's menu in the app's own hold card (the folder tiles' and the sidebar's).
 struct FolderHoldMenu: View {
   var folder: Folder
@@ -179,30 +160,14 @@ struct FolderHoldMenu: View {
   }
 }
 
-/// The cover and folder colours in a hold menu: iOS's row of swatches (Android's `CoverSwatches` in
-/// its dropdown).
-struct ColourPalette: View {
-  var current: UInt32
-  var onPick: (UInt32) -> Void
-
-  var body: some View {
-    Picker(L("colour"), selection: Binding(get: { current }, set: onPick)) {
-      ForEach(Covers.all, id: \.self) { col in
-        Image(systemName: "circle.fill").tint(Color(argb: col)).tag(col)
-      }
-    }
-    .pickerStyle(.palette)
-  }
-}
-
 /// A folder inside the open folder (Android's `FolderTile`): a 76 pt row tinted with its colour,
 /// its name and what it holds.
 struct FolderTile: View {
   var folder: Folder
   var count: Int
   var inner: Int
-  /// While picking: a check circle on the right, and an accent outline when picked (as a notebook).
-  var picking = false
+  /// Picked, it lights up: an accent outline, a wash and a glow round it. Nothing sits on the tile
+  /// itself, so its name and what it holds read just as before.
   var picked = false
   @Environment(\.tali) private var c
 
@@ -217,30 +182,20 @@ struct FolderTile: View {
         Text([notebooks, folders].compactMap { $0 }.joined(separator: " · ")).font(TaliType.bodySmall).foregroundStyle(c.inkFaint)
       }
       Spacer(minLength: 0)
-      if picking {
-        ZStack {
-          Circle().fill(picked ? c.accent : Color.white.opacity(0.85))
-          Circle().stroke(picked ? c.accent : c.inkFaint, lineWidth: 1.5)
-          if picked { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(.white) }
-        }
-        .frame(width: 28, height: 28)
-        .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
-        .transition(.scale(scale: 0.7).combined(with: .opacity))
-      }
     }
-    .animation(Ease.outStrong(duration: 0.2), value: picking)
     .padding(.horizontal, 16)
     .frame(height: 76)
     .background(
       RoundedRectangle(cornerRadius: 18).fill(c.surface)
         .overlay(RoundedRectangle(cornerRadius: 18).fill(LinearGradient(colors: [tint.opacity(0.22), tint.opacity(0.06)], startPoint: .leading, endPoint: .trailing)))
+        .overlay(RoundedRectangle(cornerRadius: 18).fill(c.accent.opacity(picked ? 0.14 : 0)))
     )
-    .overlay(RoundedRectangle(cornerRadius: 18).stroke(picked ? c.accent : c.line, lineWidth: picked ? 2.5 : 1))
-    .shadow(color: c.accent.opacity(0.16), radius: 8, y: 4)
-    .scaleEffect(picked ? 0.955 : 1)
+    .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(picked ? c.accent : c.line, lineWidth: picked ? 3 : 1))
+    .shadow(color: c.accent.opacity(picked ? 0.45 : 0.16), radius: 8, y: picked ? 0 : 4)
     .animation(Ease.outStrong(duration: 0.18), value: picked)
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(picked ? .isSelected : [])
     .accessibilityIdentifier("folder-\(folder.name)")
   }
 }

@@ -246,11 +246,16 @@ final class PagesLayer: CALayer, @unchecked Sendable {
       UIGraphicsPopContext()
     }
     // Everything over the pictures behind goes by its place in the stack (Android's `drawAll`); equal
-    // places keep shapes under text under pictures under writing, each in its own order.
+    // places keep shapes under text under pictures under writing, each in its own order. The
+    // highlighter goes first, under all of it: shapes, text and pictures as well as writing, whenever
+    // it was drawn (it stayed over shapes drawn before it: Tali's video, 5 Dec 2026).
     let front = under.pictures.filter(\.row.front)
     var ink: [PageInk] = under.lockedDrawn.filter { $0.box.intersects(rect) }
     ink += under.ink.filter { $0.box.intersects(rect) }
-    var stack: [(z: Int64, kind: Int, index: Int)] = under.shapes.indices.map { (under.shapes[$0].z, 0, $0) }
+    let marked = ink.filter { $0.stroke.pen.isHighlighter }
+    ink.removeAll { $0.stroke.pen.isHighlighter }
+    func marker(_ s: ShapeRow) -> Bool { s.pen.hasPrefix(PenType.HIGHLIGHTER.rawValue) }
+    var stack: [(z: Int64, kind: Int, index: Int)] = under.shapes.indices.filter { !marker(under.shapes[$0]) }.map { (under.shapes[$0].z, 0, $0) }
     stack += under.texts.indices.map { (under.texts[$0].z, 1, $0) }
     stack += front.indices.map { (front[$0].row.z, 2, $0) }
     stack += ink.indices.map { (ink[$0].stroke.z, 3, $0) }
@@ -280,6 +285,9 @@ final class PagesLayer: CALayer, @unchecked Sendable {
         cg.restoreGState()
       }
     }
+    run = marked.sorted { $0.stroke.z < $1.stroke.z }
+    flush()
+    for s in under.shapes.filter(marker).sorted(by: { $0.z < $1.z }) { draw(s) }
     for item in stack.sorted(by: { ($0.z, $0.kind, $0.index) < ($1.z, $1.kind, $1.index) }) {
       if item.kind == 3 {
         run.append(ink[item.index])
@@ -420,6 +428,10 @@ final class NoteCanvasView: PKCanvasView {
   /// back on whenever its zoom limits are set, and then it zoomed straight past the resistance.
   var ownPinchAllowed: () -> Bool = { true }
 
+  /// What's picked up is being carried: the page never scrolls with that touch, even if the scroll
+  /// view has switched its own pan back on meanwhile.
+  var pageHeld: () -> Bool = { false }
+
   /// A finger or the pen is landing on the canvas (hovering doesn't count).
   var onTouchDown: (UIEvent?) -> Void = { _ in }
 
@@ -430,6 +442,7 @@ final class NoteCanvasView: PKCanvasView {
 
   override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
     if g === pinchGestureRecognizer, !ownPinchAllowed() { return false }
+    if g === panGestureRecognizer, pageHeld() { return false }
     return super.gestureRecognizerShouldBegin(g)
   }
 
@@ -523,6 +536,10 @@ struct NoteCanvas: UIViewRepresentable {
   var onTextBar: (TextBarInfo?) -> Void = { _ in }
   /// A hold on the page offering Paste there (window coordinates), or nil.
   var onPasteOffer: (CGPoint?) -> Void = { _ in }
+  /// A menu of the notebook's own is open over the page (a tool's panel, the phone's tools): the next
+  /// touch that would draw only closes it.
+  var menuOpen = false
+  var onCloseMenus: () -> Void = {}
   /// Apple Pencil was double-tapped or squeezed, with what the system's settings say it should do.
   var onPencil: (PencilGesture.Preference) -> Void = { _ in }
   /// A picture just taken with the screenshot lasso, to save, share or copy.
@@ -561,6 +578,7 @@ struct NoteCanvas: UIViewRepresentable {
     c.installOwnInk(on: v)
     c.installPencilGestures(on: v)
     c.installEndlessPinch(on: v)
+    if PhoneWriting.onPhone { c.installPagePull(on: v) }
     PencilSeen.changed = { [weak c] in c?.applyTool() }
     bridge?.coordinator = c
     v.minimumZoomScale = Coordinator.pagesLeastZoom
@@ -588,6 +606,7 @@ struct NoteCanvas: UIViewRepresentable {
       c?.drawChrome()
     }
     v.onTouchDown = { [weak c] e in c?.touchDown(e) }
+    v.pageHeld = { [weak c] in c?.lasso.holdingPage ?? false }
     c.load()
     return v
   }
@@ -896,7 +915,7 @@ struct NoteCanvas: UIViewRepresentable {
       // This runs on every update of the notebook screen (every frame while the page moves with a
       // menu open), so PencilKit is only told what has changed: set again each time, its tool and
       // drawing gesture were reset every frame.
-      let policy: PKCanvasViewDrawingPolicy
+      var policy: PKCanvasViewDrawingPolicy
       switch parent.settings.fingerDraws {
       case nil:
         let pen = PencilSeen.yes || UIPencilInteraction.prefersPencilOnlyDrawing
@@ -904,10 +923,17 @@ struct NoteCanvas: UIViewRepresentable {
       case true?: policy = .anyInput
       case false?: policy = .pencilOnly
       }
+      // Just looking on a phone, nothing is written: one finger scrolls (PencilKit makes it two when fingers write).
+      if parent.viewOnly, PhoneWriting.onPhone { policy = .pencilOnly }
       if canvas.drawingPolicy != policy { canvas.drawingPolicy = policy }
       applyFillTool()
       let pans = !parent.viewOnly
-      if let pan = lasso.pan, pan.isEnabled != pans { pan.isEnabled = pans }
+      if let pan = lasso.pan, pan.isEnabled != pans {
+        pan.isEnabled = pans
+        // Switched off in the middle of a touch, it never hears that one end.
+        lasso.swallowing = false
+        freePage()
+      }
       let shapes = !parent.viewOnly && parent.tool == .shape
       if let w = shapeTool.watcher, w.isEnabled != shapes { w.isEnabled = shapes }
       let tool: PKInkingTool

@@ -33,3 +33,6 @@ replay_pid*.log
 # Play upload builds (rebuilt with ./gradlew bundleRelease)
 /play/store/*.aab
 /play/screenshots/
+
+# Kotlin compiler session files
+/.kotlin/

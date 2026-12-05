@@ -184,9 +184,6 @@ enum class PaperStyle(val label: String) {
   /** Ruled with its red margin on the right. */
   RULED_RIGHT("Ruled, right");
 
-  /** Cornell or Ruled, either way round. */
-  val laidOut: Boolean get() = this == CORNELL || this == RULED || this == CORNELL_RIGHT || this == RULED_RIGHT
-
   /** Its cue column or margin on the right. */
   val mirrored: Boolean get() = this == CORNELL_RIGHT || this == RULED_RIGHT
 

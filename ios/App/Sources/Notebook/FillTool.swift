@@ -171,7 +171,8 @@ extension NoteCanvas.Coordinator {
   }
 
   @objc func fillTapped(_ g: UITapGestureRecognizer) {
-    guard let canvas, g.state == .ended else { return }
+    // A tap that only put a menu away fills nothing.
+    guard let canvas, g.state == .ended, !lasso.holdingPage else { return }
     let q = g.location(in: canvas)
     fillAt(Pt(Float(q.x / canvas.zoomScale), Float(q.y / canvas.zoomScale)))
   }

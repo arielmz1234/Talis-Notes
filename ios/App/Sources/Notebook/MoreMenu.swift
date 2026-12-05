@@ -77,8 +77,23 @@ struct MoreMenu<Papers: View>: View {
     .frame(width: 330)
   }
 
-  /// An action in the top row: icon over a short label.
   private func tile(_ icon: MenuIcon, _ label: String, action: @escaping () -> Void) -> some View {
+    MenuParts(c: c).tile(icon, label, action: action)
+  }
+  private func chip(_ icon: MenuIcon, _ label: String, on: Bool, action: @escaping () -> Void) -> some View {
+    MenuParts(c: c).chip(icon, label, on: on, action: action)
+  }
+  private func row(_ icon: MenuIcon, _ label: String, checked: Bool? = nil, value: String? = nil, action: @escaping () -> Void) -> some View {
+    MenuParts(c: c).row(icon, label, checked: checked, value: value, action: action)
+  }
+}
+
+/// The ⋯ menus' pieces, shared by the notebook's menu and the viewer's (so both look alike).
+struct MenuParts {
+  var c: TaliColors
+
+  /// An action in the top row: icon over a short label.
+  func tile(_ icon: MenuIcon, _ label: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       VStack(spacing: 3) {
         icon.view(size: 17, color: c.accent)
@@ -91,7 +106,7 @@ struct MoreMenu<Papers: View>: View {
   }
 
   /// An on/off paper choice, as a chip that fills with the accent when on.
-  private func chip(_ icon: MenuIcon, _ label: String, on: Bool, action: @escaping () -> Void) -> some View {
+  func chip(_ icon: MenuIcon, _ label: String, on: Bool, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       HStack(spacing: 8) {
         (on ? MenuIcon.system("checkmark") : icon).view(size: 15, color: on ? c.accent : c.inkMuted)
@@ -109,7 +124,7 @@ struct MoreMenu<Papers: View>: View {
   }
 
   /// A one-line setting: a tick when on, or a value for a three-way one.
-  private func row(_ icon: MenuIcon, _ label: String, checked: Bool? = nil, value: String? = nil, action: @escaping () -> Void) -> some View {
+  func row(_ icon: MenuIcon, _ label: String, checked: Bool? = nil, value: String? = nil, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       HStack(spacing: 12) {
         icon.view(size: 16, color: c.inkMuted).frame(width: 20)

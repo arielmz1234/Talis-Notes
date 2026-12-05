@@ -47,6 +47,11 @@ struct LibraryView: View {
   /// What + is adding, shown in a pill at the bottom.
   @State private var adding = AddingModel()
   @State private var drawer = false
+  /// The phone's side menu is on the screen: open, or sliding in or out.
+  @State private var drawerIn = false
+  /// Counts the menu's openings and closings, so a late step of an earlier one does nothing.
+  @State private var drawerMove = 0
+  @State private var collapsed: Set<String> = []
   /// Picking several notebooks (Select): the ones ticked, or nil when not picking.
   @State private var picked: Set<String>?
   /// The notebook whose hold menu is open.
@@ -71,7 +76,10 @@ struct LibraryView: View {
 
   var body: some View {
     GeometryReader { geo in
-      let phone = geo.size.width < Layout.phoneWidth
+      // A phone by its shorter side, so a phone on its side keeps the phone's library (the tablet's
+      // didn't fit: its heading filled the screen and nothing scrolled).
+      let phone = min(geo.size.width, geo.size.height) < Layout.phoneWidth
+      let short = geo.size.height < Layout.shortHeight
       ZStack(alignment: .topLeading) {
         LinearGradient(
           stops: [.init(color: c.background, location: 0), .init(color: c.background, location: 0.7), .init(color: c.sidebarEnd, location: 1)],
@@ -81,18 +89,30 @@ struct LibraryView: View {
         if !minimal {
           ZStack(alignment: .topLeading) {
             SkyBand(height: 360)
-            SkyClouds(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing)
+            // On a short screen the clouds ride in the list, behind the heading (`main`): back here,
+            // the list covering the whole screen took every tap and they couldn't be burst.
+            if !short { SkyClouds(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing) }
           }
           .ignoresSafeArea()
         }
+        // Pinned to the room between the safe edges: on a phone on its side (a cut-out at each side)
+        // the notebooks and the + ran past the right edge.
+        let mainWidth = phone ? geo.size.width : geo.size.width - 268
         HStack(alignment: .top, spacing: 0) {
           if !phone {
             sidebar(phone: false).frame(width: 268)
           }
-          main(width: phone ? geo.size.width : geo.size.width - 268, phone: phone)
+          main(width: mainWidth, phone: phone, short: short, insets: geo.safeAreaInsets).frame(width: mainWidth)
         }
-        if phone { drawerLayer }
+        .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+        if phone, drawerIn { drawerLayer.transition(.identity) }
       }
+    }
+    // Opening a folder unfolds the way to it, once; it can be folded away again after that.
+    .onChange(of: lib.shelf) { _, now in
+      guard case .folder(let id) = now else { return }
+      let way = Set(FolderTree.path(to: id, in: lib.folders).map(\.id))
+      if !collapsed.isDisjoint(with: way) { withAnimation(Ease.outStrong(duration: 0.24)) { collapsed.subtract(way) } }
     }
     // The keyboard (search, a name being typed) moves nothing in the library: it covers what's below.
     .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -187,13 +207,12 @@ struct LibraryView: View {
         gone.isEmpty ? (ids.count == 1 ? L("delete_1_notebook") : L("delete_n_notebooks", ids.count))
         : ids.isEmpty ? (gone.count == 1 ? L("delete_the_n_folder", gone[0].name) : L("delete_n_folders", gone.count))
         : L("delete_n_items", ids.count + gone.count)
-      let message = [ids.isEmpty ? nil : L("they_move_to_recently_deleted_where", trashDays), gone.isEmpty ? nil : L("folders_contents_move_up")]
-        .compactMap { $0 }.joined(separator: " ")
+      let message = L(gone.isEmpty ? "they_move_to_recently_deleted_where" : "folder_goes_with_everything_in_it", trashDays)
       ConfirmCard(title: title, message: message, confirm: L("delete"), destructive: true, onClose: { close() }) {
         close()
         picked = nil
         for id in ids { vanish(id) { lib.moveToTrash(id) } }
-        for f in gone { vanish(f.id) { lib.deleteFolder(f.id) } }
+        for f in gone { vanishFolder(f) }
       }
     case .trash(let n):
       TrashCard(
@@ -241,14 +260,11 @@ struct LibraryView: View {
     case .deleteFolder(let f):
       ConfirmCard(
         title: L("delete_the_n_folder", f.name),
-        message: lib.folder(f.parentId).map { L("nothing_inside_is_deleted_its_notebooks", $0.name) } ?? L("nothing_inside_is_deleted_its_notebooks_2"),
+        message: L("folder_goes_with_everything_in_it", trashDays),
         confirm: L("delete_folder"), destructive: true, onClose: { close() }
       ) {
         close()
-        // The folder's highlight goes to where she'll be (its parent, or All notebooks) as it puffs
-        // away, instead of staying on the puff in the folder's colour and catching up after it.
-        if lib.shelf == .folder(f.id) { lib.shelf = f.parentId.map(Shelf.folder) ?? .all }
-        vanish(f.id) { lib.deleteFolder(f.id) }
+        vanishFolder(f)
       }
     }
   }
@@ -297,6 +313,17 @@ struct LibraryView: View {
       vanishing.remove(id)
       leavingGrid.remove(id)
     }
+  }
+
+  /// A folder goes with everything in it, all in one puff.
+  private func vanishFolder(_ f: Folder) {
+    // The folder's highlight goes to where she'll be (its parent, or All notebooks) as it puffs
+    // away, instead of staying on the puff in the folder's colour and catching up after it.
+    lib.leaveFolder(f.id)
+    let inside = FolderTree.descendants(of: f.id, in: lib.folders)
+    for id in inside { vanish(id) {} }
+    for n in lib.notebooks where n.folderId.map({ $0 == f.id || inside.contains($0) }) == true { vanish(n.id) {} }
+    vanish(f.id) { lib.deleteFolder(f.id) }
   }
 
   /// Opening the folder something was moved to, it arrives there on a puff of mist (as on Android).
@@ -382,68 +409,65 @@ struct LibraryView: View {
       onDeleteFolder: { show(.deleteFolder($0)) },
       onPicked: { closeDrawer(phone) },
       onBackups: { show(.backups) }, onSettings: { show(.settings) },
-      vanishing: vanishing, fresh: fresh)
+      vanishing: vanishing, fresh: fresh, collapsed: $collapsed)
+  }
+
+  private func openDrawer() {
+    // Put on the screen first, off its side: it glides in once it's built, or building it would take
+    // the glide's first frames.
+    drawerIn = true
+    moveDrawer(open: true)
   }
 
   private func closeDrawer(_ phone: Bool) {
-    if phone { withAnimation(.easeOut(duration: 0.18)) { drawer = false } }
+    guard phone else { return }
+    // The folder picked is laid out first, for the same reason.
+    moveDrawer(open: false)
+  }
+
+  private func moveDrawer(open: Bool) {
+    drawerMove += 1
+    let move = drawerMove
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
+      guard move == drawerMove else { return }
+      withAnimation(Ease.glide(duration: open ? 0.42 : 0.36)) { drawer = open }
+      guard !open else { return }
+      // Slid away, it's taken off the screen (VoiceOver still found it there).
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.6 * Ease.slow) { if move == drawerMove { drawerIn = false } }
+    }
   }
 
   private static let listTop = "list-top"
+  private static let listActions = "list-actions"
 
-  @ViewBuilder private func main(width: CGFloat, phone: Bool) -> some View {
+  @ViewBuilder private func main(width: CGFloat, phone: Bool, short: Bool, insets: EdgeInsets) -> some View {
     let side: CGFloat = phone ? 16 : 36
     VStack(alignment: .leading, spacing: 0) {
-      VStack(alignment: .leading, spacing: 0) {
-        if phone {
-          Spacer().frame(height: minimal ? 8 : 64)
-          Button { withAnimation(Ease.outStrong(duration: 0.26)) { drawer = true } } label: {
-            Image(systemName: "line.3.horizontal").font(.system(size: 20)).foregroundStyle(c.ink)
-              .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 14).fill(c.surface.opacity(0.7)))
-          }
-          .accessibilityLabel(L("folders"))
-          .accessibilityIdentifier("drawer")
-          Spacer().frame(height: 12)
-        } else {
-          Spacer().frame(height: minimal ? 36 : 112)
-        }
-        // Narrow, there isn't room for all of it on one line: the search and buttons go underneath.
-        if phone || width < 732 {
-          heading
-          Spacer().frame(height: 16)
-          actions(searchWidth: nil)
-        } else {
-          HStack(alignment: .bottom, spacing: 0) {
-            heading.frame(maxWidth: .infinity, alignment: .leading)
-            // Offered its room first: picking, the count, Select all, the actions and Done stay on
-            // one line beside the heading instead of dropping the count onto a line above.
-            actions(searchWidth: 240).layoutPriority(1)
-          }
-        }
-        if let report = crashReport {
-          Spacer().frame(height: 16)
-          CrashBanner(
-            onSend: {
-              CrashReportSender.send(report)
-              CrashLog.shared.dismiss()
-              withAnimation(.easeOut(duration: 0.2)) { crashReport = nil }
-            },
-            onDismiss: {
-              CrashLog.shared.dismiss()
-              withAnimation(.easeOut(duration: 0.2)) { crashReport = nil }
-            })
-        }
-        Spacer().frame(height: 18)
-        RulerDivider()
-        Spacer().frame(height: 22)
-      }
+      // On a short screen (a phone on its side) the heading scrolls away with the notebooks.
+      if !short { top(width: width, phone: phone, short: false) }
       ScrollViewReader { list in
         ScrollView {
           VStack(spacing: 0) {
             Color.clear.frame(height: 0).id(Self.listTop)
+            if short {
+              top(width: width, phone: phone, short: true).frame(maxWidth: .infinity, alignment: .leading)
+                .background(alignment: .topLeading) {
+                  if !minimal {
+                    SkyClouds(width: width + insets.leading + insets.trailing, clearOfMenu: phone)
+                      .offset(x: -(side + insets.leading), y: -insets.top)
+                  }
+                }
+            }
             content(phone: phone).padding(.bottom, 40)
               .holdsCards(holdSpots, allowed: { shownNow($0) }) { held($0) }
+            // Room to scroll the + to the top even when the list is short (below).
+            if short && addCardOpen { Color.clear.frame(height: 420) }
           }
+        }
+        // A phone on its side: + scrolls its row to the top, so the whole add card shows under it.
+        .onChange(of: addCardOpen) { _, open in
+          guard short, open else { return }
+          DispatchQueue.main.async { withAnimation(Ease.outStrong(duration: 0.3)) { list.scrollTo(Self.listActions, anchor: .top) } }
         }
         // Another shelf starts from its top. The list kept how far the last one was scrolled, so a
         // short one (Recently deleted with two notebooks) opened scrolled past its end: nothing showed.
@@ -453,13 +477,63 @@ struct LibraryView: View {
       // Cut along the top only, as Compose's grid is: cards slide under the ruler, not over the
       // heading, while their shadows keep room at the sides and the list runs on under the home bar.
       .scrollClipDisabled()
-      .mask(Rectangle().padding(.horizontal, -48).padding(.bottom, -200))
+      .mask(Rectangle().padding(.horizontal, short ? -400 : -48).padding(.bottom, -200))
     }
     .padding(.horizontal, side)
   }
 
-  private var heading: some View {
+  @ViewBuilder private func top(width: CGFloat, phone: Bool, short: Bool) -> some View {
     VStack(alignment: .leading, spacing: 0) {
+      if phone {
+        Spacer().frame(height: minimal || short ? 8 : 64)
+        Button { openDrawer() } label: {
+          Image(systemName: "line.3.horizontal").font(.system(size: 20)).foregroundStyle(c.ink)
+            .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 14).fill(c.surface.opacity(0.7)))
+        }
+        .accessibilityLabel(L("folders"))
+        .accessibilityIdentifier("drawer")
+        Spacer().frame(height: 12)
+      } else {
+        Spacer().frame(height: minimal ? 36 : 112)
+      }
+      // Narrow, there isn't room for all of it on one line: the search and buttons go underneath.
+      if phone || width < 732 {
+        heading(phone: phone, counts: true)
+        Spacer().frame(height: 16)
+        actions(searchWidth: nil, phone: phone, short: short).id(Self.listActions)
+      } else {
+        HStack(alignment: .bottom, spacing: 0) {
+          heading(phone: false, counts: false).frame(maxWidth: .infinity, alignment: .leading)
+          // Offered its room first: picking, the count, Select all, the actions and Done stay on
+          // one line beside the heading instead of dropping the count onto a line above.
+          actions(searchWidth: 240, phone: false).layoutPriority(1)
+        }
+      }
+      if let report = crashReport {
+        Spacer().frame(height: 16)
+        CrashBanner(
+          onSend: {
+            CrashReportSender.send(report)
+            CrashLog.shared.dismiss()
+            withAnimation(.easeOut(duration: 0.2)) { crashReport = nil }
+          },
+          onDismiss: {
+            CrashLog.shared.dismiss()
+            withAnimation(.easeOut(duration: 0.2)) { crashReport = nil }
+          })
+      }
+      Spacer().frame(height: 18)
+      RulerDivider()
+      Spacer().frame(height: 22)
+    }
+    // The heading keeps its height (a short screen squeezed it, and its words shrank with it).
+    .fixedSize(horizontal: false, vertical: true)
+  }
+
+  /// [counts]: the search and buttons are underneath, so how many are picked goes here, by the date.
+  private func heading(phone: Bool, counts: Bool) -> some View {
+    let picking = picked != nil
+    return VStack(alignment: .leading, spacing: 0) {
       if lib.shelf != .trash {
         GreetingLine()
         Spacer().frame(height: 2)
@@ -470,10 +544,22 @@ struct LibraryView: View {
         Breadcrumb(path: path) { id in lib.shelf = id.map(Shelf.folder) ?? .all }
         Spacer().frame(height: 4)
       }
-      Text(headingText).font(TaliType.displayLarge).tracking(-1.04).foregroundStyle(c.ink)
+      Text(headingText).modifier(HeadingSize(size: phone && picking ? 34 : 52)).foregroundStyle(c.ink)
         .lineLimit(1).minimumScaleFactor(0.62)
+        .animation(Ease.outStrong(duration: 0.26), value: picking)
       Spacer().frame(height: 6)
-      Text(countLine).font(TaliType.bodyLarge).foregroundStyle(c.inkMuted).lineLimit(2)
+      ZStack(alignment: .leading) {
+        if counts, let n = picked?.count {
+          (Text(pickedCount(n)).font(TaliType.labelLarge).foregroundStyle(c.ink) + Text("  ·  " + today).font(TaliType.bodyLarge).foregroundStyle(c.inkMuted))
+            .lineLimit(1)
+            .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.06)), removal: .opacity.animation(.easeOut(duration: 0.12))))
+            .accessibilityIdentifier("picked-count")
+        } else {
+          Text(countLine).font(TaliType.bodyLarge).foregroundStyle(c.inkMuted).lineLimit(2)
+            .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.06)), removal: .opacity.animation(.easeOut(duration: 0.12))))
+        }
+      }
+      .animation(Ease.outStrong(duration: 0.22), value: picking)
     }
   }
 
@@ -487,12 +573,13 @@ struct LibraryView: View {
     }
   }
 
+  private var today: String { Date().formatted(Date.FormatStyle().weekday(.wide).day().month(.wide)) }
+
   /// "4 notebooks · Monday, 9 November" (or how long Recently deleted keeps things).
   private var countLine: String {
     if lib.shelf == .trash { return L("notebooks_stay_here_for_n_days", trashDays) }
     if lib.shelf == .allFolders {
       let main = lib.folders.filter { $0.parentId == nil }.count
-      let today = Date().formatted(Date.FormatStyle().weekday(.wide).day().month(.wide))
       return L("n_n_2", main == 1 ? L("one_folder_count") : L("n_folders_count", main), today)
     }
     let count: Int
@@ -507,16 +594,15 @@ struct LibraryView: View {
     }
     var counts = count == 1 ? L("t_1_notebook") : L("n_notebooks", count)
     if inside == 1 { counts += L("t_1_folder") } else if inside > 1 { counts += L("n_folders", inside) }
-    let today = Date().formatted(Date.FormatStyle().weekday(.wide).day().month(.wide))
     return L("n_n_2", counts, today)
   }
 
-  @ViewBuilder private func actions(searchWidth: CGFloat?) -> some View {
+  @ViewBuilder private func actions(searchWidth: CGFloat?, phone: Bool, short: Bool = false) -> some View {
     @Bindable var lib = lib
     ZStack {
       if let chosen = picked {
         PickBar(
-          count: chosen.count, allPicked: !everything.isEmpty && everything.isSubset(of: chosen), folders: lib.folders,
+          count: chosen.count, phone: phone, short: short, showCount: searchWidth != nil, allPicked: !everything.isEmpty && everything.isSubset(of: chosen), folders: lib.folders,
           canDuplicate: chosen.contains { !$0.hasPrefix("folder:") },
           onAll: { picked = everything.isSubset(of: chosen) ? [] : everything },
           onMove: { folder in
@@ -585,7 +671,7 @@ struct LibraryView: View {
               let key = "folder:" + f.id
               FolderTile(
                 folder: f, count: lib.count(in: f.id), inner: lib.folders.filter { $0.parentId == f.id }.count,
-                picking: picked != nil, picked: picked?.contains(key) == true)
+                picked: picked?.contains(key) == true)
                 .onTapGesture {
                   if HoldTracker.takeHold() { return }
                   if let chosen = picked { togglePick(key, in: chosen) } else { lib.shelf = .folder(f.id) }
@@ -743,11 +829,13 @@ struct LibraryView: View {
     HoldMenuRow(icon: "trash", label: L("delete"), warning: true) { fromMenu { show(.delete(n)) } }
   }
 
-  @ViewBuilder private var drawerLayer: some View {
-    if drawer {
+  /// Glides in from the left side (the right one in Hebrew and Arabic) and out again. Laid out left to right, so the slide has one direction to work out.
+  private var drawerLayer: some View {
+    let rtl = direction == .rightToLeft
+    return ZStack(alignment: rtl ? .topTrailing : .topLeading) {
       c.scrim.ignoresSafeArea()
         .onTapGesture { closeDrawer(true) }
-        .transition(.opacity)
+        .opacity(drawer ? 1 : 0)
       sidebar(phone: true)
         .frame(width: 268)
         .frame(maxHeight: .infinity)
@@ -755,8 +843,12 @@ struct LibraryView: View {
           UnevenRoundedRectangle(bottomTrailingRadius: 24, topTrailingRadius: 24)
             .fill(LinearGradient(colors: [c.background, c.sidebarEnd], startPoint: .top, endPoint: .bottom)).ignoresSafeArea()
         )
-        .transition(.move(edge: .leading))
+        .environment(\.layoutDirection, direction)
+        .geometryGroup()
+        .offset(x: drawer ? 0 : (rtl ? 300 : -300))
     }
+    .environment(\.layoutDirection, .leftToRight)
+    .allowsHitTesting(drawer)
   }
 }
 
@@ -812,6 +904,11 @@ struct FolderPickList: View {
 /// frosted pill, and Done (Android's `PickBar`).
 struct PickBar: View {
   var count: Int
+  var phone: Bool
+  /// A phone on its side: the buttons sit together at the end instead of spreading over the width.
+  var short = false
+  /// How many are picked is here too when the bar is beside the heading; under it, it's by the date.
+  var showCount: Bool
   var allPicked: Bool
   var folders: [Folder]
   /// Folders picked alone can't be duplicated.
@@ -825,42 +922,43 @@ struct PickBar: View {
   @State private var moving = false
 
   var body: some View {
-    // On one line when it fits; on a phone the actions go under the count rather than cut it short.
+    // Always one line: where the words don't fit (a small phone in some languages), Select all is an icon.
     ViewThatFits(in: .horizontal) {
-      HStack(spacing: 0) {
-        counted
-        Spacer().frame(width: 10)
-        actions
-      }
-      VStack(alignment: .leading, spacing: 10) {
-        counted
-        actions
-      }
+      line(words: true)
+      line(words: false)
     }
+    .frame(maxWidth: phone && short ? .infinity : nil, alignment: .trailing)
   }
 
-  private var counted: some View {
+  private func line(words: Bool) -> some View {
     HStack(spacing: 0) {
-      Text(count == 1 ? L("t_1_selected") : L("n_selected", count)).font(TaliType.titleMedium).foregroundStyle(c.ink).lineLimit(1).fixedSize()
-      Spacer().frame(width: 12)
-      // As wide as the longer of its two words, so the bar keeps its shape (and its one line) when
-      // Select all turns into Select none.
-      Button(action: onAll) {
-        ZStack {
-          Text(L("select_all")).hidden()
-          Text(L("select_none")).hidden()
-          Text(allPicked ? L("select_none") : L("select_all"))
+      if showCount {
+        ZStack(alignment: .leading) {
+          // As wide as two digits need, so the buttons beside it don't move as the count changes.
+          Text(L("n_selected", 88)).hidden()
+          Text(pickedCount(count)).foregroundStyle(c.ink)
         }
+        .font(TaliType.labelLarge).lineLimit(1).fixedSize()
+        Spacer().frame(width: 12)
       }
-      .buttonStyle(QuietButtonStyle())
-    }
-  }
-
-  private var actions: some View {
-    HStack(spacing: 0) {
+      if words {
+        // As wide as the longer of its two words, so nothing moves when Select all turns into Select none.
+        Button(action: onAll) {
+          ZStack {
+            Text(L("select_all")).hidden()
+            Text(L("select_none")).hidden()
+            Text(allPicked ? L("select_none") : L("select_all"))
+          }
+        }
+        .buttonStyle(QuietButtonStyle(side: phone ? 12 : 18))
+      } else {
+        ToolIcon(system: allPicked ? "circle.dashed" : "checkmark.circle", label: allPicked ? L("select_none") : L("select_all"), action: onAll)
+          .background(RoundedRectangle(cornerRadius: 14).fill(c.accentSoft))
+      }
+      gap
       HStack(spacing: 0) {
         Button { moving = true } label: {
-          MaterialIconView(icon: .moveToFolder, color: count > 0 ? c.ink : c.inkFaint.opacity(0.5), size: 22).frame(width: 44, height: 44)
+          MaterialIconView(icon: .moveToFolder, color: count > 0 ? c.ink : c.inkFaint.opacity(0.5), size: 22).frame(width: phone ? 40 : 44, height: 44)
         }
         .buttonStyle(PressStyle(scale: 0.9))
         .disabled(count == 0)
@@ -877,11 +975,33 @@ struct PickBar: View {
         ToolIcon(material: .duplicate, label: L("duplicate"), enabled: count > 0 && canDuplicate, action: onDuplicate)
         ToolIcon(system: "trash", label: L("delete"), enabled: count > 0, action: onDelete).accessibilityIdentifier("pick-delete")
       }
+      .environment(\.toolButtonSize, phone ? 40 : 44)
       .padding(.horizontal, 4)
+      .frame(minHeight: 44)
       .background(RoundedRectangle(cornerRadius: 16).fill(c.surface.opacity(0.72)))
-      Spacer().frame(width: 10)
-      Button(L("done"), action: onDone).buttonStyle(PrimaryButtonStyle())
+      gap
+      Button(L("done"), action: onDone).buttonStyle(PrimaryButtonStyle(side: phone ? 16 : 20))
     }
+  }
+
+  /// On a phone held upright the bar spreads over the screen's width.
+  @ViewBuilder private var gap: some View {
+    if phone && !short { Spacer(minLength: 6) } else { Spacer().frame(width: 10) }
+  }
+}
+
+/// "3 selected".
+func pickedCount(_ n: Int) -> String { n == 1 ? L("t_1_selected") : L("n_selected", n) }
+
+/// The library's big heading, at a size that can glide (smaller while picking on a phone).
+private struct HeadingSize: ViewModifier, Animatable {
+  var size: CGFloat
+  nonisolated var animatableData: CGFloat {
+    get { size }
+    set { size = newValue }
+  }
+  func body(content: Content) -> some View {
+    content.font(TaliFont.heading(size, .bold, opsz: 72)).tracking(-size * 0.02)
   }
 }
 

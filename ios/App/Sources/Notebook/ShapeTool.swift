@@ -40,7 +40,7 @@ extension NoteCanvas.Coordinator {
     let w = StrokeWatcher(target: nil, action: nil)
     w.delegate = self
     w.isEnabled = false
-    w.accepts = { [weak self] t in self.map { $0.parent.tool == .shape && $0.draws(t) && $0.claim(t) == nil } ?? false }
+    w.accepts = { [weak self] t in self.map { $0.parent.tool == .shape && $0.draws(t) && !$0.dismisses(t) && $0.claim(t) == nil } ?? false }
     w.began = { [weak self] t, _ in self?.shapeBegan(t) }
     w.moved = { [weak self] t, _ in self?.shapeMoved(t) }
     w.ended = { [weak self] cancelled in self?.shapeEnded(cancelled) }

@@ -37,7 +37,11 @@ struct LassoState {
   /// Ink and arcs have no direction of their own: how far each was turned, so the next turn's badge carries on.
   var turnedBy: [String: Float] = [:]
   var claim: (touch: ObjectIdentifier, began: TimeInterval, grab: SelectionGrab?)?
-  /// A touch that landed away from what's picked up and only put it down (it writes nothing).
+  /// A touch has hold of the page's items: the page itself doesn't scroll (see holdPage).
+  var holdingPage = false
+  /// The touch being followed only put a menu away.
+  var swallowing = false
+  /// A touch that landed outside an open menu and only put it away (it writes nothing).
   var dismissing: (touch: ObjectIdentifier, began: TimeInterval)?
   /// PencilKit strokes begun after this belong to a touch that was editing the selection: dropped.
   var editSince: Date?
@@ -129,7 +133,7 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
       for own in textEdit.ownViews where hit === own || hit.isDescendant(of: own) { return false }
     }
     // A touch that took hold of the selection is the selection's alone: no tap on what's under it, no Paste.
-    if g === textEdit.tap || g === lasso.hold, claim(touch) != nil { return false }
+    if g === textEdit.tap || g === lasso.hold, dismisses(touch) || claim(touch) != nil { return false }
     // Not on a locked item: that hold unlocks it.
     if g === lasso.hold, item(at: worldPoint(of: touch), locked: true) != nil { return false }
     return true
@@ -162,13 +166,17 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
     let p = Pt(lasso.lastAt)
     switch phase {
     case .began:
-      if let t, let grab = claim(t) {
+      if let t, dismisses(t) {
+        lasso.swallowing = true
+        holdPage()
+      } else if let t, let grab = claim(t) {
         beginDrag(grab, at: p)
       } else {
         clearSelection()
         lasso.loop = [p]
       }
     case .changed:
+      if lasso.swallowing { return }
       if lasso.drag != nil {
         continueDrag(to: p)
         if let t, case .move? = lasso.drag {
@@ -182,7 +190,10 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
     case .ended, .cancelled, .failed:
       lasso.edge?.carry(nil)
       // Scrolling is off while something's carried (beginDrag): always on again once the touch is over.
-      canvas.panGestureRecognizer.isEnabled = true
+      let swallowed = lasso.swallowing
+      lasso.swallowing = false
+      freePage()
+      if swallowed { return }
       if lasso.drag != nil {
         endDrag(cancelled: phase != .ended)
       } else if phase == .cancelled {
@@ -364,8 +375,6 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
   }
 
   // MARK: The menu's actions
-
-  var pickedStrokes: [InkStroke] { stored.map(\.stroke).filter { lasso.picked.contains($0.id) } }
 
   private func select(_ items: [PageItem], menu: Bool? = nil) {
     setSelection(Set(items.map(\.id)), menu: menu)

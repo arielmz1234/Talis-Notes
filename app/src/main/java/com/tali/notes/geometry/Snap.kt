@@ -114,10 +114,6 @@ class SnapSession(contact: Float, align: Float = contact) {
     engaged = HashSet(used)
   }
 
-  /** Whether anything is holding this frame. */
-  val holding: Boolean
-    get() = used.isNotEmpty()
-
   companion object {
     /** A lock she pulled free of catches again once she's this many [contact]s from it. */
     const val REARM = 3f

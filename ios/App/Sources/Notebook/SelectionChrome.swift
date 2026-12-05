@@ -11,6 +11,11 @@ struct SelectionChrome {
   /// A curve's add dots: smaller, filled blue with a white rim.
   var addDots: [CGPoint] = []
   var dotRadius: CGFloat = 6.5
+  /// The joint of several lines: a dashed line along the longest, its dots (a dot in a halo), and the
+  /// fixed end's small ring while one is dragged.
+  var jointLine: (CGPoint, CGPoint)?
+  var joints: [CGPoint] = []
+  var jointPivot: CGPoint?
   var badges: [Measure.Badge] = []
   var angle: Measure.Badge?
   var hints: [(from: CGPoint, to: CGPoint, centre: Bool)] = []
@@ -22,7 +27,7 @@ struct SelectionChrome {
 
   var isEmpty: Bool {
     frame == nil && outline.isEmpty && resizeChip == nil && moveChip == nil && rotate == nil && dots.isEmpty && addDots.isEmpty && badges.isEmpty && angle == nil && hints.isEmpty
-      && guides.isEmpty
+      && guides.isEmpty && joints.isEmpty
   }
 
   /// The box round everything it draws, in the canvas's own coordinates; nil when there's nothing.
@@ -42,6 +47,11 @@ struct SelectionChrome {
       add(CGPoint(x: r.at.x, y: r.stemFrom), 2)
     }
     for d in dots + addDots { add(d, dotRadius + 4) }
+    for j in joints { add(j, 15) }
+    if let l = jointLine {
+      add(l.0, 6)
+      add(l.1, 6)
+    }
     for b in badges { addBadge(b) }
     if let angle { addBadge(angle) }
     for h in hints {
@@ -141,6 +151,7 @@ final class SelectionChromeView: UIView {
       cg.setLineWidth(2)
       cg.strokePath()
     }
+    joint(cg, c)
     for d in c.dots { disc(cg, d, c.dotRadius) }
     for d in c.addDots { addDot(cg, d, c.dotRadius * CGFloat(SelectionHandles.addDotScale)) }
     chips(cg, c)
@@ -192,6 +203,36 @@ final class SelectionChromeView: UIView {
     cg.setLineDash(phase: 0, lengths: [6, 4])
     cg.strokePath()
     cg.restoreGState()
+  }
+
+  /// Android's `drawLineJoint`.
+  private func joint(_ cg: CGContext, _ c: SelectionChrome) {
+    guard let line = c.jointLine else { return }
+    cg.saveGState()
+    cg.setStrokeColor(Self.handle.withAlphaComponent(0.6).cgColor)
+    cg.setLineWidth(1.5)
+    cg.setLineCap(.butt)
+    cg.setLineDash(phase: 0, lengths: [4, 4])
+    cg.move(to: line.0)
+    cg.addLine(to: line.1)
+    cg.strokePath()
+    cg.restoreGState()
+    if let p = c.jointPivot {
+      let r = CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)
+      cg.setFillColor(UIColor.white.cgColor)
+      cg.fillEllipse(in: r)
+      cg.setStrokeColor(Self.handle.cgColor)
+      cg.setLineWidth(2)
+      cg.strokeEllipse(in: r)
+    }
+    for at in c.joints {
+      cg.setStrokeColor(Self.handle.withAlphaComponent(0.27).cgColor)
+      cg.setLineWidth(5)
+      cg.strokeEllipse(in: CGRect(x: at.x - 11.5, y: at.y - 11.5, width: 23, height: 23))
+      disc(cg, at, 7)
+      cg.setFillColor(Self.handle.cgColor)
+      cg.fillEllipse(in: CGRect(x: at.x - 2.6, y: at.y - 2.6, width: 5.2, height: 5.2))
+    }
   }
 
   private func disc(_ cg: CGContext, _ at: CGPoint, _ radius: CGFloat) {

@@ -5,6 +5,8 @@ import androidx.compose.ui.res.stringResource
 import com.tali.notes.R
 import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Deselect
+import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
@@ -35,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -76,6 +79,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.launch
 import com.tali.notes.canvas.Document
 import com.tali.notes.model.CanvasItem
 import com.tali.notes.theme.Tali
@@ -139,8 +143,9 @@ fun PagesOverview(
   LaunchedEffect(Unit) { grid.scrollToItem(current.coerceIn(0, count - 1)) }
   // Hold a page (finger or pen) and drag it to a new place: the others make way as it passes, and
   // it moves for real when let go (picked pages in an unbroken run move together). `order` is the
-  // pages as shown, by their real index.
-  var order by remember(count, version) { mutableStateOf((0 until count).toList()) }
+  // pages as shown, by their real index. (Not made anew with each version: a page's touch handling
+  // keeps the one it started with, so after one move the next moved nothing on screen.)
+  var order by remember(count) { mutableStateOf((0 until count).toList()) }
   // The page held (its real index), and the pages carried with it: just it, or a picked unbroken
   // run of pages, which move together.
   var dragging by remember { mutableStateOf<Int?>(null) }
@@ -156,12 +161,21 @@ fun PagesOverview(
   // Right after a drop the tiles settle in place without sliding back and forth.
   var settling by remember { mutableStateOf(false) }
   LaunchedEffect(version) { settling = false }
+  // Let go, the carried pages glide from under the finger into their places (`glide` is the share of
+  // the way left) before the notebook itself is laid out again: that holds the screen up for a moment,
+  // which shows only while something is moving.
+  val scope = androidx.compose.runtime.rememberCoroutineScope()
+  val glide = remember { androidx.compose.animation.core.Animatable(0f) }
+  var landing by remember { mutableStateOf<Landing?>(null) }
+  // A touch that began while moved pages were landing: it does nothing (they change places under it).
+  var tooSoon by remember { mutableStateOf(false) }
   val edgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
   fun itemInfo(key: Any) = grid.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
   /** How far the carried tiles are drawn from their slots: the held tile's drawn place minus its slot. */
   fun lift(): androidx.compose.ui.geometry.Offset {
     val me = itemInfo(dragging ?: return androidx.compose.ui.geometry.Offset.Zero) ?: return androidx.compose.ui.geometry.Offset.Zero
-    return dragPos - androidx.compose.ui.geometry.Offset(me.offset.x.toFloat(), me.offset.y.toFloat())
+    val away = dragPos - androidx.compose.ui.geometry.Offset(me.offset.x.toFloat(), me.offset.y.toFloat())
+    return if (landing == null) away else away * glide.value
   }
   /** Picked pages that sit together with no gap (and include [page]), else just [page]. */
   fun runWith(page: Int): List<Int> {
@@ -198,6 +212,10 @@ fun PagesOverview(
       val from = order.indexOf(carried.first())
       val rest = order.filterNot { it in carried }
       val at = rest.indexOf(t).let { if (order.indexOf(t) > from) it + 1 else it }
+      // The grid keeps its place by the first page on screen; when that page is one changing
+      // places, it would scroll to follow it, and the pages flipped back and forth under the
+      // finger (one page to a row on a phone, dragging to the top). It stays where it is instead.
+      grid.requestScrollToItem(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset)
       order = rest.toMutableList().apply { addAll(at.coerceIn(0, rest.size), carried) }
     }
     // Near the top or bottom edge, the grid scrolls along.
@@ -210,72 +228,149 @@ fun PagesOverview(
     }
     if (scroll != 0f) grid.dispatchRawDelta(scroll)
   }
-  fun drop() {
-    val held = dragging ?: return
-    val block = carried
+  /** The carried pages are in their places: now the notebook is laid out that way too. */
+  fun land() {
+    val l = landing ?: return
+    landing = null
     dragging = null
     carried = emptyList()
-    if (order != (0 until count).toList()) {
+    if (l.moves) {
       // The pictures follow their pages to their new places.
-      val moved = order.mapIndexed { pos, page -> pos to thumbs[page] }
+      val moved = l.order.mapIndexed { pos, page -> pos to thumbs[page] }
       moved.forEach { (pos, img) -> if (img != null) thumbs[pos] = img else thumbs.remove(pos) }
       settling = true
-      val pages = order.toList()
-      picked = null
-      onRearrange(pages, if (block.size > 1) tr(R.string.n_pages_moved, block.size) else tr(R.string.page_n_moved_to_n, held + 1, pages.indexOf(held) + 1))
+      onRearrange(l.order, if (l.block.size > 1) tr(R.string.n_pages_moved, l.block.size) else tr(R.string.page_n_moved_to_n, l.held + 1, l.order.indexOf(l.held) + 1))
       // Laid out afresh: blank pages moved change nothing in the notebook (so no new version), and
       // the old order then counted as a move again on the next hold.
       order = (0 until count).toList()
     }
   }
-  Dialog(onDismissRequest = { if (peek != null) peek = null else if (picked != null) picked = null else onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+  fun drop() {
+    val held = dragging ?: return
+    if (landing != null) return
+    val l = Landing(held, carried, order.toList())
+    landing = l
+    // At once: after the move the ticks would fade on whichever pages now have those numbers.
+    if (l.moves) picked = null
+    scope.launch {
+      glide.snapTo(1f)
+      glide.animateTo(0f, tween(GLIDE_MS, easing = com.tali.notes.ui.components.EaseOutStrong))
+      // The other pages and the header come to rest too.
+      kotlinx.coroutines.delay(REST_MS)
+      if (landing === l) land()
+    }
+  }
+  // Left while pages are still landing: the move is kept (animations stop while the app is away).
+  androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { land() }
+  /** Closed while pages are still landing: they're put in their places first. */
+  fun close() {
+    land()
+    onDismiss()
+  }
+  @Composable
+  fun SelectAll() {
+    val chosen = picked.orEmpty()
+    QuietButton(if (chosen.size == count) stringResource(R.string.select_none) else stringResource(R.string.select_all)) { picked = if (chosen.size == count) emptySet() else (0 until count).toSet() }
+  }
+  /** Duplicate and delete the picked pages. */
+  @Composable
+  fun PickedTools(size: androidx.compose.ui.unit.Dp = com.tali.notes.ui.components.LocalToolButtonSize.current) {
+    val chosen = picked.orEmpty()
+    Row(Modifier.clip(RoundedCornerShape(16.dp)).background(c.sunken.copy(alpha = 0.7f)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+      com.tali.notes.ui.components.ToolButton(Icons.Outlined.ContentCopy, stringResource(R.string.duplicate), enabled = chosen.isNotEmpty(), size = size) {
+        onRearrange(com.tali.notes.canvas.Pages.withCopies(count, chosen), if (chosen.size == 1) tr(R.string.page_duplicated) else tr(R.string.n_pages_duplicated, chosen.size))
+        picked = null
+      }
+      com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete), enabled = chosen.isNotEmpty(), size = size) { deletingPicked = true }
+    }
+  }
+  Dialog(onDismissRequest = { if (peek != null) peek = null else if (picked != null) picked = null else close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
     com.tali.notes.ui.components.KeepFullScreen()
     // A deleted page's puff drifts out over the panel's edge freely instead of being cut off by the grid.
-    com.tali.notes.ui.components.PuffLayerHost(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss), contentAlignment = Alignment.Center) {
+    com.tali.notes.ui.components.PuffLayerHost(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = ::close), contentAlignment = Alignment.Center) {
       Column(
         Modifier.fillMaxWidth(0.86f)
           .fillMaxHeight(0.88f)
           .cloudSurface(26.dp, shadowDepth = 12.dp)
+          .pointerInput(Unit) {
+            awaitEachGesture {
+              val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+              tooSoon = landing?.moves == true
+              if (!tooSoon) return@awaitEachGesture
+              down.consume()
+              do {
+                val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                e.changes.forEach { it.consume() }
+              } while (e.changes.any { it.pressed })
+            }
+          }
           .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
           .padding(start = 28.dp, end = 28.dp, top = 24.dp)
       ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.pages), style = MaterialTheme.typography.titleLarge, color = c.ink)
+        if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < com.tali.notes.ui.library.PHONE_DP) {
+          // On a phone the picking buttons don't fit beside the title. They take the hint's place under
+          // it, at the same height: holding a page picks it, and the pages must stay under the finger.
+          val picking = picked != null
+          val shown by androidx.compose.animation.core.animateFloatAsState(if (picking) 1f else 0f, tween(180), label = "pagesPicking")
+          Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            val n = picked?.size
+            com.tali.notes.ui.components.FitText(
+              if (n == null) stringResource(R.string.pages) else if (n == 1) stringResource(R.string.t_1_selected) else stringResource(R.string.n_selected, n),
+              style = MaterialTheme.typography.titleLarge,
+              color = c.ink,
+              modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            if (!picking) {
+              if (count > 1) {
+                QuietButton(stringResource(R.string.select)) { picked = emptySet() }
+                Spacer(Modifier.width(8.dp))
+              }
+              QuietButton(stringResource(R.string.done), onClick = ::close)
+            }
+          }
+          Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
             Text(
-              if (picked != null) stringResource(R.string.tap_pages_to_pick_them)
-              else (if (count == 1) stringResource(R.string.t_1_page) else stringResource(R.string.n_pages, count)) + stringResource(R.string.tap_a_page_to_look_closer),
+              (if (count == 1) stringResource(R.string.t_1_page) else stringResource(R.string.n_pages, count)) + stringResource(R.string.tap_a_page_to_look_closer),
               style = MaterialTheme.typography.bodyMedium,
               color = c.inkMuted,
+              modifier = Modifier.graphicsLayer { alpha = 1f - shown },
             )
+            if (picking) PickLine(all = picked?.size == count, onAll = { picked = if (picked?.size == count) emptySet() else (0 until count).toSet() }, onDone = { picked = null }, modifier = Modifier.graphicsLayer { alpha = shown }) { PickedTools(38.dp) }
           }
-          androidx.compose.animation.AnimatedContent(
-            targetState = picked != null,
-            transitionSpec = { (fadeIn(tween(180, delayMillis = 60)) + androidx.compose.animation.slideInVertically(tween(220, easing = com.tali.notes.ui.components.EaseOutStrong)) { it / 3 }).togetherWith(fadeOut(tween(120))) },
-            label = "pagesActions",
-          ) { picking ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              if (picking) {
-                val chosen = picked.orEmpty()
-                Text(if (chosen.size == 1) stringResource(R.string.t_1_selected) else stringResource(R.string.n_selected, chosen.size), style = MaterialTheme.typography.titleMedium, color = c.ink)
-                Spacer(Modifier.width(12.dp))
-                QuietButton(if (chosen.size == count) stringResource(R.string.select_none) else stringResource(R.string.select_all)) { picked = if (chosen.size == count) emptySet() else (0 until count).toSet() }
-                Spacer(Modifier.width(10.dp))
-                Row(Modifier.clip(RoundedCornerShape(16.dp)).background(c.sunken.copy(alpha = 0.7f)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                  com.tali.notes.ui.components.ToolButton(Icons.Outlined.ContentCopy, stringResource(R.string.duplicate), enabled = chosen.isNotEmpty()) {
-                    onRearrange(com.tali.notes.canvas.Pages.withCopies(count, chosen), if (chosen.size == 1) tr(R.string.page_duplicated) else tr(R.string.n_pages_duplicated, chosen.size))
-                    picked = null
+        } else {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+              Text(stringResource(R.string.pages), style = MaterialTheme.typography.titleLarge, color = c.ink)
+              Text(
+                if (picked != null) stringResource(R.string.tap_pages_to_pick_them)
+                else (if (count == 1) stringResource(R.string.t_1_page) else stringResource(R.string.n_pages, count)) + stringResource(R.string.tap_a_page_to_look_closer),
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.inkMuted,
+              )
+            }
+            androidx.compose.animation.AnimatedContent(
+              targetState = picked != null,
+              transitionSpec = { (fadeIn(tween(180, delayMillis = 60)) + androidx.compose.animation.slideInVertically(tween(220, easing = com.tali.notes.ui.components.EaseOutStrong)) { it / 3 }).togetherWith(fadeOut(tween(120))) },
+              label = "pagesActions",
+            ) { picking ->
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                if (picking) {
+                  val chosen = picked.orEmpty()
+                  Text(if (chosen.size == 1) stringResource(R.string.t_1_selected) else stringResource(R.string.n_selected, chosen.size), style = MaterialTheme.typography.titleMedium, color = c.ink)
+                  Spacer(Modifier.width(12.dp))
+                  SelectAll()
+                  Spacer(Modifier.width(10.dp))
+                  PickedTools()
+                  Spacer(Modifier.width(10.dp))
+                  PrimaryButton(stringResource(R.string.done)) { picked = null }
+                } else {
+                  if (count > 1) {
+                    QuietButton(stringResource(R.string.select)) { picked = emptySet() }
+                    Spacer(Modifier.width(8.dp))
                   }
-                  com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete), enabled = chosen.isNotEmpty()) { deletingPicked = true }
+                  QuietButton(stringResource(R.string.done), onClick = ::close)
                 }
-                Spacer(Modifier.width(10.dp))
-                PrimaryButton(stringResource(R.string.done)) { picked = null }
-              } else {
-                if (count > 1) {
-                  QuietButton(stringResource(R.string.select)) { picked = emptySet() }
-                  Spacer(Modifier.width(8.dp))
-                }
-                QuietButton(stringResource(R.string.done), onClick = onDismiss)
               }
             }
           }
@@ -283,7 +378,16 @@ fun PagesOverview(
         Spacer(Modifier.height(18.dp))
         LazyVerticalGrid(
           // Landscape pages get wider tiles, so both kinds show a page at a readable size.
-          columns = GridCells.Adaptive(if (PAGE_ASPECT > 1f) 196.dp else 132.dp),
+          // On a phone, as the iPhone: smaller tiles so two fit across (landscape pages showed one
+          // to a row).
+          columns = GridCells.Adaptive(
+            when {
+              androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < com.tali.notes.ui.library.PHONE_DP ->
+                if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400) 112.dp else 132.dp
+              PAGE_ASPECT > 1f -> 196.dp
+              else -> 132.dp
+            }
+          ),
           state = grid,
           horizontalArrangement = Arrangement.spacedBy(20.dp),
           verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -291,7 +395,8 @@ fun PagesOverview(
           modifier = Modifier.weight(1f),
         ) {
           items(order, key = { it }) { i ->
-            val lifted = i in carried
+            // Let go, it sinks back onto the grid as it glides into its place.
+            val lifted = i in carried && landing == null
             val pos = order.indexOf(i)
             val chosen = picked
             PageTile(
@@ -318,7 +423,13 @@ fun PagesOverview(
                 .pointerInput(i, count) {
                   // Held, the page is picked; moved on, it's carried (with its unbroken run of picked pages).
                   detectDragGesturesAfterLongPress(
-                    onDragStart = { heldTile = i; startDrag(i) },
+                    onDragStart = {
+                      if (!tooSoon) {
+                        land()
+                        heldTile = i
+                        startDrag(i)
+                      }
+                    },
                     onDrag = { change, delta -> change.consume(); dragBy(delta) },
                     onDragEnd = { drop() },
                     onDragCancel = { drop() },
@@ -383,15 +494,22 @@ fun PagesOverview(
   }
 }
 
+/** Pages let go of, on their way to their places: the one held, those carried with it, and every page's new order. */
+private class Landing(val held: Int, val block: List<Int>, val order: List<Int>) {
+  /** Not just held and let go: pages change places. */
+  val moves = order != order.sorted()
+}
+
+private const val GLIDE_MS = 220
+private const val REST_MS = 180L
+
 @Composable
 private fun rememberPage(vm: NotebookViewModel, items: List<CanvasItem>, index: Int, version: Int, widthPx: Int): ImageBitmap? {
-  val state =
-    produceState<ImageBitmap?>(null, index, version, items, widthPx) {
-      // Don't keep showing the old page while the new picture is made (after a delete, say).
-      value = null
-      value = vm.pageThumbnail(items, index, widthPx)?.asImageBitmap()
-    }
-  return state.value
+  // A state of its own for each version: the old page doesn't show, not even for a frame, while the
+  // new picture is made (after a delete or a move, say).
+  return androidx.compose.runtime.key(index, version, items, widthPx) {
+    produceState<ImageBitmap?>(null) { value = vm.pageThumbnail(items, index, widthPx)?.asImageBitmap() }.value
+  }
 }
 
 @Composable
@@ -538,5 +656,34 @@ private fun PeekButton(icon: ImageVector, label: String, tint: Color, onClick: (
     contentAlignment = Alignment.Center,
   ) {
     Icon(icon, label, tint = tint, modifier = Modifier.size(22.dp))
+  }
+}
+
+/** A phone's picking buttons, always on one line: where the words don't fit (some languages), Select all is an icon. */
+@Composable
+private fun PickLine(all: Boolean, onAll: () -> Unit, onDone: () -> Unit, modifier: Modifier, tools: @Composable () -> Unit) {
+  val selectAll = stringResource(R.string.select_all)
+  val selectNone = stringResource(R.string.select_none)
+  val done = stringResource(R.string.done)
+  val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+  val label = MaterialTheme.typography.labelLarge
+  val density = androidx.compose.ui.platform.LocalDensity.current
+  val words = remember(selectAll, selectNone, done, label, density) {
+    fun w(s: String) = measurer.measure(s, label, maxLines = 1, softWrap = false).size.width
+    with(density) { (maxOf(w(selectAll), w(selectNone)) + w(done)).toDp() }
+  }
+  androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+    // The words, their buttons' sides, the two tools and the gaps.
+    val short = maxWidth < words + 48.dp + 84.dp + 12.dp
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      if (short) Box(Modifier.clip(RoundedCornerShape(15.dp)).background(Tali.colors.accentSoft)) {
+        com.tali.notes.ui.components.ToolButton(if (all) Icons.Outlined.Deselect else Icons.Outlined.SelectAll, if (all) selectNone else selectAll, size = 44.dp, onClick = onAll)
+      }
+      else QuietButton(if (all) selectNone else selectAll, side = 10.dp, orElse = if (all) selectAll else selectNone, onClick = onAll)
+      Spacer(Modifier.weight(1f))
+      tools()
+      Spacer(Modifier.width(6.dp))
+      PrimaryButton(done, side = 14.dp, onClick = onDone)
+    }
   }
 }

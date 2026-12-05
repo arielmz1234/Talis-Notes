@@ -32,8 +32,6 @@ object ShapeGeometry {
     OfficePackage.parseXml(bytes)?.kids()?.associateBy { it.local }.orEmpty()
   }
 
-  fun hasPreset(name: String) = presets.containsKey(name)
-
   /** A preset shape [name] at [w]×[h] with the file's adjust values [adj] (gd elements). */
   fun preset(name: String, w: Float, h: Float, adj: List<Element>): Geometry? {
     val def = presets[name] ?: return null

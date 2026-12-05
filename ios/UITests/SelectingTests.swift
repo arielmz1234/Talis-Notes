@@ -76,7 +76,7 @@ final class SelectingTests: ShotCase {
     tool(app, "tool-lasso")
     if !app.switches["lasso-screenshot"].exists { tool(app, "tool-lasso") }
     XCTAssertTrue(app.switches["lasso-screenshot"].waitForExistence(timeout: 3), "the Select panel")
-    app.buttons["option-\(free)"].firstMatch.tap()
+    app.buttons["option-\(free ? 1 : 0)"].firstMatch.tap()
     for (id, on) in [("lasso-screenshot", screenshot), ("lasso-locked", locked)] {
       let toggle = app.switches[id].firstMatch
       if (toggle.value as? String == "1") != on { toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap() }
@@ -93,6 +93,13 @@ final class SelectingTests: ShotCase {
       app.buttons["tools-button"].firstMatch.tap()
       settle()
     }
+  }
+
+  /// Puts down what's picked up: with anything picked up, a press elsewhere does only that.
+  private func putDown(_ app: XCUIApplication, at x: CGFloat, _ y: CGFloat) {
+    guard app.descendants(matching: .any)["selection-frame"].firstMatch.waitForExistence(timeout: 1) else { return }
+    at(app, x, y).tap()
+    settle()
   }
 
   private func openMore(_ app: XCUIApplication) {
@@ -448,8 +455,8 @@ final class SelectingTests: ShotCase {
     // Carried: shot while the drag is held at its end.
     final class Seen: @unchecked Sendable { var shot: XCUIScreenshot? }
     let seen = Seen()
-    DispatchQueue.global().asyncAfter(deadline: .now() + 1.4) { seen.shot = XCUIScreen.main.screenshot() }
-    at(app, 0.46, 0.40).press(forDuration: 0.1, thenDragTo: at(app, 0.46, 0.50), withVelocity: .slow, thenHoldForDuration: 1.6)
+    DispatchQueue.global().asyncAfter(deadline: .now() + 3.2) { seen.shot = XCUIScreen.main.screenshot() }
+    at(app, 0.46, 0.40).press(forDuration: 0.1, thenDragTo: at(app, 0.46, 0.50), withVelocity: .slow, thenHoldForDuration: 4)
     // Put down: looked at straight away, then once everything has settled.
     let dropped = Pixels()
     if let carried = seen.shot.map({ Pixels($0) }) { XCTAssertEqual(strength(carried, near: 0.50) ?? -1, usual, accuracy: 25, "carried, it keeps its strength") }
@@ -478,8 +485,8 @@ final class SelectingTests: ShotCase {
     calmShot("i2-moved-and-resized")
     // A line written across the picture shows over it; brought to the front, the picture covers it
     // (the owner: pictures didn't react to Bring to front). The test picture has no black in it.
-    app.buttons["pen-p1"].firstMatch.tap()
-    settle()
+    // The pen is still the tool (a tap on it would open its settings).
+    putDown(app, at: 0.06, 0.8)
     let lineY = smaller.minY + smaller.height * 0.25
     drag(app, CGPoint(x: smaller.minX - 40, y: lineY), CGPoint(x: smaller.maxX + 40, y: lineY))
     let rows = ((lineY - 5) / window.height)...((lineY + 5) / window.height)
@@ -827,6 +834,116 @@ final class SelectingTests: ShotCase {
     }
   }
 
+  /// A hard swipe with what's picked up never moves the page, wherever it ends; and with its menu up,
+  /// or a tool's panel open, a touch outside only puts that away.
+  func testTheKeptPageAndClosingMenus() {
+    let app = openNewNotebook()
+    let window = app.windows.firstMatch.frame
+    let chip = app.buttons.matching(NSPredicate(format: "label == %@", "1 / 1")).firstMatch
+    chip.tap()
+    settle()
+    for _ in 0..<2 { app.buttons["Add a page"].firstMatch.tap() }
+    app.buttons["Done"].firstMatch.tap()
+    settle()
+    drag(app, (0.30, 0.44), (0.52, 0.45))
+    lasso(app)
+    drag(app, (0.40, 0.38), (0.44, 0.56))
+    // The page's number sits on the page: it shows whether the page moved.
+    var f = selectionFrame(app)
+    calmShot("w0-before")
+    for (n, y) in [0.75, 0.3, 0.97, 0.5].enumerated() {
+      let to = CGPoint(x: window.width * 0.5, y: window.height * y)
+      point(app, CGPoint(x: f.midX, y: f.midY)).press(forDuration: 0.02, thenDragTo: point(app, to), withVelocity: 5000, thenHoldForDuration: 0.02)
+      settle()
+      f = selectionFrame(app)
+      XCTAssertEqual(f.midY, to.y, accuracy: 40, "swipe \(n): it's where it was put, the page didn't glide on")
+      calmShot("w1-swiped-\(n)")
+    }
+    // A loop drawn away from it only puts it down.
+    drag(app, (0.3, 0.7), (0.6, 0.8))
+    XCTAssertFalse(app.buttons["selection-delete"].exists, "put down")
+    calmShot("w2-put-down")
+    // With the lasso's panel open, a press and drag only closes it.
+    tapTool(app, "pen-p1")
+    settle()
+    tapTool(app, "pen-p1")
+    settle()
+    calmShot("w3-panel-open")
+    XCTAssertTrue(app.buttons["pen-circle-select"].exists || app.switches["pen-circle-select"].exists, "the pen's panel is open")
+    drag(app, (0.15, 0.75), (0.25, 0.8))
+    calmShot("w4-panel-closed")
+    XCTAssertFalse(app.buttons["pen-circle-select"].exists || app.switches["pen-circle-select"].exists, "the press closed it")
+    lasso(app)
+    drag(app, (0.10, 0.72), (0.22, 0.79))
+    XCTAssertFalse(app.buttons["selection-delete"].exists, "and nothing was written")
+  }
+
+  /// Two lines picked up together stretch from either end of the longer one, and the end being
+  /// stretched lands on a line it comes near (Tali, 5 Dec 2026: one end only, and no snapping).
+  /// The highlighter goes under shapes once it's written, as on Android, also over a shape drawn
+  /// before it (Tali's video, 5 Dec 2026: it stayed over them).
+  func testHighlighterGoesUnderShapes() {
+    let app = openNewNotebook()
+    tool(app, "tool-shapes")
+    if !app.buttons["shape-LINE"].exists { tool(app, "tool-shapes") }
+    app.buttons["shape-LINE"].firstMatch.tap()
+    settle()
+    drag(app, (0.30, 0.50), (0.70, 0.50))
+    putDown(app, at: 0.85, 0.3)
+    app.buttons["pen-p5"].firstMatch.tap()
+    settle()
+    drag(app, (0.36, 0.50), (0.64, 0.50))
+    settle()
+    calmShot("hl-under-shape")
+    let px = Pixels()
+    let dark: (Pixels.Colour) -> Bool = { $0.r < 90 && $0.g < 90 && $0.b < 110 }
+    let yellow: (Pixels.Colour) -> Bool = { $0.r > 200 && $0.b < 200 && $0.r - $0.b > 45 }
+    XCTAssertGreaterThan(px.count(rows: 0.46...0.54, from: 0.40, to: 0.60, yellow), 0, "the highlighter is there")
+    for x in [0.42, 0.50, 0.58] as [CGFloat] {
+      XCTAssertGreaterThan(px.count(rows: 0.48...0.52, from: x - 0.004, to: x + 0.004, dark), 0, "the line shows dark over the highlighter at \(x)")
+    }
+  }
+
+  func testLinesStretchTogether() {
+    let app = openNewNotebook()
+    let window = app.windows.firstMatch.frame
+    func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: window.width * x, y: window.height * y) }
+    tool(app, "tool-shapes")
+    if !app.buttons["shape-LINE"].exists { tool(app, "tool-shapes") }
+    app.buttons["shape-LINE"].firstMatch.tap()
+    settle()
+    // A level line to land on, then two upright ones (the first the longer).
+    drag(app, pt(0.30, 0.72), pt(0.70, 0.72))
+    putDown(app, at: 0.85, 0.3)
+    drag(app, pt(0.45, 0.36), pt(0.45, 0.60))
+    putDown(app, at: 0.85, 0.3)
+    drag(app, pt(0.52, 0.38), pt(0.52, 0.58))
+    putDown(app, at: 0.85, 0.3)
+    lasso(app)
+    drag(app, (0.42, 0.47), (0.55, 0.48))
+    XCTAssertTrue(app.buttons["selection-delete"].waitForExistence(timeout: 3), "both lines picked up")
+    calmShot("j1-two-joints")
+    let dark: (Pixels.Colour) -> Bool = { $0.r < 110 && $0.g < 110 && $0.b < 125 }
+    func inked(_ x: CGFloat, _ y0: CGFloat, _ y1: CGFloat) -> Bool { Pixels().count(rows: y0...y1, from: x - 0.004, to: x + 0.004, dark) > 0 }
+    XCTAssertFalse(inked(0.45, 0.64, 0.69), "nothing below the lines yet")
+    // Where the longer line's top shows (under its joint dot); the menu above it has dark icons too.
+    let topBefore = Pixels().span(x: 0.45, rows: 0.34...0.50, dark)?.lowerBound
+    // The bottom joint let go a little above the level line: they stretch down onto it.
+    drag(app, pt(0.45, 0.60), pt(0.45, 0.715), hold: 0.3)
+    calmShot("j2-bottom-stretched-onto-the-line")
+    XCTAssertTrue(inked(0.45, 0.64, 0.69), "the longer line reached down to the level line")
+    // The shorter line may sit a little off where it was drawn (its start lines up with the other's).
+    XCTAssertGreaterThan(Pixels().count(rows: 0.64...0.69, from: 0.47, to: 0.56, dark), 0, "the shorter one stretched by the same share")
+    let topAfter = Pixels().span(x: 0.45, rows: 0.34...0.50, dark)?.lowerBound
+    XCTAssertNotNil(topBefore)
+    XCTAssertEqual(topAfter ?? -1, topBefore ?? -2, accuracy: 0.006, "its top stayed where it was")
+    // The top joint: up, the bottoms staying on the line.
+    drag(app, pt(0.45, 0.36), pt(0.45, 0.26), hold: 0.3)
+    calmShot("j3-top-stretched")
+    XCTAssertTrue(inked(0.45, 0.28, 0.33), "the top joint stretched them up")
+    XCTAssertTrue(inked(0.45, 0.66, 0.70), "and the bottoms stayed down")
+  }
+
   func testSnapping() {
     let app = openNewNotebook()
     let window = app.windows.firstMatch.frame
@@ -837,6 +954,7 @@ final class SelectingTests: ShotCase {
     settle()
     let a0 = pt(0.20, 0.36), a1 = pt(0.38, 0.50)
     drag(app, a0, a1)
+    putDown(app, at: 0.5, 0.75)
     drag(app, pt(0.56, 0.42), pt(0.70, 0.52))
     // Carried so its left side comes a few points off the first one's right side, its top a few off its top.
     let b = selectionFrame(app)
@@ -854,6 +972,7 @@ final class SelectingTests: ShotCase {
     if !app.buttons["shape-LINE"].exists { tool(app, "tool-shapes") }
     app.buttons["shape-LINE"].firstMatch.tap()
     settle()
+    putDown(app, at: 0.5, 0.8)
     shot("n3-line-end-locking", after: 2.6) {
       self.point(app, CGPoint(x: a0.x + 5, y: a1.y + 4)).press(
         forDuration: 0.05, thenDragTo: self.point(app, CGPoint(x: a0.x + 4, y: a1.y + window.height * 0.2)), withVelocity: .slow, thenHoldForDuration: 2.6)
@@ -869,6 +988,7 @@ final class SelectingTests: ShotCase {
     let tiles = app.buttons.matching(identifier: "pack-binary-tree")
     tiles.element(boundBy: tiles.count - 1).tap()
     settle()
+    putDown(app, at: 0.5, 0.8)
     drag(app, pt(0.56, 0.60), pt(0.78, 0.84))
     calmShot("n5-joint-dots")
   }

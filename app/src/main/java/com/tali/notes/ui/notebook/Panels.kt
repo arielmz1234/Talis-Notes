@@ -369,7 +369,7 @@ private fun FilterChips(content: @Composable () -> Unit) {
 private fun FilterChip(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
   val c = Tali.colors
   val shape = RoundedCornerShape(12.dp)
-  val wash by animateColorAsState(if (on) c.blueSoft else Color.Transparent, tween(200), label = "chipWash")
+  val wash by animateColorAsState(if (on) c.blueSoft else c.blueSoft.copy(alpha = 0f), tween(200), label = "chipWash")
   val edge by animateColorAsState(if (on) c.sky else c.line, tween(200), label = "chipEdge")
   val ink by animateColorAsState(if (on) c.blue else c.inkMuted, tween(200), label = "chipInk")
   Row(
@@ -560,7 +560,7 @@ private fun ShapePacksDialog(settings: AppSettings, current: ShapeKind, vm: Note
   val packs = com.tali.notes.model.ShapePacks.all
   var shown by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(packs.firstOrNull { it.id in settings.starredPacks }?.id ?: packs.first().id) }
   val pack = packs.first { it.id == shown }
-  com.tali.notes.ui.library.DialogCard(onDismiss, width = 860) {
+  com.tali.notes.ui.library.DialogCard(onDismiss, width = 860, scrollsWhole = false) {
     Text(stringResource(R.string.more_shapes), style = MaterialTheme.typography.titleLarge, color = c.ink)
     Spacer(Modifier.height(4.dp))
     Text(stringResource(R.string.star_a_subject_to_keep_its), style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
@@ -570,7 +570,7 @@ private fun ShapePacksDialog(settings: AppSettings, current: ShapeKind, vm: Note
       Column(Modifier.width(250.dp).verticalScroll(rememberScrollState())) {
         packs.forEach { p ->
           val on = p.id == shown
-          val wash by animateColorAsState(if (on) c.accentSoft else Color.Transparent, tween(200), label = "subject")
+          val wash by animateColorAsState(if (on) c.accentSoft else c.accentSoft.copy(alpha = 0f), tween(200), label = "subject")
           Row(
             Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp)).background(wash).clickable { shown = p.id }.padding(start = 12.dp),
             verticalAlignment = Alignment.CenterVertically,

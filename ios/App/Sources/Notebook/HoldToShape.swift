@@ -38,6 +38,11 @@ final class StrokeWatcher: UIGestureRecognizer {
       tracked = nil
       ended(true)
       state = .failed
+    } else if tracked == nil, PhoneWriting.onPhone {
+      // Two fingers landing at the very same moment: nothing to follow. Scrolling waits for this to
+      // fail, and it never did, so the page didn't move at all. Only on a phone: on an iPad it may be
+      // the pencil and the hand, which mustn't scroll.
+      state = .failed
     }
   }
 
@@ -127,7 +132,7 @@ extension NoteCanvas.Coordinator {
   /// scrolls, not a touch that took hold of the selection).
   func writes(_ t: UITouch) -> Bool {
     guard let canvas, case .pen = parent.tool, canvas.drawingGestureRecognizer.isEnabled || tracesOwnInk else { return false }
-    return draws(t) && claim(t) == nil
+    return draws(t) && !dismisses(t) && claim(t) == nil
   }
 
   func worldPoint(_ t: UITouch) -> CGPoint {
