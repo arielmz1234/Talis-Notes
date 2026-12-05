@@ -29,9 +29,12 @@ struct Sidebar: View {
   @State private var sinking: String?
   @Namespace private var nav
 
+  @Environment(\.verticalSizeClass) private var heightClass
+
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      Spacer().frame(height: minimal ? 44 : 120)
+      // A phone on its side has little height: the folders and Settings need it more than the sky does.
+      Spacer().frame(height: heightClass == .compact ? 16 : minimal ? 44 : 120)
       Wordmark().padding(.leading, 8)
       Spacer().frame(height: 30)
       NavRow(label: L("all_notebooks"), count: lib.notebooks.count, selected: lib.shelf == .all, nav: nav, key: Shelf.all) {

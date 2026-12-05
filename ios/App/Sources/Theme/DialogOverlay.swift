@@ -17,12 +17,27 @@ struct DialogOverlay<Card: View>: View {
         .transition(.opacity)
         .accessibilityHidden(true)
       GeometryReader { geo in
-        card
-          // Never wider than the screen less 24 pt each side, whatever its contents would like.
-          .frame(maxWidth: max(geo.size.width - 48, 0))
-          .frame(width: geo.size.width, height: geo.size.height)
+        if geo.size.height < Layout.shortHeight {
+          // A phone on its side: a card taller than the screen scrolls as a whole, so every part of
+          // it can be reached (its own scrolling middle had no room left). A tap beside it still closes.
+          ScrollView {
+            card
+              .frame(maxWidth: max(geo.size.width - 48, 0))
+              .padding(.vertical, 12)
+              .frame(width: geo.size.width)
+              .frame(minHeight: geo.size.height)
+              .background(Color.clear.contentShape(Rectangle()).onTapGesture(perform: onClose))
+          }
+          .scrollBounceBehavior(.basedOnSize)
+          .scrollIndicators(.hidden)
+        } else {
+          card
+            // Never wider than the screen less 24 pt each side, whatever its contents would like.
+            .frame(maxWidth: max(geo.size.width - 48, 0))
+            .frame(width: geo.size.width, height: geo.size.height)
+            .padding(.vertical, 24)
+        }
       }
-      .padding(.vertical, 24)
         .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96)), removal: .opacity.combined(with: .scale(scale: 0.98))))
     }
     .accessibilityAddTraits(.isModal)
@@ -51,15 +66,19 @@ struct CardBody<Content: View>: View {
   @ViewBuilder var content: Content
 
   var body: some View {
-    ScrollView {
+    // Whole when it fits; otherwise it takes what room is left and scrolls. (Held at its full height,
+    // as before, it never shrank, so on a short screen it never scrolled and the card ran off it.)
+    ViewThatFits(in: .vertical) {
       VStack(alignment: .leading, spacing: 0) { content }
-        // Room at the sides, as Compose leaves across a scroll, for a gliding ring overshooting the last option.
-        .padding(.horizontal, 6)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) { content }
+          // Room at the sides, as Compose leaves across a scroll, for a gliding ring overshooting the last option.
+          .padding(.horizontal, 6)
+      }
+      .padding(.horizontal, -6)
+      .scrollBounceBehavior(.basedOnSize)
     }
-    .padding(.horizontal, -6)
-    .scrollBounceBehavior(.basedOnSize)
     .frame(maxHeight: maxHeight)
-    .fixedSize(horizontal: false, vertical: true)
   }
 }
 

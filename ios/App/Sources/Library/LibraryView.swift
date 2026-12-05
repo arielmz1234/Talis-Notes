@@ -76,7 +76,10 @@ struct LibraryView: View {
 
   var body: some View {
     GeometryReader { geo in
-      let phone = geo.size.width < Layout.phoneWidth
+      // A phone by its shorter side, so a phone on its side keeps the phone's library (the tablet's
+      // didn't fit: its heading filled the screen and nothing scrolled).
+      let phone = min(geo.size.width, geo.size.height) < Layout.phoneWidth
+      let short = geo.size.height < Layout.shortHeight
       ZStack(alignment: .topLeading) {
         LinearGradient(
           stops: [.init(color: c.background, location: 0), .init(color: c.background, location: 0.7), .init(color: c.sidebarEnd, location: 1)],
@@ -94,7 +97,7 @@ struct LibraryView: View {
           if !phone {
             sidebar(phone: false).frame(width: 268)
           }
-          main(width: phone ? geo.size.width : geo.size.width - 268, phone: phone)
+          main(width: phone ? geo.size.width : geo.size.width - 268, phone: phone, short: short)
         }
         if phone, drawerIn { drawerLayer.transition(.identity) }
       }
@@ -430,58 +433,16 @@ struct LibraryView: View {
 
   private static let listTop = "list-top"
 
-  @ViewBuilder private func main(width: CGFloat, phone: Bool) -> some View {
+  @ViewBuilder private func main(width: CGFloat, phone: Bool, short: Bool) -> some View {
     let side: CGFloat = phone ? 16 : 36
     VStack(alignment: .leading, spacing: 0) {
-      VStack(alignment: .leading, spacing: 0) {
-        if phone {
-          Spacer().frame(height: minimal ? 8 : 64)
-          Button { openDrawer() } label: {
-            Image(systemName: "line.3.horizontal").font(.system(size: 20)).foregroundStyle(c.ink)
-              .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 14).fill(c.surface.opacity(0.7)))
-          }
-          .accessibilityLabel(L("folders"))
-          .accessibilityIdentifier("drawer")
-          Spacer().frame(height: 12)
-        } else {
-          Spacer().frame(height: minimal ? 36 : 112)
-        }
-        // Narrow, there isn't room for all of it on one line: the search and buttons go underneath.
-        if phone || width < 732 {
-          heading(phone: phone, counts: true)
-          Spacer().frame(height: 16)
-          actions(searchWidth: nil, phone: phone)
-        } else {
-          HStack(alignment: .bottom, spacing: 0) {
-            heading(phone: false, counts: false).frame(maxWidth: .infinity, alignment: .leading)
-            // Offered its room first: picking, the count, Select all, the actions and Done stay on
-            // one line beside the heading instead of dropping the count onto a line above.
-            actions(searchWidth: 240, phone: false).layoutPriority(1)
-          }
-        }
-        if let report = crashReport {
-          Spacer().frame(height: 16)
-          CrashBanner(
-            onSend: {
-              CrashReportSender.send(report)
-              CrashLog.shared.dismiss()
-              withAnimation(.easeOut(duration: 0.2)) { crashReport = nil }
-            },
-            onDismiss: {
-              CrashLog.shared.dismiss()
-              withAnimation(.easeOut(duration: 0.2)) { crashReport = nil }
-            })
-        }
-        Spacer().frame(height: 18)
-        RulerDivider()
-        Spacer().frame(height: 22)
-      }
-      // The heading keeps its height (a short screen squeezed it, and its words shrank with it).
-      .fixedSize(horizontal: false, vertical: true)
+      // On a short screen (a phone on its side) the heading scrolls away with the notebooks.
+      if !short { top(width: width, phone: phone, short: false) }
       ScrollViewReader { list in
         ScrollView {
           VStack(spacing: 0) {
             Color.clear.frame(height: 0).id(Self.listTop)
+            if short { top(width: width, phone: phone, short: true).frame(maxWidth: .infinity, alignment: .leading) }
             content(phone: phone).padding(.bottom, 40)
               .holdsCards(holdSpots, allowed: { shownNow($0) }) { held($0) }
           }
@@ -498,6 +459,53 @@ struct LibraryView: View {
     }
     .padding(.horizontal, side)
   }
+
+  @ViewBuilder private func top(width: CGFloat, phone: Bool, short: Bool) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      if phone {
+        Spacer().frame(height: minimal || short ? 8 : 64)
+        Button { openDrawer() } label: {
+          Image(systemName: "line.3.horizontal").font(.system(size: 20)).foregroundStyle(c.ink)
+            .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 14).fill(c.surface.opacity(0.7)))
+        }
+        .accessibilityLabel(L("folders"))
+        .accessibilityIdentifier("drawer")
+        Spacer().frame(height: 12)
+      } else {
+        Spacer().frame(height: minimal ? 36 : 112)
+      }
+      // Narrow, there isn't room for all of it on one line: the search and buttons go underneath.
+      if phone || width < 732 {
+        heading(phone: phone, counts: true)
+        Spacer().frame(height: 16)
+        actions(searchWidth: nil, phone: phone)
+      } else {
+        HStack(alignment: .bottom, spacing: 0) {
+          heading(phone: false, counts: false).frame(maxWidth: .infinity, alignment: .leading)
+          // Offered its room first: picking, the count, Select all, the actions and Done stay on
+          // one line beside the heading instead of dropping the count onto a line above.
+          actions(searchWidth: 240, phone: false).layoutPriority(1)
+        }
+      }
+      if let report = crashReport {
+        Spacer().frame(height: 16)
+        CrashBanner(
+          onSend: {
+            CrashReportSender.send(report)
+            CrashLog.shared.dismiss()
+            withAnimation(.easeOut(duration: 0.2)) { crashReport = nil }
+          },
+          onDismiss: {
+            CrashLog.shared.dismiss()
+            withAnimation(.easeOut(duration: 0.2)) { crashReport = nil }
+          })
+      }
+      Spacer().frame(height: 18)
+      RulerDivider()
+      Spacer().frame(height: 22)
+    }
+    // The heading keeps its height (a short screen squeezed it, and its words shrank with it).
+    .fixedSize(horizontal: false, vertical: true)
 
   /// [counts]: the search and buttons are underneath, so how many are picked goes here, by the date.
   private func heading(phone: Bool, counts: Bool) -> some View {

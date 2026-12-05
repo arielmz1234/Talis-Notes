@@ -235,4 +235,6 @@ extension View {
 /// Sizes that differ on a phone (the Android app's `PHONE_DP`, 600).
 enum Layout {
   static let phoneWidth: CGFloat = 600
+  /// Under this height (a phone on its side) the library's heading scrolls with it and cards scroll whole.
+  static let shortHeight: CGFloat = 500
 }
