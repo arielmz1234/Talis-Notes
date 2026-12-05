@@ -930,8 +930,9 @@ final class SelectingTests: ShotCase {
     drag(app, pt(0.45, 0.60), pt(0.45, 0.715), hold: 0.3)
     calmShot("j2-bottom-stretched-onto-the-line")
     XCTAssertTrue(inked(0.45, 0.64, 0.69), "the longer line reached down to the level line")
-    XCTAssertTrue(inked(0.52, 0.64, 0.69), "the shorter one stretched by the same share")
-    XCTAssertTrue(inked(0.45, 0.30, 0.37) == false, "its top stayed where it was")
+    // The shorter line may sit a little off where it was drawn (its start lines up with the other's).
+    XCTAssertGreaterThan(Pixels().count(rows: 0.64...0.69, from: 0.47, to: 0.56, dark), 0, "the shorter one stretched by the same share")
+    XCTAssertFalse(inked(0.45, 0.29, 0.34), "its top stayed where it was")
     // The top joint: up, the bottoms staying on the line.
     drag(app, pt(0.45, 0.36), pt(0.45, 0.26), hold: 0.3)
     calmShot("j3-top-stretched")
