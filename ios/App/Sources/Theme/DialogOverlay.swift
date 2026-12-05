@@ -60,7 +60,7 @@ struct DialogCard<Content: View>: View {
     VStack(alignment: .leading, spacing: 0) { content }
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(padding)
-      .cloudSurface(radius: 24, crown: .none, shadowDepth: 12)
+      .cloudSurface(radius: 24, crown: .none, shadowDepth: 12, card: true)
       .frame(maxWidth: width)
   }
 }

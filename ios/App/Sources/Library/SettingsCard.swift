@@ -12,6 +12,7 @@ struct SettingsCard: View {
   @Environment(\.colorScheme) private var scheme
   @AppStorage("themeMode") private var themeMode = "LIGHT"
   @AppStorage("minimal") private var minimal = false
+  @AppStorage(GlassLook.key) private var glass = true
   @AppStorage("colorTheme") private var family = ColorTheme.LILAC.rawValue
   @AppStorage("pdfsToLibrary") private var pdfsToLibrary = false
   @Namespace private var ring
@@ -162,7 +163,20 @@ struct SettingsCard: View {
   private var styleChoice: some View {
     VStack(alignment: .leading, spacing: 8) {
       SectionLabel(text: L("style"))
-      Segmented(options: [false, true], selected: faded($minimal)) { $0 ? L("minimal") : L("cloudy") }
+      // Glass (Liquid Glass, iOS 26 and later), Cloudy, Minimal.
+      let options = GlassLook.available ? ["GLASS", "CLOUDY", "MINIMAL"] : ["CLOUDY", "MINIMAL"]
+      Segmented(options: options, selected: faded(Binding(get: {
+        glass && GlassLook.available ? "GLASS" : (minimal ? "MINIMAL" : "CLOUDY")
+      }, set: { new in
+        glass = new == "GLASS"
+        minimal = new == "MINIMAL"
+      }))) { option in
+        switch option {
+        case "GLASS": return L("style_glass")
+        case "MINIMAL": return L("minimal")
+        default: return L("cloudy")
+        }
+      }
     }
   }
 

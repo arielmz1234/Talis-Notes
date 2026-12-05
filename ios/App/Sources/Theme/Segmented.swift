@@ -10,6 +10,7 @@ struct Segmented<T: Hashable>: View {
   @Binding var selected: T
   var label: (T) -> String
   @Environment(\.tali) private var c
+  @AppStorage(GlassLook.key) private var glass = true
   @Namespace private var glide
 
   var body: some View {
@@ -30,9 +31,12 @@ struct Segmented<T: Hashable>: View {
       }
     }
     .padding(3)
-    .slidingHighlight(glide, selected: selected, fill: .color(c.surface), corner: 10, lift: true)
-    .background(RoundedRectangle(cornerRadius: 12).fill(c.sunken))
+    // Glass: capsules, as iOS 26's own segmented controls are.
+    .slidingHighlight(glide, selected: selected, fill: .color(c.surface), corner: round ? 100 : 10, lift: true)
+    .background(RoundedRectangle(cornerRadius: round ? 22 : 12, style: .continuous).fill(c.sunken))
   }
+
+  private var round: Bool { glass && GlassLook.available }
 }
 
 /// The colours offered for covers and folders, the chosen one ringed in ink; the ring glides

@@ -46,5 +46,21 @@
     "pt-BR": "Tudo é salvo no iPad enquanto você escreve. Abra Backups e salve um arquivo de backup no app Arquivos ou no iCloud Drive, e suas anotações ficam seguras mesmo se o iPad não ficar.",
     "ar": "يُحفظ كل شيء على الـ iPad أثناء الكتابة. افتح النسخ الاحتياطية واحفظ ملف نسخة احتياطية في الملفات أو iCloud Drive، فتبقى ملاحظاتك آمنة حتى لو لم يبقَ الـ iPad.",
     "he": "הכול נשמר באייפד תוך כדי כתיבה. פותחים את גיבויים ושומרים קובץ גיבוי ב-Files או ב-iCloud Drive, וההערות שלך בטוחות גם אם לאייפד יקרה משהו."
+  },
+  "style_glass": {
+    "en": "Glass",
+    "es": "Cristal",
+    "fr": "Verre",
+    "pt-BR": "Vidro",
+    "ar": "زجاج",
+    "he": "זכוכית"
+  },
+  "drop_to_move_here": {
+    "en": "Drop to move here",
+    "es": "Suelta para mover aquí",
+    "fr": "Déposez pour déplacer ici",
+    "pt-BR": "Solte para mover aqui",
+    "ar": "أفلت للنقل هنا",
+    "he": "שחרר כדי להעביר לכאן"
   }
 }

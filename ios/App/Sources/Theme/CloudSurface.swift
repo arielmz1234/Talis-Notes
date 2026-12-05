@@ -68,10 +68,25 @@ struct CloudSurface: ViewModifier {
   var radius: CGFloat = 22
   var crown: CloudCrown = .none
   var shadowDepth: CGFloat = 7
+  /// A card with a lot to read (frostier glass) rather than a bar.
+  var card = false
   @Environment(\.tali) private var c
   @AppStorage("minimal") private var minimal = false
+  @AppStorage(GlassLook.key) private var glass = true
 
   func body(content: Content) -> some View {
+    if glass && GlassLook.available {
+      // Liquid Glass with continuous corners, tinted by the colour family; no crown of bumps.
+      content
+        .taliGlass(in: RoundedRectangle(cornerRadius: radius + 4, style: .continuous), tint: card ? GlassFrost.card(c) : GlassFrost.bar(c))
+        .contentShape(Rectangle())
+        .environment(\.colorScheme, c.isDark ? .dark : .light)
+    } else {
+      drawn(content)
+    }
+  }
+
+  private func drawn(_ content: Content) -> some View {
     let shape = CloudShape(radius: radius, crown: minimal ? .none : crown)
     content
       .background {
@@ -94,7 +109,7 @@ struct CloudSurface: ViewModifier {
 }
 
 extension View {
-  func cloudSurface(radius: CGFloat = 22, crown: CloudCrown = .none, shadowDepth: CGFloat = 7) -> some View {
-    modifier(CloudSurface(radius: radius, crown: crown, shadowDepth: shadowDepth))
+  func cloudSurface(radius: CGFloat = 22, crown: CloudCrown = .none, shadowDepth: CGFloat = 7, card: Bool = false) -> some View {
+    modifier(CloudSurface(radius: radius, crown: crown, shadowDepth: shadowDepth, card: card))
   }
 }

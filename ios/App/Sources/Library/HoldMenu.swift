@@ -17,13 +17,28 @@ struct HoldMenu<Content: View>: View {
     .frame(width: 280)
     .environment(\.tali, c)
     .presentationCompactAdaptation(.popover)
-    .presentationBackground(c.surface)
+    // Glass: the system's own glass popover; otherwise the app's surface.
+    .popoverSurface(c.surface)
   }
 
   private var rows: some View {
     VStack(alignment: .leading, spacing: 0) { content }
       .padding(.horizontal, 8).padding(.vertical, 8)
   }
+}
+
+/// A popover's own background: left to the system (Liquid Glass) in the Glass style.
+struct PopoverBackground: ViewModifier {
+  var surface: Color
+  @AppStorage(GlassLook.key) private var glass = true
+  func body(content: Content) -> some View {
+    if glass && GlassLook.available { content } else { content.presentationBackground(surface) }
+  }
+}
+
+extension View {
+  /// The popover's background: the system's glass in the Glass style, else [surface].
+  func popoverSurface(_ surface: Color) -> some View { modifier(PopoverBackground(surface: surface)) }
 }
 
 /// One action in a hold menu: an icon and its name; a warning one in red.
@@ -53,33 +68,6 @@ struct HoldRowButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .background(RoundedRectangle(cornerRadius: 10).fill(configuration.isPressed ? c.accentSoft.opacity(0.7) : .clear))
-  }
-}
-
-/// The cover colours in a hold menu: a row of dots, the current one ringed.
-struct HoldMenuColours: View {
-  var current: UInt32
-  var onPick: (UInt32) -> Void
-  @Environment(\.tali) private var c
-
-  var body: some View {
-    // Smaller on a phone, so they take two rows.
-    let phone = PhoneWriting.onPhone
-    let cell: CGFloat = phone ? 24 : 26
-    let columns = Array(repeating: GridItem(.fixed(cell), spacing: phone ? 4 : 6), count: phone ? 9 : 8)
-    LazyVGrid(columns: columns, alignment: .leading, spacing: phone ? 8 : 6) {
-      ForEach(Covers.all, id: \.self) { col in
-        let on = col | 0xFF00_0000 == current | 0xFF00_0000
-        Circle().fill(Color(argb: col)).frame(width: cell - 4, height: cell - 4)
-          .overlay(Circle().stroke(on ? c.accent : .clear, lineWidth: 2).padding(-3))
-          .frame(width: cell, height: cell)
-          .contentShape(Circle())
-          .onTapGesture { onPick(col) }
-          .accessibilityLabel(L("colour"))
-          .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-      }
-    }
-    .padding(.horizontal, 8).padding(.vertical, 6)
   }
 }
 
