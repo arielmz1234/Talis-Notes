@@ -78,6 +78,8 @@ struct NotebookView: View {
   /// One endless page instead of A4 pages, switched from the ⋯ menu.
   @State private var endless: Bool
   @State private var moreOpen = false
+  /// The viewer's ⋯ card (just looking).
+  @State private var viewerMenuOpen = false
   /// What the lasso picked up (window coordinates), a held spot offering Paste, and a hint line.
   @State private var selection: SelectionInfo?
   /// Where it is on screen, watched by the menu alone (it changes every frame of a scroll or zoom).
@@ -242,7 +244,7 @@ struct NotebookView: View {
               title: title, pages: notebook.pages != nil ? pageCount : nil, kind: notebook.kind, narrow: upright, dark: $dark,
               onBack: { leavingDraft = true }, onSave: { savingDraft = true },
               onPages: notebook.pages != nil ? { withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true } } : nil,
-              onFit: { command = .fitZoom }, onHide: { setHidden(true) })
+              onFit: { command = .fitZoom }, onHide: { setHidden(true) }, onMore: { viewerMenuOpen = true })
             .bar("viewer", 0, viewerBars)
           } else if viewing && !hidden && PhoneWriting.onPhone {
             // A phone opens everything just for looking: Android's viewer bar, with the item's name,
@@ -251,7 +253,7 @@ struct NotebookView: View {
               title: title, pages: notebook.pages != nil ? pageCount : nil, kind: notebook.kind, saved: true, narrow: upright, dark: $dark,
               onBack: onBack, onSave: {},
               onPages: notebook.pages != nil ? { withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true } } : nil,
-              onFit: { command = .fitZoom }, onHide: { setHidden(true) }, onWrite: startWriting)
+              onFit: { command = .fitZoom }, onHide: { setHidden(true) }, onWrite: startWriting, onMore: { viewerMenuOpen = true })
             .bar("viewer", 0, viewerBars)
           } else if viewing && !hidden {
             HStack(spacing: 10) {
@@ -395,6 +397,7 @@ struct NotebookView: View {
         if PhoneWriting.onPhone {
           phoneMenu(top: 80 * k, room: geo.size.height - 80 * k - 12).zIndex(6)
         }
+        viewerMenuLayer(top: 80 * k, room: geo.size.height - 80 * k - 12).zIndex(6)
         if showPages {
           ZStack {
             c.scrim.ignoresSafeArea().onTapGesture { withAnimation(.easeOut(duration: 0.16)) { showPages = false } }
@@ -766,6 +769,44 @@ struct NotebookView: View {
     // It folds back into its corner evenly: with the opening's curve it was all but gone in the first
     // frames, a jump (the owner, 5 Dec 2026).
     .animation(moreOpen ? Ease.outStrong(duration: 0.24) : .easeInOut(duration: 0.22 * Ease.slow), value: moreOpen)
+  }
+
+  /// The viewer's ⋯ card, under the corner like the phone's writing ⋯; a press anywhere else closes it.
+  private func viewerMenuLayer(top: CGFloat, room: CGFloat) -> some View {
+    ZStack(alignment: .topTrailing) {
+      if viewerMenuOpen && viewing && !hidden {
+        Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+          .gesture(DragGesture(minimumDistance: 0).onChanged { _ in if viewerMenuOpen { viewerMenuOpen = false } })
+          .accessibilityHidden(true)
+        CappedHeight(limit: room) {
+          ScrollView {
+            ViewerMenu(
+              onPages: notebook.pages != nil ? {
+                viewerMenuOpen = false
+                withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true }
+              } : nil,
+              onFit: {
+                viewerMenuOpen = false
+                command = .fitZoom
+              },
+              dark: $dark, saved: !draft,
+              onWrite: {
+                viewerMenuOpen = false
+                startWriting()
+              })
+          }
+          .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
+        }
+        .background(barColors.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .shadow(color: .black.opacity(barColors.isDark ? 0.5 : 0.16), radius: 18, y: 8)
+        .padding(.top, top).padding(.trailing, 16)
+        .environment(\.tali, barColors)
+        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .topTrailing)))
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+    .animation(viewerMenuOpen ? Ease.outStrong(duration: 0.24) : .easeInOut(duration: 0.22 * Ease.slow), value: viewerMenuOpen)
   }
 
   private var moreMenu: some View {

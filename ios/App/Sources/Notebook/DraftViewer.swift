@@ -24,6 +24,8 @@ struct DraftBar: View {
   var onHide: () -> Void = {}
   /// Saved: Write (and unticking View only) brings the toolbars.
   var onWrite: () -> Void = {}
+  /// ⋯: opens the viewer's own menu card (`ViewerMenu`), not the system's menu.
+  var onMore: () -> Void = {}
   @Environment(\.tali) private var c
   @State private var shown = false
 
@@ -83,20 +85,8 @@ struct DraftBar: View {
       if withMain { main().frame(height: 52) }
       FloatingBar(crown: .softEdge) {
         ToolIcon(material: .hide, label: L("hide_toolbars"), action: onHide).accessibilityIdentifier("hide-toolbars")
-        Menu {
-          if let onPages { Button(L("all_pages"), systemImage: "square.grid.2x2", action: onPages) }
-          Button(L("fit_to_screen"), systemImage: "arrow.up.left.and.arrow.down.right", action: onFit)
-          Toggle(isOn: $dark) { Label(L("dark_paper"), systemImage: "moon") }
-          // On while looking; turning it off is the same as Write.
-          if saved {
-            Toggle(isOn: Binding(get: { true }, set: { if !$0 { onWrite() } })) { Label(L("view_only"), systemImage: "eye") }
-              .accessibilityIdentifier("viewer-view-only")
-          }
-        } label: {
-          Image(systemName: "ellipsis").font(.system(size: 19)).foregroundStyle(c.ink).frame(width: 44, height: 44)
-        }
-        .accessibilityLabel(L("more"))
-        .accessibilityIdentifier("more")
+        ToolIcon(system: "ellipsis", label: L("more"), action: onMore)
+          .accessibilityIdentifier("more")
       }
       .arrive(3, shown)
     }
@@ -125,6 +115,41 @@ extension View {
       .offset(y: shown ? 0 : -10)
       .scaleEffect(shown ? 1 : 0.96, anchor: .top)
       .animation(Ease.outStrong(duration: 0.26).delay(0.04 * Double(order)), value: shown)
+  }
+}
+
+/// The viewer's ⋯ (Android's viewer menu): a card of our own, like the writing ⋯ on a phone, with
+/// All pages, Fit to screen, Dark paper and, for one of hers, View only (turning it off = Write).
+struct ViewerMenu: View {
+  var onPages: (() -> Void)?
+  var onFit: () -> Void
+  @Binding var dark: Bool
+  var saved: Bool
+  var onWrite: () -> Void
+  @Environment(\.tali) private var c
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      if let onPages { HoldMenuRow(icon: "square.grid.2x2", label: L("all_pages"), action: onPages) }
+      HoldMenuRow(icon: "arrow.up.left.and.arrow.down.right", label: L("fit_to_screen"), action: onFit)
+      switchRow(icon: "moon", label: L("dark_paper"), on: $dark)
+      if saved {
+        switchRow(icon: "eye", label: L("view_only"), on: Binding(get: { true }, set: { if !$0 { onWrite() } }))
+          .accessibilityIdentifier("viewer-view-only")
+      }
+    }
+    .padding(8)
+    .frame(width: 270)
+  }
+
+  private func switchRow(icon: String, label: String, on: Binding<Bool>) -> some View {
+    HStack(spacing: 12) {
+      Image(systemName: icon).font(.system(size: 16)).foregroundStyle(c.inkMuted).frame(width: 20)
+      Text(label).font(TaliType.bodyMedium).foregroundStyle(c.ink).lineLimit(1)
+      Spacer(minLength: 8)
+      Toggle(label, isOn: on).labelsHidden().tint(c.accent)
+    }
+    .padding(.horizontal, 8).frame(minHeight: 46)
   }
 }
 

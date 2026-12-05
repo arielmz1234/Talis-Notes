@@ -93,12 +93,16 @@ struct LibraryView: View {
           }
           .ignoresSafeArea()
         }
+        // Pinned to the room between the safe edges: on a phone on its side (a cut-out at each side)
+        // the notebooks and the + ran past the right edge.
+        let mainWidth = phone ? geo.size.width : geo.size.width - 268
         HStack(alignment: .top, spacing: 0) {
           if !phone {
             sidebar(phone: false).frame(width: 268)
           }
-          main(width: phone ? geo.size.width : geo.size.width - 268, phone: phone, short: short)
+          main(width: mainWidth, phone: phone, short: short).frame(width: mainWidth)
         }
+        .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         if phone, drawerIn { drawerLayer.transition(.identity) }
       }
     }

@@ -32,9 +32,36 @@ struct Sidebar: View {
   @Environment(\.verticalSizeClass) private var heightClass
 
   var body: some View {
+    // A phone on its side has little height: the whole menu scrolls as one (a list of its own
+    // between the rows above and Settings below had room for one folder).
+    if heightClass == .compact {
+      ScrollView { column(short: true) }.scrollIndicators(.hidden)
+    } else {
+      column(short: false)
+    }
+  }
+
+  private var folderStack: some View {
     VStack(alignment: .leading, spacing: 0) {
-      // A phone on its side has little height: the folders and Settings need it more than the sky does.
-      Spacer().frame(height: heightClass == .compact ? 16 : minimal ? 44 : 120)
+      if lib.folders.isEmpty {
+        Text(L("make_a_folder_for_each_course")).font(TaliType.bodySmall).foregroundStyle(c.inkFaint)
+          .padding(.horizontal, 10).padding(.vertical, 6)
+        Button(L("new_folder")) { onNewFolder(nil) }.font(TaliType.labelLarge).foregroundStyle(c.accent)
+          .padding(.horizontal, 10).padding(.vertical, 6)
+      }
+      ForEach(tree, id: \.folder.id) { f, depth in folderRow(f).padding(.leading, CGFloat(depth) * 16) }
+    }
+    .holdsCards(holdSpots, allowed: { key in lib.folders.contains { $0.id == (key.base as? String) } }) { key in
+      guard let id = key.base as? String else { return }
+      sinking = id
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { if sinking == id { sinking = nil } }
+      holdingFolder = id
+    }
+  }
+
+  private func column(short: Bool) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Spacer().frame(height: short ? 16 : minimal ? 44 : 120)
       Wordmark().padding(.leading, 8)
       Spacer().frame(height: 30)
       NavRow(label: L("all_notebooks"), count: lib.notebooks.count, selected: lib.shelf == .all, nav: nav, key: Shelf.all) {
@@ -66,33 +93,22 @@ struct Sidebar: View {
       }
       .accessibilityIdentifier("sidebar-all-folders")
       Spacer().frame(height: 6)
-      ScrollViewReader { scroller in
-      ScrollView {
-        VStack(alignment: .leading, spacing: 0) {
-          if lib.folders.isEmpty {
-            Text(L("make_a_folder_for_each_course")).font(TaliType.bodySmall).foregroundStyle(c.inkFaint)
-              .padding(.horizontal, 10).padding(.vertical, 6)
-            Button(L("new_folder")) { onNewFolder(nil) }.font(TaliType.labelLarge).foregroundStyle(c.accent)
-              .padding(.horizontal, 10).padding(.vertical, 6)
-          }
-          ForEach(tree, id: \.folder.id) { f, depth in folderRow(f).padding(.leading, CGFloat(depth) * 16) }
+      if short {
+        folderStack
+        Spacer().frame(height: 12)
+      } else {
+        ScrollViewReader { scroller in
+          ScrollView { folderStack }
+            .scrollIndicators(.hidden)
+            .slidingClip(in: nav)
+            // Opening a folded folder brings what's in it onto the screen; a new folder comes into view too.
+            .onChange(of: collapsed) { old, now in
+              if let f = tree.last(where: { old.subtracting(now).contains($0.folder.id) })?.folder { reveal(f.id, scroller) }
+            }
+            .onChange(of: fresh) { _, now in
+              if let f = tree.last(where: { now.contains($0.folder.id) })?.folder { reveal(f.id, scroller) }
+            }
         }
-        .holdsCards(holdSpots, allowed: { key in lib.folders.contains { $0.id == (key.base as? String) } }) { key in
-          guard let id = key.base as? String else { return }
-          sinking = id
-          DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { if sinking == id { sinking = nil } }
-          holdingFolder = id
-        }
-      }
-      .scrollIndicators(.hidden)
-      .slidingClip(in: nav)
-      // Opening a folded folder brings what's in it onto the screen; a new folder comes into view too.
-      .onChange(of: collapsed) { old, now in
-        if let f = tree.last(where: { old.subtracting(now).contains($0.folder.id) })?.folder { reveal(f.id, scroller) }
-      }
-      .onChange(of: fresh) { _, now in
-        if let f = tree.last(where: { now.contains($0.folder.id) })?.folder { reveal(f.id, scroller) }
-      }
       }
       if !lib.trash.isEmpty {
         NavRow(label: L("recently_deleted"), count: lib.trash.count, selected: lib.shelf == .trash, nav: nav, key: Shelf.trash) {

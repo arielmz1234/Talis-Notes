@@ -197,7 +197,9 @@ private struct CameraPart: View {
               // The flip button right beside the shutter.
               flipSlot.padding(.trailing, 28).frame(maxWidth: .infinity, alignment: .trailing)
               Shutter(busy: camera.taking, enabled: camera.state == .running, action: take)
-              saveSlot.frame(maxWidth: .infinity, alignment: .trailing)
+              // Its side keeps its width with nothing saved yet, so the shutter stays in the middle
+              // (an empty slot took no room and pushed the shutter to the right).
+              Color.clear.frame(maxWidth: .infinity).frame(height: 56).overlay(alignment: .trailing) { saveSlot }
             }
           }
           .padding(20)
@@ -518,6 +520,8 @@ private struct EditPart: View {
   var body: some View {
     GeometryReader { geo in
       let wide = geo.size.width > geo.size.height
+      // A phone on its side: everything on one screen (four looks in a row, tighter spacing).
+      let short = geo.size.height < Layout.shortHeight
       let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
       layout {
         ZStack {
@@ -530,8 +534,8 @@ private struct EditPart: View {
         .animation(.easeOut(duration: 0.18), value: step)
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        panel(wide: wide)
-          .padding(16)
+        panel(wide: wide, short: short)
+          .padding(short ? 8 : 16)
           .frame(width: wide ? 332 : nil)
           .frame(maxHeight: wide ? .infinity : nil)
       }
@@ -563,15 +567,15 @@ private struct EditPart: View {
     var quad: Quad
   }
 
-  private func panel(wide: Bool) -> some View {
-    VStack(alignment: .leading, spacing: 14) {
+  private func panel(wide: Bool, short: Bool) -> some View {
+    VStack(alignment: .leading, spacing: short ? 10 : 14) {
       Text(step == .crop ? L("cam_crop") : L("cam_look")).font(TaliType.titleLarge).foregroundStyle(c.ink)
       if step == .crop {
         Text(L("cam_corners")).font(TaliType.bodyMedium).foregroundStyle(c.inkMuted)
       } else {
-        LookChoices(look: $shot.look, samples: samples, columns: wide ? 2 : 4)
+        LookChoices(look: $shot.look, samples: samples, columns: wide && !short ? 2 : 4)
       }
-      if wide { Spacer().frame(height: 8) }
+      if wide && !short { Spacer().frame(height: 8) }
       HStack(spacing: 8) {
         SmallTool(icon: "arrow.counterclockwise", label: L("cam_retake"), action: onRetake)
         SmallTool(icon: "rotate.right", label: L("cam_turn"), action: turn)
@@ -601,7 +605,7 @@ private struct EditPart: View {
         .accessibilityIdentifier("cam-next")
       }
     }
-    .padding(20)
+    .padding(short ? 14 : 20)
     .quietSurface()
   }
 
