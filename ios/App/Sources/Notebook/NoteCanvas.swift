@@ -246,11 +246,16 @@ final class PagesLayer: CALayer, @unchecked Sendable {
       UIGraphicsPopContext()
     }
     // Everything over the pictures behind goes by its place in the stack (Android's `drawAll`); equal
-    // places keep shapes under text under pictures under writing, each in its own order.
+    // places keep shapes under text under pictures under writing, each in its own order. The
+    // highlighter goes first, under all of it: shapes, text and pictures as well as writing, whenever
+    // it was drawn (it stayed over shapes drawn before it: Tali's video, 5 Dec 2026).
     let front = under.pictures.filter(\.row.front)
     var ink: [PageInk] = under.lockedDrawn.filter { $0.box.intersects(rect) }
     ink += under.ink.filter { $0.box.intersects(rect) }
-    var stack: [(z: Int64, kind: Int, index: Int)] = under.shapes.indices.map { (under.shapes[$0].z, 0, $0) }
+    let marked = ink.filter { $0.stroke.pen.isHighlighter }
+    ink.removeAll { $0.stroke.pen.isHighlighter }
+    func marker(_ s: ShapeRow) -> Bool { s.pen.hasPrefix(PenType.HIGHLIGHTER.rawValue) }
+    var stack: [(z: Int64, kind: Int, index: Int)] = under.shapes.indices.filter { !marker(under.shapes[$0]) }.map { (under.shapes[$0].z, 0, $0) }
     stack += under.texts.indices.map { (under.texts[$0].z, 1, $0) }
     stack += front.indices.map { (front[$0].row.z, 2, $0) }
     stack += ink.indices.map { (ink[$0].stroke.z, 3, $0) }
@@ -280,6 +285,9 @@ final class PagesLayer: CALayer, @unchecked Sendable {
         cg.restoreGState()
       }
     }
+    run = marked.sorted { $0.stroke.z < $1.stroke.z }
+    flush()
+    for s in under.shapes.filter(marker).sorted(by: { $0.z < $1.z }) { draw(s) }
     for item in stack.sorted(by: { ($0.z, $0.kind, $0.index) < ($1.z, $1.kind, $1.index) }) {
       if item.kind == 3 {
         run.append(ink[item.index])

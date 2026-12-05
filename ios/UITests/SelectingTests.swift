@@ -880,6 +880,30 @@ final class SelectingTests: ShotCase {
 
   /// Two lines picked up together stretch from either end of the longer one, and the end being
   /// stretched lands on a line it comes near (Tali, 5 Dec 2026: one end only, and no snapping).
+  /// The highlighter goes under shapes once it's written, as on Android, also over a shape drawn
+  /// before it (Tali's video, 5 Dec 2026: it stayed over them).
+  func testHighlighterGoesUnderShapes() {
+    let app = openNewNotebook()
+    tool(app, "tool-shapes")
+    if !app.buttons["shape-LINE"].exists { tool(app, "tool-shapes") }
+    app.buttons["shape-LINE"].firstMatch.tap()
+    settle()
+    drag(app, (0.30, 0.50), (0.70, 0.50))
+    putDown(app, at: 0.85, 0.3)
+    app.buttons["pen-p5"].firstMatch.tap()
+    settle()
+    drag(app, (0.36, 0.50), (0.64, 0.50))
+    settle()
+    calmShot("hl-under-shape")
+    let px = Pixels()
+    let dark: (Pixels.Colour) -> Bool = { $0.r < 90 && $0.g < 90 && $0.b < 110 }
+    let yellow: (Pixels.Colour) -> Bool = { $0.r > 200 && $0.b < 200 && $0.r - $0.b > 45 }
+    XCTAssertGreaterThan(px.count(rows: 0.46...0.54, from: 0.40, to: 0.60, yellow), 0, "the highlighter is there")
+    for x in [0.42, 0.50, 0.58] as [CGFloat] {
+      XCTAssertGreaterThan(px.count(rows: 0.48...0.52, from: x - 0.004, to: x + 0.004, dark), 0, "the line shows dark over the highlighter at \(x)")
+    }
+  }
+
   func testLinesStretchTogether() {
     let app = openNewNotebook()
     let window = app.windows.firstMatch.frame
