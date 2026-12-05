@@ -12,6 +12,13 @@ import androidx.compose.material.icons.outlined.Deselect
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
@@ -301,9 +308,14 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   com.tali.notes.ui.components.PuffLayerHost(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to c.background, 0.7f to c.background, 1f to c.sidebarEnd))) {
   // The minimal look has no sky clouds, and everything sits higher up in their place.
   val minimal = com.tali.notes.theme.LocalMinimal.current
+  // A short screen (a phone on its side): the heading slides up out of the way as the notebooks
+  // scroll, and comes back as they scroll back to the top. Fixed, it filled the screen.
+  val short = LocalConfiguration.current.screenHeightDp < SHORT_DP
   if (!minimal) {
     SkyBand(height = 360.dp)
-    SkyClouds(LocalConfiguration.current.screenWidthDp)
+    // On a short screen the clouds ride in the heading (below): back here, the heading, which takes
+    // drags to scroll the notebooks, took their taps too and they couldn't be burst.
+    if (!short) SkyClouds(LocalConfiguration.current.screenWidthDp)
   }
   // On a phone the folders slide in from the side (☰ by the heading) instead of standing beside the notebooks.
   val phone = LocalConfiguration.current.smallestScreenWidthDp < PHONE_DP
@@ -344,11 +356,30 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     Box(Modifier.weight(1f).fillMaxHeight()) {
     // The keyboard (search, a name being typed) moves nothing in the library: it covers what's below.
     val header = remember { CollapsingHeader() }
-    // A short screen (a phone on its side): the heading slides up out of the way as the notebooks
-    // scroll, and comes back as they scroll back to the top. Fixed, it filled the screen.
-    val short = LocalConfiguration.current.screenHeightDp < SHORT_DP
+    // Where the heading sits on the screen (px: from its start side, from the top), so the clouds in
+    // it are placed as they are on the whole screen.
+    var headerAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    val rtl = LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val windowWidth = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
     Column(Modifier.fillMaxSize().then(if (short) Modifier.nestedScroll(header) else Modifier).windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)).padding(start = if (phone) 16.dp else 36.dp, end = if (phone) 16.dp else 36.dp)) {
-      Column(Modifier.collapsing(short, header)) {
+      Box(
+        Modifier
+          .then(if (short) Modifier.onGloballyPositioned {
+            val at = it.positionInWindow()
+            headerAt = androidx.compose.ui.geometry.Offset(if (rtl) windowWidth - at.x - it.size.width else at.x, at.y)
+          } else Modifier)
+          .collapsing(short, header) { headerAt.y }
+      ) {
+      if (short && !minimal) {
+        // The sky's clouds, placed as they would be on the whole screen, sliding away with the heading.
+        val screen = LocalConfiguration.current.screenWidthDp
+        Box(Modifier.matchParentSize()) {
+          Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset { IntOffset(-headerAt.x.toInt(), -headerAt.y.toInt()) }.size(screen.dp, 360.dp)) {
+            SkyClouds(screen)
+          }
+        }
+      }
+      Column {
       if (phone) {
         // Room for the sky, with the way to the folders at the top.
         Spacer(Modifier.height(if (minimal) 8.dp else if (short) 32.dp else 64.dp))
@@ -515,6 +546,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       Spacer(Modifier.height(18.dp))
       RulerDivider()
       Spacer(Modifier.height(22.dp))
+      }
       }
 
       // Folders inside the open folder show as tiles above its notebooks.
@@ -1932,7 +1964,7 @@ internal class CollapsingHeader : androidx.compose.ui.input.nestedscroll.NestedS
 }
 
 /** Lays the heading out [CollapsingHeader.offset] higher, taking only the room still showing; a drag on it moves it too. */
-private fun Modifier.collapsing(on: Boolean, header: CollapsingHeader): Modifier =
+private fun Modifier.collapsing(on: Boolean, header: CollapsingHeader, skyTop: () -> Float): Modifier =
   if (!on) this else composed {
     val drag = androidx.compose.foundation.gestures.rememberScrollableState { d ->
       val to = (header.offset + d).coerceIn(-header.height.toFloat(), 0f)
@@ -1941,7 +1973,12 @@ private fun Modifier.collapsing(on: Boolean, header: CollapsingHeader): Modifier
       used
     }
     this.scrollable(drag, androidx.compose.foundation.gestures.Orientation.Vertical)
-      .clipToBounds()
+      // Cut along the top only, so the clouds inside it reach the screen's sides. The cut starts at
+      // the screen's top and comes down to the bars' edge as the heading slides away.
+      .drawWithContent {
+        val top = minOf(0f, -skyTop() - header.offset)
+        clipRect(left = -1e5f, top = top, right = 1e5f, bottom = 1e5f) { this@drawWithContent.drawContent() }
+      }
       .layout { measurable, constraints ->
         val p = measurable.measure(constraints.copy(maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
         header.height = p.height
