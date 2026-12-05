@@ -373,9 +373,11 @@ private fun CameraPart(
   val sound = remember { MediaActionSound().apply { load(MediaActionSound.SHUTTER_CLICK) } }
   DisposableEffect(Unit) { onDispose { sound.release() } }
   var flash by remember { mutableStateOf(ImageCapture.FLASH_MODE_OFF) }
-  // Flipping: the picture blurs and dims, the other camera comes on under the veil, then it clears;
-  // the button gives a half turn meanwhile.
+  // Flipping, as the iPad's own camera does it: the last frame freezes blurred and turns over like a
+  // card (dark behind it), the other camera comes on underneath, and the frozen frame fades away once
+  // its picture shows; the button gives a half turn meanwhile.
   val veil = remember { Animatable(0f) }
+  val turn = remember { Animatable(0f) }
   val spin = remember { Animatable(0f) }
   var flipping by remember { mutableStateOf(false) }
   // The last frame before flipping, held blurred while the cameras swap (the preview goes black meanwhile).
@@ -387,8 +389,10 @@ private fun CameraPart(
     still = runCatching { preview.bitmap?.asImageBitmap() }.getOrNull()
     scope.launch {
       launch { spin.animateTo(spin.targetValue + 180f, tween(380, easing = EaseOutStrong)) }
-      veil.animateTo(1f, tween(140))
+      veil.snapTo(1f)
+      turn.snapTo(0f)
       front = !front
+      turn.animateTo(180f, tween(440, easing = androidx.compose.animation.core.FastOutSlowInEasing))
       // Cleared once the other camera's picture is flowing (not only bound: its first frames come later).
       withTimeoutOrNull(2500) {
         snapshotFlow { camera }.first { it !== old && it != null }
@@ -397,7 +401,7 @@ private fun CameraPart(
         while (!showsPicture(preview)) delay(50)
       }
       // Its first frames reach the screen a moment after they reach the preview.
-      delay(350)
+      delay(250)
       veil.animateTo(0f, tween(320, easing = EaseOutStrong))
       still = null
       flipping = false
@@ -469,7 +473,25 @@ private fun CameraPart(
         }
     ) {
       if (granted) AndroidView({ preview }, Modifier.fillMaxSize())
-      still?.let { Image(it, null, Modifier.fillMaxSize().graphicsLayer { alpha = veil.value }.blur(28.dp), contentScale = ContentScale.FillBounds) }
+      if (veil.value > 0f) {
+        // Dark behind the turning card, hiding the preview while the cameras swap.
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil.value }.background(NIGHT))
+        still?.let {
+          Image(
+            it, null,
+            Modifier.fillMaxSize()
+              .graphicsLayer {
+                alpha = veil.value
+                // Past edge-on, the card's other side: the same frame, the right way round.
+                val t = turn.value
+                rotationY = if (t <= 90f) t else t - 180f
+                cameraDistance = 10f * density
+              }
+              .blur(28.dp),
+            contentScale = ContentScale.FillBounds,
+          )
+        }
+      }
       // The focus ring and the shutter's flash.
       Canvas(Modifier.fillMaxSize()) {
         focus?.let { f ->
@@ -479,7 +501,7 @@ private fun CameraPart(
             drawCircle(Color.White.copy(alpha = (1f - t) * 0.9f), r, f, style = Stroke(1.5.dp.toPx()))
           }
         }
-        if (veil.value > 0f) drawRect(NIGHT.copy(alpha = veil.value * 0.35f))
+        if (veil.value > 0f) drawRect(NIGHT.copy(alpha = veil.value * 0.2f))
         if (blink.value > 0f) drawRect(Color.White.copy(alpha = blink.value))
       }
     }
