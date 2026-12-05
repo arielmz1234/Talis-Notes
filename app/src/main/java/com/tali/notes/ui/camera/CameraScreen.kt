@@ -121,6 +121,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -544,21 +547,23 @@ private fun CameraPart(
       }
     }
     if (wide) {
+      // The shutter in the very middle from top to bottom, the flip button just above it and the save
+      // pill below. Across: the middle of the dark strip beside the picture (4:3), but never nearer the
+      // edge than the system bars allow, so on a phone it keeps close to the edge and out of the picture.
+      val density = LocalDensity.current
+      val endInset = with(density) { WindowInsets.safeDrawing.getRight(this, LayoutDirection.Ltr).toDp() }
+      val strip = ((maxWidth - maxHeight * 4f / 3f) / 2).coerceAtLeast(0.dp)
+      val margin = if (endInset > 0.dp) 8.dp else 24.dp
+      val x = minOf(maxWidth - strip / 2, maxWidth - endInset - margin - 42.dp)
       Column(
-        edge.align(Alignment.CenterEnd).fillMaxHeight().width(120.dp),
+        Modifier.offset(x = x - 100.dp, y = maxHeight / 2 - 42.dp - 72.dp).width(200.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween,
       ) {
-        Spacer(Modifier.height(52.dp))
-        // The flip button just above the shutter, the save pill as far below it (the shutter stays in the middle).
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) { flipSlot() }
-          Spacer(Modifier.height(20.dp))
-          Shutter(taking, enabled = granted && camera != null, onClick = ::take)
-          Spacer(Modifier.height(72.dp))
-        }
-        Box(Modifier.height(64.dp), contentAlignment = Alignment.Center) { saveSlot() }
-        Spacer(Modifier.height(1.dp))
+        Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) { flipSlot() }
+        Spacer(Modifier.height(20.dp))
+        Shutter(taking, enabled = granted && camera != null, onClick = ::take)
+        Spacer(Modifier.height(32.dp))
+        Box(Modifier.height(56.dp), contentAlignment = Alignment.Center) { saveSlot() }
       }
     } else {
       Row(
