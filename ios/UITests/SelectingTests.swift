@@ -455,8 +455,8 @@ final class SelectingTests: ShotCase {
     // Carried: shot while the drag is held at its end.
     final class Seen: @unchecked Sendable { var shot: XCUIScreenshot? }
     let seen = Seen()
-    DispatchQueue.global().asyncAfter(deadline: .now() + 1.4) { seen.shot = XCUIScreen.main.screenshot() }
-    at(app, 0.46, 0.40).press(forDuration: 0.1, thenDragTo: at(app, 0.46, 0.50), withVelocity: .slow, thenHoldForDuration: 1.6)
+    DispatchQueue.global().asyncAfter(deadline: .now() + 3.2) { seen.shot = XCUIScreen.main.screenshot() }
+    at(app, 0.46, 0.40).press(forDuration: 0.1, thenDragTo: at(app, 0.46, 0.50), withVelocity: .slow, thenHoldForDuration: 4)
     // Put down: looked at straight away, then once everything has settled.
     let dropped = Pixels()
     if let carried = seen.shot.map({ Pixels($0) }) { XCTAssertEqual(strength(carried, near: 0.50) ?? -1, usual, accuracy: 25, "carried, it keeps its strength") }
