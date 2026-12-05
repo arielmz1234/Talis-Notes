@@ -15,6 +15,13 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 5 Dec 2026, night: the owner's iPhone report (built in CI, not run)
+
+- **View mode's ⋯ is our own menu** (`ViewerMenu` in `DraftViewer.swift`, shown by `NotebookView.viewerMenuLayer`): All pages, Fit to screen, Dark paper, View only.
+- **A phone on its side**: the library is pinned to the safe area (a notebook and the + ran off the right), the side menu scrolls as one (folders were cut off), and the sky clouds sit behind the heading inside the list, so they can be tapped.
+- **Camera**: the shutter is centred upright (iPhone and iPad; an empty Save slot pushed it right), and the Look step fits one screen sideways (four looks across, names shrink to fit).
+- Android item 115 has the same fixes on Android.
+
 ## 5 Dec 2026, evening: phones held sideways, camera buttons sideways (built in CI, not run)
 
 - **A phone on its side gets the phone's library** (by the screen's shorter side). On a short screen the heading scrolls away with the notebooks, the side menu starts higher, and cards that don't fit scroll as a whole (`DialogOverlay`, `CardBody` as a `ViewThatFits`). Android item 114.
