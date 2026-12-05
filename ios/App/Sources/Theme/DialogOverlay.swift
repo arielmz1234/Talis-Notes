@@ -9,6 +9,10 @@ struct DialogOverlay<Card: View>: View {
   var onClose: () -> Void
   @ViewBuilder var card: Card
   @Environment(\.tali) private var c
+  /// A phone on its side. Read from the size class, never from the room left: the keyboard coming
+  /// up on an upright phone shrank the room below the limit, the card swapped layouts, and the name
+  /// field it was typing in was made again and lost the keyboard (the owner, 5 Dec 2026).
+  @Environment(\.verticalSizeClass) private var heightClass
 
   var body: some View {
     ZStack {
@@ -17,7 +21,7 @@ struct DialogOverlay<Card: View>: View {
         .transition(.opacity)
         .accessibilityHidden(true)
       GeometryReader { geo in
-        if geo.size.height < Layout.shortHeight {
+        if heightClass == .compact {
           // A phone on its side: a card taller than the screen scrolls as a whole, so every part of
           // it can be reached (its own scrolling middle had no room left). A tap beside it still closes.
           ScrollView {
@@ -27,6 +31,7 @@ struct DialogOverlay<Card: View>: View {
               .frame(width: geo.size.width)
               .frame(minHeight: geo.size.height)
               .background(Color.clear.contentShape(Rectangle()).onTapGesture(perform: onClose))
+              .environment(\.wholeCard, true)
           }
           .scrollBounceBehavior(.basedOnSize)
           .scrollIndicators(.hidden)
@@ -48,12 +53,13 @@ struct DialogOverlay<Card: View>: View {
 /// 28 pt inside, as wide as the screen allows up to [width].
 struct DialogCard<Content: View>: View {
   var width: CGFloat = 520
+  var padding: CGFloat = 28
   @ViewBuilder var content: Content
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) { content }
       .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(28)
+      .padding(padding)
       .cloudSurface(radius: 24, crown: .none, shadowDepth: 12)
       .frame(maxWidth: width)
   }
@@ -65,11 +71,15 @@ struct CardBody<Content: View>: View {
   var maxHeight: CGFloat = .infinity
   @ViewBuilder var content: Content
 
+  @Environment(\.wholeCard) private var wholeCard
+
   var body: some View {
-    // Whole when it fits; otherwise it takes what room is left and scrolls. (Held at its full height,
-    // as before, it never shrank, so on a short screen it never scrolled and the card ran off it.)
-    ViewThatFits(in: .vertical) {
+    // A phone on its side scrolls the whole card instead (`DialogOverlay`), so the middle doesn't.
+    // (One layout or the other, never swapped while open: a swap made its name field again and the
+    // keyboard dropped.)
+    if wholeCard {
       VStack(alignment: .leading, spacing: 0) { content }
+    } else {
       ScrollView {
         VStack(alignment: .leading, spacing: 0) { content }
           // Room at the sides, as Compose leaves across a scroll, for a gliding ring overshooting the last option.
@@ -77,8 +87,9 @@ struct CardBody<Content: View>: View {
       }
       .padding(.horizontal, -6)
       .scrollBounceBehavior(.basedOnSize)
+      .frame(maxHeight: maxHeight)
+      .fixedSize(horizontal: false, vertical: true)
     }
-    .frame(maxHeight: maxHeight)
   }
 }
 
@@ -91,4 +102,9 @@ struct CardButtons<Content: View>: View {
       content
     }
   }
+}
+
+/// Inside a card that scrolls as a whole (a phone on its side): its parts don't scroll on their own.
+extension EnvironmentValues {
+  @Entry var wholeCard = false
 }
