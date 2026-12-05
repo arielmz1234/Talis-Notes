@@ -212,6 +212,10 @@ fun PagesOverview(
       val from = order.indexOf(carried.first())
       val rest = order.filterNot { it in carried }
       val at = rest.indexOf(t).let { if (order.indexOf(t) > from) it + 1 else it }
+      // The grid keeps its place by the first page on screen; when that page is one changing
+      // places, it would scroll to follow it, and the pages flipped back and forth under the
+      // finger (one page to a row on a phone, dragging to the top). It stays where it is instead.
+      grid.requestScrollToItem(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset)
       order = rest.toMutableList().apply { addAll(at.coerceIn(0, rest.size), carried) }
     }
     // Near the top or bottom edge, the grid scrolls along.
@@ -374,7 +378,16 @@ fun PagesOverview(
         Spacer(Modifier.height(18.dp))
         LazyVerticalGrid(
           // Landscape pages get wider tiles, so both kinds show a page at a readable size.
-          columns = GridCells.Adaptive(if (PAGE_ASPECT > 1f) 196.dp else 132.dp),
+          // On a phone, as the iPhone: smaller tiles so two fit across (landscape pages showed one
+          // to a row).
+          columns = GridCells.Adaptive(
+            when {
+              androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < com.tali.notes.ui.library.PHONE_DP ->
+                if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400) 112.dp else 132.dp
+              PAGE_ASPECT > 1f -> 196.dp
+              else -> 132.dp
+            }
+          ),
           state = grid,
           horizontalArrangement = Arrangement.spacedBy(20.dp),
           verticalArrangement = Arrangement.spacedBy(20.dp),
