@@ -134,6 +134,11 @@ private struct CameraPart: View {
   @State private var focus: (at: CGPoint, start: Date)?
   @State private var blink = 0.0
   @State private var zoomAtPinch: CGFloat = 1
+  /// Flipping: the picture dims, the other camera comes on under the veil, then it clears; the button
+  /// gives a half turn meanwhile.
+  @State private var veil = 0.0
+  @State private var spin = 0.0
+  @State private var flipping = false
 
   var body: some View {
     GeometryReader { geo in
@@ -159,6 +164,7 @@ private struct CameraPart: View {
           }
           .allowsHitTesting(false)
         }
+        CameraScreen.night.opacity(veil * 0.85).ignoresSafeArea().allowsHitTesting(false)
         Color.white.opacity(blink).ignoresSafeArea().allowsHitTesting(false)
         if camera.state != .running { NoCamera(state: camera.state) { camera.askAgain() } }
         VStack {
@@ -208,7 +214,8 @@ private struct CameraPart: View {
 
   @ViewBuilder private var flipSlot: some View {
     if camera.canFlip {
-      RoundButton(icon: "arrow.triangle.2.circlepath.camera", label: L("cam_flip")) { camera.flip() }
+      RoundButton(icon: "arrow.triangle.2.circlepath.camera", label: L("cam_flip"), action: flip)
+        .rotationEffect(.degrees(spin))
         .accessibilityIdentifier("camera-flip")
     } else {
       Color.clear.frame(width: 52, height: 52)
@@ -221,7 +228,22 @@ private struct CameraPart: View {
     }
   }
 
+  private func flip() {
+    guard !flipping, !camera.taking else { return }
+    flipping = true
+    withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.38)) { spin += 180 }
+    withAnimation(.easeIn(duration: 0.14)) { veil = 1 }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+      camera.flip()
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+        withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.26)) { veil = 0 }
+        flipping = false
+      }
+    }
+  }
+
   private func take() {
+    guard !flipping else { return }
     blink = 0.7
     withAnimation(.easeOut(duration: 0.26)) { blink = 0 }
     camera.take { image, held in
