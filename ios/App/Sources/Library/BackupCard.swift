@@ -79,7 +79,7 @@ struct BackupCard: View {
     }
     .padding(28)
     .frame(maxWidth: 600)
-    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12)
+    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12, card: true)
     .padding(16)
     .fileExporter(
       isPresented: Binding(get: { saving != nil }, set: { if !$0 { saving = nil } }), document: saving, contentType: .zip,

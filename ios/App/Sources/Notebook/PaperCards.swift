@@ -44,7 +44,7 @@ struct BuiltInPaperCard: View {
     }
     .padding(28)
     .frame(maxWidth: 520)
-    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12)
+    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12, card: true)
   }
 
   private func preview(width: CGFloat, look: PaperLook?) -> some View {
@@ -148,7 +148,7 @@ struct NewPaperCard: View {
     }
     .padding(28)
     .frame(maxWidth: 680)
-    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12)
+    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12, card: true)
     .photosPicker(isPresented: $picking, selection: $item, matching: .images)
     .onChange(of: item) { _, picked in
       guard let picked else { return }

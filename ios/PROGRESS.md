@@ -15,6 +15,27 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 6 Dec 2026, overnight: the Glass experiment (branch `ios-liquid-glass`, built in CI)
+
+The owner's experiment (a friend's suggestion): use iOS's own design pieces, Liquid Glass above all, the way
+WhatsApp's new look does, while keeping the app's colours, sky and clouds, and changing nothing that works.
+
+- **Settings › Style › Glass** (new, first, the default on iOS 26; `GlassLook` in `Theme/Glass.swift`). Cloudy and
+  Minimal are as before; before iOS 26 Glass isn't offered and the app looks as Cloudy.
+- In Glass every cloud surface (`cloudSurface`) is Liquid Glass tinted with the colour family, with continuous
+  corners and no crown: the notebook's bars (capsules), chips, panels, the selection menu, the memo buttons, and
+  every card (frostier, `card: true`). Popovers keep the system's glass (`popoverSurface`, `PopoverTint`), the
+  phone's ⋯ and the viewer's ⋯ are glass cards (`menuCardSurface`).
+- Buttons: the main one is a prominent glass capsule in the accent, the quiet one a clear glass capsule with a
+  wash; +, ☰, sort, the show-toolbars eye are glass circles; search is a glass capsule; segmented controls are
+  capsules. The library's side menu floats on a glass panel (the phone's drawer is glass too).
+- **Holding a notebook or folder in the library is iOS's own** (the owner's request, from the video): the card
+  lifts with the system's menu beside it, the finger can slide along the menu to a row, and moving away carries
+  the card instead, to drop on a folder tile, a folder in the side menu, or *All notebooks* (out of its folder).
+  Folders can be carried into folders. A notebook carried while picking takes the picked ones along
+  (`NativeHold.swift`). Cover and folder colours are a palette row in the menu, Move to folder a submenu.
+  While picking and in Recently deleted a hold does what it did.
+
 ## 5 Dec 2026, view mode (built in CI, not run)
 
 - The eye's mist plays on a phone just looking (the phone's viewer bar is keyed "viewer", which `setHidden` only used for drafts).

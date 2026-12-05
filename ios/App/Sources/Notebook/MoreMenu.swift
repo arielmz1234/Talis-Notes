@@ -204,7 +204,8 @@ struct PopoverTint: UIViewControllerRepresentable {
         if let p = v.popoverPresentationController, v.presentingViewController != nil {
           let style: UIUserInterfaceStyle = dark ? .dark : .light
           if v.overrideUserInterfaceStyle != style { v.overrideUserInterfaceStyle = style }
-          p.backgroundColor = color
+          // Glass: the popover keeps the system's Liquid Glass; only its light or dark is set.
+          if !GlassLook.on { p.backgroundColor = color }
           return
         }
         vc = v.parent

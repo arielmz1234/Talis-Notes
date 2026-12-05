@@ -135,7 +135,7 @@ struct NewNotebookCard: View {
     }
     .padding(28)
     .frame(maxWidth: 640)
-    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12)
+    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12, card: true)
     .onAppear { cover = defaultCover }
   }
 }

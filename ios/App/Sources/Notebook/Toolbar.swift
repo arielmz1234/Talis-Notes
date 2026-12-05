@@ -615,7 +615,7 @@ struct ToolPanel<Content: View>: View {
     // Its own width, or less on a phone so it never runs off the screen.
     .frame(maxWidth: width, alignment: .leading)
     .padding(18)
-    .cloudSurface(radius: 22, crown: .none, shadowDepth: 10)
+    .cloudSurface(radius: 22, crown: .none, shadowDepth: 10, card: true)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("tool-panel")
   }

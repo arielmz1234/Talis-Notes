@@ -66,6 +66,7 @@ struct LibraryView: View {
   @State private var fresh: Set<String> = []
   @State private var knownFolders: Set<String>?
   @AppStorage("minimal") private var minimal = false
+  @AppStorage(GlassLook.key) private var glass = true
   @AppStorage("tourSeen") private var tourSeen = false
 
   var body: some View {
@@ -95,6 +96,13 @@ struct LibraryView: View {
         HStack(alignment: .top, spacing: 0) {
           if !phone {
             sidebar(phone: false).frame(width: 268)
+              // Glass: the side menu floats on a glass panel, as iOS 26's own sidebars do.
+              .background {
+                if glass && GlassLook.available {
+                  Color.clear.taliGlass(in: RoundedRectangle(cornerRadius: 30, style: .continuous), tint: GlassFrost.bar(c))
+                    .padding(.vertical, 10).padding(.leading, 10).padding(.trailing, 2)
+                }
+              }
           }
           main(width: mainWidth, phone: phone, short: short, insets: geo.safeAreaInsets).frame(width: mainWidth)
         }
@@ -481,7 +489,8 @@ struct LibraryView: View {
         Spacer().frame(height: minimal || short ? 8 : 64)
         Button { openDrawer() } label: {
           Image(systemName: "line.3.horizontal").font(.system(size: 20)).foregroundStyle(c.ink)
-            .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 14).fill(c.surface.opacity(0.7)))
+            .frame(width: 44, height: 44)
+            .glassOr(glass, in: Circle(), tint: GlassFrost.bar(c), interactive: true) { RoundedRectangle(cornerRadius: 14).fill(c.surface.opacity(0.7)) }
         }
         .accessibilityLabel(L("folders"))
         .accessibilityIdentifier("drawer")
@@ -839,10 +848,15 @@ struct LibraryView: View {
       sidebar(phone: true)
         .frame(width: 268)
         .frame(maxHeight: .infinity)
-        .background(
-          UnevenRoundedRectangle(bottomTrailingRadius: 24, topTrailingRadius: 24)
-            .fill(LinearGradient(colors: [c.background, c.sidebarEnd], startPoint: .top, endPoint: .bottom)).ignoresSafeArea()
-        )
+        .background {
+          if glass && GlassLook.available {
+            Color.clear.taliGlass(in: UnevenRoundedRectangle(bottomTrailingRadius: 30, topTrailingRadius: 30, style: .continuous), tint: GlassFrost.card(c))
+              .ignoresSafeArea()
+          } else {
+            UnevenRoundedRectangle(bottomTrailingRadius: 24, topTrailingRadius: 24)
+              .fill(LinearGradient(colors: [c.background, c.sidebarEnd], startPoint: .top, endPoint: .bottom)).ignoresSafeArea()
+          }
+        }
         .environment(\.layoutDirection, direction)
         .geometryGroup()
         .offset(x: drawer ? 0 : (rtl ? 300 : -300))
@@ -903,6 +917,7 @@ struct FolderPickList: View {
 /// While picking: "N selected", Select all/none, then move, duplicate and delete together in one
 /// frosted pill, and Done (Android's `PickBar`).
 struct PickBar: View {
+  @AppStorage(GlassLook.key) private var glass = true
   var count: Int
   var phone: Bool
   /// A phone on its side: the buttons sit together at the end instead of spreading over the width.
@@ -978,7 +993,7 @@ struct PickBar: View {
       .environment(\.toolButtonSize, phone ? 40 : 44)
       .padding(.horizontal, 4)
       .frame(minHeight: 44)
-      .background(RoundedRectangle(cornerRadius: 16).fill(c.surface.opacity(0.72)))
+      .glassOr(glass, in: Capsule(), tint: GlassFrost.bar(c)) { RoundedRectangle(cornerRadius: 16).fill(c.surface.opacity(0.72)) }
       gap
       Button(L("done"), action: onDone).buttonStyle(PrimaryButtonStyle(side: phone ? 16 : 20))
     }

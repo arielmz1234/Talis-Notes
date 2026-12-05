@@ -57,3 +57,24 @@ enum GlassFrost {
   static func accent(_ c: TaliColors) -> Color { c.accent.opacity(c.isDark ? 0.85 : 0.9) }
   static func soft(_ c: TaliColors) -> Color { c.accent.opacity(c.isDark ? 0.22 : 0.14) }
 }
+
+extension View {
+  /// A menu card of the app's own (the phone's ⋯, the viewer's ⋯): Liquid Glass in the Glass style,
+  /// else the bars' surface with a soft shadow.
+  func menuCardSurface(_ c: TaliColors) -> some View { modifier(MenuCardSurface(c: c)) }
+}
+
+private struct MenuCardSurface: ViewModifier {
+  var c: TaliColors
+  @AppStorage(GlassLook.key) private var glass = true
+
+  func body(content: Content) -> some View {
+    let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+    if glass && GlassLook.available {
+      content.clipShape(shape).taliGlass(in: shape, tint: GlassFrost.card(c))
+    } else {
+      content.background(c.surface).clipShape(RoundedRectangle(cornerRadius: 22))
+        .shadow(color: .black.opacity(c.isDark ? 0.5 : 0.16), radius: 18, y: 8)
+    }
+  }
+}

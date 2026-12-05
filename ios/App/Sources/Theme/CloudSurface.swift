@@ -86,7 +86,7 @@ struct CloudSurface: ViewModifier {
     }
   }
 
-  private func drawn(_ content: Content) -> some View {
+  @ViewBuilder private func drawn(_ content: Content) -> some View {
     let shape = CloudShape(radius: radius, crown: minimal ? .none : crown)
     content
       .background {

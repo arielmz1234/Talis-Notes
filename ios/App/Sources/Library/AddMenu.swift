@@ -11,6 +11,7 @@ enum AddChoice: CaseIterable {
 struct AddButton: View {
   @Binding var open: Bool
   @Environment(\.tali) private var c
+  @AppStorage(GlassLook.key) private var glass = true
 
   var body: some View {
     Button {
@@ -19,9 +20,10 @@ struct AddButton: View {
       Image(systemName: "plus").font(.system(size: 22, weight: .medium)).foregroundStyle(c.onAccent)
         .rotationEffect(.degrees(open ? 45 : 0))
         .frame(width: 48, height: 48)
-        .background(RoundedRectangle(cornerRadius: 16).fill(c.accentGradient))
+        // Glass: a prominent glass circle in the accent, as iOS 26's own + buttons.
+        .glassOr(glass, in: Circle(), tint: GlassFrost.accent(c), interactive: true) { RoundedRectangle(cornerRadius: 16).fill(c.accentGradient) }
     }
-    .buttonStyle(PressStyle(scale: 0.94))
+    .buttonStyle(PressStyle(scale: glass && GlassLook.available ? 1 : 0.94))
     .accessibilityLabel(L("add"))
     .accessibilityIdentifier("add")
     .anchorPreference(key: AddButtonBounds.self, value: .bounds) { $0 }
@@ -47,7 +49,7 @@ struct AddCard: View {
       }
     }
     .padding(8)
-    .cloudSurface(radius: 22)
+    .cloudSurface(radius: 22, card: true)
   }
 }
 
