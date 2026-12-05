@@ -83,10 +83,6 @@ struct InkStroke {
 
   var square: Bool { tags.contains("SQUARE") }
 
-  /// Drawn see-through (the highlighter, or a colour with some transparency): two copies of it on top
-  /// of each other show darker.
-  var seeThrough: Bool { pen.isHighlighter || UInt32(bitPattern: color) >> 24 < 0xFF }
-
   /// The same stroke [size] thick in [line] style (Android's `InkItem.restyled`): the old dashed
   /// pen's strokes become fineliner strokes in that line, and a highlighter stays solid.
   func restyled(size: Float, line: LineStyle) -> InkStroke {

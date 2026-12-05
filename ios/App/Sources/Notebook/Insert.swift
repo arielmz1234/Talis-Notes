@@ -44,9 +44,6 @@ extension NoteCanvas.Coordinator {
     reportUndo()
   }
 
-  /// The picture as it's stored now, by id.
-  func storedPicture(_ id: String) -> PictureRow? { pages?.pages.under.pictures.first { $0.row.id == id }?.row }
-
   /// PDF pages: on a paged notebook a page each, from the last page if it's empty; on an endless
   /// canvas one under the other below the writing, the first shown across the screen.
   func insertPages(_ pages: [Library.ImportedPage]) {

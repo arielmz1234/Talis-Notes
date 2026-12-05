@@ -2,9 +2,6 @@ import SwiftUI
 import TaliCore
 
 extension NoteCanvas.Coordinator {
-  /// Whether writing or shapes are picked up (text alone can't be saved as a shape).
-  var hasDrawingPicked: Bool { !pickedStrokes.isEmpty || !pickedShapeRows.isEmpty }
-
   /// What's picked up as one shape to save (Android's `selectionGeometry`): clean shapes keep their
   /// exact geometry, writing becomes smooth lines; nil when there's nothing usable.
   func selectionGeometry() -> ShapeGeometry? {

@@ -137,25 +137,6 @@ struct Breadcrumb: View {
   }
 }
 
-/// A folder's hold menu (Android's `FolderMenu`): a folder inside, rename, move, its colour, delete.
-struct FolderMenu: View {
-  var folder: Folder
-  var onNewFolder: () -> Void
-  var onRename: () -> Void
-  var onMove: () -> Void
-  var onRecolor: (UInt32) -> Void
-  var onDelete: () -> Void
-
-  var body: some View {
-    Button(action: onNewFolder) { Label(L("new_folder_inside"), systemImage: "folder.badge.plus") }
-    Button(action: onRename) { Label(L("rename"), systemImage: "pencil") }
-    Button(action: onMove) { Label(L("move_to_2"), systemImage: "folder") }.accessibilityIdentifier("menu-move-folder")
-    ColourPalette(current: folder.color, onPick: onRecolor)
-    Divider()
-    Button(role: .destructive, action: onDelete) { Label(L("delete_folder"), systemImage: "trash") }.accessibilityIdentifier("menu-delete-folder")
-  }
-}
-
 /// A folder's menu in the app's own hold card (the folder tiles' and the sidebar's).
 struct FolderHoldMenu: View {
   var folder: Folder
@@ -176,22 +157,6 @@ struct FolderHoldMenu: View {
     HoldMenuColours(current: folder.color, onPick: onRecolor)
     Divider().overlay(c.line).padding(.vertical, 4)
     HoldMenuRow(icon: "trash", label: L("delete_folder"), warning: true, action: onDelete).accessibilityIdentifier("menu-delete-folder")
-  }
-}
-
-/// The cover and folder colours in a hold menu: iOS's row of swatches (Android's `CoverSwatches` in
-/// its dropdown).
-struct ColourPalette: View {
-  var current: UInt32
-  var onPick: (UInt32) -> Void
-
-  var body: some View {
-    Picker(L("colour"), selection: Binding(get: { current }, set: onPick)) {
-      ForEach(Covers.all, id: \.self) { col in
-        Image(systemName: "circle.fill").tint(Color(argb: col)).tag(col)
-      }
-    }
-    .pickerStyle(.palette)
   }
 }
 

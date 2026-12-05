@@ -493,11 +493,6 @@ private struct BarWindow: Shape {
   func path(in rect: CGRect) -> Path { Path(rect.insetBy(dx: 0, dy: -TallTouch.extra * 2)) }
 }
 
-/// A button that looks the same pressed (the pens, which stand up when chosen, and the thickness dots).
-struct StillPress: ButtonStyle {
-  func makeBody(configuration: Configuration) -> some View { configuration.label.contentShape(Rectangle()) }
-}
-
 extension View {
   /// This view as the label of a button doing [action], drawn as it is.
   func wrappedInButton(_ action: @escaping () -> Void) -> some View {

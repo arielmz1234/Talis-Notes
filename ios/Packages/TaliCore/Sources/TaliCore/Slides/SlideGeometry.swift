@@ -30,8 +30,6 @@ extension PPT {
       return out
     }
 
-    public static func hasPreset(_ name: String) -> Bool { presets[name] != nil }
-
     public static func preset(_ name: String, _ w: Double, _ h: Double, adj: [Node]) -> Geometry? {
       guard let def = presets[name] else { return nil }
       return build(def, w, h, adj, unit: 1)

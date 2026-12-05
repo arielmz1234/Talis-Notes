@@ -88,12 +88,6 @@ final class Library {
     return q.isEmpty ? list : list.filter { $0.title.localizedCaseInsensitiveContains(q) }
   }
 
-  /// Folders inside the open folder (at the top level, folders are only in the sidebar, as on Android).
-  var subfoldersOfOpenFolder: [Folder] {
-    if case .folder(let id) = shelf { return folders.filter { $0.parentId == id } }
-    if shelf == .allFolders { return folders.filter { $0.parentId == nil } }
-    return []
-  }
 
   func folder(_ id: String?) -> Folder? { folders.first { $0.id == id } }
 

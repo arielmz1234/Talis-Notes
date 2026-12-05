@@ -376,8 +376,6 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
 
   // MARK: The menu's actions
 
-  var pickedStrokes: [InkStroke] { stored.map(\.stroke).filter { lasso.picked.contains($0.id) } }
-
   private func select(_ items: [PageItem], menu: Bool? = nil) {
     setSelection(Set(items.map(\.id)), menu: menu)
   }
