@@ -15,6 +15,10 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 5 Dec 2026, cleanup (core tests and build in CI)
+
+- Removed code nothing used: the old `FolderMenu` and `ColourPalette` (the hold menu is `FolderHoldMenu`), `subfoldersOfOpenFolder`, `seeThrough`, `storedPicture`, `hasDrawingPicked`, `pickedStrokes`, `StillPress`, `outStrongAnimation`, TaliCore's `SlideColor.withAlpha` and `SlideGeometry.hasPreset`. Android item 117.
+
 ## 5 Dec 2026, late night: the owner's last list (built in CI, not run)
 
 - View mode's ⋯ looks like the writing ⋯ (`MenuParts`: tiles, the Dark paper chip, a tick for View only).
