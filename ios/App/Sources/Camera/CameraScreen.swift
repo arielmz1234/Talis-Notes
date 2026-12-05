@@ -176,21 +176,20 @@ private struct CameraPart: View {
         }
         .padding(20)
         if wide {
-          HStack {
-            Spacer()
-            VStack {
-              Spacer()
-              // The flip button just above the shutter, the save pill below it.
-              flipSlot.frame(height: 52)
-              Spacer().frame(height: 20)
-              Shutter(busy: camera.taking, enabled: camera.state == .running, action: take)
-              Spacer().frame(height: 24)
-              saveSlot.frame(height: 64)
-              Spacer()
-            }
-            .frame(width: 120)
-          }
-          .padding(20)
+          // The shutter in the very middle from top to bottom, the flip button just above it and the
+          // save pill below. Across: the middle of the dark strip beside the picture (4:3), but never
+          // nearer the edge than the safe area allows, so on a phone it keeps close to the edge and
+          // out of the picture.
+          let ins = geo.safeAreaInsets
+          let fullW = geo.size.width + ins.leading + ins.trailing
+          let fullH = geo.size.height + ins.top + ins.bottom
+          let strip = max(0, (fullW - fullH * 4 / 3) / 2)
+          let margin: CGFloat = ins.trailing > 0 ? 8 : 24
+          let x = min(fullW - strip / 2, fullW - ins.trailing - margin - 42) - ins.leading
+          Shutter(busy: camera.taking, enabled: camera.state == .running, action: take)
+            .overlay(alignment: .top) { flipSlot.frame(height: 52).fixedSize().offset(y: -72) }
+            .overlay(alignment: .bottom) { saveSlot.fixedSize().offset(y: 88) }
+            .position(x: x, y: fullH / 2 - ins.top)
         } else {
           VStack {
             Spacer()
