@@ -26,6 +26,9 @@
   drawn before it, since the page was drawn by z). As on Android, every highlighter mark and highlighter shape is drawn
   first, over the fills (`NoteCanvas.swift`); while being written it still shows on top. UI test
   `SelectingTests/testHighlighterGoesUnderShapes`. PDF export draws the same way.
+- **The camera can flip to the front camera** (both apps, the owner's request): a button right beside the shutter
+  (left of it upright, above it when wide), only when the device has both cameras (`LiveCamera.flip`). Front photos
+  skip the learned half turn and don't teach it. Not tried: the simulator has no camera.
 
 ## 5 Dec 2026, night: menus close on a press outside, swipes never slide the page (tested in CI's simulators, not tried on a real iPad or iPhone)
 

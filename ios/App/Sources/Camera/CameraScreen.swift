@@ -177,6 +177,9 @@ private struct CameraPart: View {
             Spacer()
             VStack {
               Spacer()
+              // The flip button just above the shutter, the save pill below it.
+              flipSlot.frame(height: 52)
+              Spacer().frame(height: 20)
               Shutter(busy: camera.taking, enabled: camera.state == .running, action: take)
               Spacer().frame(height: 24)
               saveSlot.frame(height: 64)
@@ -189,7 +192,8 @@ private struct CameraPart: View {
           VStack {
             Spacer()
             HStack {
-              Spacer().frame(maxWidth: .infinity)
+              // The flip button right beside the shutter.
+              flipSlot.padding(.trailing, 28).frame(maxWidth: .infinity, alignment: .trailing)
               Shutter(busy: camera.taking, enabled: camera.state == .running, action: take)
               saveSlot.frame(maxWidth: .infinity, alignment: .trailing)
             }
@@ -200,6 +204,15 @@ private struct CameraPart: View {
     }
     .onAppear { if !ProcessInfo.processInfo.arguments.contains("-cameraPicture") { camera.start() } }
     .onDisappear { camera.stop() }
+  }
+
+  @ViewBuilder private var flipSlot: some View {
+    if camera.canFlip {
+      RoundButton(icon: "arrow.triangle.2.circlepath.camera", label: L("cam_flip")) { camera.flip() }
+        .accessibilityIdentifier("camera-flip")
+    } else {
+      Color.clear.frame(width: 52, height: 52)
+    }
   }
 
   @ViewBuilder private var saveSlot: some View {
@@ -233,6 +246,9 @@ final class LiveCamera {
   private(set) var state = State.starting
   private(set) var taking = false
   private(set) var hasFlash = false
+  /// The front camera is in use (the flip button, shown when there are both).
+  private(set) var front = false
+  private(set) var canFlip = false
   var flash = Flash.off
   private(set) var zoomFactor: CGFloat = 1
 
@@ -250,7 +266,8 @@ final class LiveCamera {
         state = .denied
         return
       }
-      guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) ?? AVCaptureDevice.default(for: .video),
+      canFlip = Self.camera(.back) != nil && Self.camera(.front) != nil
+      guard let d = Self.camera(.back) ?? AVCaptureDevice.default(for: .video),
         let input = try? AVCaptureDeviceInput(device: d)
       else {
         state = .failed
@@ -269,6 +286,34 @@ final class LiveCamera {
       Self.queue.async { s.startRunning() }
       state = .running
     }
+  }
+
+  private static func camera(_ position: AVCaptureDevice.Position) -> AVCaptureDevice? {
+    AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position)
+  }
+
+  /// Back to front camera or the other way.
+  func flip() {
+    guard state == .running, !taking, let next = Self.camera(front ? .back : .front),
+      let input = try? AVCaptureDeviceInput(device: next)
+    else { return }
+    session.beginConfiguration()
+    for old in session.inputs { session.removeInput(old) }
+    if session.canAddInput(input) {
+      session.addInput(input)
+    } else if let device, let back = try? AVCaptureDeviceInput(device: device), session.canAddInput(back) {
+      session.addInput(back)
+      session.commitConfiguration()
+      return
+    }
+    session.commitConfiguration()
+    device = next
+    front.toggle()
+    hasFlash = next.hasFlash
+    zoomFactor = 1
+    turning = nil
+    rotation = nil
+    if let preview { follow(next, preview) }
   }
 
   /// The preview turns with the device, so it stays level in landscape too, not only in portrait.
@@ -329,6 +374,7 @@ final class LiveCamera {
     guard state == .running, !taking else { return }
     taking = true
     let held = UIDevice.current.orientation.rawValue
+    let selfie = front
     if let angle = rotation?.videoRotationAngleForHorizonLevelCapture, let conn = output.connection(with: .video), conn.isVideoRotationAngleSupported(angle) {
       conn.videoRotationAngle = angle
     }
@@ -340,8 +386,9 @@ final class LiveCamera {
         guard let self else { return }
         self.taking = false
         self.delegate = nil
-        let image = data.flatMap(UIImage.init(data:)).map { $0.upright(maxSide: PageImaging.maxSide).turned(CameraTurns.learned(held)) }
-        done(image, held)
+        // A half turn learned for the back camera; the front one comes out as it should.
+        let image = data.flatMap(UIImage.init(data:)).map { $0.upright(maxSide: PageImaging.maxSide).turned(selfie ? 0 : CameraTurns.learned(held)) }
+        done(image, selfie ? nil : held)
       }
     }
     delegate = d
