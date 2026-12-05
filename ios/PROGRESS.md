@@ -15,6 +15,18 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 5 Dec 2026, afternoon: lines stretched together, the highlighter under shapes (tested in CI's simulators, not tried on a real iPad)
+
+- **Several lines picked up together stretch together** (Android item 111; the iPad had no line joint at all):
+  `TaliCore/LineJoint.swift` (`LineJointTests`) and `SelectionEdit.swift`. Unless they meet at a point, the longest
+  line has a dot at each end, each stretching them all from the other side; the dragged end snaps like a line's end
+  (onto an edge it reaches, else lining up with sides, middles and corners). A "%" badge while dragging; one undo step.
+  UI test `SelectingTests/testLinesStretchTogether`.
+- **The highlighter always goes under shapes, text and pictures once written** (Tali's video: it stayed over a shape
+  drawn before it, since the page was drawn by z). As on Android, every highlighter mark and highlighter shape is drawn
+  first, over the fills (`NoteCanvas.swift`); while being written it still shows on top. UI test
+  `SelectingTests/testHighlighterGoesUnderShapes`. PDF export draws the same way.
+
 ## 5 Dec 2026, night: menus close on a press outside, swipes never slide the page (tested in CI's simulators, not tried on a real iPad or iPhone)
 
 - **With any menu open, a press outside it only closes it** (the owner, both apps): a tool's panel, the phone's tools
