@@ -246,8 +246,9 @@ struct SelectionMenuLayer: View {
       // over it: it keeps above them. They sit inside the safe area; this layer reaches the screen's edge.
       let bottomLimit = geo.size.height - height - gap - (narrow ? 44 + bottomInset : 0)
       let above = rect.minY - height - gap
-      // The rotate handle hangs under the selection: the menu, when it goes below, leaves room for it.
-      let below = rect.maxY + gap + (info.rotatable ? 48 : 0)
+      // The rotate handle and the two chips hang under the selection: the menu, when it goes below,
+      // leaves room for them (it covered the resize chip of text near the top of the screen).
+      let below = rect.maxY + gap + (info.rotatable ? 48 : 22)
       let placed = above >= topLimit ? above : (below <= bottomLimit ? below : max(rect.minY + gap, topLimit))
       let y = min(placed, max(bottomLimit, topLimit))
       let x = min(max(rect.midX - (SelectionMenu.foldedWidth(info) + 2 * SelectionMenu.padding) / 2, gap), max(geo.size.width - width - gap, gap))

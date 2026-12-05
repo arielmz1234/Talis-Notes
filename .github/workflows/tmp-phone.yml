@@ -24,8 +24,6 @@ jobs:
             run: "ipad ipad 0 - SelectingTests"
           - name: ipad2
             run: "ipad ipad 0 - ScreenshotTests,PenTests"
-          - name: ipadrepeat
-            run: "ipad ipad 0 - PenTests/testLassoPicksUp"
     steps:
       - uses: actions/checkout@v4
       - run: |

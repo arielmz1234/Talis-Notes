@@ -485,8 +485,7 @@ final class SelectingTests: ShotCase {
     calmShot("i2-moved-and-resized")
     // A line written across the picture shows over it; brought to the front, the picture covers it
     // (the owner: pictures didn't react to Bring to front). The test picture has no black in it.
-    app.buttons["pen-p1"].firstMatch.tap()
-    settle()
+    // The pen is still the tool (a tap on it would open its settings).
     putDown(app, at: 0.06, 0.8)
     let lineY = smaller.minY + smaller.height * 0.25
     drag(app, CGPoint(x: smaller.minX - 40, y: lineY), CGPoint(x: smaller.maxX + 40, y: lineY))

@@ -15,6 +15,18 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 5 Dec 2026, night: menus close on a press outside, swipes never slide the page (tested in CI's simulators, not tried on a real iPad or iPhone)
+
+- **With any menu open, a press outside it only closes it** (the owner, both apps): a tool's panel, the phone's tools
+  bar, what's picked up with its menu, whatever the tool (`dismisses` in `SelectionEdit.swift`). So with the Shapes
+  tool, the press after a shape is drawn only puts that shape down.
+- **A hard swipe of what's picked up never slides the notebook.** Two causes: ending near a screen edge set off the
+  scrolling meant for resting there (`EdgeScroll.settle`: it waits until the selection has been carried, and starts
+  slowly), and the scroll view's own pan came back on before the touch was quite over (`freePage`).
+- iPhone: the pages overview scrolls after a page is moved (one UIKit hold, `PageHold`, instead of a gesture per page);
+  its picking buttons are on one line; everything opens just for looking every time.
+- Grey buttons in the bars (Undo with nothing to undo) tell VoiceOver they're disabled.
+
 ## 5 Dec 2026: the phone's ⋯ menu folds away smoothly (built in CI, not tried: the owner asked for no tests)
 
 Closing it ran the opening's curve in 0.16 s, so it was gone in the first frames. It now shrinks back into its corner
