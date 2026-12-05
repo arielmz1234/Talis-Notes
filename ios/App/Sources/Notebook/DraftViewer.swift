@@ -123,6 +123,7 @@ extension View {
 struct ViewerMenu: View {
   var onPages: (() -> Void)?
   var onFit: () -> Void
+  var onExport: () -> Void
   @Binding var dark: Bool
   var saved: Bool
   var onWrite: () -> Void
@@ -134,6 +135,8 @@ struct ViewerMenu: View {
       HStack(spacing: 6) {
         if let onPages { m.tile(.material(.pages), L("all_pages"), action: onPages) }
         m.tile(.system("arrow.up.left.and.arrow.down.right"), L("fit_to_screen"), action: onFit)
+        m.tile(.system("square.and.arrow.up"), L("export_pdf"), action: onExport)
+          .accessibilityIdentifier("viewer-export")
       }
       m.chip(.material(.darkPaper), L("dark_paper"), on: dark) { dark.toggle() }
         .padding(.top, 8)

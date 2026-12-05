@@ -595,7 +595,9 @@ struct NotebookView: View {
   private func setHidden(_ h: Bool) {
     // Only what's on screen: the viewer's bar while just looking, the toolbars while writing, and
     // the page strip when it's there.
-    let shown = viewing ? Array(viewerBars.frames.filter { draft ? $0.key == "viewer" : $0.key != "viewer" }.values) : Array(bars.frames.values)
+    // A draft and a phone show one viewer bar ("viewer"); an iPad just looking shows its pieces.
+    let oneBar = draft || PhoneWriting.onPhone
+    let shown = viewing ? Array(viewerBars.frames.filter { oneBar ? $0.key == "viewer" : $0.key != "viewer" }.values) : Array(bars.frames.values)
     let shot = BarPuff(spots: shown + (stripWanted ? Array(stripBar.frames.values) : []), strength: h ? 0.85 : 0.5)
     puff = shot
     withAnimation(Ease.outStrong(duration: 0.26)) {
@@ -788,6 +790,10 @@ struct NotebookView: View {
               onFit: {
                 viewerMenuOpen = false
                 command = .fitZoom
+              },
+              onExport: {
+                viewerMenuOpen = false
+                withAnimation(Ease.outStrong(duration: 0.24)) { exporting = true }
               },
               dark: $dark, saved: !draft,
               onWrite: {
