@@ -129,27 +129,22 @@ struct ViewerMenu: View {
   @Environment(\.tali) private var c
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      if let onPages { HoldMenuRow(icon: "square.grid.2x2", label: L("all_pages"), action: onPages) }
-      HoldMenuRow(icon: "arrow.up.left.and.arrow.down.right", label: L("fit_to_screen"), action: onFit)
-      switchRow(icon: "moon", label: L("dark_paper"), on: $dark)
+    let m = MenuParts(c: c)
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 6) {
+        if let onPages { m.tile(.material(.pages), L("all_pages"), action: onPages) }
+        m.tile(.system("arrow.up.left.and.arrow.down.right"), L("fit_to_screen"), action: onFit)
+      }
+      m.chip(.material(.darkPaper), L("dark_paper"), on: dark) { dark.toggle() }
+        .padding(.top, 8)
       if saved {
-        switchRow(icon: "eye", label: L("view_only"), on: Binding(get: { true }, set: { if !$0 { onWrite() } }))
+        Divider().overlay(c.line).padding(.top, 8).padding(.bottom, 4)
+        m.row(.material(.viewOnly), L("view_only"), checked: true, action: onWrite)
           .accessibilityIdentifier("viewer-view-only")
       }
     }
-    .padding(8)
-    .frame(width: 270)
-  }
-
-  private func switchRow(icon: String, label: String, on: Binding<Bool>) -> some View {
-    HStack(spacing: 12) {
-      Image(systemName: icon).font(.system(size: 16)).foregroundStyle(c.inkMuted).frame(width: 20)
-      Text(label).font(TaliType.bodyMedium).foregroundStyle(c.ink).lineLimit(1)
-      Spacer(minLength: 8)
-      Toggle(label, isOn: on).labelsHidden().tint(c.accent)
-    }
-    .padding(.horizontal, 8).frame(minHeight: 46)
+    .padding(.horizontal, 10).padding(.vertical, 8)
+    .frame(width: 330)
   }
 }
 
