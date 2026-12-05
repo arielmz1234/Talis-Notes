@@ -926,13 +926,17 @@ final class SelectingTests: ShotCase {
     let dark: (Pixels.Colour) -> Bool = { $0.r < 110 && $0.g < 110 && $0.b < 125 }
     func inked(_ x: CGFloat, _ y0: CGFloat, _ y1: CGFloat) -> Bool { Pixels().count(rows: y0...y1, from: x - 0.004, to: x + 0.004, dark) > 0 }
     XCTAssertFalse(inked(0.45, 0.64, 0.69), "nothing below the lines yet")
+    // Where the longer line's top shows (under its joint dot); the menu above it has dark icons too.
+    let topBefore = Pixels().span(x: 0.45, rows: 0.34...0.50, dark)?.lowerBound
     // The bottom joint let go a little above the level line: they stretch down onto it.
     drag(app, pt(0.45, 0.60), pt(0.45, 0.715), hold: 0.3)
     calmShot("j2-bottom-stretched-onto-the-line")
     XCTAssertTrue(inked(0.45, 0.64, 0.69), "the longer line reached down to the level line")
     // The shorter line may sit a little off where it was drawn (its start lines up with the other's).
     XCTAssertGreaterThan(Pixels().count(rows: 0.64...0.69, from: 0.47, to: 0.56, dark), 0, "the shorter one stretched by the same share")
-    XCTAssertFalse(inked(0.45, 0.29, 0.34), "its top stayed where it was")
+    let topAfter = Pixels().span(x: 0.45, rows: 0.34...0.50, dark)?.lowerBound
+    XCTAssertNotNil(topBefore)
+    XCTAssertEqual(topAfter ?? -1, topBefore ?? -2, accuracy: 0.006, "its top stayed where it was")
     // The top joint: up, the bottoms staying on the line.
     drag(app, pt(0.45, 0.36), pt(0.45, 0.26), hold: 0.3)
     calmShot("j3-top-stretched")
