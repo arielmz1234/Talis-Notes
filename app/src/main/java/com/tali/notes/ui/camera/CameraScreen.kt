@@ -634,10 +634,13 @@ private fun EditPart(
 
   BoxWithConstraints(Modifier.fillMaxSize().background(NIGHT).windowInsetsPadding(WindowInsets.safeDrawing)) {
     val wide = maxWidth > maxHeight
+    // A phone on its side: everything on one screen (four looks in a row, tighter spacing).
+    val short = maxHeight < 500.dp
     val panel: @Composable (Modifier) -> Unit = { m ->
       EditPanel(
         modifier = m,
         wide = wide,
+        short = short,
         step = step,
         pages = pages,
         working = working || turning,
@@ -673,7 +676,7 @@ private fun EditPart(
     if (wide)
       Row(Modifier.fillMaxSize()) {
         picture(Modifier.weight(1f).fillMaxHeight())
-        Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) { panel(Modifier.padding(16.dp).width(300.dp)) }
+        Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) { panel(Modifier.padding(if (short) 8.dp else 16.dp).width(300.dp)) }
       }
     else
       Column(Modifier.fillMaxSize()) {
@@ -687,6 +690,7 @@ private fun EditPart(
 private fun EditPanel(
   modifier: Modifier,
   wide: Boolean,
+  short: Boolean,
   step: Step,
   pages: Int,
   working: Boolean,
@@ -703,14 +707,14 @@ private fun EditPanel(
   onSave: () -> Unit,
 ) {
   val c = Tali.colors
-  Column(modifier.quietSurface().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+  Column(modifier.quietSurface().padding(if (short) 14.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(if (short) 10.dp else 14.dp)) {
     Text(stringResource(if (step == Step.CROP) R.string.cam_crop else R.string.cam_look), style = MaterialTheme.typography.titleLarge, color = c.ink)
     if (step == Step.CROP) {
       Text(stringResource(R.string.cam_corners), style = MaterialTheme.typography.bodyMedium, color = c.inkMuted)
     } else {
-      LookChoices(look, samples, columns = if (wide) 2 else 4, onLook)
+      LookChoices(look, samples, columns = if (wide && !short) 2 else 4, onLook)
     }
-    if (wide) Spacer(Modifier.height(8.dp))
+    if (wide && !short) Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
       SmallTool(Icons.Outlined.Replay, stringResource(R.string.cam_retake), Modifier.weight(1f), onRetake)
       SmallTool(Icons.AutoMirrored.Outlined.RotateRight, stringResource(R.string.cam_turn), Modifier.weight(1f), onTurn)
@@ -790,7 +794,7 @@ private fun LookChoices(look: Look, samples: Map<Look, ImageBitmap>, columns: In
               samples[l]?.let { Image(it, null, Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Fit) }
             }
             Spacer(Modifier.height(4.dp))
-            Text(stringResource(lookName(l)), style = MaterialTheme.typography.labelMedium, color = if (on) c.ink else c.inkMuted, maxLines = 1)
+            com.tali.notes.ui.components.FitText(stringResource(lookName(l)), style = MaterialTheme.typography.labelMedium, color = if (on) c.ink else c.inkMuted)
           }
         }
       }
