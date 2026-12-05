@@ -15,6 +15,13 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 5 Dec 2026, evening: phones held sideways, camera buttons sideways (built in CI, not run)
+
+- **A phone on its side gets the phone's library** (by the screen's shorter side). On a short screen the heading scrolls away with the notebooks, the side menu starts higher, and cards that don't fit scroll as a whole (`DialogOverlay`, `CardBody` as a `ViewThatFits`). Android item 114.
+- **The camera held sideways**: the shutter is centred top to bottom in the dark strip beside the picture (close to the edge on a phone), flip above it, Save below, never over the picture.
+- The card flip for the camera switch (like the iPad's own camera).
+- Checked: the ipa built in CI (run 47537049972); the owner tries it on his iPhone and iPad.
+
 ## 5 Dec 2026, afternoon: lines stretched together, the highlighter under shapes (tested in CI's simulators, not tried on a real iPad)
 
 - **Several lines picked up together stretch together** (Android item 111; the iPad had no line joint at all):
