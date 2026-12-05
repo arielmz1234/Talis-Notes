@@ -580,8 +580,6 @@ class NotebookViewModel(app: Application, val notebookId: String) : AndroidViewM
 
   fun setLassoLocked(on: Boolean) = store.update { it.copy(lassoLocked = on) }
 
-  fun setLassoFree(on: Boolean) = store.update { it.copy(lassoFree = on, lassoRect = false) }
-
   /** Lasso (0), free form (1) or rectangle (2). */
   fun setLassoKind(kind: Int) = store.update { it.copy(lassoFree = kind == 1, lassoRect = kind == 2) }
 

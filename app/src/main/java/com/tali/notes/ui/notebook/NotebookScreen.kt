@@ -897,7 +897,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
       stripGlide = false
       view.setLeftInset(roomNow, refit = true, glide = glide)
     }
-    if (stripShown && doc != null) {
+    if (stripShown) {
       SlideStrip(
         vm = vm,
         doc = doc,
