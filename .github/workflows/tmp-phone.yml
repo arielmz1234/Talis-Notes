@@ -23,7 +23,7 @@ jobs:
           - name: ipad
             run: "ipad ipad 0 - SelectingTests"
           - name: joints
-            run: "iphone iphone 0 - SelectingTests/testLinesStretchTogether"
+            run: "iphone iphone 0 - SelectingTests/testLinesStretchTogether,SelectingTests/testHighlighterGoesUnderShapes"
           - name: ipad2
             run: "ipad ipad 0 - ScreenshotTests,PenTests"
     steps:
