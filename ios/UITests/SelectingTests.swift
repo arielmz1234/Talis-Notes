@@ -878,6 +878,43 @@ final class SelectingTests: ShotCase {
     XCTAssertFalse(app.buttons["selection-delete"].exists, "and nothing was written")
   }
 
+  /// Two lines picked up together stretch from either end of the longer one, and the end being
+  /// stretched lands on a line it comes near (Tali, 5 Dec 2026: one end only, and no snapping).
+  func testLinesStretchTogether() {
+    let app = openNewNotebook()
+    let window = app.windows.firstMatch.frame
+    func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: window.width * x, y: window.height * y) }
+    tool(app, "tool-shapes")
+    if !app.buttons["shape-LINE"].exists { tool(app, "tool-shapes") }
+    app.buttons["shape-LINE"].firstMatch.tap()
+    settle()
+    // A level line to land on, then two upright ones (the first the longer).
+    drag(app, pt(0.30, 0.72), pt(0.70, 0.72))
+    putDown(app, at: 0.85, 0.3)
+    drag(app, pt(0.45, 0.36), pt(0.45, 0.60))
+    putDown(app, at: 0.85, 0.3)
+    drag(app, pt(0.52, 0.38), pt(0.52, 0.58))
+    putDown(app, at: 0.85, 0.3)
+    lasso(app)
+    drag(app, (0.42, 0.47), (0.55, 0.48))
+    XCTAssertTrue(app.buttons["selection-delete"].waitForExistence(timeout: 3), "both lines picked up")
+    calmShot("j1-two-joints")
+    let dark: (Pixels.Colour) -> Bool = { $0.r < 110 && $0.g < 110 && $0.b < 125 }
+    func inked(_ x: CGFloat, _ y0: CGFloat, _ y1: CGFloat) -> Bool { Pixels().count(rows: y0...y1, from: x - 0.004, to: x + 0.004, dark) > 0 }
+    XCTAssertFalse(inked(0.45, 0.64, 0.69), "nothing below the lines yet")
+    // The bottom joint let go a little above the level line: they stretch down onto it.
+    drag(app, pt(0.45, 0.60), pt(0.45, 0.715), hold: 0.3)
+    calmShot("j2-bottom-stretched-onto-the-line")
+    XCTAssertTrue(inked(0.45, 0.64, 0.69), "the longer line reached down to the level line")
+    XCTAssertTrue(inked(0.52, 0.64, 0.69), "the shorter one stretched by the same share")
+    XCTAssertTrue(inked(0.45, 0.30, 0.37) == false, "its top stayed where it was")
+    // The top joint: up, the bottoms staying on the line.
+    drag(app, pt(0.45, 0.36), pt(0.45, 0.26), hold: 0.3)
+    calmShot("j3-top-stretched")
+    XCTAssertTrue(inked(0.45, 0.28, 0.33), "the top joint stretched them up")
+    XCTAssertTrue(inked(0.45, 0.66, 0.70), "and the bottoms stayed down")
+  }
+
   func testSnapping() {
     let app = openNewNotebook()
     let window = app.windows.firstMatch.frame
