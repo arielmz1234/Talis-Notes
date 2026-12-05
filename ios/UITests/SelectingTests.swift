@@ -76,7 +76,7 @@ final class SelectingTests: ShotCase {
     tool(app, "tool-lasso")
     if !app.switches["lasso-screenshot"].exists { tool(app, "tool-lasso") }
     XCTAssertTrue(app.switches["lasso-screenshot"].waitForExistence(timeout: 3), "the Select panel")
-    app.buttons["option-\(free)"].firstMatch.tap()
+    app.buttons["option-\(free ? 1 : 0)"].firstMatch.tap()
     for (id, on) in [("lasso-screenshot", screenshot), ("lasso-locked", locked)] {
       let toggle = app.switches[id].firstMatch
       if (toggle.value as? String == "1") != on { toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap() }
@@ -93,6 +93,13 @@ final class SelectingTests: ShotCase {
       app.buttons["tools-button"].firstMatch.tap()
       settle()
     }
+  }
+
+  /// Puts down what's picked up: with anything picked up, a press elsewhere does only that.
+  private func putDown(_ app: XCUIApplication, at x: CGFloat, _ y: CGFloat) {
+    guard app.descendants(matching: .any)["selection-frame"].firstMatch.waitForExistence(timeout: 1) else { return }
+    at(app, x, y).tap()
+    settle()
   }
 
   private func openMore(_ app: XCUIApplication) {
@@ -480,6 +487,7 @@ final class SelectingTests: ShotCase {
     // (the owner: pictures didn't react to Bring to front). The test picture has no black in it.
     app.buttons["pen-p1"].firstMatch.tap()
     settle()
+    putDown(app, at: 0.06, 0.8)
     let lineY = smaller.minY + smaller.height * 0.25
     drag(app, CGPoint(x: smaller.minX - 40, y: lineY), CGPoint(x: smaller.maxX + 40, y: lineY))
     let rows = ((lineY - 5) / window.height)...((lineY + 5) / window.height)
@@ -881,6 +889,7 @@ final class SelectingTests: ShotCase {
     settle()
     let a0 = pt(0.20, 0.36), a1 = pt(0.38, 0.50)
     drag(app, a0, a1)
+    putDown(app, at: 0.5, 0.75)
     drag(app, pt(0.56, 0.42), pt(0.70, 0.52))
     // Carried so its left side comes a few points off the first one's right side, its top a few off its top.
     let b = selectionFrame(app)
@@ -898,6 +907,7 @@ final class SelectingTests: ShotCase {
     if !app.buttons["shape-LINE"].exists { tool(app, "tool-shapes") }
     app.buttons["shape-LINE"].firstMatch.tap()
     settle()
+    putDown(app, at: 0.5, 0.8)
     shot("n3-line-end-locking", after: 2.6) {
       self.point(app, CGPoint(x: a0.x + 5, y: a1.y + 4)).press(
         forDuration: 0.05, thenDragTo: self.point(app, CGPoint(x: a0.x + 4, y: a1.y + window.height * 0.2)), withVelocity: .slow, thenHoldForDuration: 2.6)
@@ -913,6 +923,7 @@ final class SelectingTests: ShotCase {
     let tiles = app.buttons.matching(identifier: "pack-binary-tree")
     tiles.element(boundBy: tiles.count - 1).tap()
     settle()
+    putDown(app, at: 0.5, 0.8)
     drag(app, pt(0.56, 0.60), pt(0.78, 0.84))
     calmShot("n5-joint-dots")
   }

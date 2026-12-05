@@ -24,6 +24,8 @@ jobs:
             run: "ipad ipad 0 - SelectingTests"
           - name: ipad2
             run: "ipad ipad 0 - ScreenshotTests,PenTests"
+          - name: ipadrepeat
+            run: "ipad ipad 0 - PenTests/testLassoPicksUp"
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -39,7 +41,7 @@ jobs:
       - name: Test
         run: |
           mkdir -p shots
-          sed -i '' 's/-retry-tests-on-failure -test-iterations 3//' scripts/ci-shots.sh
+          sed -i '' 's/-retry-tests-on-failure -test-iterations 3/${{ matrix.name == 'ipadrepeat' && '-test-iterations 12' || '' }}/' scripts/ci-shots.sh
           dev=$(sh scripts/sim.sh "iPhone 16" iPhone)
           case "${{ matrix.name }}" in ipad*) ipad=1;; *) ipad=;; esac
           [ -n "$ipad" ] && dev=$(sh scripts/sim.sh "iPad Pro 13" iPad)

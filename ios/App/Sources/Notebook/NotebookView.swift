@@ -1002,6 +1002,7 @@ struct ToolIcon: View {
     .accessibilityAddTraits(.isButton)
     .accessibilityLabel(label)
     .accessibilityAction { if enabled { action() } }
+    .disabled(!enabled)
   }
 }
 
