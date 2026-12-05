@@ -864,6 +864,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
       onSave = { savingPdf = {} },
       onPages = if (paged) ({ pagesOpen = true }) else null,
       onFit = { holder.view?.runSafely { fitContent() } },
+      onExport = { exporting = true },
       onDarkPaper = vm::setDark,
     ) {
       HintPill(vm.hint, onDone = { vm.hint = null }, modifier = Modifier.align(Alignment.BottomCenter))
@@ -1146,6 +1147,7 @@ private fun PdfViewerBar(
   onSave: () -> Unit,
   onPages: (() -> Unit)?,
   onFit: () -> Unit,
+  onExport: () -> Unit,
   onDarkPaper: (Boolean) -> Unit,
   onHide: () -> Unit,
   /** Where each of its pieces sits, for the eye's puff. */
@@ -1247,6 +1249,10 @@ private fun PdfViewerBar(
                 MenuTile(com.tali.notes.ui.components.TaliIcons.WholePage, stringResource(R.string.fit_to_screen), Modifier.weight(1f)) {
                   open = false
                   onFit()
+                }
+                MenuTile(Icons.Outlined.IosShare, stringResource(R.string.export_pdf), Modifier.weight(1f)) {
+                  open = false
+                  onExport()
                 }
               }
               MenuChip(Icons.Outlined.DarkMode, stringResource(R.string.dark_paper), darkPaper, Modifier.fillMaxWidth().padding(top = 8.dp)) { onDarkPaper(!darkPaper) }
