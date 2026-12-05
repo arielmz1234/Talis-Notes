@@ -172,6 +172,8 @@ struct SkyBand: View {
 /// Clouds scattered across the sky band, arranged by the screen's width.
 struct SkyClouds: View {
   var width: CGFloat
+  /// A phone on its side, where the top-left cloud would sit on ☰.
+  var clearOfMenu = false
 
   var body: some View {
     ZStack(alignment: .topLeading) {
@@ -194,7 +196,7 @@ struct SkyClouds: View {
         Sparkle(size: 11).offset(x: width * 0.4, y: 116)
       } else {
         DriftingCloud(width: 90, variant: 1, drift: 5, period: 23, alpha: 0.55).offset(x: 170, y: 110)
-        DriftingCloud(width: 180, variant: 2, drift: 8, period: 14).offset(x: -24, y: 18)
+        if !clearOfMenu { DriftingCloud(width: 180, variant: 2, drift: 8, period: 14).offset(x: -24, y: 18) }
         DriftingCloud(width: 230, variant: 0, drift: 12, period: 19).offset(x: width * 0.36, y: 10)
         DriftingCloud(width: 160, variant: 2, drift: 8, period: 12).offset(x: width - 16 - 160, y: 30)
         Sparkle(size: 11).offset(x: 214, y: 42)

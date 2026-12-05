@@ -438,6 +438,7 @@ struct LibraryView: View {
   }
 
   private static let listTop = "list-top"
+  private static let listActions = "list-actions"
 
   @ViewBuilder private func main(width: CGFloat, phone: Bool, short: Bool, insets: EdgeInsets) -> some View {
     let side: CGFloat = phone ? 16 : 36
@@ -452,14 +453,21 @@ struct LibraryView: View {
               top(width: width, phone: phone, short: true).frame(maxWidth: .infinity, alignment: .leading)
                 .background(alignment: .topLeading) {
                   if !minimal {
-                    SkyClouds(width: width + insets.leading + insets.trailing)
+                    SkyClouds(width: width + insets.leading + insets.trailing, clearOfMenu: phone)
                       .offset(x: -(side + insets.leading), y: -insets.top)
                   }
                 }
             }
             content(phone: phone).padding(.bottom, 40)
               .holdsCards(holdSpots, allowed: { shownNow($0) }) { held($0) }
+            // Room to scroll the + to the top even when the list is short (below).
+            if short && addCardOpen { Color.clear.frame(height: 420) }
           }
+        }
+        // A phone on its side: + scrolls its row to the top, so the whole add card shows under it.
+        .onChange(of: addCardOpen) { _, open in
+          guard short, open else { return }
+          DispatchQueue.main.async { withAnimation(Ease.outStrong(duration: 0.3)) { list.scrollTo(Self.listActions, anchor: .top) } }
         }
         // Another shelf starts from its top. The list kept how far the last one was scrolled, so a
         // short one (Recently deleted with two notebooks) opened scrolled past its end: nothing showed.
@@ -492,7 +500,7 @@ struct LibraryView: View {
       if phone || width < 732 {
         heading(phone: phone, counts: true)
         Spacer().frame(height: 16)
-        actions(searchWidth: nil, phone: phone)
+        actions(searchWidth: nil, phone: phone, short: short).id(Self.listActions)
       } else {
         HStack(alignment: .bottom, spacing: 0) {
           heading(phone: false, counts: false).frame(maxWidth: .infinity, alignment: .leading)
@@ -589,12 +597,12 @@ struct LibraryView: View {
     return L("n_n_2", counts, today)
   }
 
-  @ViewBuilder private func actions(searchWidth: CGFloat?, phone: Bool) -> some View {
+  @ViewBuilder private func actions(searchWidth: CGFloat?, phone: Bool, short: Bool = false) -> some View {
     @Bindable var lib = lib
     ZStack {
       if let chosen = picked {
         PickBar(
-          count: chosen.count, phone: phone, showCount: searchWidth != nil, allPicked: !everything.isEmpty && everything.isSubset(of: chosen), folders: lib.folders,
+          count: chosen.count, phone: phone, short: short, showCount: searchWidth != nil, allPicked: !everything.isEmpty && everything.isSubset(of: chosen), folders: lib.folders,
           canDuplicate: chosen.contains { !$0.hasPrefix("folder:") },
           onAll: { picked = everything.isSubset(of: chosen) ? [] : everything },
           onMove: { folder in
@@ -897,6 +905,8 @@ struct FolderPickList: View {
 struct PickBar: View {
   var count: Int
   var phone: Bool
+  /// A phone on its side: the buttons sit together at the end instead of spreading over the width.
+  var short = false
   /// How many are picked is here too when the bar is beside the heading; under it, it's by the date.
   var showCount: Bool
   var allPicked: Bool
@@ -917,6 +927,7 @@ struct PickBar: View {
       line(words: true)
       line(words: false)
     }
+    .frame(maxWidth: phone && short ? .infinity : nil, alignment: .trailing)
   }
 
   private func line(words: Bool) -> some View {
@@ -973,9 +984,9 @@ struct PickBar: View {
     }
   }
 
-  /// On a phone the bar spreads over the screen's width.
+  /// On a phone held upright the bar spreads over the screen's width.
   @ViewBuilder private var gap: some View {
-    if phone { Spacer(minLength: 6) } else { Spacer().frame(width: 10) }
+    if phone && !short { Spacer(minLength: 6) } else { Spacer().frame(width: 10) }
   }
 }
 
