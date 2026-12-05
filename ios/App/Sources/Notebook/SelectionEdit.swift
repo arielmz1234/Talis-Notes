@@ -5,6 +5,8 @@ import UIKit
 enum SelectionGrab: Equatable {
   case resize, move, turn
   case dot(Int, of: ShapeRow)
+  /// The joint of several lines picked up together.
+  case joint(LineJoint)
 }
 
 enum SelectionDrag {
@@ -12,6 +14,9 @@ enum SelectionDrag {
   case scale(from: Pt)
   case turn(from: Pt, pivot: Pt, facing: Float, angle: Float)
   case dot(index: Int, grab: Pt, base: ShapeRow, live: ShapeRow)
+  /// Several lines stretched together by their joint: [base] in the joint's order, [share] how long
+  /// they are now (1 = as before), [live] as they are now.
+  case joint(LineJoint, grab: Pt, base: [ShapeRow], share: Float, live: [ShapeRow])
 }
 
 /// What's picked up, for the selection menu (Android's `SelectionInfo`).
@@ -154,6 +159,16 @@ extension NoteCanvas.Coordinator {
     return OnScreen(dots: ids.map { all[$0] }, ids: ids, adds: ids.map { s.geometry.addsPoint($0) }, size: SelectionHandles.shapeSize(s.geometry, on: r), area: r.outset(SelectionHandles.pad))
   }
 
+  /// Two or more lines picked up together (and nothing else) get joints that stretch them all
+  /// together (Android's `lineJoints`): one at each end of the longest, or only at its free end
+  /// when they meet at a point. [pickedShapeRows] is in the joints' order.
+  var lineJoints: [LineJoint] {
+    guard selectionCount >= 2, let b = lasso.bounds else { return [] }
+    let rows = pickedShapeRows
+    guard rows.count == selectionCount else { return [] }
+    return LineJoint.joints(rows.map(\.geometry), meet: 10 / zoom, minLength: 16 / zoom, centre: Pt(Float(b.midX), Float(b.midY)))
+  }
+
   private func rotateHandle(_ frame: TaliCore.Rect) -> Pt {
     var dots: [Pt] = []
     if selectionCount == 1, let s = activeShape, let on = onScreen(s), on.size >= SelectionHandles.tinyShape { dots = on.dots }
@@ -170,6 +185,12 @@ extension NoteCanvas.Coordinator {
   /// writing in the box she just drew); a finger still moves it, and so does the pencil with the Shapes tool.
   private func grab(at s: Pt, pencil: Bool) -> SelectionGrab? {
     guard let frame = lasso.bounds.map({ screenFrame($0) }) else { return nil }
+    // A joint of several lines wins over the chips when it's the nearer.
+    let z = zoom
+    if let j = lineJoints.min(by: { ($0.at * z).dist(s) < ($1.at * z).dist(s) }) {
+      let d = (j.at * z).dist(s)
+      if d < SelectionHandles.hit, d <= SelectionHandles.resizeChip(frame).dist(s), d <= SelectionHandles.moveChip(frame).dist(s) { return .joint(j) }
+    }
     if SelectionHandles.resizeChip(frame).dist(s) < SelectionHandles.hit { return .resize }
     if SelectionHandles.moveChip(frame).dist(s) < SelectionHandles.hit { return .move }
     if let shape = activeShape, let on = onScreen(shape),
@@ -261,6 +282,10 @@ extension NoteCanvas.Coordinator {
       // Where on the dot she grabbed it is kept, so the shape doesn't jump to the pen tip.
       lasso.drag = .dot(index: i, grab: shape.geometry.handles()[i] - p, base: shape, live: shape)
       startSnap(skipping: [shape.id])
+    case let .joint(j):
+      let rows = pickedShapeRows
+      lasso.drag = .joint(j, grab: j.at - p, base: rows, share: 1, live: rows)
+      startSnap(skipping: lasso.picked)
     }
     // The pen doesn't write while it edits; should PencilKit hand a stroke in anyway, `sync` drops it.
     lasso.editSince = Date().addingTimeInterval(-0.2)
@@ -357,6 +382,30 @@ extension NoteCanvas.Coordinator {
       showLive(live)
       drawChrome()
       return
+    case let .joint(j, grab, base, _, _):
+      // Every line grows or shrinks by the same share of its length, along its own direction. The
+      // joint's end snaps like one line's end, along its line: onto an edge it reaches, else lining
+      // up with other shapes' sides, middles and corners.
+      var k = j.share(at: p + grab)
+      let raw = j.end(at: k)
+      let onEdge = Snap.alongLine(j.pivot, raw, lasso.snap.targets, lasso.snap.session)
+      let lined = onEdge == nil ? Snap.alongAngle(j.pivot, raw, lasso.snap.targets, lasso.snap.session) : nil
+      if let q = onEdge ?? (lined?.guides.isEmpty == false ? lined?.at : nil) {
+        k = j.share(at: q)
+      } else if abs(k - 1) < 0.02 {
+        k = 1
+      }
+      showSnap(onEdge.map { [SnapGuide.touch($0)] } ?? lined?.guides ?? [])
+      let live = zip(base, j.fixedA).map { row, fixedA -> ShapeRow in
+        var s = row
+        s.geometry = LineJoint.lengthened(row.geometry, fixedA: fixedA, by: k)
+        s.locked = false
+        return s
+      }
+      lasso.drag = .joint(j, grab: grab, base: base, share: k, live: live)
+      for s in live { showLive(s) }
+      drawChrome()
+      return
     }
     // The writing rides in the overlay with the rest (see liftInk).
     carryShapes(lasso.transform)
@@ -376,6 +425,7 @@ extension NoteCanvas.Coordinator {
     let changes: Bool
     switch drag {
     case let .dot(_, _, base, live): changes = !cancelled && live != base
+    case let .joint(_, _, base, _, live): changes = !cancelled && live != base
     case .move, .scale, .turn: changes = !cancelled && t != .identity
     }
     // Everything back where it was, then the change is made in one step. When something changes,
@@ -403,6 +453,15 @@ extension NoteCanvas.Coordinator {
         menu = false
       } else {
         showLive(base)
+      }
+    case let .joint(_, _, base, _, live):
+      lasso.chipsBackAt = Date()
+      if changes {
+        commit(remove: base.map(PageItem.shape), add: live.map(PageItem.shape))
+        menu = false
+      } else {
+        for s in base { showLive(s) }
+        if !cancelled { menu = true }
       }
     case .move, .scale, .turn:
       if case .move = drag { lasso.chipsBackAt = Date() }
@@ -545,6 +604,16 @@ extension NoteCanvas.Coordinator {
       if !alone { c.frame = box(screenFrame(b, by: lasso.transform)) }
       return
     case let .dot(index, _, _, _)?: reshaping = index
+    case let .joint(j, _, _, share, _)?:
+      let pivot = CGPoint(j.pivot * z), end = CGPoint(j.end(at: share) * z)
+      c.jointLine = (pivot, end)
+      c.jointPivot = pivot
+      c.joints = [end]
+      // Beside the fixed end, on the side away from the joint, where the hand isn't.
+      let away = (j.pivot - j.end(at: share)).normalized()
+      let label = "\(Int((share * 100).rounded()))%"
+      c.angle = Measure.Badge(label: label, at: j.pivot * z + (away == .zero ? Pt(0, 1) : away) * (SelectionChromeView.badgeWidth(label) / 2 + 14))
+      return
     case nil: break
     }
     if !alone { c.frame = box(idle) }
@@ -553,6 +622,15 @@ extension NoteCanvas.Coordinator {
       c.moveChip = CGPoint(SelectionHandles.moveChip(idle))
       c.chipsBackAt = lasso.chipsBackAt
       if canRotate { c.rotate = (CGPoint(rotateHandle(idle)), CGFloat(idle.bottom)) }
+      let joints = lineJoints
+      if joints.count > 1 {
+        c.jointLine = (CGPoint(joints[0].at * z), CGPoint(joints[1].at * z))
+        c.joints = joints.map { CGPoint($0.at * z) }
+      } else if let j = joints.first {
+        c.jointLine = (CGPoint(j.pivot * z), CGPoint(j.at * z))
+        c.jointPivot = CGPoint(j.pivot * z)
+        c.joints = [CGPoint(j.at * z)]
+      }
     }
     guard alone, let shape, let on = onScreen(shape) else { return }
     // Smaller dots on a small shape; none on a tiny one (it's moved and resized whole).
