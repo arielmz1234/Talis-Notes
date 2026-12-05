@@ -42,6 +42,9 @@ struct StepsCard: View {
   var onFinish: (() -> Void)?
   @Environment(\.tali) private var c
   @Environment(\.layoutDirection) private var direction
+  /// A phone on its side: a smaller card all round (picture, words, spacing), well inside the screen.
+  @Environment(\.verticalSizeClass) private var heightClass
+  private var short: Bool { heightClass == .compact }
   @State private var at = 0
   @State private var forward = true
   @State private var width: CGFloat = 0
@@ -49,7 +52,7 @@ struct StepsCard: View {
   private var last: Bool { at == steps.count - 1 }
 
   var body: some View {
-    DialogCard(width: 760) {
+    DialogCard(width: short ? 620 : 760, padding: short ? 20 : 28) {
       HStack(spacing: 0) {
         Text([heading, L("tour_step_n_of_n", at + 1, steps.count)].compactMap { $0 }.joined(separator: "  ·  "))
           .font(TaliType.labelMedium).foregroundStyle(c.inkFaint)
@@ -63,7 +66,7 @@ struct StepsCard: View {
           .accessibilityIdentifier("tour-skip")
         }
       }
-      Spacer().frame(height: 6)
+      Spacer().frame(height: short ? 2 : 6)
       ZStack(alignment: .topLeading) {
         page(steps[at]).id(at).transition(slide)
       }
@@ -71,7 +74,7 @@ struct StepsCard: View {
       // The sliding steps stay inside the card: a short slide, cut at the content's edges.
       .padding(2).clipped().padding(-2)
       .background(GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w } })
-      Spacer().frame(height: 18)
+      Spacer().frame(height: short ? 10 : 18)
       HStack(spacing: 0) {
         dots.frame(maxWidth: .infinity, alignment: .leading)
         if at > 0 {
@@ -100,7 +103,7 @@ struct StepsCard: View {
 
   @ViewBuilder private func page(_ step: TourStep) -> some View {
     if width > 560 {
-      HStack(spacing: 26) {
+      HStack(spacing: short ? 18 : 26) {
         frame(step.picture)
         words(step).frame(maxWidth: .infinity, alignment: .leading)
       }
@@ -114,9 +117,9 @@ struct StepsCard: View {
   }
 
   private func words(_ step: TourStep) -> some View {
-    VStack(alignment: .leading, spacing: 10) {
-      Text(step.title).font(TaliType.headlineSmall).foregroundStyle(c.ink)
-      Text(step.body).font(TaliType.bodyLarge).foregroundStyle(c.inkMuted).fixedSize(horizontal: false, vertical: true)
+    VStack(alignment: .leading, spacing: short ? 6 : 10) {
+      Text(step.title).font(short ? TaliType.titleLarge : TaliType.headlineSmall).foregroundStyle(c.ink)
+      Text(step.body).font(short ? TaliType.bodyMedium : TaliType.bodyLarge).foregroundStyle(c.inkMuted).fixedSize(horizontal: false, vertical: true)
     }
   }
 
@@ -127,6 +130,8 @@ struct StepsCard: View {
       .background(RoundedRectangle(cornerRadius: 22).fill(c.surface))
       .overlay(RoundedRectangle(cornerRadius: 22).stroke(c.line, lineWidth: 1))
       .environment(\.layoutDirection, .leftToRight)
+      .scaleEffect(short ? 0.48 : 1)
+      .frame(width: short ? 280 * 0.48 : 280, height: short ? 230 * 0.48 : 230)
   }
 
   /// One dot per step; the current one is a wider pill. Tapping a dot goes there. Many steps on a
