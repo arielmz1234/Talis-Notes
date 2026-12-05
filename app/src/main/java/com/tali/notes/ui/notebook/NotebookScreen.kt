@@ -1291,7 +1291,7 @@ private fun SavePdfDialog(title: String, folders: List<com.tali.notes.data.Folde
     Spacer(Modifier.height(6.dp))
     Text(stringResource(R.string.it_goes_into_your_notebooks_ready), style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
     Spacer(Modifier.height(16.dp))
-    TitleField(name, { name = it }, placeholder = stringResource(R.string.notebook_name)) { onSave(name.text, folderId) }
+    TitleField(name, { name = it }, placeholder = stringResource(R.string.notebook_name))
     if (folders.isNotEmpty()) {
       Spacer(Modifier.height(14.dp))
       FolderChoice(folders, folderId) { folderId = it }
@@ -1870,7 +1870,7 @@ private fun SaveShapeDialog(geometry: ShapeGeometry, onDismiss: () -> Unit, onSa
       }
     }
     Spacer(Modifier.height(18.dp))
-    TitleField(value, { value = it }, stringResource(R.string.name_e_g_i_beam)) { onSave(value.text) }
+    TitleField(value, { value = it }, stringResource(R.string.name_e_g_i_beam))
     Spacer(Modifier.height(24.dp))
     ButtonRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
       QuietButton(stringResource(R.string.cancel), onClick = onDismiss)

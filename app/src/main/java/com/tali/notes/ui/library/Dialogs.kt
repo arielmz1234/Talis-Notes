@@ -73,7 +73,7 @@ import com.tali.notes.ui.components.slidingOption
 import com.tali.notes.ui.components.ButtonRow
 
 @Composable
-fun DialogCard(onDismiss: () -> Unit, width: Int = 520, dim: Boolean = true, scrollsWhole: Boolean = true, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+fun DialogCard(onDismiss: () -> Unit, width: Int = 520, dim: Boolean = true, scrollsWhole: Boolean = true, padding: Int = 28, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
   val c = Tali.colors
   // The dialog's window fills the screen and the card is laid out inside it. A wrap-content window
   // had to be resized and re-centred by the system on every frame when the card's height animated
@@ -115,7 +115,7 @@ fun DialogCard(onDismiss: () -> Unit, width: Int = 520, dim: Boolean = true, scr
           // Taps on the card stay on the card.
           .pointerInput(Unit) { detectTapGestures { } }
           .cloudSurface(24.dp, shadowDepth = 12.dp)
-          .padding(28.dp)
+          .padding(padding.dp)
       ) {
         content()
       }
@@ -151,9 +151,12 @@ private fun easedColors(target: com.tali.notes.theme.TaliColors): com.tali.notes
   return com.tali.notes.theme.TaliColors.blend(ease.from, ease.to, if (ease.pending) 0f else progress.value)
 }
 
+/** A name field. Done on the keyboard only puts the keyboard away: the card's own button makes or saves it. */
 @Composable
-fun TitleField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, placeholder: String, autoFocus: Boolean = true, onDone: () -> Unit) {
+fun TitleField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, placeholder: String, autoFocus: Boolean = true) {
   val c = Tali.colors
+  val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+  val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
   val focus = remember { FocusRequester() }
   LaunchedEffect(Unit) { if (autoFocus) focus.requestFocus() }
   val shape = RoundedCornerShape(14.dp)
@@ -169,7 +172,10 @@ fun TitleField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, placeh
       textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.ink, textDirection = androidx.compose.ui.text.style.TextDirection.Content),
       cursorBrush = SolidColor(c.accent),
       keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-      keyboardActions = KeyboardActions(onDone = { onDone() }),
+      keyboardActions = KeyboardActions(onDone = {
+        keyboard?.hide()
+        focusManager.clearFocus()
+      }),
       modifier = Modifier.fillMaxWidth().focusRequester(focus),
     )
   }
@@ -230,12 +236,7 @@ fun NewNotebookDialog(
       Spacer(Modifier.height(10.dp))
       // Done on the keyboard just puts the keyboard away: she keeps choosing the paper and the
       // rest, and the notebook is made only with Create.
-      val focus = androidx.compose.ui.platform.LocalFocusManager.current
-      val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-      TitleField(title, { title = it }, suggestedName, autoFocus = false) {
-        keyboard?.hide()
-        focus.clearFocus()
-      }
+      TitleField(title, { title = it }, suggestedName, autoFocus = false)
       // Laid out compactly so the whole card fits lying down without scrolling.
       Spacer(Modifier.height(14.dp))
       SectionLabel(stringResource(R.string.paper))
@@ -335,7 +336,7 @@ fun NameDialog(title: String, initial: String, placeholder: String, confirm: Str
   DialogCard(onDismiss) {
     Text(title, style = MaterialTheme.typography.titleLarge, color = c.ink)
     Spacer(Modifier.height(18.dp))
-    TitleField(value, { value = it }, placeholder) { onConfirm(value.text) }
+    TitleField(value, { value = it }, placeholder)
     Spacer(Modifier.height(24.dp))
     ButtonRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
       QuietButton(stringResource(R.string.cancel), onClick = onDismiss)

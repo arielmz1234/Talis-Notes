@@ -82,9 +82,12 @@ fun AddButton(
   onNotebook: () -> Unit,
   onFiles: (List<Uri>) -> Unit,
   onPhotos: (List<Uri>) -> Unit,
+  /** Told when the card opens, so a short screen can make room for it. */
+  onOpen: () -> Unit = {},
 ) {
   val c = Tali.colors
   var open by remember { mutableStateOf(false) }
+  androidx.compose.runtime.LaunchedEffect(open) { if (open) onOpen() }
   val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) onFiles(it) }
   val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PHOTOS)) { if (it.isNotEmpty()) onPhotos(it) }
   // Our own camera screen, for photos.
@@ -178,6 +181,8 @@ private class Row4(val choice: Choice, val icon: ImageVector, val tint: Color, v
 @Composable
 private fun AddRow(index: Int, row: Row4, onClick: () -> Unit) {
   val c = Tali.colors
+  // A phone on its side: tighter rows, so the whole card fits under the + (the heading slides up for it).
+  val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < SHORT_DP
   // Each row drifts up into place a moment after the one above it.
   val shown = remember { Animatable(0f) }
   LaunchedEffect(Unit) {
@@ -192,10 +197,10 @@ private fun AddRow(index: Int, row: Row4, onClick: () -> Unit) {
       }
       .clip(RoundedCornerShape(16.dp))
       .clickable(role = Role.Button, onClick = onClick)
-      .padding(horizontal = 10.dp, vertical = 9.dp),
+      .padding(horizontal = 10.dp, vertical = if (short) 4.dp else 9.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(row.tint.copy(alpha = if (c.isDark) 0.22f else 0.12f)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(if (short) 38.dp else 44.dp).clip(RoundedCornerShape(14.dp)).background(row.tint.copy(alpha = if (c.isDark) 0.22f else 0.12f)), contentAlignment = Alignment.Center) {
       Icon(row.icon, null, tint = row.tint, modifier = Modifier.size(23.dp))
     }
     Spacer(Modifier.width(14.dp))

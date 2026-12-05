@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.Deselect
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntOffset
@@ -359,6 +360,10 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     // Where the heading sits on the screen (px: from its start side, from the top), so the clouds in
     // it are placed as they are on the whole screen.
     var headerAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    // Where the search and + row starts inside the heading (px), for + on a short screen.
+    var actionsWindowY by remember { mutableFloatStateOf(0f) }
+    val actionsTop = { actionsWindowY - headerAt.y - header.offset }
+    val headerScope = rememberCoroutineScope()
     val rtl = LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val windowWidth = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
     Column(Modifier.fillMaxSize().then(if (short) Modifier.nestedScroll(header) else Modifier).windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)).padding(start = if (phone) 16.dp else 36.dp, end = if (phone) 16.dp else 36.dp)) {
@@ -375,11 +380,19 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
         val screen = LocalConfiguration.current.screenWidthDp
         Box(Modifier.matchParentSize()) {
           Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset { IntOffset(-headerAt.x.toInt(), -headerAt.y.toInt()) }.size(screen.dp, 360.dp)) {
-            SkyClouds(screen)
+            SkyClouds(screen, clearOfMenu = phone)
           }
         }
       }
-      Column {
+      // Only the clouds reach the screen's top; the heading itself is cut under the status bar as it slides away.
+      val barBottom = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
+      Column(
+        if (short) Modifier.drawWithContent {
+          // On screen: from the heading's top at rest, down to the bar's edge as it slides up (never cutting it at rest).
+          val cut = minOf(barBottom, headerAt.y - header.offset)
+          clipRect(left = -1e5f, top = cut - headerAt.y - header.offset, right = 1e5f, bottom = 1e5f) { this@drawWithContent.drawContent() }
+        } else Modifier
+      ) {
       if (phone) {
         // Room for the sky, with the way to the folders at the top.
         Spacer(Modifier.height(if (minimal) 8.dp else if (short) 32.dp else 64.dp))
@@ -456,6 +469,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                 onDuplicate = { pickedNotebooks.forEach { vm.duplicate(it) }; picked = null },
                 onDelete = { deletingPicked = true },
                 onDone = { picked = null },
+                sideways = short,
               )
             } else {
               SearchField(query, onChange = { vm.query.value = it }, modifier = mod)
@@ -476,6 +490,9 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                   onNotebook = { creating = true },
                   onFiles = vm::addFiles,
                   onPhotos = vm::addPhotos,
+                  // A phone on its side: the heading slides up until this row is at the top, so the
+                  // whole card shows under the +.
+                  onOpen = { if (short) headerScope.launch { header.reveal(actionsTop()) } },
                 )
               }
             }
@@ -485,7 +502,10 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       if (stacked) {
         heading(Modifier)
         Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) { actions(Modifier.weight(1f)) }
+        Row(
+          Modifier.then(if (short) Modifier.onGloballyPositioned { actionsWindowY = it.positionInWindow().y } else Modifier),
+          verticalAlignment = Alignment.CenterVertically,
+        ) { actions(Modifier.weight(1f)) }
       } else {
         Row(verticalAlignment = Alignment.Bottom) {
           heading(Modifier.weight(1f))
@@ -1114,7 +1134,7 @@ private fun NewFolderDialog(title: String, placeholder: String, initialColor: In
       Text(title, style = MaterialTheme.typography.titleLarge, color = c.ink)
     }
     Spacer(Modifier.height(18.dp))
-    TitleField(name, { name = it }, placeholder) { onCreate(name.text.ifBlank { placeholder }, color) }
+    TitleField(name, { name = it }, placeholder)
     Spacer(Modifier.height(16.dp))
     SectionLabel(stringResource(R.string.colour))
     Spacer(Modifier.height(6.dp))
@@ -1739,9 +1759,12 @@ private fun PickBar(
   onDuplicate: () -> Unit,
   onDelete: () -> Unit,
   onDone: () -> Unit,
+  /** A phone on its side: the buttons sit together at the end instead of spreading over the width. */
+  sideways: Boolean = false,
 ) {
   val c = Tali.colors
   var moving by remember { mutableStateOf(false) }
+  val spread = phone && !sideways
   val all = stringResource(R.string.select_all)
   val none = stringResource(R.string.select_none)
   val done = stringResource(R.string.done)
@@ -1770,11 +1793,12 @@ private fun PickBar(
       PickedCount(count, steady = true)
       Spacer(Modifier.width(12.dp))
     }
+    if (phone && sideways) Spacer(Modifier.weight(1f))
     if (short) Box(Modifier.clip(RoundedCornerShape(15.dp)).background(c.accentSoft)) {
       com.tali.notes.ui.components.ToolButton(if (allPicked) Icons.Outlined.Deselect else Icons.Outlined.SelectAll, if (allPicked) none else all, size = 46.dp, onClick = onAll)
     }
     else QuietButton(if (allPicked) none else all, side = side, orElse = if (allPicked) all else none, onClick = onAll)
-    if (phone) Spacer(Modifier.weight(1f)) else Spacer(Modifier.width(gap))
+    if (spread) Spacer(Modifier.weight(1f)) else Spacer(Modifier.width(gap))
     // The actions together in one frosted pill, so they read as a group on the sky.
     Row(
       Modifier.clip(RoundedCornerShape(16.dp)).background(c.surface.copy(alpha = 0.72f)).padding(horizontal = 4.dp),
@@ -1798,7 +1822,7 @@ private fun PickBar(
     com.tali.notes.ui.components.ToolButton(Icons.Outlined.ContentCopy, stringResource(R.string.duplicate), enabled = count > 0 && canDuplicate, size = tool, onClick = onDuplicate)
     com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete), enabled = count > 0, size = tool, onClick = onDelete)
     }
-    if (phone) Spacer(Modifier.weight(1f)) else Spacer(Modifier.width(gap))
+    if (spread) Spacer(Modifier.weight(1f)) else Spacer(Modifier.width(gap))
     PrimaryButton(done, side = if (phone) 16.dp else 20.dp, onClick = onDone)
   }
 }
@@ -1945,6 +1969,13 @@ private fun ShortScroll(on: Boolean, content: @Composable () -> Unit) {
 internal class CollapsingHeader : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
   var height by mutableIntStateOf(0)
   var offset by mutableFloatStateOf(0f)
+
+  /** Slides the heading up until what starts [top] px down it is at the top (never down again). */
+  suspend fun reveal(top: Float) {
+    val to = (-top).coerceIn(-height.toFloat(), 0f)
+    if (to >= offset) return
+    androidx.compose.animation.core.animate(offset, to, animationSpec = androidx.compose.animation.core.tween(300, easing = com.tali.notes.ui.components.EaseOutStrong)) { v, _ -> offset = v }
+  }
 
   override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
     if (available.y >= 0f) return Offset.Zero
