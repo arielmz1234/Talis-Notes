@@ -15,6 +15,14 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 5 Dec 2026, late night: the owner's last list (built in CI, not run)
+
+- View mode's ⋯ looks like the writing ⋯ (`MenuParts`: tiles, the Dark paper chip, a tick for View only).
+- A phone on its side: + scrolls its row to the top so the whole menu shows; picking keeps its buttons together at the right; no sky cloud behind ☰ (`SkyClouds(clearOfMenu)`); the tour and Tips cards are smaller.
+- An upright iPhone's name fields open the keyboard again (the keyboard shrank the overlay, which flipped the card into its sideways layout and lost focus; now `verticalSizeClass` and `wholeCard`).
+- Done on the keyboard only puts it away in every name card; the card's button makes or saves.
+- Android item 116 has the same.
+
 ## 5 Dec 2026, night: the owner's iPhone report (built in CI, not run)
 
 - **View mode's ⋯ is our own menu** (`ViewerMenu` in `DraftViewer.swift`, shown by `NotebookView.viewerMenuLayer`): All pages, Fit to screen, Dark paper, View only.
