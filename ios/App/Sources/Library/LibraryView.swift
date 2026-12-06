@@ -77,6 +77,18 @@ struct LibraryView: View {
   @AppStorage("tourSeen") private var tourSeen = false
 
   var body: some View {
+    page
+      // A card carried from a hold: its copy under the finger, over everything.
+      .overlay { CarryLayer(carry: carry) { carried($0) } }
+      .environment(\.libraryCarry, carry)
+      .onAppear {
+        carry.accepts = { item, target in accepts(item, on: target) }
+        carry.onDrop = { item, target in dropped(item, on: target) }
+      }
+  }
+
+  /// The library itself (its modifiers split from `body`, whose chain grew too long to type-check).
+  private var page: some View {
     GeometryReader { geo in
       // A phone by its shorter side, so a phone on its side keeps the phone's library (the tablet's
       // didn't fit: its heading filled the screen and nothing scrolled).
@@ -172,13 +184,6 @@ struct LibraryView: View {
     }
     .onChange(of: lib.folders.map(\.id), initial: true) { _, ids in noteNewFolder(Set(ids)) }
     .onAppear(perform: welcome)
-    // A card carried from a hold: its copy under the finger, over everything.
-    .overlay { CarryLayer(carry: carry) { carried($0) } }
-    .environment(\.libraryCarry, carry)
-    .onAppear {
-      carry.accepts = { item, target in accepts(item, on: target) }
-      carry.onDrop = { item, target in dropped(item, on: target) }
-    }
   }
 
   /// The copy of a carried card under the finger.
