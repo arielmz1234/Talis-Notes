@@ -15,6 +15,48 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 7 Dec 2026: Google Drive backup, as Android's (branch `ios-google-drive`, built in CI)
+
+- **What she gets** (the same as Android's `DriveBackup`, into the same "Tali's Notes" folder and the
+  same files and appProperties, so an iPad and an Android tablet restore each other's backups):
+  - Backups › *Google Drive*: *Back up automatically* (Google's sign-in the first time), *Also keep a
+    PDF of each notebook*, a status line (Backing up now… / Last backup 5 min ago / the problem),
+    *Back up now* and *Restore from Drive*.
+  - One zip per notebook (`BackupArchive.writeNotebook`: a database pruned to that notebook, its
+    pictures, PDF sources, recordings and preview), one settings zip (`writeSettings`: folders, saved
+    colours, own shapes and papers), and a PDF beside each notebook when wanted (A4, Balanced). Only
+    notebooks whose signature changed since this device sent them go up (`CloudPlan.signature`,
+    `sent`); a notebook erased here for good has its files moved to Drive's trash; Android's old
+    single backup file is restored if it's all there is, and trashed after the first backup.
+  - Backs up 5 s after a notebook closes or something is added (photo, file), and when the app goes to
+    the background (`beginBackgroundTask`). Quiet: if Drive can't be reached it says so in Backups and
+    the sidebar and tries again later (1 min, doubling to 30 min), as WorkManager does on Android.
+  - Catches up when the app comes to the front (at most once a minute): notebooks another device sent
+    that are newer there or new here are merged in (never the one open on screen, never one this
+    device sent), and settings another device wrote later than this one last saw. The library says
+    *Up to date with Google Drive: N updated*.
+  - The library: *Your notebooks aren't backed up* banner (one tap connects Drive; × hides it for
+    good, `backup-nudge`), the sidebar's *Backed up to Google Drive · Last backup …*, and on a first
+    open with nothing in it the welcome card (*Google Drive* recommended / *Backup files* / *A folder*),
+    then the tour.
+  - Restoring from files (Backups, the welcome card) now also merges the backup's colours, shapes and
+    papers (`AppFiles.mergeSettings`, Android's `mergeSettings`), and can take a whole folder.
+- **Ready for iCloud** (the owner asked for the ground work): the rules are in TaliCore
+  (`CloudPlan`, tested) and the engine (`CloudBackup`: what to send, what to bring back, merging,
+  retries, the device id) knows nothing about Google. A destination (`CloudDestination`) only says how
+  to reach its folder and how to word its errors; the folder (`CloudFolder`) only lists, reads, writes
+  and trashes files with a few properties. Google Drive is `GoogleDriveDestination` + `DriveFolder`
+  (`GoogleDrive.swift`). iCloud would be an `ICloudDestination` whose folder is the ubiquity
+  container's `Documents/Tali's Notes` (properties in a small sidecar JSON or extended attributes,
+  `NSFileCoordinator` for writes), added to `CloudBackup.all`; each destination keeps its own state
+  (`driveEnabled`, `driveSent`… → `icloudEnabled`…), and Backups gets a second section.
+- **Sign-in**: our own OAuth (PKCE in `ASWebAuthenticationSession`, refresh token in the Keychain;
+  `GoogleAuth.swift`), no Google SDK. Client: "iPad and iPhone" in the "Tali's Notes" Cloud project.
+  Scope `drive.file` only, as Android.
+- **Checked**: TaliCore tests (`CloudPlanTests`: one notebook's file restores just it, the settings
+  file, what's sent again, what catch-up brings) in CI. **Not checked**: a real sign-in and backup on
+  a device (needs the owner's iPad), and two devices syncing.
+
 ## 6 Dec 2026, night: hold menu in two columns on a phone on its side (built in CI, ipa only)
 
 - On an iPhone held sideways the notebook's and folder's hold menus open in two columns side by side

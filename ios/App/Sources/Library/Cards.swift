@@ -145,10 +145,13 @@ struct Sidebar: View {
         onBackups()
       } label: {
         HStack(spacing: 8) {
-          Image(systemName: "checkmark.circle").font(.system(size: 15)).foregroundStyle(c.blue)
+          // On Google Drive: when it last backed up (Android's sidebar footer).
+          let drive = CloudBackup.drive
+          Image(systemName: drive.enabled ? "checkmark.icloud" : "checkmark.circle").font(.system(size: 15)).foregroundStyle(c.blue)
           VStack(alignment: .leading, spacing: 1) {
-            Text(L("saved_on_this_tablet")).font(TaliType.labelMedium).foregroundStyle(c.inkMuted)
-            Text(L("tap_for_backups")).font(TaliType.bodySmall).foregroundStyle(c.inkFaint)
+            Text(drive.enabled ? L("backed_up_to_google_drive_2") : L("saved_on_this_tablet")).font(TaliType.labelMedium).foregroundStyle(c.inkMuted)
+            Text(backupLine(drive)).font(TaliType.bodySmall).foregroundStyle(drive.enabled && drive.error != nil ? c.danger : c.inkFaint)
+              .lineLimit(2)
           }
           Spacer()
           Image(systemName: "chevron.forward").font(.system(size: 13)).foregroundStyle(c.inkFaint)
@@ -480,6 +483,15 @@ struct DogEarShape: Shape {
 }
 
 /// "Just now", "5 min ago", "3 h ago", "Yesterday", or the date (Android's `relativeTime`).
+/// The sidebar's line under "Backed up to Google Drive": a problem, backing up, or when it last did.
+@MainActor func backupLine(_ drive: CloudBackup) -> String {
+  guard drive.enabled else { return L("tap_for_backups") }
+  if let e = drive.error { return e }
+  if drive.running { return L("backing_up") }
+  if drive.lastSuccess > 0 { return L("last_backup_n", relativeTime(drive.lastSuccess)) }
+  return L("tap_for_backups")
+}
+
 func relativeTime(_ millis: Int64) -> String {
   let diff = nowMillis() - millis
   let minute: Int64 = 60_000

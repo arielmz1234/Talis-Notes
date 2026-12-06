@@ -191,6 +191,25 @@ extension NoteCanvas.Coordinator {
   }
 }
 
+extension ExportSource {
+  /// A notebook as its export would draw it, without opening it (the Google Drive backup's PDFs):
+  /// each stroke kept to its page as the canvas keeps it.
+  @MainActor static func of(_ n: NotebookMeta, db: NotesDb) -> ExportSource {
+    let rows = (try? db.items(of: n.id)) ?? []
+    let layout = n.pageLayout
+    let count = n.pages.map { max($0, 1) }
+    let between = UserDefaults.standard.bool(forKey: "inkBetweenPages")
+    let ink = rows.compactMap { InkStroke(row: $0) }.map { s -> PageInk in
+      guard let count, let first = s.inputs.points.first, let r = layout.clip(anchorY: first.y, count: count, between: between) else {
+        return PageInk(s, mask: nil)
+      }
+      return PageInk(s, mask: UIBezierPath(rect: CGRect(r)))
+    }
+    let paper = PaperSettings.shared.spec(n.paper, custom: PaperSettings.shared.custom(n.customPaper), dark: n.dark)
+    return ExportSource(rows: rows, ink: ink, layout: layout, pageCount: count, paper: paper)
+  }
+}
+
 extension CanvasBridge {
   var exportSource: ExportSource? { coordinator?.exportSource }
   var title: String { coordinator?.parent.notebook.title ?? English.untitled }

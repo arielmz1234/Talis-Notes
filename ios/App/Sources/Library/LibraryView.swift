@@ -5,7 +5,7 @@ import TaliCore
 
 /// The one card over the library at a time.
 enum LibraryDialog: Equatable {
-  case newNotebook, backups, settings, tour, tips, emptyTrash
+  case newNotebook, backups, settings, tour, tips, emptyTrash, welcome
   case edit(NotebookMeta)
   case delete(NotebookMeta)
   case deletePicked(Set<String>)
@@ -75,6 +75,8 @@ struct LibraryView: View {
   @AppStorage("minimal") private var minimal = false
   @AppStorage(GlassLook.key) private var glass = true
   @AppStorage("tourSeen") private var tourSeen = false
+  /// Nothing backed up yet: the banner offering Google Drive (Android's `BackupBanner`).
+  @State private var nudge = false
 
   var body: some View {
     page
@@ -184,6 +186,13 @@ struct LibraryView: View {
     }
     .onChange(of: lib.folders.map(\.id), initial: true) { _, ids in noteNewFolder(Set(ids)) }
     .onAppear(perform: welcome)
+    .onChange(of: lib.notebooks.isEmpty) { _, _ in checkNudge() }
+    // A catch-up with Google Drive brought notebooks in: say so once.
+    .onChange(of: CloudBackup.drive.synced) { _, n in
+      guard n > 0 else { return }
+      adding.say(L("updated_from_drive_n", n))
+      CloudBackup.drive.synced = 0
+    }
   }
 
   /// The copy of a carried card under the finger.
@@ -263,6 +272,16 @@ struct LibraryView: View {
     case .settings:
       SettingsCard(onClose: { close() }, onTour: { show(.tour) }, onTips: { show(.tips) })
     case .tour: TourCard(onDone: { close() }, onSettings: { show(.settings) })
+    case .welcome:
+      WelcomeRestoreCard {
+        // Someone new: walk them through the app next (once).
+        if !tourSeen {
+          tourSeen = true
+          show(.tour)
+        } else {
+          close()
+        }
+      }
     case .tips: FeaturesCard(onDone: { close() })
     case .edit(let n):
       EditNotebookCard(notebook: n, onClose: { close() }) { name, cover in
@@ -430,12 +449,29 @@ struct LibraryView: View {
     knownFolders = ids
   }
 
-  /// Someone new (nothing in the library yet) gets the tour once.
+  /// The first open with nothing in it (a new device, or installed again) offers to bring notebooks
+  /// back from a backup (once; Backups has it after that), then the tour (once), as Android does.
   private func welcome() {
-    if !tourSeen && !ProcessInfo.processInfo.arguments.contains("-uitest") && lib.notebooks.isEmpty && lib.trash.isEmpty {
-      tourSeen = true
-      show(.tour)
+    guard !ProcessInfo.processInfo.arguments.contains("-uitest") else { return }
+    if lib.notebooks.isEmpty && lib.trash.isEmpty {
+      if SeenTips.add(Self.welcomeRestore) {
+        show(.welcome)
+      } else if !tourSeen {
+        tourSeen = true
+        show(.tour)
+      }
     }
+    checkNudge()
+  }
+
+  /// Android's `WELCOME_RESTORE` tip id.
+  private static let welcomeRestore = "welcome-restore"
+
+  /// The backup banner shows while nothing is backed up, there are notebooks, and she hasn't closed it.
+  private func checkNudge() {
+    let want = !ProcessInfo.processInfo.arguments.contains("-uitest") && !CloudBackup.drive.enabled && !lib.notebooks.isEmpty
+      && !SeenTips.has(BackupBanner.seenId)
+    if want && !nudge { withAnimation(.easeOut(duration: 0.22)) { nudge = true } }
   }
 
   // MARK: The + card
@@ -619,6 +655,19 @@ struct LibraryView: View {
             CrashLog.shared.dismiss()
             withAnimation(.easeOut(duration: 0.2)) { crashReport = nil }
           })
+      }
+      // Nothing backed up yet: a nudge to connect Google Drive (Android's `BackupBanner`).
+      if nudge && lib.shelf != .trash && picked == nil {
+        BackupBanner(
+          phone: phone,
+          onClose: {
+            _ = SeenTips.add(BackupBanner.seenId)
+            withAnimation(.easeOut(duration: 0.2)) { nudge = false }
+          },
+          onFinished: { withAnimation(.easeOut(duration: 0.2)) { nudge = false } }
+        )
+        .padding(.top, 16)
+        .transition(.opacity.combined(with: .move(edge: .top)))
       }
       Spacer().frame(height: 18)
       RulerDivider()

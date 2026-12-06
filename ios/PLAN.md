@@ -46,8 +46,8 @@ The Android app (`C:\dev\Talis-Notes`, its `CLAUDE.md` and `README.md`) is the s
 ### 4. Backups
 - [x] Android ink format (`StrokeInputBatch.encode`: gzip'd protobuf) read/write; shape JSON read (drawing only)
 - [x] Backup .zip read/write (`BackupArchive.kt`), merge restore, Backups card (save file / restore files)
-- [~] iCloud (per-notebook files, off in the free-signing build) — out of scope for this port
-- [~] Google Drive (same layout and appProperties as Android) — out of scope for this port
+- [ ] iCloud (per-notebook files, off in the free-signing build): another `CloudDestination` for `CloudBackup` (see PROGRESS, 7 Dec 2026); needs the paid Apple Developer account
+- [x] Google Drive (same layout and appProperties as Android), 7 Dec 2026: `CloudBackup` + `GoogleDrive.swift`
 
 ### 5. PDFs, pictures, text
 - [x] + menu (Notebook, File, Camera, Photo); PDF and picture items with Android's naming and badges

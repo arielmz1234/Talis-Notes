@@ -166,6 +166,88 @@ public enum BackupArchive {
     return z.finished()
   }
 
+  /// A backup of one notebook (for the per-notebook Google Drive backup, Android's `writeNotebook`):
+  /// a database holding only that notebook and its items (plus every folder, so it lands back in its
+  /// folder), with only its own pictures (and the PDFs or presentations they came from), recordings and
+  /// preview. [snapshot] is a copy of the database made for this run. Restoring it is the same merge
+  /// as any backup.
+  public static func writeNotebook(snapshot: URL, notebook id: String, folders: Folders, now: Int64) throws -> Data {
+    let one = try pruned(snapshot: snapshot, notebook: id, folders: folders)
+    let rows = one.rows
+    var images = files(in: rows, kind: PictureRow.kind)
+    // The kept PDF (or presentation) behind imported pages, so they stay sharp after a restore.
+    let sources = Set(images.compactMap { PictureRow.pdfSource(of: $0)?.pdf })
+    for s in sources.sorted() { images += ["pdf-\(s).pdf", "pdf-\(s).pptx"] }
+    return zipUp(
+      db: one.bytes, settingsJSON: nil, notebooks: 1, now: now,
+      entries: [("images/", folders.images, images), ("audio/", folders.audio, files(in: rows, kind: MemoRow.kind)), ("thumbs/", folders.thumbs, ["\(id).png"])])
+  }
+
+  /// Her settings (pens, colours, shapes, papers and the pictures her papers use) and folders, with
+  /// no notebooks (Android's `writeSettings`). Only pictures named in [settingsJSON] go in.
+  public static func writeSettings(snapshot: URL, settingsJSON: String, folders: Folders, now: Int64) throws -> Data {
+    let one = try pruned(snapshot: snapshot, notebook: nil, folders: folders)
+    let names = ((try? FileManager.default.contentsOfDirectory(atPath: folders.images.path)) ?? []).filter { !$0.hasPrefix(".") && settingsJSON.contains($0) }
+    return zipUp(db: one.bytes, settingsJSON: settingsJSON, notebooks: 0, now: now, entries: [("images/", folders.images, names.sorted())])
+  }
+
+  /// The file names [rows] of [kind] keep their media in (their payload's "file").
+  static func files(in rows: [ItemRow], kind: Int) -> [String] {
+    var seen = Set<String>()
+    return rows.filter { $0.kind == kind }.compactMap { row in
+      guard let o = try? JSONSerialization.jsonObject(with: row.payload) as? [String: Any], let f = o["file"] as? String, seen.insert(f).inserted else { return nil }
+      return f
+    }
+  }
+
+  /// A fresh database with every folder and only [notebook]'s notebook and items (none for nil),
+  /// copied from [snapshot] column by column by name (a database upgraded over time has them in
+  /// another order than a new one). Returns its bytes and the notebook's items.
+  static func pruned(snapshot: URL, notebook: String?, folders: Folders) throws -> (bytes: Data, rows: [ItemRow]) {
+    let fm = FileManager.default
+    try fm.createDirectory(at: folders.work, withIntermediateDirectories: true)
+    let path = folders.work.appendingPathComponent("pruned-\(UUID().uuidString).db").path
+    defer { for s in ["", "-wal", "-shm", "-journal"] { try? fm.removeItem(atPath: path + s) } }
+    let out = try NotesDb(path: path)
+    try out.exec("ATTACH DATABASE '\(snapshot.path.replacingOccurrences(of: "'", with: "''"))' AS src")
+    do {
+      func copy(_ table: String, _ clause: String, _ args: [NotesDb.Value]) throws {
+        let mine = try out.query("PRAGMA main.table_info(\(table))", []) { $0.text(1) ?? "" }
+        let theirs = Set(try out.query("PRAGMA src.table_info(\(table))", []) { $0.text(1) ?? "" })
+        let cols = mine.filter(theirs.contains).joined(separator: ",")
+        // No columns in common means the copy read from is gone or empty: stop rather than back up nothing.
+        guard !cols.isEmpty else { throw Failure.notABackup }
+        try out.run("INSERT INTO main.\(table) (\(cols)) SELECT \(cols) FROM src.\(table) \(clause)", args)
+      }
+      try copy("folders", "", [])
+      if let notebook {
+        try copy("notebooks", "WHERE id = ?", [.text(notebook)])
+        try copy("items", "WHERE notebook_id = ?", [.text(notebook)])
+      }
+    } catch {
+      try? out.exec("DETACH DATABASE src")
+      throw error
+    }
+    try out.exec("DETACH DATABASE src")
+    return (try out.copyBytes(), try notebook.map { try out.items(of: $0) } ?? [])
+  }
+
+  private static func zipUp(db: Data, settingsJSON: String?, notebooks: Int, now: Int64, entries: [(String, URL, [String])]) -> Data {
+    let fm = FileManager.default
+    var z = Zip.Writer()
+    z.add("manifest.json", manifest(notebooks: notebooks, now: now))
+    z.add("notes.db", db)
+    if let s = settingsJSON { z.add("settings.json", Data(s.utf8)) }
+    for (prefix, dir, names) in entries {
+      for n in names where !n.isEmpty && !n.hasPrefix(".") && !n.contains("/") {
+        let url = dir.appendingPathComponent(n)
+        guard fm.fileExists(atPath: url.path), let d = try? Data(contentsOf: url) else { continue }
+        z.add(prefix + n, d, deflate: prefix == "thumbs/" ? false : !(n.hasSuffix(".jpg") || n.hasSuffix(".m4a") || n.hasSuffix(".png")))
+      }
+    }
+    return z.finished()
+  }
+
   /// Restores [zip] by merging into [db]. Returns the merge and the backup's settings.json, if any.
   public static func restore(_ zip: Data, into db: NotesDb, folders: Folders) throws -> (MergeResult, String?) {
     let fm = FileManager.default

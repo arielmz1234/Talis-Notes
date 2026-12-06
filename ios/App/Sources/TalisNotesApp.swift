@@ -76,6 +76,7 @@ struct RootView: View {
   @AppStorage("themeMode") private var themeMode = "LIGHT"
   @State private var open: NotebookMeta?
   @State private var incoming = Incoming()
+  @Environment(\.scenePhase) private var scenePhase
 
   var body: some View {
     ZStack {
@@ -126,6 +127,7 @@ struct RootView: View {
     }
     .onAppear {
       lib.sweepDrafts()
+      CloudBackup.setLibrary(lib)
       let args = ProcessInfo.processInfo.arguments
       if args.contains("-openFirst"), let first = lib.shown.first { open = first }
       if let i = args.firstIndex(of: "-openURL"), i + 1 < args.count {
@@ -137,5 +139,14 @@ struct RootView: View {
       DispatchQueue.main.async { Appearance.apply(themeMode) }
     }
     .onChange(of: themeMode) { _, mode in Appearance.apply(mode) }
+    // Google Drive (Android's `syncSoon` on start and `backupSoon` on stop): catch up when she comes
+    // back, back up what changed when she leaves.
+    .onChange(of: scenePhase, initial: true) { _, phase in
+      switch phase {
+      case .active: CloudBackup.syncSoon()
+      case .background: CloudBackup.leaving()
+      default: break
+      }
+    }
   }
 }

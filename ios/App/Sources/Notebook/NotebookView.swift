@@ -521,8 +521,15 @@ struct NotebookView: View {
       crop.bridge = bridge
       bridge.memosMoved = { [memos] in memos.pagesRearranged() }
       memos.load(lib.db, notebook: notebook.id)
+      // Never replaced from Google Drive while it's on screen.
+      CloudBackup.setOpen(notebook.id)
     }
-    .onDisappear { memos.leave() }
+    .onDisappear {
+      memos.leave()
+      CloudBackup.setOpen(nil)
+      // Closed: back up what changed in it, a few seconds later.
+      CloudBackup.backupSoon()
+    }
     .onChange(of: scenePhase) { _, phase in if phase == .background { memos.leave() } }
     .onChange(of: pens) { _, new in PenStore.save(new) }
     .onChange(of: paperColumn) { _, p in try? lib.db.run("UPDATE notebooks SET paper=? WHERE id=?", [.text(p), .text(notebook.id)]) }

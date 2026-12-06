@@ -29,8 +29,9 @@ Not needed yet. When you have it, I'll need: the Team ID, an App Store Connect A
 Key ID, the .p8 file) added as GitHub secrets, the bundle id `com.tali.notes` registered, and an
 iCloud container `iCloud.com.tali.notes`. I'll write the exact steps when we get there.
 
-## 3. Later: Google Drive on iPhone and iPad
+## 3. Done (7 Dec 2026): Google Drive on iPhone and iPad
 
-In the Google Cloud project "Tali's Notes": Credentials › Create credentials › OAuth client ID ›
-iOS, bundle id `com.tali.notes`. Send me the client ID (it isn't a secret, it goes in the app).
-Needed when Drive backup is ported (milestone 4).
+The iOS OAuth client "iPad and iPhone" is made in the Google Cloud project (bundle id `com.tali.notes`)
+and its client ID is in the app (`GoogleAuth.swift`). Nothing else to do. To try it: Backups ›
+Google Drive › Back up automatically, and sign in.
+

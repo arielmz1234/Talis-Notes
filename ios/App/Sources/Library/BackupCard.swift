@@ -24,14 +24,49 @@ enum AppFiles {
 
   /// The settings a backup carries, in the Android app's `AppSettings` shape (keys it doesn't know
   /// are ignored there, and missing ones take their defaults).
-  @MainActor static func settingsJSON() -> String {
-    struct Out: Encodable {
-      var pens: [PenSlot]
-      var defaultPaper: String
+  /// Her saved colours, own shapes and own papers go along (what a restore adds to hers, as Android's
+  /// `mergeSettings`). [pens]: false for Google Drive, whose settings file another device reads whole
+  /// (keys in a stable order, so it only changes when something in it does).
+  @MainActor static func settingsJSON(pens: Bool = true) -> String {
+    var out: [String: Any] = [
+      "defaultPaper": UserDefaults.standard.string(forKey: "defaultPaper") ?? "GRID",
+      // Android keeps colours as signed ARGB numbers.
+      "savedColors": Palettes.shared.saved.map { Int(Int32(bitPattern: $0)) },
+      "highlighterColors": Palettes.shared.highlighter.map { Int(Int32(bitPattern: $0)) },
+      "customShapes": ShapeSettings.customShapes.map(\.json),
+    ]
+    if let d = try? JSONEncoder().encode(PaperSettings.shared.customPapers), let papers = try? JSONSerialization.jsonObject(with: d) {
+      out["customPapers"] = papers
     }
-    let out = Out(pens: PenStore.load(), defaultPaper: UserDefaults.standard.string(forKey: "defaultPaper") ?? "GRID")
-    return (try? String(data: JSONEncoder().encode(out), encoding: .utf8)) ?? "{}"
+    if pens, let d = try? JSONEncoder().encode(PenStore.load()), let list = try? JSONSerialization.jsonObject(with: d) { out["pens"] = list }
+    guard let data = try? JSONSerialization.data(withJSONObject: out, options: [.sortedKeys]) else { return "{}" }
+    return String(decoding: data, as: UTF8.self)
   }
+
+  /// Adds a backup's saved colours, own shapes and own papers to hers; everything else stays as she
+  /// has it (Android's `BackupArchive.mergeSettings`).
+  @MainActor static func mergeSettings(_ json: String) {
+    guard let o = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any] else { return }
+    func colors(_ key: String) -> [UInt32] { ((o[key] as? [Any]) ?? []).compactMap { ($0 as? NSNumber).map { UInt32(truncatingIfNeeded: $0.int64Value) } } }
+    Palettes.shared.merge(saved: colors("savedColors"), highlighter: colors("highlighterColors"))
+    let shapes = ((o["customShapes"] as? [[String: Any]]) ?? []).compactMap(CustomShape.init(json:))
+    let mine = ShapeSettings.customShapes
+    let newShapes = shapes.filter { s in !mine.contains { $0.id == s.id } }
+    if !newShapes.isEmpty { ShapeSettings.customShapes = mine + newShapes }
+    if let list = o["customPapers"], let d = try? JSONSerialization.data(withJSONObject: list),
+      let papers = try? JSONDecoder().decode([Lenient<CustomPaper>].self, from: d)
+    {
+      let have = PaperSettings.shared.customPapers
+      let new = papers.compactMap(\.value).filter { p in !have.contains { $0.id == p.id } }
+      if !new.isEmpty { PaperSettings.shared.customPapers = have + new }
+    }
+  }
+}
+
+/// Decodes one entry of a list, or nothing if it can't, so one odd entry doesn't lose the rest.
+private struct Lenient<T: Decodable>: Decodable {
+  var value: T?
+  init(from decoder: Decoder) throws { value = try? T(from: decoder) }
 }
 
 /// A backup file as a document the system's save screen can write.
@@ -44,7 +79,7 @@ struct BackupDocument: FileDocument {
 }
 
 /// Backups: save everything into one file, or bring notebooks back from backup files (merging,
-/// never deleting). iCloud and Google Drive come later (see PLAN.md).
+/// never deleting), and Google Drive (`CloudBackup`). iCloud would sit beside Drive as another destination.
 struct BackupCard: View {
   var onClose: () -> Void = {}
   @Environment(Library.self) private var lib
@@ -62,6 +97,7 @@ struct BackupCard: View {
         Button(L("done")) { onClose() }.buttonStyle(QuietButtonStyle()).accessibilityIdentifier("backups-done")
       }
       Text(L("every_stroke_is_saved_the_moment")).font(TaliFont.body(15)).foregroundStyle(c.inkMuted)
+      DriveSection(describe: describe)
       VStack(alignment: .leading, spacing: 10) {
         Text(L("backup_file")).font(TaliFont.body(17, .semibold)).foregroundStyle(c.ink)
         Text(L("everything_in_one_file_notebooks_pictures")).font(TaliFont.body(14)).foregroundStyle(c.inkMuted)
@@ -115,32 +151,105 @@ struct BackupCard: View {
   private func restore(_ urls: [URL]) {
     busy = true
     show(L("restoring"))
-    let db = lib.db, folders = AppFiles.folders
     Task {
-      let (summary, problem) = await Task.detached { () -> (MergeResult, Bool) in
-        var total = MergeResult()
-        var failed = false
-        for url in urls {
-          let open = url.startAccessingSecurityScopedResource()
-          defer { if open { url.stopAccessingSecurityScopedResource() } }
-          do {
-            let (r, _) = try BackupArchive.restore(try Data(contentsOf: url), into: db, folders: folders)
-            total.added += r.added
-            total.updated += r.updated
-            total.kept += r.kept
-          } catch {
-            failed = true
-          }
-        }
-        return (total, failed)
-      }.value
+      let (summary, problem) = await RestoreFiles.restore(urls, into: lib)
       busy = false
-      lib.reload()
-      var parts: [String] = []
-      if summary.added > 0 { parts.append(summary.added == 1 ? L("t_1_notebook_added") : L("n_notebooks_added", summary.added)) }
-      if summary.updated > 0 { parts.append(summary.updated == 1 ? L("t_1_notebook_updated") : L("n_notebooks_updated", summary.updated)) }
-      if parts.isEmpty { parts.append(problem ? L("couldn_t_open_the_file") : L("everything_in_the_backup_was_already")) }
-      show(parts.joined(separator: ", "))
+      show(problem && summary.added + summary.updated == 0 ? L("couldn_t_open_the_file") : describe(summary))
+    }
+  }
+
+  private func describe(_ summary: MergeResult) -> String { BackupCard.describe(summary) }
+
+  /// What a restore brought, in her words.
+  static func describe(_ summary: MergeResult) -> String {
+    var parts: [String] = []
+    if summary.added > 0 { parts.append(summary.added == 1 ? L("t_1_notebook_added") : L("n_notebooks_added", summary.added)) }
+    if summary.updated > 0 { parts.append(summary.updated == 1 ? L("t_1_notebook_updated") : L("n_notebooks_updated", summary.updated)) }
+    if parts.isEmpty { parts.append(L("everything_in_the_backup_was_already")) }
+    return parts.joined(separator: ", ")
+  }
+}
+
+/// Google Drive in Backups (Android's `DriveCard`): the switch that signs in and backs up by itself,
+/// a PDF beside each notebook, how it went, Back up now and Restore from Drive.
+private struct DriveSection: View {
+  var describe: (MergeResult) -> String
+  @Environment(\.tali) private var c
+  @State private var note: String?
+  @State private var busy = false
+  private var drive: CloudBackup { CloudBackup.drive }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 8) {
+        Image(systemName: drive.enabled ? "checkmark.icloud" : "icloud.and.arrow.up").font(.system(size: 17)).foregroundStyle(c.blue)
+        Text(L("google_drive")).font(TaliFont.body(17, .semibold)).foregroundStyle(c.ink)
+      }
+      Text(L("backs_up_by_itself_a_couple")).font(TaliFont.body(14)).foregroundStyle(c.inkMuted)
+      ToggleRow(
+        label: L("back_up_automatically"),
+        on: Binding(
+          get: { drive.enabled },
+          set: { on in
+            if on {
+              run(L("backing_up_to_drive")) {
+                try await drive.connect()
+                return L("backed_up_to_google_drive")
+              }
+            } else {
+              drive.turnOff()
+            }
+          })
+      )
+      .disabled(busy)
+      .accessibilityIdentifier("drive-switch")
+      if drive.enabled {
+        ToggleRow(label: L("also_keep_a_pdf_of_each"), on: Binding(get: { drive.pdf }, set: { drive.pdf = $0 }), detail: L("opens_on_any_computer_or_phone"))
+      }
+      Text(line).font(TaliFont.body(13)).foregroundStyle(note != nil ? c.blue : drive.error != nil ? c.danger : c.inkFaint)
+        .animation(.easeOut(duration: 0.2), value: line)
+      HStack(spacing: 10) {
+        if drive.enabled {
+          Button(L("back_up_now")) {
+            run(L("backing_up_to_drive")) {
+              try await drive.backUpNow()
+              return L("backed_up_to_google_drive")
+            }
+          }
+          .buttonStyle(QuietButtonStyle()).disabled(busy)
+        }
+        Button(L("restore_from_drive")) {
+          run(L("restoring_from_drive")) { describe(try await drive.restore()) }
+        }
+        .buttonStyle(QuietButtonStyle()).disabled(busy)
+      }
+    }
+    .padding(18)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(RoundedRectangle(cornerRadius: 20).fill(c.sunken.opacity(0.6)))
+  }
+
+  private var line: String {
+    if let note { return note }
+    if drive.running { return L("backing_up_now") }
+    if let e = drive.error { return e }
+    if drive.lastSuccess > 0 { return L("last_backup_n", relativeTime(drive.lastSuccess)) }
+    return L("no_backup_yet")
+  }
+
+  /// Shows [working] while [job] runs (Google's sign-in first, if needed), then what it said.
+  private func run(_ working: String, _ job: @escaping @MainActor () async throws -> String) {
+    busy = true
+    note = working
+    Task { @MainActor in
+      do {
+        note = try await job()
+      } catch where drive.isCancel(error) {
+        note = nil
+      } catch {
+        note = drive.describe(error).text
+      }
+      busy = false
     }
   }
 }

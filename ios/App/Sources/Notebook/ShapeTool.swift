@@ -25,6 +25,8 @@ enum SeenTips {
   private static var seen: Set<String> =
     ProcessInfo.processInfo.arguments.contains("-uitest") ? [] : Set(UserDefaults.standard.stringArray(forKey: "seenTips") ?? [])
 
+  static func has(_ id: String) -> Bool { seen.contains(id) }
+
   /// False when [id] was shown before.
   static func add(_ id: String) -> Bool {
     guard seen.insert(id).inserted else { return false }

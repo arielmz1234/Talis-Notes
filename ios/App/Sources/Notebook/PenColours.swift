@@ -26,6 +26,24 @@ final class Palettes {
 
   func toolbarCount(for pen: PenSlot) -> Int { pen.toolbarColors ?? toolbarColors }
 
+  /// Adds colours from a backup that she doesn't have yet, after hers.
+  func merge(saved more: [UInt32], highlighter moreHighlighter: [UInt32]) {
+    func joined(_ a: [UInt32], _ b: [UInt32]) -> [UInt32] {
+      var out = a
+      for c in b where !out.contains(c) { out.append(c) }
+      return out
+    }
+    let s = joined(saved, more), h = joined(highlighter, moreHighlighter)
+    if s != saved {
+      saved = s
+      UserDefaults.standard.set(saved.map { Int($0) }, forKey: "savedColors")
+    }
+    if h != highlighter {
+      highlighter = h
+      UserDefaults.standard.set(highlighter.map { Int($0) }, forKey: "highlighterColors")
+    }
+  }
+
   func edit(for pen: PenSlot, _ change: ([UInt32]) -> [UInt32]) {
     if pen.type.isHighlighter {
       highlighter = change(highlighter)
