@@ -176,16 +176,8 @@ struct LibraryView: View {
     .overlay { CarryLayer(carry: carry) { carried($0) } }
     .environment(\.libraryCarry, carry)
     .onAppear {
-      let lib = lib
-      carry.accepts = { item, target in
-        switch item {
-        case .notebook(let id): return lib.notebooks.first { $0.id == id }?.folderId != target.folderId
-        case .folder(let id):
-          guard let f = lib.folder(id) else { return false }
-          return f.parentId != target.folderId && FolderTree.canMove(id, into: target.folderId, in: lib.folders)
-        }
-      }
-      carry.onDrop = { dropped($0, on: $1) }
+      carry.accepts = { item, target in accepts(item, on: target) }
+      carry.onDrop = { item, target in dropped(item, on: target) }
     }
   }
 
@@ -213,14 +205,26 @@ struct LibraryView: View {
     }
   }
 
-  /// A notebook or folder carried to [target] moves there.
-  private func dropped(_ item: LibraryDrag.Item, on target: DropTarget) -> Bool {
+  /// Whether [item] can go to [target]: not where it already is, and a folder not into itself.
+  private func accepts(_ item: LibraryDrag.Item, on target: DropTarget) -> Bool {
+    let into: String? = target.folderId
     switch item {
     case .notebook(let id):
-      guard let n = lib.notebooks.first(where: { $0.id == id }), n.folderId != target.folderId else { return false }
-      move(id, to: target.folderId)
+      guard let n = lib.notebooks.first(where: { $0.id == id }) else { return false }
+      return n.folderId != into
     case .folder(let id):
-      guard let f = lib.folder(id), f.parentId != target.folderId, FolderTree.canMove(id, into: target.folderId, in: lib.folders) else { return false }
+      guard let f = lib.folder(id), f.parentId != into else { return false }
+      return FolderTree.canMove(id, into: into, in: lib.folders)
+    }
+  }
+
+  /// A notebook or folder carried to [target] moves there.
+  private func dropped(_ item: LibraryDrag.Item, on target: DropTarget) -> Bool {
+    guard accepts(item, on: target) else { return false }
+    switch item {
+    case .notebook(let id): move(id, to: target.folderId)
+    case .folder(let id):
+      guard let f = lib.folder(id) else { return false }
       moveFolder(f, to: target.folderId)
     }
     return true
