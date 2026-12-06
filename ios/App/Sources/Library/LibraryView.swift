@@ -83,6 +83,13 @@ struct LibraryView: View {
       // A card carried from a hold: its copy under the finger, over everything.
       .overlay { CarryLayer(carry: carry) { carried($0) } }
       .environment(\.libraryCarry, carry)
+      .onChange(of: lib.notebooks.isEmpty) { _, _ in checkNudge() }
+      // A catch-up with Google Drive brought notebooks in: say so once.
+      .onChange(of: CloudBackup.drive.synced) { _, n in
+        guard n > 0 else { return }
+        adding.say(L("updated_from_drive_n", n))
+        CloudBackup.drive.synced = 0
+      }
       .onAppear {
         carry.accepts = { item, target in accepts(item, on: target) }
         carry.onDrop = { item, target in dropped(item, on: target) }
@@ -186,13 +193,6 @@ struct LibraryView: View {
     }
     .onChange(of: lib.folders.map(\.id), initial: true) { _, ids in noteNewFolder(Set(ids)) }
     .onAppear(perform: welcome)
-    .onChange(of: lib.notebooks.isEmpty) { _, _ in checkNudge() }
-    // A catch-up with Google Drive brought notebooks in: say so once.
-    .onChange(of: CloudBackup.drive.synced) { _, n in
-      guard n > 0 else { return }
-      adding.say(L("updated_from_drive_n", n))
-      CloudBackup.drive.synced = 0
-    }
   }
 
   /// The copy of a carried card under the finger.
