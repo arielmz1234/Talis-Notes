@@ -285,6 +285,34 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     val leaves = (currentFolder != null && f.parentId == currentFolder.id && parent != currentFolder.id) || (inAllFolders && f.parentId == null && parent != null)
     if (leaves) vanish(f.id, gridOnly = true) { vm.moveFolder(f.id, parent) } else vm.moveFolder(f.id, parent)
   }
+  // Holding a card and moving on: slide through its menu, or carry it to a folder (`LibraryHold.kt`).
+  val hold = remember { LibraryHold() }
+  hold.haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+  hold.accepts = { item, to ->
+    when (item) {
+      is HoldItem.Notebook -> all.firstOrNull { it.id == item.id }?.let { it.folderId != to.folderId } == true
+      is HoldItem.Folder ->
+        folders.firstOrNull { it.id == item.id }?.let { f ->
+          val into = to.folderId
+          into != f.parentId && into != f.id && (into == null || into !in descendants(folders, f.id))
+        } == true
+    }
+  }
+  hold.onDrop = { item, to ->
+    val place = to.folderId?.let { id -> folders.firstOrNull { it.id == id }?.name } ?: app.getString(R.string.all_notebooks)
+    when (item) {
+      is HoldItem.Notebook -> all.firstOrNull { it.id == item.id }?.let { nb ->
+        val from = nb.folderId
+        moveTo(nb.id, to.folderId)
+        vm.offerUndo(com.tali.notes.later(R.string.n_moved_to_n, nb.title, place)) { vm.moveToFolder(nb.id, from) }
+      }
+      is HoldItem.Folder -> folders.firstOrNull { it.id == item.id }?.let { f ->
+        val from = f.parentId
+        moveFolderTo(f, to.folderId)
+        vm.offerUndo(com.tali.notes.later(R.string.n_moved_to_n, f.name, place)) { vm.moveFolder(f.id, from) }
+      }
+    }
+  }
   LaunchedEffect(selected) {
     // Arrivals play once, when their folder is opened.
     val here = selected
@@ -307,6 +335,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   // One continuous sky across the top of the whole screen; the sidebar and notebooks sit below it.
   // Puffs of deleted notebooks and folders drift over everything here (sidebar, sky) without being cut off.
   com.tali.notes.ui.components.PuffLayerHost(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to c.background, 0.7f to c.background, 1f to c.sidebarEnd))) {
+  androidx.compose.runtime.CompositionLocalProvider(LocalLibraryHold provides hold) {
   // The minimal look has no sky clouds, and everything sits higher up in their place.
   val minimal = com.tali.notes.theme.LocalMinimal.current
   // A short screen (a phone on its side): the heading slides up out of the way as the notebooks
@@ -656,7 +685,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
         com.tali.notes.backup.DriveBackup.synced.value = 0
       }
     }
-    AddingPill(adding, onOpen = { id -> vm.dismissAdding(); onOpen(id) }, onDismiss = vm::dismissAdding, modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 24.dp))
+    AddingPill(adding, onOpen = { id -> vm.dismissAdding(); onOpen(id) }, onDismiss = vm::dismissAdding, onUndo = vm::undoAdding, modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 24.dp))
     }
   }
   // The phone's folder drawer: slides in over a soft tint, which closes it when tapped.
@@ -671,6 +700,9 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
         .background(Brush.verticalGradient(0f to c.background, 1f to c.sidebarEnd))
         .clickable(interactionSource = null, indication = null) {}
     ) { sidebar() }
+  }
+  // The card being carried to a folder, over everything.
+  CarryLayer()
   }
   }
 
@@ -912,6 +944,7 @@ private fun Sidebar(
       nav = nav,
       key = ALL_NOTEBOOKS,
       onClick = { onSelect(null) },
+      drop = DropTarget.All,
     )
     Spacer(Modifier.height(4.dp))
     NavRow(
@@ -987,8 +1020,10 @@ private fun Sidebar(
         val expanded = f.id !in collapsed
         var menu by remember { mutableStateOf(false) }
         PuffBox(leaving = f.id in vanishing, appearing = f.id in fresh, modifier = Modifier.padding(start = (depth * 16).dp)) {
-        Box {
+        val carried = LocalLibraryHold.current?.item == HoldItem.Folder(f.id)
+        Box(Modifier.graphicsLayer { alpha = if (carried) 0.35f else 1f }.holdToCarry(HoldItem.Folder(f.id), { menu }, { menu = false })) {
           NavRow(
+            drop = DropTarget.Folder(f.id),
             wash = folderWash(Color(f.color)),
             icon = {
               Icon(if (lit == f.id) Icons.Outlined.FolderOpen else Icons.Outlined.Folder, null, tint = Color(f.color), modifier = Modifier.size(20.dp))
@@ -1154,14 +1189,19 @@ private val NAV_ROW = 44.dp
 private const val ALL_NOTEBOOKS = "\u0000all"
 
 @Composable
-private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int?, selected: Boolean, nav: SlidingSelection, key: Any, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, wash: Brush? = null) {
+private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int?, selected: Boolean, nav: SlidingSelection, key: Any, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, wash: Brush? = null, drop: DropTarget? = null) {
   val c = Tali.colors
   val ink by animateColorAsState(if (selected) c.ink else c.inkMuted, tween(220), label = "navInk")
+  // A card carried over it (a folder, or All notebooks) outlines it.
+  val over = drop != null && LocalLibraryHold.current?.over == drop
+  val edge by animateColorAsState(if (over) c.accent else c.accent.copy(alpha = 0f), tween(160), label = "dropEdge")
   Row(
     Modifier.slidingOption(nav, key, wash)
+      .then(if (drop != null) Modifier.dropSpot(drop) else Modifier)
       .fillMaxWidth()
       .height(NAV_ROW)
       .clip(RoundedCornerShape(14.dp))
+      .border(2.dp, edge, RoundedCornerShape(14.dp))
       .combinedClickable(interactionSource = null, indication = null, role = Role.Tab, onClick = onClick, onLongClick = onLongClick)
       .padding(start = 12.dp, end = if (trailing != null) 4.dp else 12.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -1178,7 +1218,7 @@ private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int?, sel
 }
 
 @Composable
-private fun CoverSwatches(current: Int, onPick: (Int) -> Unit) {
+private fun CoverSwatches(current: Int, menuRing: SlidingSelection? = null, onPick: (Int) -> Unit) {
   val c = Tali.colors
   val ring = rememberSlidingSelection()
   androidx.compose.foundation.layout.FlowRow(
@@ -1188,7 +1228,7 @@ private fun CoverSwatches(current: Int, onPick: (Int) -> Unit) {
     maxItemsInEachRow = 9,
   ) {
     com.tali.notes.data.PICK_COLORS.forEach { col ->
-      Box(Modifier.slidingOption(ring, col).size(26.dp).clip(CircleShape).background(Color(col)).clickable(interactionSource = null, indication = null, role = Role.RadioButton) { onPick(col) })
+      Box(Modifier.slidingOption(ring, col).then(if (menuRing != null) Modifier.holdRow(menuRing, "colour-$col") { onPick(col) } else Modifier).size(26.dp).clip(CircleShape).background(Color(col)).clickable(interactionSource = null, indication = null, role = Role.RadioButton) { onPick(col) })
     }
   }
 }
@@ -1297,9 +1337,16 @@ private fun NotebookCard(
   // A PDF, picture or scan is a sheet with a folded corner; a notebook has a spine.
   val shape = if (document) remember { DogEarShape(18.dp, FOLD) } else RoundedCornerShape(18.dp)
   val edge by androidx.compose.animation.animateColorAsState(if (picked) c.accent else c.line, tween(160), label = "pickEdge")
+  // Its hold menu's highlight; and a copy of it can be carried to a folder (`LibraryHold.kt`).
+  val ring = rememberSlidingSelection()
+  val carried = LocalLibraryHold.current?.item == HoldItem.Notebook(nb.id)
+  val fade by animateFloatAsState(if (carried) 0.35f else 1f, tween(160), label = "carried")
 
   Column(
-    Modifier.scale(scale).combinedClickable(
+    Modifier.scale(scale)
+      .graphicsLayer { alpha = fade }
+      .holdToCarry(if (inTrash || picking) null else HoldItem.Notebook(nb.id), { menu }, { menu = false; moving = false })
+      .combinedClickable(
       interactionSource = interaction,
       indication = null,
       onClick = if (picking) onPick else onOpen,
@@ -1371,39 +1418,39 @@ private fun NotebookCard(
           if (picked) Icon(Icons.Outlined.Check, stringResource(R.string.picked), tint = Color.White, modifier = Modifier.size(18.dp))
         }
       }
-      DropdownMenu(expanded = menu, onDismissRequest = { menu = false; moving = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surface) {
+      DropdownMenu(expanded = menu, onDismissRequest = { menu = false; moving = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surface, modifier = Modifier.holdMenu(ring)) {
         if (!moving) {
-          DropdownMenuItem(text = { Text(stringResource(R.string.select)) }, leadingIcon = { Icon(Icons.Outlined.CheckCircle, null) }, onClick = { menu = false; onPick() })
-          DropdownMenuItem(
+          HoldMenuItem("nb1", ring, text = { Text(stringResource(R.string.select)) }, leadingIcon = { Icon(Icons.Outlined.CheckCircle, null) }, onClick = { menu = false; onPick() })
+          HoldMenuItem("nb2", ring, 
             text = { Text(if (starred) stringResource(R.string.remove_star) else stringResource(R.string.star)) },
             leadingIcon = { Icon(if (starred) Icons.Filled.Star else Icons.Outlined.StarBorder, null) },
             onClick = { menu = false; onStar(!starred) },
           )
-          DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, leadingIcon = { Icon(Icons.Outlined.Edit, null) }, onClick = { menu = false; onRename() })
-          DropdownMenuItem(text = { Text(stringResource(R.string.duplicate)) }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) }, onClick = { menu = false; onDuplicate() })
-          DropdownMenuItem(
+          HoldMenuItem("nb3", ring, text = { Text(stringResource(R.string.rename)) }, leadingIcon = { Icon(Icons.Outlined.Edit, null) }, onClick = { menu = false; onRename() })
+          HoldMenuItem("nb4", ring, text = { Text(stringResource(R.string.duplicate)) }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) }, onClick = { menu = false; onDuplicate() })
+          HoldMenuItem("nb5", ring, 
             text = { Text(stringResource(R.string.move_to_folder)) },
             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, null) },
             onClick = { moving = true },
           )
           // Only a notebook has a cover (its spine).
           if (!document) {
-            CoverSwatches(current = nb.cover) {
+            CoverSwatches(current = nb.cover, menuRing = ring) {
               onCover(it)
               menu = false
             }
           }
           HorizontalDivider(color = c.line)
-          DropdownMenuItem(text = { Text(stringResource(R.string.delete), color = c.danger) }, leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.Trash, null, tint = c.danger) }, onClick = { menu = false; onDelete() })
+          HoldMenuItem("nb6", ring, text = { Text(stringResource(R.string.delete), color = c.danger) }, leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.Trash, null, tint = c.danger) }, onClick = { menu = false; onDelete() })
         } else {
           Text(stringResource(R.string.move_to), style = MaterialTheme.typography.labelSmall, color = c.inkFaint, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-          DropdownMenuItem(
+          HoldMenuItem("nb7", ring, 
             text = { Text(stringResource(R.string.no_folder)) },
             leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.AllNotebooks, null, tint = c.inkMuted) },
             onClick = { onMove(null); menu = false; moving = false },
           )
           folderTree(folders).forEach { (f, depth) ->
-            DropdownMenuItem(
+            HoldMenuItem("to-" + f.id, ring, 
               text = { Text(if (f.id == nb.folderId) stringResource(R.string.n_here, f.name) else f.name) },
               leadingIcon = { Icon(Icons.Outlined.Folder, null, tint = Color(f.color)) },
               onClick = { onMove(f.id); menu = false; moving = false },
@@ -1523,31 +1570,32 @@ private fun FolderMenu(
   onSelect: (() -> Unit)? = null,
 ) {
   val c = Tali.colors
-  DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(16.dp), containerColor = c.surface) {
+  val ring = rememberSlidingSelection()
+  DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(16.dp), containerColor = c.surface, modifier = Modifier.holdMenu(ring)) {
     if (onSelect != null) {
-      DropdownMenuItem(text = { Text(stringResource(R.string.select)) }, leadingIcon = { Icon(Icons.Outlined.CheckCircle, null) }, onClick = {
+      HoldMenuItem("f1", ring, text = { Text(stringResource(R.string.select)) }, leadingIcon = { Icon(Icons.Outlined.CheckCircle, null) }, onClick = {
         onDismiss()
         onSelect()
       })
     }
-    DropdownMenuItem(text = { Text(stringResource(R.string.new_folder_inside)) }, leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) }, onClick = {
+    HoldMenuItem("f2", ring, text = { Text(stringResource(R.string.new_folder_inside)) }, leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) }, onClick = {
       onDismiss()
       onNewFolder()
     })
-    DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, leadingIcon = { Icon(Icons.Outlined.Edit, null) }, onClick = {
+    HoldMenuItem("f3", ring, text = { Text(stringResource(R.string.rename)) }, leadingIcon = { Icon(Icons.Outlined.Edit, null) }, onClick = {
       onDismiss()
       onRename()
     })
-    DropdownMenuItem(text = { Text(stringResource(R.string.move_to_2)) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, null) }, onClick = {
+    HoldMenuItem("f4", ring, text = { Text(stringResource(R.string.move_to_2)) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, null) }, onClick = {
       onDismiss()
       onMove()
     })
-    CoverSwatches(current = f.color) {
+    CoverSwatches(current = f.color, menuRing = ring) {
       onRecolor(it)
       onDismiss()
     }
     HorizontalDivider(color = c.line)
-    DropdownMenuItem(text = { Text(stringResource(R.string.delete_folder), color = c.danger) }, leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.Trash, null, tint = c.danger) }, onClick = {
+    HoldMenuItem("f5", ring, text = { Text(stringResource(R.string.delete_folder), color = c.danger) }, leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.Trash, null, tint = c.danger) }, onClick = {
       onDismiss()
       onDelete()
     })
@@ -1577,12 +1625,16 @@ private fun FolderTile(
   val scale by animateFloatAsState(if (pressed) 0.97f else 1f, label = "press")
   // Picked, it lights up: an accent outline, a wash and a glow round it. Nothing sits on the tile
   // itself, so its name and what it holds read just as before.
-  val lit by animateFloatAsState(if (picked) 1f else 0f, tween(180), label = "pickLit")
+  // A card carried over it lights it up the same way.
+  val hold = LocalLibraryHold.current
+  val over = hold?.over == DropTarget.Folder(f.id)
+  val lit by animateFloatAsState(if (picked || over) 1f else 0f, tween(180), label = "pickLit")
+  val fade by animateFloatAsState(if (hold?.item == HoldItem.Folder(f.id)) 0.35f else 1f, tween(160), label = "carried")
   val shape = RoundedCornerShape(18.dp)
   val tint = Color(f.color)
   val count = notebooks.count { it.folderId == f.id }
   val inner = folders.count { it.parentId == f.id }
-  Box {
+  Box(Modifier.graphicsLayer { alpha = fade }.holdToCarry(if (picking) null else HoldItem.Folder(f.id), { menu }, { menu = false }).dropSpot(DropTarget.Folder(f.id))) {
     Row(
       Modifier.scale(scale)
         .fillMaxWidth()
@@ -1909,7 +1961,7 @@ private fun KindBadge(kind: com.tali.notes.data.DocKind, modifier: Modifier = Mo
  * fades away by itself.
  */
 @Composable
-private fun AddingPill(adding: LibraryViewModel.Adding?, onOpen: (String) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+private fun AddingPill(adding: LibraryViewModel.Adding?, onOpen: (String) -> Unit, onDismiss: () -> Unit, onUndo: () -> Unit = {}, modifier: Modifier = Modifier) {
   val c = Tali.colors
   var last by remember { mutableStateOf(adding) }
   if (adding != null) last = adding
@@ -1920,6 +1972,26 @@ private fun AddingPill(adding: LibraryViewModel.Adding?, onOpen: (String) -> Uni
     exit = fadeOut(tween(160)),
   ) {
     val a = last ?: return@AnimatedVisibility
+    if (a.undo != null) {
+      // Something moved: the whole pill undoes it.
+      Row(
+        Modifier.widthIn(max = 560.dp)
+          .cloudSurface(20.dp)
+          .clip(RoundedCornerShape(20.dp))
+          .clickable(onClickLabel = stringResource(R.string.tap_to_undo), onClick = onUndo)
+          .padding(horizontal = 18.dp, vertical = 8.dp)
+          .heightIn(min = 40.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Icon(Icons.AutoMirrored.Outlined.DriveFileMove, null, tint = c.accent, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f, fill = false)) {
+          com.tali.notes.ui.components.WorkingText(a.words, style = MaterialTheme.typography.labelLarge, color = c.ink, maxLines = 2)
+          Text(stringResource(R.string.tap_to_undo), style = MaterialTheme.typography.labelMedium, color = c.inkFaint)
+        }
+      }
+      return@AnimatedVisibility
+    }
     Row(
       Modifier.widthIn(max = 560.dp).cloudSurface(20.dp).padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp).heightIn(min = 40.dp),
       verticalAlignment = Alignment.CenterVertically,

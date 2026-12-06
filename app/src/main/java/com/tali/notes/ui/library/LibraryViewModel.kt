@@ -138,7 +138,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   /** What the + menu is adding, shown in a pill at the bottom of the library: words (`later`), and whether it went wrong. */
-  data class Adding(val words: String, val busy: Boolean, val failed: Boolean = false, val added: String? = null)
+  data class Adding(val words: String, val busy: Boolean, val failed: Boolean = false, val added: String? = null, val undo: (() -> Unit)? = null)
 
   val adding = MutableStateFlow<Adding?>(null)
   private var addingJob: kotlinx.coroutines.Job? = null
@@ -199,6 +199,24 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
       adding.value = Adding(com.tali.notes.later(R.string.adding_pictures), busy = true)
       com.tali.notes.Imports.pictures(app, uris, folder())
     }
+  }
+
+  /** A message with "Tap to undo" (a card carried to a folder), gone after a few seconds; never over a job's progress. */
+  fun offerUndo(words: String, undo: () -> Unit) {
+    if (adding.value?.busy == true) return
+    val shown = Adding(words, busy = false, undo = undo)
+    adding.value = shown
+    viewModelScope.launch {
+      kotlinx.coroutines.delay(5000)
+      if (adding.value === shown) adding.value = null
+    }
+  }
+
+  /** The pill's "Tap to undo" was tapped: undoes it, once. */
+  fun undoAdding() {
+    val undo = adding.value?.undo ?: return
+    adding.value = null
+    undo()
   }
 
   fun dismissAdding() {

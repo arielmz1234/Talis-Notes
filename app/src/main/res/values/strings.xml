@@ -851,4 +851,6 @@
     <string name="old_or_locked_presentation">This presentation can\'t be opened: it\'s an old .ppt file or it has a password. Save it again as .pptx, without a password.</string>
     <string name="t_1_slide">1 slide</string>
     <string name="n_slides">%1$s slides</string>
+    <string name="n_moved_to_n">“%1$s” moved to %2$s</string>
+    <string name="tap_to_undo">Tap to undo</string>
 </resources>

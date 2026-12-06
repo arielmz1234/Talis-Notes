@@ -851,4 +851,6 @@
     <string name="old_or_locked_presentation">Impossible d\'ouvrir cette présentation : c\'est un ancien fichier .ppt ou elle a un mot de passe. Enregistrez-la à nouveau en .pptx, sans mot de passe.</string>
     <string name="t_1_slide">1 diapositive</string>
     <string name="n_slides">%1$s diapositives</string>
+    <string name="n_moved_to_n">« %1$s » déplacé dans %2$s</string>
+    <string name="tap_to_undo">Touchez pour annuler</string>
 </resources>

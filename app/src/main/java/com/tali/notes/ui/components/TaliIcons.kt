@@ -258,6 +258,26 @@ object TaliIcons {
     )
   }
 
+  /** Finger hold picks up: a fingertip pressing on a ring, with arrows up and to each side (it can be carried). */
+  val HoldPick: ImageVector by lazy {
+    outlineWithDetail(
+      "HoldPick",
+      listOf(
+        "M9.6 17 V9 a1.5 1.5 0 0 1 3 0 V14.4",
+        "M12.6 13.6 a1.4 1.4 0 0 1 2.8 0 V14.8",
+        "M15.4 14.4 a1.3 1.3 0 0 1 2.6 0 V18.2 c0 2.5 -2 4.3 -4.4 4.3 h-2.2 c-1.5 0 -2.6 -0.7 -3.4 -1.9 L5.6 17.4 a1.3 1.3 0 0 1 2.1 -1.5 L9.6 18",
+        "M13.95 9.54 A3 3 0 1 0 8.25 9.54",
+      ),
+      listOf(
+        "M11.1 4.2 V1.6 M9.6 3 L11.1 1.6 L12.6 3",
+        "M6.8 8.6 H4.2 M5.6 7.1 L4.2 8.6 L5.6 10.1",
+        "M15.4 8.6 H18 M16.6 7.1 L18 8.6 L16.6 10.1",
+      ),
+      width = 1.6f,
+      detailWidth = 1.5f,
+    )
+  }
+
   /** A laser pointer: a slim pen body aimed down-left, with a beam to a small dot that glows. */
   val Laser: ImageVector by lazy {
     outline(

@@ -74,7 +74,6 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material.icons.outlined.LineWeight
-import androidx.compose.material.icons.outlined.PanTool
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -1551,7 +1550,7 @@ private fun MoreMenu(
           )
         }
         MenuSwitchRow(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.tap_2_fingers_to_undo_3), smartUndo) { onSmartUndo(!smartUndo) }
-        MenuSwitchRow(Icons.Outlined.PanTool, stringResource(R.string.finger_hold_picks_up), fingerPicksUp) { onFingerPicksUp(!fingerPicksUp) }
+        MenuSwitchRow(TaliIcons.HoldPick, stringResource(R.string.finger_hold_picks_up), fingerPicksUp) { onFingerPicksUp(!fingerPicksUp) }
         if (paged) MenuSwitchRow(com.tali.notes.ui.components.TaliIcons.WriteBetweenPages, stringResource(R.string.write_between_pages), inkBetweenPages) { onInkBetweenPages(!inkBetweenPages) }
         else MenuSwitchRow(Icons.Outlined.Description, stringResource(R.string.a4_page_guides), pageGuides) { onPageGuides(!pageGuides) }
         MenuSwitchRow(Icons.Outlined.Fullscreen, stringResource(R.string.full_screen), hideNavBar) { onHideNavBar(!hideNavBar) }

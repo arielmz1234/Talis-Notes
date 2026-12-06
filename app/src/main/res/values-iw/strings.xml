@@ -852,4 +852,6 @@
     <string name="old_or_locked_presentation">אי אפשר לפתוח את המצגת: זה קובץ ‎.ppt ישן או שיש לה סיסמה. צריך לשמור אותה שוב כ-‎.pptx, בלי סיסמה.</string>
     <string name="t_1_slide">שקופית אחת</string>
     <string name="n_slides">%1$s שקופיות</string>
+    <string name="n_moved_to_n">\"%1$s\" הועבר אל %2$s</string>
+    <string name="tap_to_undo">הקשה לביטול</string>
 </resources>

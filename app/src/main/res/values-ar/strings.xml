@@ -851,4 +851,6 @@
     <string name="old_or_locked_presentation">تعذّر فتح هذا العرض التقديمي: إنه ملف ‎.ppt قديم أو محمي بكلمة مرور. احفظه مجددًا بصيغة ‎.pptx دون كلمة مرور.</string>
     <string name="t_1_slide">شريحة واحدة</string>
     <string name="n_slides">%1$s شرائح</string>
+    <string name="n_moved_to_n">نُقل «%1$s» إلى %2$s</string>
+    <string name="tap_to_undo">انقر للتراجع</string>
 </resources>

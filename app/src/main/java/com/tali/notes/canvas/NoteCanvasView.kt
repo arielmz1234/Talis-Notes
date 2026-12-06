@@ -447,6 +447,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   private var pickTarget: CanvasItem? = null
   /** The held finger's contact size when it landed: a palm rolling down onto the screen grows. */
   private var pickMajor = 0f
+  /** The held finger's pointer id, so the pick carries on as a drag with that finger. */
+  private var pickPointer = -1
+  /** A pick by holding is carried only once the finger really moves (a still finger jitters). */
+  private var pickCarryWaits = false
   private var lastFocusX = 0f
   private var lastFocusY = 0f
   private var lastSpan = 0f
@@ -2752,6 +2756,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         invalidate()
       }
       Mode.MOVE_SELECTION -> {
+        if (pickCarryWaits) {
+          if (hypot(e.getX(idx) - fingerStart.x, e.getY(idx) - fingerStart.y) < touchSlop) return
+          pickCarryWaits = false
+        }
         moveSelectionTo(world(e, idx))
         dragScreen = Pt(e.getX(idx), e.getY(idx))
         if (!edgeScrolling) {
@@ -3078,6 +3086,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       Mode.MOVE_SELECTION,
       Mode.SCALE_SELECTION,
       Mode.ROTATE_SELECTION -> {
+        pickCarryWaits = false
         if (mode == Mode.MOVE_SELECTION) chipBackAt = SystemClock.uptimeMillis()
         finishSelectionDrag()
       }
@@ -5823,6 +5832,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val item = objectAt(camera.toWorld(e.x, e.y)) ?: return
     pickTarget = item
     pickMajor = e.getTouchMajor(0)
+    pickPointer = e.getPointerId(0)
     postDelayed(pickHold, PICK_HOLD_MS)
   }
 
@@ -5834,10 +5844,27 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val item = objectAt(camera.toWorld(fingerStart.x, fingerStart.y)) ?: return@Runnable
     if (item.id != target.id) return@Runnable
     longPressed = true
-    // The finger stays where it is: lifting it ends the hold, and moving it doesn't slide the page.
-    mode = Mode.NONE
     performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
     selectGroup(item)
+    // Still held, the finger carries what it picked up (as a finger on a selection does); lifting
+    // without moving leaves it where it was, picked up.
+    if (selection.isEmpty()) {
+      mode = Mode.NONE
+      return@Runnable
+    }
+    removeCallbacks(menuBack)
+    drawPointer = pickPointer
+    drawIsFinger = true
+    eraserOverride = false
+    softSelection = false
+    dragStart = camera.toWorld(fingerStart.x, fingerStart.y)
+    dragTransform = Affine.IDENTITY
+    tiles.hidden = selection.map { it.id }.toSet()
+    startMoveSnap()
+    pickCarryWaits = true
+    mode = Mode.MOVE_SELECTION
+    host.onSelectionChanged(null)
+    invalidate()
   }
 
   /** Whether the held finger in [e] has stopped looking like a fingertip held still. */
