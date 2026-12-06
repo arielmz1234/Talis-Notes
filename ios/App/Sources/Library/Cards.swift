@@ -425,7 +425,7 @@ struct NotebookCard: View {
         }
       }
       .animation(.spring(response: 0.3, dampingFraction: 0.5), value: starred)
-      .shadow(color: c.accent.opacity(held ? 0.42 : 0.2), radius: held ? 16 : 12, x: 0, y: 6)
+      .shadow(color: c.accent.opacity(0.2), radius: 12, x: 0, y: 6)
       .scaleEffect(picked ? 0.955 : 1)
       Spacer().frame(height: 10)
       Text(notebook.title).font(TaliType.titleMedium).foregroundStyle(c.ink).lineLimit(1).padding(.leading, 2)

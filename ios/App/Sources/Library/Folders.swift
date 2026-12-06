@@ -191,7 +191,7 @@ struct FolderTile: View {
         .overlay(RoundedRectangle(cornerRadius: 18).fill(c.accent.opacity(picked ? 0.14 : 0)))
     )
     .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(picked ? c.accent : c.line, lineWidth: picked ? 3 : 1))
-    .shadow(color: c.accent.opacity(picked ? 0.45 : 0.16), radius: 8, y: picked ? 0 : 4)
+    .shadow(color: c.accent.opacity(0.16), radius: 8, y: 4)
     .animation(Ease.outStrong(duration: 0.18), value: picked)
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)

@@ -108,7 +108,6 @@ final class LibraryCarry {
       window.addSubview(box)
       UIView.animate(withDuration: 0.16, delay: 0, options: [.curveEaseOut]) {
         box.alpha = 1
-        box.transform = CGAffineTransform(scaleX: 1.03, y: 1.03)
       }
       ghost = box
       ghosted = true
@@ -149,7 +148,6 @@ final class LibraryCarry {
     guard animated else { return box.removeFromSuperview() }
     UIView.animate(withDuration: quick ? 0.14 : 0.2, delay: 0, options: [.curveEaseOut], animations: {
       box.alpha = 0
-      box.transform = .identity
     }, completion: { _ in box.removeFromSuperview() })
   }
 
@@ -197,7 +195,6 @@ struct HeldLook: ViewModifier {
       .overlay {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
           .strokeBorder(c.accent, lineWidth: on ? 3 : 0)
-          .shadow(color: c.accent.opacity(on ? 0.45 : 0), radius: 10)
           .allowsHitTesting(false)
       }
       .opacity(carried ? 0.35 : 1)
