@@ -127,8 +127,10 @@ jobs:
             runs: '["ipad ipad-light 0 - SelectingTests"]'
           - name: ipad-pens-media
             runs: '["ipad ipad-light 0 - PenTests,MediaTests,ShapeTipsTests"]'
-          - name: ipad-library-pages-shapes
-            runs: '["ipad ipad-light 0 - LibraryTests,PagesTests,ShapesMoreTests,PhoneTests,ScreenshotTests"]'
+          - name: ipad-library-pages
+            runs: '["ipad ipad-light 0 - LibraryTests,PagesTests,ScreenshotTests"]'
+          - name: ipad-shapes-phone
+            runs: '["ipad ipad-light 0 - ShapesMoreTests,PhoneTests"]'
           - name: looks
             runs: '["ipad ipad-dark 1 - ScreenshotTests", "ipad ipad-he 0 he ScreenshotTests", "iphone iphone-light 0 - ScreenshotTests,PhoneTests", "iphone iphone-dark 1 - ScreenshotTests"]'
           - name: ipad11
