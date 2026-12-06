@@ -444,7 +444,7 @@ private struct HoldInstaller: UIViewRepresentable {
           MenuSlide.shared.clear()
           carrying = true
           onCarry()
-          carry.start(item, at: heldAt, card: convert(local, to: nil), fromSidebar: fromSidebar)
+          carry.start(item, at: heldAt, card: convert(local, to: nil), fromSidebar: fromSidebar, look: snapshot(of: local), in: window)
           carry.move(to: p)
         } else if sliding || MenuSlide.shared.onMenu(p) {
           // Onto the menu: the row under the finger lights up, as in iOS's own menus.
@@ -457,7 +457,7 @@ private struct HoldInstaller: UIViewRepresentable {
           guard !card.insetBy(dx: -24, dy: -24).contains(p), hypot(p.x - heldAt.x, p.y - heldAt.y) > 18 else { return }
           carrying = true
           onCarry()
-          carry.start(item, at: heldAt, card: card, fromSidebar: fromSidebar)
+          carry.start(item, at: heldAt, card: card, fromSidebar: fromSidebar, look: snapshot(of: local), in: window)
           carry.move(to: p)
         }
       case .ended, .cancelled, .failed:
@@ -472,6 +472,13 @@ private struct HoldInstaller: UIViewRepresentable {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { HoldTracker.held = false }
       default: break
       }
+    }
+
+    /// The card as it shows now, taken from the list it's in (not the window, so a menu beside it
+    /// isn't in the picture).
+    private func snapshot(of local: CGRect) -> UIView? {
+      guard let source = scroll ?? superview else { return nil }
+      return source.resizableSnapshotView(from: convert(local, to: source), afterScreenUpdates: false, withCapInsets: .zero)
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }

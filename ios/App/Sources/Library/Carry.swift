@@ -72,7 +72,15 @@ final class LibraryCarry {
     lists = lists.filter { $0.value.view != nil }
   }
 
-  func start(_ item: LibraryDrag.Item, at p: CGPoint, card: CGRect, fromSidebar: Bool) {
+  /// The copy under the finger: a picture of the card in the window itself, moved with the
+  /// window's own coordinates (the finger's). Drawn by SwiftUI in a layer over the library, the copy
+  /// moved as if the device were upright on an iPhone or iPad held sideways (the owner, 6 Dec 2026,
+  /// twice); in UIKit the finger and the copy can't disagree.
+  @ObservationIgnored private var ghost: UIView?
+  /// Whether the copy is the window's picture (the SwiftUI layer then draws nothing).
+  private(set) var ghosted = false
+
+  func start(_ item: LibraryDrag.Item, at p: CGPoint, card: CGRect, fromSidebar: Bool, look: UIView? = nil, in window: UIWindow? = nil) {
     self.fromSidebar = fromSidebar
     if fromSidebar {
       // A side-menu row is carried as that row, exactly its size (the owner: even a row-wide tile
@@ -85,12 +93,35 @@ final class LibraryCarry {
     }
     at = p
     over = nil
+    dropGhost(animated: false)
+    if let look, let window {
+      let box = UIView(frame: CGRect(origin: .zero, size: card.size))
+      box.isUserInteractionEnabled = false
+      box.layer.shadowColor = UIColor.black.cgColor
+      box.layer.shadowOpacity = 0.18
+      box.layer.shadowRadius = 14
+      box.layer.shadowOffset = CGSize(width: 0, height: 6)
+      look.frame = box.bounds
+      box.addSubview(look)
+      box.center = CGPoint(x: p.x + grab.width, y: p.y + grab.height)
+      box.alpha = 0
+      window.addSubview(box)
+      UIView.animate(withDuration: 0.16, delay: 0, options: [.curveEaseOut]) {
+        box.alpha = 1
+        box.transform = CGAffineTransform(scaleX: 1.03, y: 1.03)
+      }
+      ghost = box
+      ghosted = true
+    } else {
+      ghosted = false
+    }
     withAnimation(.easeOut(duration: 0.16)) { self.item = item }
     UIImpactFeedbackGenerator(style: .light).impactOccurred()
   }
 
   func move(to p: CGPoint) {
     at = p
+    ghost?.center = CGPoint(x: p.x + grab.width, y: p.y + grab.height)
     guard let item else { return }
     let now = target(at: p).flatMap { accepts(item, $0) ? $0 : nil }
     if now != over {
@@ -105,10 +136,21 @@ final class LibraryCarry {
     if let p { move(to: p) }
     let moved = over.map { onDrop(item, $0) } ?? false
     if moved { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+    dropGhost(animated: true, quick: moved)
     withAnimation(.easeOut(duration: moved ? 0.14 : 0.2)) {
       self.item = nil
       over = nil
     }
+  }
+
+  private func dropGhost(animated: Bool, quick: Bool = false) {
+    guard let box = ghost else { return }
+    ghost = nil
+    guard animated else { return box.removeFromSuperview() }
+    UIView.animate(withDuration: quick ? 0.14 : 0.2, delay: 0, options: [.curveEaseOut], animations: {
+      box.alpha = 0
+      box.transform = .identity
+    }, completion: { _ in box.removeFromSuperview() })
   }
 
   /// The drop target under [p] (in the window), in whichever list it's over.
@@ -174,7 +216,7 @@ struct CarryLayer<Card: View>: View {
   var body: some View {
     ZStack(alignment: .topLeading) {
       AnchorView(anchor: anchor)
-      if let item = carry.item {
+      if let item = carry.item, !carry.ghosted {
         // The finger is in the window's coordinates (UIKit's); turned into this layer's own by UIKit
         // too. SwiftUI's global space didn't match the window's on a phone or iPad held sideways,
         // so the copy moved as if the device were upright (the owner, 6 Dec 2026).
