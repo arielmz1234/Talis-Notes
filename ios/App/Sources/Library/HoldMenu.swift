@@ -12,6 +12,8 @@ struct HoldMenu<Content: View, Side: View>: View {
   @Environment(\.tali) private var c
   /// The highlight that glides from row to row as the finger slides along the menu (`MenuSlide`).
   @Namespace private var glide
+  /// A phone on its side: the menu goes in two columns side by side from the start.
+  @Environment(\.verticalSizeClass) private var vertical
 
   init(@ViewBuilder content: () -> Content, @ViewBuilder side: () -> Side) {
     self.content = content()
@@ -22,7 +24,14 @@ struct HoldMenu<Content: View, Side: View>: View {
     // The menu is never cut off (the owner, 6 Dec 2026: an iPhone on its side showed half of it,
     // scrolled): one column if it fits, else two side by side, else two with tighter rows. Scrolling
     // is only the last resort.
+    // On a phone on its side the two columns come first: the one tall column fitted the screen but
+    // not the room above a card in the bottom row, and the popover was cut at the top there (the
+    // owner, 6 Dec 2026). Two short columns fit above, below or beside any card.
     ViewThatFits(in: .vertical) {
+      if vertical == .compact, Side.self != EmptyView.self {
+        wide(dense: false)
+        wide(dense: true)
+      }
       column(dense: false).frame(width: 280)
       if Side.self != EmptyView.self {
         wide(dense: false)

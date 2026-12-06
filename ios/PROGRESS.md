@@ -15,6 +15,13 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 6 Dec 2026, night: hold menu in two columns on a phone on its side (built in CI, ipa only)
+
+- On an iPhone held sideways the notebook's and folder's hold menus open in two columns side by side
+  from the start (`HoldMenu`, `verticalSizeClass == .compact`). The one tall column fitted the screen
+  but not the room above a card in the bottom row, so the popover was cut at its top there.
+- Built in CI (ipa only, no tests); not run on a device here.
+
 ## 6 Dec 2026, evening: one Edit card for name and colour (branch `ios-liquid-glass`, built in CI)
 
 - Hold menus are only buttons: the notebook's (Select, Star, Edit | Duplicate, Move to folder, Delete) and the folder's (Select, New folder inside, Edit | Move to, Delete). Rename and the colour dots (`HoldMenuColours`, removed) are one *Edit* row (`menu-edit`, `menu-edit-folder`).
