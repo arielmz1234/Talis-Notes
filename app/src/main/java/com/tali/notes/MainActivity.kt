@@ -93,14 +93,16 @@ class MainActivity : ComponentActivity() {
 
   override fun onStart() {
     super.onStart()
-    // Back in the app: catch up with anything another device backed up to Drive.
-    DriveBackup.syncSoon(this)
+    // Back in the app: catch up with anything another device backed up to Drive, and keep looking
+    // while it's on screen.
+    DriveBackup.watching(this, true)
   }
 
   override fun onStop() {
     super.onStop()
     // She put the tablet down or switched apps: back up now, so her other devices have it.
-    DriveBackup.backupSoon(this)
+    DriveBackup.watching(this, false)
+    DriveBackup.backupSoon(this, DriveBackup.CLOSED_S)
     com.tali.notes.backup.AutoBackup.backupSoon(this)
   }
 }

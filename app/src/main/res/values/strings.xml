@@ -28,7 +28,7 @@
     <string name="also_keep_a_pdf_of_each">Also keep a PDF of each notebook</string>
     <string name="auto">Auto</string>
     <string name="auto_backup_into_file_in_place">Saves a fresh backup a couple of minutes after you finish, and once a day, into “%1$s” in %2$s.</string>
-    <string name="auto_backup_into_file_on_tablet">Saves a fresh backup a couple of minutes after you finish, and once a day, into “%1$s” on this tablet.</string>
+    <string name="auto_backup_into_file_on_tablet">Saves a fresh backup a couple of minutes after you finish, and once a day, into “%1$s” on this device.</string>
     <string name="auto_backup_into_file_somewhere">Saves a fresh backup a couple of minutes after you finish, and once a day, into “%1$s” in the place you chose.</string>
     <string name="back">Back</string>
     <string name="back_to_notebooks">Back to notebooks</string>
@@ -45,7 +45,7 @@
     <string name="backing_up_now">Backing up now…</string>
     <string name="backing_up_to_drive">Backing up to Drive…</string>
     <string name="backs_up_by_itself">Backs up by itself</string>
-    <string name="backs_up_by_itself_a_couple">Backs up by itself a few seconds after you close a notebook, and when you leave the app: one file per notebook in a “Tali\'s Notes” folder in your Drive, sending only the notebooks that changed. The app can only see its own files, nothing else in your Drive.</string>
+    <string name="backs_up_by_itself_a_couple">Each notebook is saved to a “Tali\'s Notes” folder in your Drive as you work, and your other devices bring in the changes within a minute. The app sees only its own files.</string>
     <string name="backup_failed_n">Backup failed: %1$s</string>
     <string name="backup_file">Backup file</string>
     <string name="backup_files">Backup files</string>
@@ -153,7 +153,7 @@
     <string name="ends_and_edges_lock_on_shapes">Ends and edges lock on; shapes line up.</string>
     <string name="eraser">Eraser</string>
     <string name="erases">Erases</string>
-    <string name="every_backup_in_a_folder_on">Every backup in a folder on the tablet or a memory card.</string>
+    <string name="every_backup_in_a_folder_on">Every backup in a folder on this device or a memory card.</string>
     <string name="every_notebook_the_app_backed_up">Every notebook the app backed up there. It keeps backing up there too.</string>
     <string name="every_page_of_the_notebook_as">"Every page of the notebook as an A4 page. "</string>
     <string name="every_stroke_is_saved_the_moment">Every stroke is saved the moment you write it, even without internet.</string>
@@ -179,7 +179,7 @@
     <string name="folder_inside">Folder inside</string>
     <string name="folder_name">Folder name</string>
     <string name="folders">Folders</string>
-    <string name="for_onedrive_dropbox_or_the_tablet">For OneDrive, Dropbox or the tablet</string>
+    <string name="for_onedrive_dropbox_or_the_tablet">For OneDrive, Dropbox or this device</string>
     <string name="free_form">Free form</string>
     <string name="free_form_select">Free-form select</string>
     <string name="freehand">Freehand</string>
@@ -314,11 +314,11 @@
     <string name="notebooks_stay_here_for_n_days">Notebooks stay here for %1$s days, then they\'re deleted for good</string>
     <string name="notebooks_you_open_show_up_here">Notebooks you open show up here, a tap away.</string>
     <string name="folder_goes_with_everything_in_it">Everything inside is deleted too: its notebooks and the folders in it. The notebooks move to Recently deleted, where you can bring them back for %1$s days.</string>
-    <string name="nothing_on_this_tablet_is_deleted">Nothing on this tablet is deleted: notebooks from the backup are added, and if a notebook is in both places, the newest version is kept.</string>
+    <string name="nothing_on_this_tablet_is_deleted">Nothing on this device is deleted: notebooks from the backup are added, and if a notebook is in both places, the newest version is kept.</string>
     <string name="off">Off</string>
     <string name="oldest_first">Oldest first</string>
     <string name="on">On</string>
-    <string name="on_this_tablet">On this tablet</string>
+    <string name="on_this_tablet">On this device</string>
     <string name="one_long_page">One long page</string>
     <string name="one_page_that_goes_on_forever">One page that goes on forever in every direction, for big drawings and mind maps.</string>
     <string name="opacity">Opacity</string>
@@ -409,7 +409,7 @@
     <string name="restore_this_backup">Restore this backup?</string>
     <string name="restoring">Restoring…</string>
     <string name="restoring_from_drive">Restoring from Drive…</string>
-    <string name="restoring_never_deletes_anything_notebooks_from">Restoring never deletes anything: notebooks from a backup are added, and if a notebook is in both places, the newest version is kept. To bring back every notebook at once, pick several files or the folder they\'re in.</string>
+    <string name="restoring_never_deletes_anything_notebooks_from">Restoring never deletes anything: notebooks are added, and if one is in both places, the newest is kept. Pick several files or a folder to bring everything back at once.</string>
     <string name="round">Round</string>
     <string name="save">Save</string>
     <string name="save_as_shape">Save as shape</string>
@@ -422,7 +422,7 @@
     <string name="save_to_gallery">Save to gallery</string>
     <string name="save_to_your_notebooks">Save to your notebooks</string>
     <string name="saved">Saved</string>
-    <string name="saved_on_this_tablet">Saved on this tablet</string>
+    <string name="saved_on_this_tablet">Saved on this device</string>
     <string name="saved_to_my_shapes_hold_the">Saved to My shapes — hold the pen at the end of a stroke to snap to it</string>
     <string name="saved_to_your_gallery_pictures_tali">Saved to your gallery (Pictures › Tali\'s Notes)</string>
     <string name="saved_to_your_notebooks">Saved to your notebooks</string>
@@ -643,7 +643,7 @@
     <string name="that_photo_couldn_t_be_opened">That photo couldn\'t be opened</string>
     <string name="that_picture_couldn_t_be_opened">That picture couldn\'t be opened.</string>
     <string name="that_picture_couldn_t_be_opened_2">That picture couldn\'t be opened</string>
-    <string name="that_place_doesn_t_let_apps">That place doesn\'t let apps keep saving to a file. Try Google Drive or the tablet.</string>
+    <string name="that_place_doesn_t_let_apps">That place doesn\'t let apps keep saving to a file. Try Google Drive or this device.</string>
     <string name="the_app_can_t_open_the">The app can\'t open the backup file. Choose it again.</string>
     <string name="the_app_can_t_reach_the">The app can\'t reach the backup file any more. Choose it again.</string>
     <string name="the_backup_file_was_moved_or">The backup file was moved or deleted. Choose it again.</string>
@@ -855,4 +855,5 @@
     <string name="n_slides">%1$s slides</string>
     <string name="n_moved_to_n">“%1$s” moved to %2$s</string>
     <string name="tap_to_undo">Tap to undo</string>
+    <string name="how_it_works">How it works</string>
 </resources>

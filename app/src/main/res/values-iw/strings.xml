@@ -29,7 +29,7 @@
     <string name="also_keep_a_pdf_of_each">לשמור גם PDF של כל מחברת</string>
     <string name="auto">אוטומטי</string>
     <string name="auto_backup_into_file_in_place">שומר גיבוי חדש כמה דקות אחרי שסיימת, ופעם ביום, בקובץ \"%1$s\" ב-%2$s.</string>
-    <string name="auto_backup_into_file_on_tablet">שומר גיבוי חדש כמה דקות אחרי שסיימת, ופעם ביום, בקובץ \"%1$s\" בטאבלט הזה.</string>
+    <string name="auto_backup_into_file_on_tablet">שומר גיבוי חדש כמה דקות אחרי שסיימת, ופעם ביום, בקובץ \"%1$s\" במכשיר הזה.</string>
     <string name="auto_backup_into_file_somewhere">שומר גיבוי חדש כמה דקות אחרי שסיימת, ופעם ביום, בקובץ \"%1$s\" במקום שבחרת.</string>
     <string name="back">חזרה</string>
     <string name="back_to_notebooks">חזרה למחברות</string>
@@ -46,7 +46,7 @@
     <string name="backing_up_now">מגבה עכשיו…</string>
     <string name="backing_up_to_drive">מגבה ל-Drive…</string>
     <string name="backs_up_by_itself">מגבה מעצמו</string>
-    <string name="backs_up_by_itself_a_couple">מגבה מעצמו כמה שניות אחרי שסוגרים מחברת, וכשיוצאים מהאפליקציה: קובץ אחד לכל מחברת בתיקייה \"Tali\'s Notes\" ב-Drive שלך, ושולח רק מחברות שהשתנו. האפליקציה רואה רק את הקבצים שלה, שום דבר אחר ב-Drive.</string>
+    <string name="backs_up_by_itself_a_couple">כל מחברת נשמרת בתיקייה \"Tali\'s Notes\" ב-Drive שלך בזמן העבודה, והמכשירים האחרים שלך מקבלים את השינויים תוך דקה. האפליקציה רואה רק את הקבצים שלה.</string>
     <string name="backup_failed_n">הגיבוי נכשל: %1$s</string>
     <string name="backup_file">קובץ גיבוי</string>
     <string name="backup_files">קובצי גיבוי</string>
@@ -154,7 +154,7 @@
     <string name="ends_and_edges_lock_on_shapes">קצוות ושוליים ננעלים; צורות מתיישרות.</string>
     <string name="eraser">מחק</string>
     <string name="erases">מוחק</string>
-    <string name="every_backup_in_a_folder_on">כל הגיבויים בתיקייה בטאבלט או בכרטיס זיכרון.</string>
+    <string name="every_backup_in_a_folder_on">כל הגיבויים בתיקייה במכשיר או בכרטיס זיכרון.</string>
     <string name="every_notebook_the_app_backed_up">כל מחברת שהאפליקציה גיבתה שם. והגיבוי לשם ממשיך.</string>
     <string name="every_page_of_the_notebook_as">"כל עמוד במחברת כעמוד A4. "</string>
     <string name="every_stroke_is_saved_the_moment">כל קו נשמר ברגע שכותבים אותו, גם בלי אינטרנט.</string>
@@ -180,7 +180,7 @@
     <string name="folder_inside">תיקייה בתוך</string>
     <string name="folder_name">שם התיקייה</string>
     <string name="folders">תיקיות</string>
-    <string name="for_onedrive_dropbox_or_the_tablet">ל-OneDrive, ל-Dropbox או לטאבלט</string>
+    <string name="for_onedrive_dropbox_or_the_tablet">ל-OneDrive, ל-Dropbox או למכשיר הזה</string>
     <string name="free_form">חופשי</string>
     <string name="free_form_select">בחירה חופשית</string>
     <string name="freehand">ביד חופשית</string>
@@ -315,11 +315,11 @@
     <string name="notebooks_stay_here_for_n_days">מחברות נשארות כאן %1$s ימים, ואז נמחקות לצמיתות</string>
     <string name="notebooks_you_open_show_up_here">מחברות שפותחים מופיעות כאן, במרחק הקשה.</string>
     <string name="folder_goes_with_everything_in_it">כל מה שבפנים נמחק גם הוא: המחברות והתיקיות שבתוכה. המחברות יעברו ל\"נמחקו לאחרונה\", ואפשר יהיה להחזיר אותן במשך %1$s ימים.</string>
-    <string name="nothing_on_this_tablet_is_deleted">שום דבר בטאבלט לא נמחק: מחברות מהגיבוי מתווספות, ואם מחברת נמצאת בשני המקומות, נשמרת הגרסה החדשה ביותר.</string>
+    <string name="nothing_on_this_tablet_is_deleted">שום דבר במכשיר לא נמחק: מחברות מהגיבוי מתווספות, ואם מחברת נמצאת בשני המקומות, נשמרת הגרסה החדשה ביותר.</string>
     <string name="off">כבוי</string>
     <string name="oldest_first">הישן קודם</string>
     <string name="on">פועל</string>
-    <string name="on_this_tablet">בטאבלט הזה</string>
+    <string name="on_this_tablet">במכשיר הזה</string>
     <string name="one_long_page">עמוד ארוך אחד</string>
     <string name="one_page_that_goes_on_forever">עמוד אחד שנמשך לכל הכיוונים, לשרטוטים גדולים ולמפות חשיבה.</string>
     <string name="opacity">אטימות</string>
@@ -410,7 +410,7 @@
     <string name="restore_this_backup">לשחזר את הגיבוי הזה?</string>
     <string name="restoring">משחזר…</string>
     <string name="restoring_from_drive">משחזר מ-Drive…</string>
-    <string name="restoring_never_deletes_anything_notebooks_from">שחזור אף פעם לא מוחק: מחברות מהגיבוי מתווספות, ואם מחברת נמצאת בשני המקומות, נשמרת הגרסה החדשה ביותר. כדי להחזיר את כל המחברות בבת אחת, בוחרים כמה קבצים או את התיקייה שבה הם נמצאים.</string>
+    <string name="restoring_never_deletes_anything_notebooks_from">שחזור אף פעם לא מוחק: מחברות מתווספות, ואם מחברת נמצאת בשני המקומות, נשמרת החדשה ביותר. אפשר לבחור כמה קבצים או תיקייה כדי להחזיר הכול בבת אחת.</string>
     <string name="round">עגול</string>
     <string name="save">שמירה</string>
     <string name="save_as_shape">שמירה כצורה</string>
@@ -423,7 +423,7 @@
     <string name="save_to_gallery">שמירה בגלריה</string>
     <string name="save_to_your_notebooks">שמירה במחברות שלך</string>
     <string name="saved">נשמר</string>
-    <string name="saved_on_this_tablet">נשמר בטאבלט הזה</string>
+    <string name="saved_on_this_tablet">נשמר במכשיר הזה</string>
     <string name="saved_to_my_shapes_hold_the">נשמר ב\"הצורות שלי\" — לחיצה ממושכת בסוף קו תיישר אליה</string>
     <string name="saved_to_your_gallery_pictures_tali">נשמר בגלריה (תמונות › Tali\'s Notes)</string>
     <string name="saved_to_your_notebooks">נשמר במחברות שלך</string>
@@ -644,7 +644,7 @@
     <string name="that_photo_couldn_t_be_opened">לא הצלחנו לפתוח את התמונה</string>
     <string name="that_picture_couldn_t_be_opened">לא הצלחנו לפתוח את התמונה.</string>
     <string name="that_picture_couldn_t_be_opened_2">לא הצלחנו לפתוח את התמונה</string>
-    <string name="that_place_doesn_t_let_apps">המקום הזה לא מאפשר לאפליקציות לשמור לקובץ באופן קבוע. כדאי לנסות את Google Drive או את הטאבלט.</string>
+    <string name="that_place_doesn_t_let_apps">המקום הזה לא מאפשר לאפליקציות לשמור לקובץ באופן קבוע. כדאי לנסות את Google Drive או את המכשיר הזה.</string>
     <string name="the_app_can_t_open_the">האפליקציה לא מצליחה לפתוח את קובץ הגיבוי. צריך לבחור אותו שוב.</string>
     <string name="the_app_can_t_reach_the">האפליקציה כבר לא מגיעה לקובץ הגיבוי. צריך לבחור אותו שוב.</string>
     <string name="the_backup_file_was_moved_or">קובץ הגיבוי הועבר או נמחק. צריך לבחור אותו שוב.</string>
@@ -856,4 +856,5 @@
     <string name="n_slides">%1$s שקופיות</string>
     <string name="n_moved_to_n">\"%1$s\" הועבר אל %2$s</string>
     <string name="tap_to_undo">הקשה לביטול</string>
+    <string name="how_it_works">איך זה עובד</string>
 </resources>

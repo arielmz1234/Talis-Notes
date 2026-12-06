@@ -57,8 +57,10 @@ import kotlinx.serialization.json.jsonPrimitive
  * "Tali's Notes" folder) that is replaced in place each time; Drive keeps earlier versions of it.
  *
  * Uses the drive.file scope: the app can only see files it created itself, never the rest of her
- * Drive. Backups run in the background a couple of minutes after she leaves a notebook, and once a
- * day, only when something changed.
+ * Drive. Backups run in the background a second after she closes a notebook, a few seconds after a
+ * change in the library, half a minute after she stops writing in a notebook left open, at once when
+ * she leaves the app, and once a day, only when something changed. While the app is on screen it
+ * looks every half minute for what another device sent.
  *
  * Switched off until [BuildConfig.DRIVE_BACKUP] is true, because Google sign-in needs a one-time
  * OAuth client for this app's package and signing key (see BACKUP_SETUP.md).
@@ -382,6 +384,43 @@ object DriveBackup {
       total
     }
 
+  private val timers = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
+  private var idle: kotlinx.coroutines.Job? = null
+  private var watcher: kotlinx.coroutines.Job? = null
+
+  /**
+   * Something was saved. In the library (made, deleted, moved, renamed, a folder) it goes up a few
+   * seconds later; in a notebook left open, once she has stopped writing for half a minute (closing
+   * it or leaving the app sends it sooner).
+   */
+  fun changed(context: Context) {
+    val app = context.applicationContext
+    if (!available || !flow(app).value.enabled) return
+    timers.launch {
+      idle?.cancel()
+      if (openNotebook == null) backupSoon(app)
+      else idle = timers.launch {
+        kotlinx.coroutines.delay(WRITING_MS)
+        backupSoon(app, delaySeconds = 0)
+      }
+    }
+  }
+
+  /** While the app is on screen, looks every half minute for what another device sent. */
+  fun watching(context: Context, on: Boolean) {
+    val app = context.applicationContext
+    watcher?.cancel()
+    watcher = null
+    if (!on) return
+    syncSoon(app)
+    watcher = timers.launch {
+      while (true) {
+        kotlinx.coroutines.delay(LOOK_MS)
+        syncSoon(app)
+      }
+    }
+  }
+
   /** The notebook open on screen right now: never replaced from Drive underneath her. */
   @Volatile var openNotebook: String? = null
 
@@ -456,8 +495,18 @@ object DriveBackup {
     return conn.inputStream.use(read)
   }
 
-  private const val SYNC_GAP_MS = 60_000L
-  private const val QUICK_S = 5L
+  // How long things wait (the owner, 7 Dec 2026, the same as the iPad app's `CloudBackup.Wait`):
+  // changes should reach the other device as soon as she's done.
+  /** The least time between two looks for what another device sent. */
+  private const val SYNC_GAP_MS = 10_000L
+  /** After a change in the library (new, deleted, moved, renamed, a folder): a burst becomes one upload. */
+  private const val QUICK_S = 3L
+  /** After closing a notebook, or leaving the app. */
+  const val CLOSED_S = 1L
+  /** While writing in a notebook that stays open: once she has stopped for this long. */
+  private const val WRITING_MS = 30_000L
+  /** While the app is on screen: how often it looks for what another device sent. */
+  private const val LOOK_MS = 30_000L
 
   private class NotFound : IOException("Not found")
 

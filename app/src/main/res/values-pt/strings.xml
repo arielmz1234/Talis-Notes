@@ -28,7 +28,7 @@
     <string name="also_keep_a_pdf_of_each">Guardar também um PDF de cada caderno</string>
     <string name="auto">Auto</string>
     <string name="auto_backup_into_file_in_place">Salva um backup novo alguns minutos depois que você termina, e uma vez por dia, em “%1$s” no %2$s.</string>
-    <string name="auto_backup_into_file_on_tablet">Salva um backup novo alguns minutos depois que você termina, e uma vez por dia, em “%1$s” neste tablet.</string>
+    <string name="auto_backup_into_file_on_tablet">Salva um backup novo alguns minutos depois que você termina, e uma vez por dia, em “%1$s” neste dispositivo.</string>
     <string name="auto_backup_into_file_somewhere">Salva um backup novo alguns minutos depois que você termina, e uma vez por dia, em “%1$s” no local que você escolheu.</string>
     <string name="back">Voltar</string>
     <string name="back_to_notebooks">Voltar aos cadernos</string>
@@ -45,7 +45,7 @@
     <string name="backing_up_now">Fazendo backup agora…</string>
     <string name="backing_up_to_drive">Fazendo backup no Drive…</string>
     <string name="backs_up_by_itself">Backup automático</string>
-    <string name="backs_up_by_itself_a_couple">Faz o backup sozinho alguns segundos depois que você fecha um caderno, e quando você sai do app: um arquivo por caderno numa pasta “Tali\'s Notes” do seu Drive, enviando só os cadernos que mudaram. O app só vê os próprios arquivos, nada mais do seu Drive.</string>
+    <string name="backs_up_by_itself_a_couple">Cada caderno é salvo numa pasta “Tali\'s Notes” do seu Drive enquanto você trabalha, e seus outros dispositivos recebem as mudanças em um minuto. O app só vê os próprios arquivos.</string>
     <string name="backup_failed_n">O backup falhou: %1$s</string>
     <string name="backup_file">Arquivo de backup</string>
     <string name="backup_files">Arquivos de backup</string>
@@ -153,7 +153,7 @@
     <string name="ends_and_edges_lock_on_shapes">Pontas e bordas se encaixam; as formas se alinham.</string>
     <string name="eraser">Borracha</string>
     <string name="erases">Apaga</string>
-    <string name="every_backup_in_a_folder_on">Todos os backups de uma pasta do tablet ou de um cartão de memória.</string>
+    <string name="every_backup_in_a_folder_on">Todos os backups de uma pasta deste dispositivo ou de um cartão de memória.</string>
     <string name="every_notebook_the_app_backed_up">Todos os cadernos que o app salvou lá. Ele continua fazendo backup lá também.</string>
     <string name="every_page_of_the_notebook_as">"Cada página do caderno como uma página A4. "</string>
     <string name="every_stroke_is_saved_the_moment">Cada traço é salvo no momento em que você escreve, mesmo sem internet.</string>
@@ -179,7 +179,7 @@
     <string name="folder_inside">Pasta dentro de</string>
     <string name="folder_name">Nome da pasta</string>
     <string name="folders">Pastas</string>
-    <string name="for_onedrive_dropbox_or_the_tablet">Para OneDrive, Dropbox ou o tablet</string>
+    <string name="for_onedrive_dropbox_or_the_tablet">Para OneDrive, Dropbox ou este dispositivo</string>
     <string name="free_form">Forma livre</string>
     <string name="free_form_select">Seleção livre</string>
     <string name="freehand">À mão livre</string>
@@ -314,11 +314,11 @@
     <string name="notebooks_stay_here_for_n_days">Os cadernos ficam aqui por %1$s dias e depois são apagados de vez</string>
     <string name="notebooks_you_open_show_up_here">Os cadernos que você abre aparecem aqui, a um toque.</string>
     <string name="folder_goes_with_everything_in_it">Tudo o que está dentro também é excluído: os cadernos e as pastas. Os cadernos vão para Excluídos recentemente, onde você pode recuperá-los por %1$s dias.</string>
-    <string name="nothing_on_this_tablet_is_deleted">Nada deste tablet é apagado: os cadernos do backup são adicionados e, se um caderno estiver nos dois lugares, a versão mais recente é mantida.</string>
+    <string name="nothing_on_this_tablet_is_deleted">Nada deste dispositivo é apagado: os cadernos do backup são adicionados e, se um caderno estiver nos dois lugares, a versão mais recente é mantida.</string>
     <string name="off">Não</string>
     <string name="oldest_first">Mais antigos primeiro</string>
     <string name="on">Sim</string>
-    <string name="on_this_tablet">Neste tablet</string>
+    <string name="on_this_tablet">Neste dispositivo</string>
     <string name="one_long_page">Uma página longa</string>
     <string name="one_page_that_goes_on_forever">Uma página que continua para sempre em todas as direções, para desenhos grandes e mapas mentais.</string>
     <string name="opacity">Opacidade</string>
@@ -409,7 +409,7 @@
     <string name="restore_this_backup">Restaurar este backup?</string>
     <string name="restoring">Restaurando…</string>
     <string name="restoring_from_drive">Restaurando do Drive…</string>
-    <string name="restoring_never_deletes_anything_notebooks_from">Restaurar nunca apaga nada: os cadernos de um backup são adicionados e, se um caderno estiver nos dois lugares, a versão mais recente é mantida. Para trazer todos os cadernos de uma vez, escolha vários arquivos ou a pasta onde estão.</string>
+    <string name="restoring_never_deletes_anything_notebooks_from">Restaurar nunca apaga nada: os cadernos são adicionados e, se um estiver nos dois lugares, o mais recente é mantido. Escolha vários arquivos ou uma pasta para trazer tudo de volta de uma vez.</string>
     <string name="round">Redonda</string>
     <string name="save">Salvar</string>
     <string name="save_as_shape">Salvar como forma</string>
@@ -422,7 +422,7 @@
     <string name="save_to_gallery">Salvar na galeria</string>
     <string name="save_to_your_notebooks">Salvar nos seus cadernos</string>
     <string name="saved">Salvo</string>
-    <string name="saved_on_this_tablet">Salvo neste tablet</string>
+    <string name="saved_on_this_tablet">Salvo neste dispositivo</string>
     <string name="saved_to_my_shapes_hold_the">Salva em Minhas formas: segure a caneta parada no fim de um traço para encaixá-lo nela</string>
     <string name="saved_to_your_gallery_pictures_tali">Salva na sua galeria (Pictures › Tali\'s Notes)</string>
     <string name="saved_to_your_notebooks">Salvo nos seus cadernos</string>
@@ -643,7 +643,7 @@
     <string name="that_photo_couldn_t_be_opened">Não foi possível abrir essa foto</string>
     <string name="that_picture_couldn_t_be_opened">Não foi possível abrir essa imagem.</string>
     <string name="that_picture_couldn_t_be_opened_2">Não foi possível abrir essa imagem</string>
-    <string name="that_place_doesn_t_let_apps">Esse local não deixa os apps continuarem salvando num arquivo. Tente o Google Drive ou o tablet.</string>
+    <string name="that_place_doesn_t_let_apps">Esse local não deixa os apps continuarem salvando num arquivo. Tente o Google Drive ou este dispositivo.</string>
     <string name="the_app_can_t_open_the">O app não consegue abrir o arquivo de backup. Escolha-o de novo.</string>
     <string name="the_app_can_t_reach_the">O app não consegue mais acessar o arquivo de backup. Escolha-o de novo.</string>
     <string name="the_backup_file_was_moved_or">O arquivo de backup foi movido ou excluído. Escolha-o de novo.</string>
@@ -855,4 +855,5 @@
     <string name="n_slides">%1$s slides</string>
     <string name="n_moved_to_n">“%1$s” movido para %2$s</string>
     <string name="tap_to_undo">Toque para desfazer</string>
+    <string name="how_it_works">Como funciona</string>
 </resources>

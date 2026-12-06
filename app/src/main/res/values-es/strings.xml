@@ -28,7 +28,7 @@
     <string name="also_keep_a_pdf_of_each">Guardar también un PDF de cada cuaderno</string>
     <string name="auto">Auto</string>
     <string name="auto_backup_into_file_in_place">Guarda una copia nueva un par de minutos después de que termines, y una vez al día, en «%1$s» en %2$s.</string>
-    <string name="auto_backup_into_file_on_tablet">Guarda una copia nueva un par de minutos después de que termines, y una vez al día, en «%1$s» en esta tableta.</string>
+    <string name="auto_backup_into_file_on_tablet">Guarda una copia nueva un par de minutos después de que termines, y una vez al día, en «%1$s» en este dispositivo.</string>
     <string name="auto_backup_into_file_somewhere">Guarda una copia nueva un par de minutos después de que termines, y una vez al día, en «%1$s» en el lugar que elegiste.</string>
     <string name="back">Atrás</string>
     <string name="back_to_notebooks">Volver a los cuadernos</string>
@@ -45,7 +45,7 @@
     <string name="backing_up_now">Haciendo la copia ahora…</string>
     <string name="backing_up_to_drive">Copiando en Drive…</string>
     <string name="backs_up_by_itself">Se copia sola</string>
-    <string name="backs_up_by_itself_a_couple">Hace la copia sola unos segundos después de cerrar un cuaderno, y al salir de la app: un archivo por cuaderno en una carpeta «Tali\'s Notes» de tu Drive, enviando solo los cuadernos que cambiaron. La app solo ve sus propios archivos, nada más de tu Drive.</string>
+    <string name="backs_up_by_itself_a_couple">Cada cuaderno se guarda en una carpeta «Tali\'s Notes» de tu Drive mientras trabajas, y tus otros dispositivos reciben los cambios en un minuto. La app solo ve sus propios archivos.</string>
     <string name="backup_failed_n">La copia falló: %1$s</string>
     <string name="backup_file">Archivo de copia</string>
     <string name="backup_files">Archivos de copia</string>
@@ -153,7 +153,7 @@
     <string name="ends_and_edges_lock_on_shapes">Los extremos y bordes se enganchan; las formas se alinean.</string>
     <string name="eraser">Borrador</string>
     <string name="erases">Borra</string>
-    <string name="every_backup_in_a_folder_on">Todas las copias de una carpeta de la tableta o una tarjeta de memoria.</string>
+    <string name="every_backup_in_a_folder_on">Todas las copias de una carpeta de este dispositivo o una tarjeta de memoria.</string>
     <string name="every_notebook_the_app_backed_up">Todos los cuadernos que la app copió allí. También sigue haciendo copias allí.</string>
     <string name="every_page_of_the_notebook_as">"Cada página del cuaderno como una página A4. "</string>
     <string name="every_stroke_is_saved_the_moment">Cada trazo se guarda en el momento en que lo escribes, incluso sin internet.</string>
@@ -179,7 +179,7 @@
     <string name="folder_inside">Carpeta dentro de</string>
     <string name="folder_name">Nombre de la carpeta</string>
     <string name="folders">Carpetas</string>
-    <string name="for_onedrive_dropbox_or_the_tablet">Para OneDrive, Dropbox o la tableta</string>
+    <string name="for_onedrive_dropbox_or_the_tablet">Para OneDrive, Dropbox o este dispositivo</string>
     <string name="free_form">Forma libre</string>
     <string name="free_form_select">Selección libre</string>
     <string name="freehand">A mano alzada</string>
@@ -314,11 +314,11 @@
     <string name="notebooks_stay_here_for_n_days">Los cuadernos se quedan aquí %1$s días y luego se borran para siempre</string>
     <string name="notebooks_you_open_show_up_here">Los cuadernos que abras aparecen aquí, a un toque.</string>
     <string name="folder_goes_with_everything_in_it">También se borra todo lo que contiene: sus cuadernos y las carpetas de dentro. Los cuadernos pasan a Eliminados recientemente, donde puedes recuperarlos durante %1$s días.</string>
-    <string name="nothing_on_this_tablet_is_deleted">No se borra nada de esta tableta: se añaden los cuadernos de la copia y, si un cuaderno está en ambos sitios, se conserva la versión más reciente.</string>
+    <string name="nothing_on_this_tablet_is_deleted">No se borra nada de este dispositivo: se añaden los cuadernos de la copia y, si un cuaderno está en ambos sitios, se conserva la versión más reciente.</string>
     <string name="off">No</string>
     <string name="oldest_first">Más antiguos primero</string>
     <string name="on">Sí</string>
-    <string name="on_this_tablet">En esta tableta</string>
+    <string name="on_this_tablet">En este dispositivo</string>
     <string name="one_long_page">Una página larga</string>
     <string name="one_page_that_goes_on_forever">Una página que sigue para siempre en todas direcciones, para dibujos grandes y mapas mentales.</string>
     <string name="opacity">Opacidad</string>
@@ -409,7 +409,7 @@
     <string name="restore_this_backup">¿Restaurar esta copia?</string>
     <string name="restoring">Restaurando…</string>
     <string name="restoring_from_drive">Restaurando desde Drive…</string>
-    <string name="restoring_never_deletes_anything_notebooks_from">Restaurar nunca borra nada: se añaden los cuadernos de la copia y, si un cuaderno está en ambos sitios, se conserva la versión más reciente. Para recuperar todos los cuadernos a la vez, elige varios archivos o la carpeta donde están.</string>
+    <string name="restoring_never_deletes_anything_notebooks_from">Restaurar nunca borra nada: se añaden los cuadernos y, si uno está en ambos sitios, se conserva el más reciente. Elige varios archivos o una carpeta para recuperarlo todo de una vez.</string>
     <string name="round">Redonda</string>
     <string name="save">Guardar</string>
     <string name="save_as_shape">Guardar como forma</string>
@@ -422,7 +422,7 @@
     <string name="save_to_gallery">Guardar en la galería</string>
     <string name="save_to_your_notebooks">Guardar en tus cuadernos</string>
     <string name="saved">Guardado</string>
-    <string name="saved_on_this_tablet">Guardado en esta tableta</string>
+    <string name="saved_on_this_tablet">Guardado en este dispositivo</string>
     <string name="saved_to_my_shapes_hold_the">Guardada en Mis formas: mantén el lápiz quieto al final de un trazo para ajustarte a ella</string>
     <string name="saved_to_your_gallery_pictures_tali">Guardada en tu galería (Pictures › Tali\'s Notes)</string>
     <string name="saved_to_your_notebooks">Guardado en tus cuadernos</string>
@@ -643,7 +643,7 @@
     <string name="that_photo_couldn_t_be_opened">No se pudo abrir esa foto</string>
     <string name="that_picture_couldn_t_be_opened">No se pudo abrir esa imagen.</string>
     <string name="that_picture_couldn_t_be_opened_2">No se pudo abrir esa imagen</string>
-    <string name="that_place_doesn_t_let_apps">Ese lugar no deja que las apps sigan guardando en un archivo. Prueba con Google Drive o la tableta.</string>
+    <string name="that_place_doesn_t_let_apps">Ese lugar no deja que las apps sigan guardando en un archivo. Prueba con Google Drive o este dispositivo.</string>
     <string name="the_app_can_t_open_the">La app no puede abrir el archivo de copia. Vuelve a elegirlo.</string>
     <string name="the_app_can_t_reach_the">La app ya no puede acceder al archivo de copia. Vuelve a elegirlo.</string>
     <string name="the_backup_file_was_moved_or">El archivo de copia se movió o se eliminó. Vuelve a elegirlo.</string>
@@ -855,4 +855,5 @@
     <string name="n_slides">%1$s diapositivas</string>
     <string name="n_moved_to_n">«%1$s» se movió a %2$s</string>
     <string name="tap_to_undo">Toca para deshacer</string>
+    <string name="how_it_works">Cómo funciona</string>
 </resources>

@@ -24,6 +24,10 @@ import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.TabletAndroid
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -121,7 +125,8 @@ fun BackupDialog(onDismiss: () -> Unit) {
     Text(stringResource(R.string.backups), style = MaterialTheme.typography.titleLarge, color = c.ink)
     Spacer(Modifier.height(16.dp))
     CardBody {
-    BackupCard(Icons.Outlined.TabletAndroid, stringResource(R.string.on_this_tablet), stringResource(R.string.every_stroke_is_saved_the_moment))
+    val phone = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < PHONE_DP
+    BackupCard(if (phone) Icons.Outlined.PhoneAndroid else Icons.Outlined.TabletAndroid, stringResource(R.string.on_this_tablet), stringResource(R.string.every_stroke_is_saved_the_moment))
     // With Google Drive set up, it's the main automatic backup; saving into a file she picked stays
     // as the way for OneDrive, Dropbox or the tablet.
     if (DriveBackup.available) {
@@ -131,7 +136,11 @@ fun BackupDialog(onDismiss: () -> Unit) {
     Spacer(Modifier.height(10.dp))
     AutoCard(onRun = { l, b -> run(l, "auto", b) }, compact = DriveBackup.available, note = note.takeIf { source == "auto" })
     Spacer(Modifier.height(10.dp))
-    BackupCard(Icons.Outlined.FolderZip, stringResource(R.string.backup_file), stringResource(R.string.everything_in_one_file_notebooks_pictures)) {
+    BackupCard(
+      Icons.Outlined.FolderZip,
+      stringResource(R.string.backup_file),
+      how = listOf(stringResource(R.string.everything_in_one_file_notebooks_pictures), stringResource(R.string.restoring_never_deletes_anything_notebooks_from)),
+    ) {
       @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
       androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // The one to set up is the automatic backup above; this is the extra copy.
@@ -141,32 +150,73 @@ fun BackupDialog(onDismiss: () -> Unit) {
         QuietButton(stringResource(R.string.restore_folder), color = restoreColor()) { openFolder.launch(null) }
       }
     }
-    Spacer(Modifier.height(14.dp))
+    // What saving or restoring a file is doing (how restoring works is in the card's fold).
     val fileNote = note.takeIf { source == "file" }
-    WorkingText(
-      fileNote ?: stringResource(R.string.restoring_never_deletes_anything_notebooks_from),
-      style = MaterialTheme.typography.bodySmall,
-      color = if (fileNote != null) c.blue else c.inkFaint,
-    )
+    if (fileNote != null) {
+      Spacer(Modifier.height(14.dp))
+      WorkingText(fileNote, style = MaterialTheme.typography.bodySmall, color = c.blue)
+    }
     }
     Spacer(Modifier.height(18.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { QuietButton(stringResource(R.string.done), onClick = onDismiss) }
   }
 }
 
+/**
+ * One way of backing up. A short [body] shows as it is; a longer explanation goes in [how], folded
+ * under *How it works* with a small arrow, so the card stays short.
+ */
 @Composable
-private fun BackupCard(icon: ImageVector, title: String, body: String, actions: (@Composable () -> Unit)? = null) {
+private fun BackupCard(icon: ImageVector, title: String, body: String? = null, how: List<String> = emptyList(), actions: (@Composable () -> Unit)? = null) {
   val c = Tali.colors
   Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface.copy(alpha = 0.7f)).border(1.dp, c.line, RoundedCornerShape(18.dp)).padding(16.dp)) {
     Icon(icon, null, tint = c.blue, modifier = Modifier.size(22.dp))
     Spacer(Modifier.width(14.dp))
     Column(Modifier.weight(1f)) {
       Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink)
-      Spacer(Modifier.height(2.dp))
-      Text(body, style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+      if (body != null) {
+        Spacer(Modifier.height(2.dp))
+        Text(body, style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+      }
+      if (how.isNotEmpty()) HowItWorks(how)
       if (actions != null) {
         Spacer(Modifier.height(12.dp))
         actions()
+      }
+    }
+  }
+}
+
+/** *How it works* and a small arrow; a tap unfolds [texts] under it (and the arrow turns over). */
+@Composable
+private fun HowItWorks(texts: List<String>) {
+  val c = Tali.colors
+  var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+  val turn by androidx.compose.animation.core.animateFloatAsState(
+    if (open) 180f else 0f,
+    androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.CubicBezierEasing(0.23f, 1f, 0.32f, 1f)),
+    label = "how",
+  )
+  Row(
+    Modifier.padding(top = 2.dp).clip(RoundedCornerShape(8.dp))
+      .clickable { open = !open }
+      .padding(vertical = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(stringResource(R.string.how_it_works), style = MaterialTheme.typography.bodySmall, color = c.accent)
+    Spacer(Modifier.width(2.dp))
+    Icon(Icons.Outlined.KeyboardArrowDown, null, tint = c.accent, modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = turn })
+  }
+  androidx.compose.animation.AnimatedVisibility(
+    open,
+    enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.CubicBezierEasing(0.23f, 1f, 0.32f, 1f))) +
+      androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200, delayMillis = 40)),
+    exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(180)) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
+  ) {
+    Column(Modifier.padding(top = 2.dp, bottom = 4.dp)) {
+      texts.forEachIndexed { i, t ->
+        if (i > 0) Spacer(Modifier.height(6.dp))
+        Text(t, style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
       }
     }
   }
@@ -295,7 +345,7 @@ private fun DriveCard(onRun: (String, suspend () -> String) -> Unit, describe: (
   val status by DriveBackup.status(context).collectAsState()
   val withToken = rememberDriveAuth(onRun)
 
-  BackupCard(if (status.enabled) Icons.Outlined.CloudDone else Icons.Outlined.CloudUpload, stringResource(R.string.google_drive), stringResource(R.string.backs_up_by_itself_a_couple)) {
+  BackupCard(if (status.enabled) Icons.Outlined.CloudDone else Icons.Outlined.CloudUpload, stringResource(R.string.google_drive), how = listOf(stringResource(R.string.backs_up_by_itself_a_couple))) {
     ToggleRow(stringResource(R.string.back_up_automatically), status.enabled, { on ->
       if (on) withToken(later(R.string.backing_up_to_drive)) { token ->
         DriveBackup.enable(context)

@@ -28,7 +28,7 @@
     <string name="also_keep_a_pdf_of_each">Garder aussi un PDF de chaque carnet</string>
     <string name="auto">Auto</string>
     <string name="auto_backup_into_file_in_place">Enregistre une nouvelle sauvegarde quelques minutes après que vous avez fini, et une fois par jour, dans « %1$s » sur %2$s.</string>
-    <string name="auto_backup_into_file_on_tablet">Enregistre une nouvelle sauvegarde quelques minutes après que vous avez fini, et une fois par jour, dans « %1$s » sur cette tablette.</string>
+    <string name="auto_backup_into_file_on_tablet">Enregistre une nouvelle sauvegarde quelques minutes après que vous avez fini, et une fois par jour, dans « %1$s » sur cet appareil.</string>
     <string name="auto_backup_into_file_somewhere">Enregistre une nouvelle sauvegarde quelques minutes après que vous avez fini, et une fois par jour, dans « %1$s » à l\'endroit choisi.</string>
     <string name="back">Retour</string>
     <string name="back_to_notebooks">Retour aux carnets</string>
@@ -45,7 +45,7 @@
     <string name="backing_up_now">Sauvegarde en cours…</string>
     <string name="backing_up_to_drive">Sauvegarde sur Drive…</string>
     <string name="backs_up_by_itself">Se sauvegarde tout seul</string>
-    <string name="backs_up_by_itself_a_couple">Se sauvegarde tout seul quelques secondes après la fermeture d\'un carnet, et quand vous quittez l\'appli : un fichier par carnet dans un dossier « Tali\'s Notes » de votre Drive, en n\'envoyant que les carnets modifiés. L\'appli ne voit que ses propres fichiers, rien d\'autre dans votre Drive.</string>
+    <string name="backs_up_by_itself_a_couple">Chaque carnet est enregistré dans un dossier « Tali\'s Notes » de votre Drive pendant que vous travaillez, et vos autres appareils reçoivent les changements en une minute. L\'appli ne voit que ses propres fichiers.</string>
     <string name="backup_failed_n">Échec de la sauvegarde : %1$s</string>
     <string name="backup_file">Fichier de sauvegarde</string>
     <string name="backup_files">Fichiers de sauvegarde</string>
@@ -153,7 +153,7 @@
     <string name="ends_and_edges_lock_on_shapes">Les extrémités et les bords s\'accrochent ; les formes s\'alignent.</string>
     <string name="eraser">Gomme</string>
     <string name="erases">Efface</string>
-    <string name="every_backup_in_a_folder_on">Toutes les sauvegardes d\'un dossier de la tablette ou d\'une carte mémoire.</string>
+    <string name="every_backup_in_a_folder_on">Toutes les sauvegardes d\'un dossier de cet appareil ou d\'une carte mémoire.</string>
     <string name="every_notebook_the_app_backed_up">Tous les carnets que l\'appli y a sauvegardés. Elle continue aussi d\'y sauvegarder.</string>
     <string name="every_page_of_the_notebook_as">"Chaque page du carnet en page A4. "</string>
     <string name="every_stroke_is_saved_the_moment">Chaque trait est enregistré dès que vous l\'écrivez, même sans internet.</string>
@@ -179,7 +179,7 @@
     <string name="folder_inside">Dossier dans</string>
     <string name="folder_name">Nom du dossier</string>
     <string name="folders">Dossiers</string>
-    <string name="for_onedrive_dropbox_or_the_tablet">Pour OneDrive, Dropbox ou la tablette</string>
+    <string name="for_onedrive_dropbox_or_the_tablet">Pour OneDrive, Dropbox ou cet appareil</string>
     <string name="free_form">Forme libre</string>
     <string name="free_form_select">Sélection libre</string>
     <string name="freehand">À main levée</string>
@@ -314,11 +314,11 @@
     <string name="notebooks_stay_here_for_n_days">Les carnets restent ici %1$s jours, puis sont supprimés définitivement</string>
     <string name="notebooks_you_open_show_up_here">Les carnets que vous ouvrez apparaissent ici, à portée de doigt.</string>
     <string name="folder_goes_with_everything_in_it">Tout ce qu\'il contient est supprimé aussi : ses carnets et les dossiers à l\'intérieur. Les carnets passent dans Supprimés récemment, où vous pouvez les récupérer pendant %1$s jours.</string>
-    <string name="nothing_on_this_tablet_is_deleted">Rien n\'est supprimé de cette tablette : les carnets de la sauvegarde sont ajoutés et, si un carnet est aux deux endroits, la version la plus récente est gardée.</string>
+    <string name="nothing_on_this_tablet_is_deleted">Rien n\'est supprimé de cet appareil : les carnets de la sauvegarde sont ajoutés et, si un carnet est aux deux endroits, la version la plus récente est gardée.</string>
     <string name="off">Non</string>
     <string name="oldest_first">Plus anciens d\'abord</string>
     <string name="on">Oui</string>
-    <string name="on_this_tablet">Sur cette tablette</string>
+    <string name="on_this_tablet">Sur cet appareil</string>
     <string name="one_long_page">Une longue page</string>
     <string name="one_page_that_goes_on_forever">Une page sans fin dans toutes les directions, pour les grands dessins et les cartes mentales.</string>
     <string name="opacity">Opacité</string>
@@ -409,7 +409,7 @@
     <string name="restore_this_backup">Restaurer cette sauvegarde ?</string>
     <string name="restoring">Restauration…</string>
     <string name="restoring_from_drive">Restauration depuis Drive…</string>
-    <string name="restoring_never_deletes_anything_notebooks_from">Restaurer ne supprime jamais rien : les carnets d\'une sauvegarde sont ajoutés et, si un carnet est aux deux endroits, la version la plus récente est gardée. Pour récupérer tous les carnets d\'un coup, choisissez plusieurs fichiers ou le dossier qui les contient.</string>
+    <string name="restoring_never_deletes_anything_notebooks_from">La restauration ne supprime rien : les carnets sont ajoutés et, si l\'un est aux deux endroits, le plus récent est gardé. Choisissez plusieurs fichiers ou un dossier pour tout récupérer d\'un coup.</string>
     <string name="round">Rond</string>
     <string name="save">Enregistrer</string>
     <string name="save_as_shape">Enregistrer comme forme</string>
@@ -422,7 +422,7 @@
     <string name="save_to_gallery">Enregistrer dans la galerie</string>
     <string name="save_to_your_notebooks">Enregistrer dans vos carnets</string>
     <string name="saved">Enregistré</string>
-    <string name="saved_on_this_tablet">Enregistré sur cette tablette</string>
+    <string name="saved_on_this_tablet">Enregistré sur cet appareil</string>
     <string name="saved_to_my_shapes_hold_the">Enregistrée dans Mes formes : gardez le stylet immobile à la fin d\'un trait pour s\'y ajuster</string>
     <string name="saved_to_your_gallery_pictures_tali">Enregistrée dans votre galerie (Pictures › Tali\'s Notes)</string>
     <string name="saved_to_your_notebooks">Enregistré dans vos carnets</string>
@@ -643,7 +643,7 @@
     <string name="that_photo_couldn_t_be_opened">Impossible d\'ouvrir cette photo</string>
     <string name="that_picture_couldn_t_be_opened">Impossible d\'ouvrir cette image.</string>
     <string name="that_picture_couldn_t_be_opened_2">Impossible d\'ouvrir cette image</string>
-    <string name="that_place_doesn_t_let_apps">Cet endroit ne permet pas aux applis d\'enregistrer en continu dans un fichier. Essayez Google Drive ou la tablette.</string>
+    <string name="that_place_doesn_t_let_apps">Cet endroit ne permet pas aux applis d\'enregistrer en continu dans un fichier. Essayez Google Drive ou cet appareil.</string>
     <string name="the_app_can_t_open_the">L\'appli ne peut pas ouvrir le fichier de sauvegarde. Choisissez-le à nouveau.</string>
     <string name="the_app_can_t_reach_the">L\'appli n\'a plus accès au fichier de sauvegarde. Choisissez-le à nouveau.</string>
     <string name="the_backup_file_was_moved_or">Le fichier de sauvegarde a été déplacé ou supprimé. Choisissez-le à nouveau.</string>
@@ -855,4 +855,5 @@
     <string name="n_slides">%1$s diapositives</string>
     <string name="n_moved_to_n">« %1$s » déplacé dans %2$s</string>
     <string name="tap_to_undo">Touchez pour annuler</string>
+    <string name="how_it_works">Comment ça marche</string>
 </resources>

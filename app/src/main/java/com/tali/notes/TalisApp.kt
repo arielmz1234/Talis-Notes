@@ -35,6 +35,7 @@ class TalisApp : Application() {
     CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
       repository.revision.drop(1).collect {
         DriveBackup.markDirty(this@TalisApp)
+        DriveBackup.changed(this@TalisApp)
         AutoBackup.markDirty(this@TalisApp)
       }
     }
