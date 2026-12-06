@@ -157,7 +157,7 @@ import com.tali.notes.ui.components.GeometryIcon
 import androidx.compose.material.icons.outlined.AutoAwesome
 import com.tali.notes.ui.library.TitleField
 import androidx.compose.ui.text.input.TextFieldValue
-import com.tali.notes.ui.library.RenameDialog
+import com.tali.notes.ui.library.EditNotebookDialog
 import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -1030,9 +1030,12 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
       },
     )
   }
-  if (renaming) {
-    RenameDialog(meta?.title ?: "", onDismiss = { renaming = false }) {
-      vm.rename(it)
+  val editingMeta = meta
+  if (renaming && editingMeta != null) {
+    // The same Edit card as the library's hold menu: name and cover colour.
+    EditNotebookDialog(editingMeta, onDismiss = { renaming = false }) { name, cover ->
+      if (name != editingMeta.title) vm.rename(name)
+      if (cover != null && cover != editingMeta.cover) vm.setCover(cover)
       renaming = false
     }
   }
@@ -1358,18 +1361,18 @@ private fun LeavePdfDialog(title: String, onStay: () -> Unit, onSave: () -> Unit
   }
 }
 
-/** The notebook's name, with a pencil to rename it. */
+/** The notebook's name, with a pencil: tapping it opens the Edit card (name and cover colour). */
 @Composable
 private fun NamePill(title: String, modifier: Modifier = Modifier, onRename: () -> Unit) {
   val c = Tali.colors
   FloatingBar(modifier.height(44.dp), crown = CloudCrown.NONE) {
     Row(
-      Modifier.weight(1f, fill = false).clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = stringResource(R.string.rename), onClick = onRename).padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+      Modifier.weight(1f, fill = false).clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = stringResource(R.string.edit), onClick = onRename).padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).widthIn(max = 200.dp))
       Spacer(Modifier.width(8.dp))
-      Icon(Icons.Outlined.Edit, stringResource(R.string.rename), tint = c.inkFaint, modifier = Modifier.size(16.dp))
+      Icon(Icons.Outlined.Edit, stringResource(R.string.edit), tint = c.inkFaint, modifier = Modifier.size(16.dp))
     }
   }
 }

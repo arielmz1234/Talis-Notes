@@ -672,6 +672,8 @@ class NotebookViewModel(app: Application, val notebookId: String) : AndroidViewM
 
   fun rename(title: String) = repo.rename(notebookId, title.ifBlank { com.tali.notes.english(R.string.untitled) })
 
+  fun setCover(color: Int) = repo.setCover(notebookId, color)
+
   /** A number of A4 pages, or null to make it an endless canvas. */
   fun setPages(count: Int?) {
     pageCount = count

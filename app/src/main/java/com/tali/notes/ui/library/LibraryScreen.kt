@@ -88,6 +88,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderCopy
@@ -200,7 +201,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   val query by vm.query.collectAsState()
   val settings by vm.settings.collectAsState()
   var creating by remember { mutableStateOf(false) }
-  var renaming by remember { mutableStateOf<NotebookMeta?>(null) }
+  var editing by remember { mutableStateOf<NotebookMeta?>(null) }
   var deleting by remember { mutableStateOf<NotebookMeta?>(null) }
   /** A folder being made, and where. */
   var newFolder by remember { mutableStateOf<NewFolderRequest?>(null) }
@@ -245,7 +246,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     kotlinx.coroutines.delay(1200)
     shownAdded = id
   }
-  var renamingFolder by remember { mutableStateOf<Folder?>(null) }
+  var editingFolder by remember { mutableStateOf<Folder?>(null) }
   var deletingFolder by remember { mutableStateOf<Folder?>(null) }
   var backups by remember { mutableStateOf(false) }
   var showSettings by remember { mutableStateOf(false) }
@@ -376,8 +377,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       onFold = { id -> collapsed = if (id in collapsed) collapsed - id else collapsed + id },
       onSelect = { vm.go(it); drawer = false },
       onNewFolder = { newFolder = NewFolderRequest(it) },
-      onRenameFolder = { renamingFolder = it },
-      onRecolorFolder = vm::recolorFolder,
+      onEditFolder = { editingFolder = it },
       onMoveFolder = { movingFolder = it },
       vanishing = vanishing,
       fresh = freshFolders,
@@ -635,8 +635,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                   onPick = { picked = (picked ?: emptySet()).let { if (key in it) it - key else it + key }.takeIf { it.isNotEmpty() } },
                   onOpen = { vm.go(f.id) },
                   onNewFolder = { newFolder = NewFolderRequest(f.id) },
-                  onRename = { renamingFolder = f },
-                  onRecolor = { vm.recolorFolder(f.id, it) },
+                  onEdit = { editingFolder = f },
                   onMove = { movingFolder = f },
                   onDelete = { deletingFolder = f },
                 )
@@ -667,9 +666,8 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                 picked = chosen?.contains(nb.id) == true,
                 onPick = { picked = (picked ?: emptySet()).let { if (nb.id in it) it - nb.id else it + nb.id }.takeIf { it.isNotEmpty() } },
                 onOpen = { if (inTrash) trashAction = nb else onOpen(nb.id) },
-                onRename = { renaming = nb },
+                onEdit = { editing = nb },
                 onDuplicate = { vm.duplicate(nb.id) },
-                onCover = { vm.setCover(nb.id, it) },
                 starred = nb.id in settings.starredNotebooks,
                 onStar = { vm.setStarred(nb.id, it) },
                 onMove = { moveTo(nb.id, it) },
@@ -726,10 +724,11 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       vm.create(it, onOpen)
     }
   }
-  renaming?.let { nb ->
-    RenameDialog(nb.title, onDismiss = { renaming = null }) {
-      vm.rename(nb.id, it)
-      renaming = null
+  editing?.let { nb ->
+    EditNotebookDialog(nb, onDismiss = { editing = null }) { name, cover ->
+      if (name != nb.title) vm.rename(nb.id, name)
+      if (cover != null && cover != nb.cover) vm.setCover(nb.id, cover)
+      editing = null
     }
   }
   if (deletingPicked) {
@@ -860,12 +859,22 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       moveFolderTo(f, parent)
     }
   }
-  renamingFolder?.let { f ->
-    NameDialog(title = stringResource(R.string.rename_folder), initial = f.name, placeholder = stringResource(R.string.folder_name), confirm = stringResource(R.string.rename), onDismiss = { renamingFolder = null }) {
-      vm.renameFolder(f.id, it)
-      renamingFolder = null
+  editingFolder?.let { f ->
+    NameColourDialog(
+      title = stringResource(R.string.edit_folder),
+      look = NameCardLook.FOLDER,
+      initialName = f.name,
+      placeholder = stringResource(R.string.folder_name),
+      initialColor = f.color,
+      confirm = stringResource(R.string.save),
+      onDismiss = { editingFolder = null },
+    ) { name, color ->
+      if (name != f.name) vm.renameFolder(f.id, name)
+      if (color != null && color != f.color) vm.recolorFolder(f.id, color)
+      editingFolder = null
     }
   }
+
   deletingFolder?.let { f ->
     ConfirmDialog(
       title = stringResource(R.string.delete_the_n_folder, f.name),
@@ -910,8 +919,7 @@ private fun Sidebar(
   onFold: (String) -> Unit,
   onSelect: (String?) -> Unit,
   onNewFolder: (parentId: String?) -> Unit,
-  onRenameFolder: (Folder) -> Unit,
-  onRecolorFolder: (String, Int) -> Unit,
+  onEditFolder: (Folder) -> Unit,
   onMoveFolder: (Folder) -> Unit,
   onDeleteFolder: (Folder) -> Unit,
   onBackup: () -> Unit,
@@ -1057,8 +1065,7 @@ private fun Sidebar(
             offset = menuBeside(),
             onDismiss = { menu = false },
             onNewFolder = { onNewFolder(f.id) },
-            onRename = { onRenameFolder(f) },
-            onRecolor = { onRecolorFolder(f.id, it) },
+            onEdit = { onEditFolder(f) },
             onMove = { onMoveFolder(f) },
             onDelete = { onDeleteFolder(f) },
           )
@@ -1162,28 +1169,86 @@ private fun folderWash(color: Color): Brush {
 
 /** Naming a new folder and choosing its colour. */
 @Composable
-private fun NewFolderDialog(title: String, placeholder: String, initialColor: Int, onDismiss: () -> Unit, onCreate: (String, Int) -> Unit) {
+private fun NewFolderDialog(title: String, placeholder: String, initialColor: Int, onDismiss: () -> Unit, onCreate: (String, Int) -> Unit) =
+  NameColourDialog(title, NameCardLook.FOLDER, initialName = "", placeholder, initialColor, stringResource(R.string.create), onDismiss) { name, color -> onCreate(name, color ?: initialColor) }
+
+/** What the name-and-colour card shows beside its title. */
+internal enum class NameCardLook { FOLDER, NOTEBOOK, DOCUMENT }
+
+/** Editing a notebook (from its hold menu, or its name in the notebook): its name, and its cover colour
+ *  unless it's a PDF, picture or scan, which have no cover. */
+@Composable
+internal fun EditNotebookDialog(nb: NotebookMeta, onDismiss: () -> Unit, onSave: (String, Int?) -> Unit) {
+  val document = nb.kind != com.tali.notes.data.DocKind.NOTEBOOK
+  NameColourDialog(
+    title = if (document) stringResource(R.string.edit) else stringResource(R.string.edit_notebook),
+    look = if (document) NameCardLook.DOCUMENT else NameCardLook.NOTEBOOK,
+    initialName = nb.title,
+    placeholder = stringResource(R.string.notebook_name),
+    initialColor = if (document) null else nb.cover,
+    confirm = stringResource(R.string.save),
+    onDismiss = onDismiss,
+  ) { name, cover -> onSave(name, cover) }
+}
+
+/**
+ * The one card for naming something and choosing its colour: a new folder, and editing a folder or a
+ * notebook (the hold menus' *Edit*). The picture beside the title takes the colour as it's chosen.
+ * No colours when [initialColor] is null. A blank name keeps [initialName] (or [placeholder] when new).
+ */
+@Composable
+internal fun NameColourDialog(
+  title: String,
+  look: NameCardLook,
+  initialName: String,
+  placeholder: String,
+  initialColor: Int?,
+  confirm: String,
+  onDismiss: () -> Unit,
+  onConfirm: (String, Int?) -> Unit,
+) {
   val c = Tali.colors
-  var name by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
+  var name by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(initialName, androidx.compose.ui.text.TextRange(0, initialName.length))) }
   var color by remember { mutableStateOf(initialColor) }
+  val shown by animateColorAsState(Color(color ?: 0xFF8E7CC3.toInt()), tween(220), label = "cardColour")
+  // On a short screen (a phone on its side) it's tighter, so it fits without scrolling.
+  val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < SHORT_DP
   DialogCard(onDismiss, width = 480) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(folderWash(Color(color))), contentAlignment = Alignment.Center) {
-        Icon(Icons.Outlined.Folder, null, tint = Color(color), modifier = Modifier.size(24.dp))
-      }
+      NameCardPicture(look, shown)
       Spacer(Modifier.width(14.dp))
-      Text(title, style = MaterialTheme.typography.titleLarge, color = c.ink)
+      Text(title, style = MaterialTheme.typography.titleLarge, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    Spacer(Modifier.height(18.dp))
+    Spacer(Modifier.height(if (short) 10.dp else 18.dp))
     TitleField(name, { name = it }, placeholder)
-    Spacer(Modifier.height(16.dp))
-    SectionLabel(stringResource(R.string.colour))
-    Spacer(Modifier.height(6.dp))
-    Box(Modifier.offset(x = (-12).dp)) { CoverSwatches(current = color) { color = it } }
-    Spacer(Modifier.height(22.dp))
+    if (color != null) {
+      Spacer(Modifier.height(if (short) 6.dp else 16.dp))
+      if (!short) {
+        SectionLabel(stringResource(R.string.colour))
+        Spacer(Modifier.height(6.dp))
+      }
+      Box(Modifier.offset(x = (-12).dp)) { CoverSwatches(current = color!!) { color = it } }
+    }
+    Spacer(Modifier.height(if (short) 8.dp else 22.dp))
     ButtonRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
       QuietButton(stringResource(R.string.cancel), onClick = onDismiss)
-      PrimaryButton(stringResource(R.string.create)) { onCreate(name.text.ifBlank { placeholder }, color) }
+      PrimaryButton(confirm) { onConfirm(name.text.trim().ifBlank { initialName.ifBlank { placeholder } }, color) }
+    }
+  }
+}
+
+/** The small picture beside the name card's title: a folder, a notebook with its spine, or a page. */
+@Composable
+private fun NameCardPicture(look: NameCardLook, color: Color) {
+  val c = Tali.colors
+  Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (look == NameCardLook.DOCUMENT) SolidColor(c.accentSoft) else folderWash(color)), contentAlignment = Alignment.Center) {
+    when (look) {
+      NameCardLook.FOLDER -> Icon(Icons.Outlined.Folder, null, tint = color, modifier = Modifier.size(24.dp))
+      NameCardLook.NOTEBOOK ->
+        Row(Modifier.size(width = 22.dp, height = 28.dp).shadow(1.dp, RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp)).background(Color.White)) {
+          Box(Modifier.fillMaxHeight().width(6.dp).background(color))
+        }
+      NameCardLook.DOCUMENT -> Icon(Icons.Outlined.Description, null, tint = c.accent, modifier = Modifier.size(24.dp))
     }
   }
 }
@@ -1230,7 +1295,7 @@ private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int?, sel
 }
 
 @Composable
-private fun CoverSwatches(current: Int, menuRing: SlidingSelection? = null, onPick: (Int) -> Unit) {
+private fun CoverSwatches(current: Int, onPick: (Int) -> Unit) {
   val c = Tali.colors
   val ring = rememberSlidingSelection()
   androidx.compose.foundation.layout.FlowRow(
@@ -1240,7 +1305,7 @@ private fun CoverSwatches(current: Int, menuRing: SlidingSelection? = null, onPi
     maxItemsInEachRow = 9,
   ) {
     com.tali.notes.data.PICK_COLORS.forEach { col ->
-      Box(Modifier.slidingOption(ring, col).then(if (menuRing != null) Modifier.holdRow(menuRing, "colour-$col") { onPick(col) } else Modifier).size(26.dp).clip(CircleShape).background(Color(col)).clickable(interactionSource = null, indication = null, role = Role.RadioButton) { onPick(col) })
+      Box(Modifier.slidingOption(ring, col).size(26.dp).clip(CircleShape).background(Color(col)).clickable(interactionSource = null, indication = null, role = Role.RadioButton) { onPick(col) })
     }
   }
 }
@@ -1328,9 +1393,8 @@ private fun NotebookCard(
   picked: Boolean = false,
   onPick: () -> Unit = {},
   onOpen: () -> Unit,
-  onRename: () -> Unit,
+  onEdit: () -> Unit,
   onDuplicate: () -> Unit,
-  onCover: (Int) -> Unit,
   onMove: (String?) -> Unit,
   onDelete: () -> Unit,
   inTrash: Boolean = false,
@@ -1433,28 +1497,22 @@ private fun NotebookCard(
       val beside = menuBeside()
       DropdownMenu(expanded = menu, onDismissRequest = { menu = false; moving = false }, offset = beside, shape = RoundedCornerShape(16.dp), containerColor = c.surface, modifier = Modifier.holdMenu(ring)) {
         if (!moving) {
-          HoldMenuColumns(actions = {
+          // Only buttons (the owner, 6 Dec 2026): name and cover colour are one *Edit* card.
+          HoldMenuColumns(rows = 6, actions = {
           HoldMenuItem("nb1", ring, text = { Text(stringResource(R.string.select)) }, leadingIcon = { Icon(Icons.Outlined.CheckCircle, null) }, onClick = { menu = false; onPick() })
           HoldMenuItem("nb2", ring, 
             text = { Text(if (starred) stringResource(R.string.remove_star) else stringResource(R.string.star)) },
             leadingIcon = { Icon(if (starred) Icons.Filled.Star else Icons.Outlined.StarBorder, null) },
             onClick = { menu = false; onStar(!starred) },
           )
-          HoldMenuItem("nb3", ring, text = { Text(stringResource(R.string.rename)) }, leadingIcon = { Icon(Icons.Outlined.Edit, null) }, onClick = { menu = false; onRename() })
+          HoldMenuItem("nb3", ring, text = { Text(stringResource(R.string.edit)) }, leadingIcon = { Icon(Icons.Outlined.Edit, null) }, onClick = { menu = false; onEdit() })
+          }, side = {
           HoldMenuItem("nb4", ring, text = { Text(stringResource(R.string.duplicate)) }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) }, onClick = { menu = false; onDuplicate() })
           HoldMenuItem("nb5", ring, 
             text = { Text(stringResource(R.string.move_to_folder)) },
             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, null) },
             onClick = { moving = true },
           )
-          }, side = {
-          // Only a notebook has a cover (its spine).
-          if (!document) {
-            CoverSwatches(current = nb.cover, menuRing = ring) {
-              onCover(it)
-              menu = false
-            }
-          }
           HorizontalDivider(color = c.line)
           HoldMenuItem("nb6", ring, text = { Text(stringResource(R.string.delete), color = c.danger) }, leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.Trash, null, tint = c.danger) }, onClick = { menu = false; onDelete() })
           })
@@ -1578,8 +1636,7 @@ private fun FolderMenu(
   expanded: Boolean,
   onDismiss: () -> Unit,
   onNewFolder: () -> Unit,
-  onRename: () -> Unit,
-  onRecolor: (Int) -> Unit,
+  onEdit: () -> Unit,
   onMove: () -> Unit,
   onDelete: () -> Unit,
   /** Starts picking with this folder picked, as a notebook's hold menu does (where folders can be picked). */
@@ -1589,7 +1646,7 @@ private fun FolderMenu(
   val c = Tali.colors
   val ring = rememberSlidingSelection()
   DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, offset = offset, shape = RoundedCornerShape(16.dp), containerColor = c.surface, modifier = Modifier.holdMenu(ring)) {
-    HoldMenuColumns(actions = {
+    HoldMenuColumns(rows = if (onSelect != null) 5 else 4, actions = {
     if (onSelect != null) {
       HoldMenuItem("f1", ring, text = { Text(stringResource(R.string.select)) }, leadingIcon = { Icon(Icons.Outlined.CheckCircle, null) }, onClick = {
         onDismiss()
@@ -1600,19 +1657,15 @@ private fun FolderMenu(
       onDismiss()
       onNewFolder()
     })
-    HoldMenuItem("f3", ring, text = { Text(stringResource(R.string.rename)) }, leadingIcon = { Icon(Icons.Outlined.Edit, null) }, onClick = {
+    HoldMenuItem("f3", ring, text = { Text(stringResource(R.string.edit)) }, leadingIcon = { Icon(Icons.Outlined.Edit, null) }, onClick = {
       onDismiss()
-      onRename()
+      onEdit()
     })
+    }, side = {
     HoldMenuItem("f4", ring, text = { Text(stringResource(R.string.move_to_2)) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, null) }, onClick = {
       onDismiss()
       onMove()
     })
-    }, side = {
-    CoverSwatches(current = f.color, menuRing = ring) {
-      onRecolor(it)
-      onDismiss()
-    }
     HorizontalDivider(color = c.line)
     HoldMenuItem("f5", ring, text = { Text(stringResource(R.string.delete_folder), color = c.danger) }, leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.Trash, null, tint = c.danger) }, onClick = {
       onDismiss()
@@ -1633,8 +1686,7 @@ private fun FolderTile(
   onPick: () -> Unit = {},
   onOpen: () -> Unit,
   onNewFolder: () -> Unit,
-  onRename: () -> Unit,
-  onRecolor: (Int) -> Unit,
+  onEdit: () -> Unit,
   onMove: () -> Unit,
   onDelete: () -> Unit,
 ) {
@@ -1689,7 +1741,7 @@ private fun FolderTile(
         )
       }
     }
-    FolderMenu(f, menu, { menu = false }, onNewFolder, onRename, onRecolor, onMove, onDelete, onSelect = onPick, offset = menuBeside())
+    FolderMenu(f, menu, { menu = false }, onNewFolder, onEdit, onMove, onDelete, onSelect = onPick, offset = menuBeside())
   }
 }
 
@@ -2052,19 +2104,21 @@ internal fun androidx.compose.foundation.layout.BoxScope.menuBeside(): androidx.
   return with(LocalDensity.current) { androidx.compose.ui.unit.DpOffset(size.width.toDp() + 8.dp, -size.height.toDp()) }
 }
 
-/** A hold menu's actions with its colours and Delete under them, or, on a short screen (a phone on
- *  its side), beside them in a second column, so the whole menu shows (it was cut off and scrolled). */
+/** A hold menu's rows ([rows] of them) in one column, or, when they wouldn't all fit the screen's
+ *  height (a phone on its side), [actions] and [side] in two columns side by side, so the whole menu
+ *  shows (it was cut off and scrolled). A menu is only buttons, so both columns read alike. */
 @Composable
-internal fun HoldMenuColumns(actions: @Composable () -> Unit, side: @Composable () -> Unit) {
-  val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < SHORT_DP
-  if (!short) {
+internal fun HoldMenuColumns(rows: Int, actions: @Composable () -> Unit, side: @Composable () -> Unit) {
+  val height = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+  // A row is 48 dp; the menu keeps 48 dp from the screen's edges and the system bars take some more.
+  if (rows * 48 + 24 <= height - 80) {
     Column { actions(); side() }
     return
   }
   Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
-    Column(Modifier.width(230.dp)) { actions() }
+    Column(Modifier.width(220.dp)) { actions() }
     Box(Modifier.fillMaxHeight().padding(vertical = 8.dp).width(1.dp).background(Tali.colors.line))
-    Column(Modifier.width(300.dp)) { side() }
+    Column(Modifier.width(220.dp)) { side() }
   }
 }
 

@@ -139,6 +139,9 @@
     <string name="draws">Dessine</string>
     <string name="duplicate">Dupliquer</string>
     <string name="each_slide_you_imported_comes_back">"Chaque diapositive importée revient sur sa propre page, avec vos notes dessus. "</string>
+    <string name="edit">Modifier</string>
+    <string name="edit_folder">Modifier le dossier</string>
+    <string name="edit_notebook">Modifier le carnet</string>
     <string name="edit_paper">Modifier le papier</string>
     <string name="edit_text">Modifier le texte</string>
     <string name="edited">"Modifié "</string>
@@ -394,8 +397,6 @@
     <string name="remove_n">Retirer « %1$s » ?</string>
     <string name="remove_this_pen">Retirer ce stylo</string>
     <string name="rename">Renommer</string>
-    <string name="rename_folder">Renommer le dossier</string>
-    <string name="rename_notebook">Renommer le carnet</string>
     <string name="rename_shape">Renommer la forme</string>
     <string name="rename_voice_memo">Renommer le mémo vocal</string>
     <string name="reset">Réinitialiser</string>

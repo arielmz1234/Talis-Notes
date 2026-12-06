@@ -139,6 +139,9 @@
     <string name="draws">Dibuja</string>
     <string name="duplicate">Duplicar</string>
     <string name="each_slide_you_imported_comes_back">"Cada diapositiva que importaste vuelve como su propia página, con lo que escribiste encima. "</string>
+    <string name="edit">Editar</string>
+    <string name="edit_folder">Editar carpeta</string>
+    <string name="edit_notebook">Editar cuaderno</string>
     <string name="edit_paper">Editar papel</string>
     <string name="edit_text">Editar texto</string>
     <string name="edited">"Editado "</string>
@@ -394,8 +397,6 @@
     <string name="remove_n">¿Quitar «%1$s»?</string>
     <string name="remove_this_pen">Quitar este bolígrafo</string>
     <string name="rename">Cambiar nombre</string>
-    <string name="rename_folder">Cambiar nombre de la carpeta</string>
-    <string name="rename_notebook">Cambiar nombre del cuaderno</string>
     <string name="rename_shape">Cambiar nombre de la forma</string>
     <string name="rename_voice_memo">Cambiar nombre de la nota de voz</string>
     <string name="reset">Restablecer</string>

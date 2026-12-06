@@ -139,6 +139,9 @@
     <string name="draws">Draws</string>
     <string name="duplicate">Duplicate</string>
     <string name="each_slide_you_imported_comes_back">"Each slide you imported comes back as its own page, with your writing on it. "</string>
+    <string name="edit">Edit</string>
+    <string name="edit_folder">Edit folder</string>
+    <string name="edit_notebook">Edit notebook</string>
     <string name="edit_paper">Edit paper</string>
     <string name="edit_text">Edit text</string>
     <string name="edited">"Edited "</string>
@@ -394,8 +397,6 @@
     <string name="remove_n">Remove “%1$s”?</string>
     <string name="remove_this_pen">Remove this pen</string>
     <string name="rename">Rename</string>
-    <string name="rename_folder">Rename folder</string>
-    <string name="rename_notebook">Rename notebook</string>
     <string name="rename_shape">Rename shape</string>
     <string name="rename_voice_memo">Rename voice memo</string>
     <string name="reset">Reset</string>

@@ -140,6 +140,9 @@
     <string name="draws">מצייר</string>
     <string name="duplicate">שכפול</string>
     <string name="each_slide_you_imported_comes_back">"כל שקופית שייבאת חוזרת כעמוד משלה, עם הכתיבה שלך עליה. "</string>
+    <string name="edit">עריכה</string>
+    <string name="edit_folder">עריכת תיקייה</string>
+    <string name="edit_notebook">עריכת מחברת</string>
     <string name="edit_paper">עריכת דף</string>
     <string name="edit_text">עריכת טקסט</string>
     <string name="edited">"נערך "</string>
@@ -395,8 +398,6 @@
     <string name="remove_n">להסיר את \"%1$s\"?</string>
     <string name="remove_this_pen">הסרת העט הזה</string>
     <string name="rename">שינוי שם</string>
-    <string name="rename_folder">שינוי שם לתיקייה</string>
-    <string name="rename_notebook">שינוי שם למחברת</string>
     <string name="rename_shape">שינוי שם לצורה</string>
     <string name="rename_voice_memo">שינוי שם להקלטה</string>
     <string name="reset">איפוס</string>

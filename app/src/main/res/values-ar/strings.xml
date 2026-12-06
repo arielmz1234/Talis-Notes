@@ -139,6 +139,9 @@
     <string name="draws">يرسم</string>
     <string name="duplicate">تكرار</string>
     <string name="each_slide_you_imported_comes_back">"كل شريحة استوردتها تعود صفحة مستقلة، وعليها ما كتبته. "</string>
+    <string name="edit">تعديل</string>
+    <string name="edit_folder">تعديل المجلد</string>
+    <string name="edit_notebook">تعديل الدفتر</string>
     <string name="edit_paper">تعديل الورق</string>
     <string name="edit_text">تعديل النص</string>
     <string name="edited">"عُدّل "</string>
@@ -394,8 +397,6 @@
     <string name="remove_n">إزالة «%1$s»؟</string>
     <string name="remove_this_pen">إزالة هذا القلم</string>
     <string name="rename">إعادة تسمية</string>
-    <string name="rename_folder">إعادة تسمية المجلد</string>
-    <string name="rename_notebook">إعادة تسمية الدفتر</string>
     <string name="rename_shape">إعادة تسمية الشكل</string>
     <string name="rename_voice_memo">إعادة تسمية المذكرة الصوتية</string>
     <string name="reset">إعادة ضبط</string>

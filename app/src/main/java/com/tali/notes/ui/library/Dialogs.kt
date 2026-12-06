@@ -324,11 +324,7 @@ fun NewNotebookDialog(
   }
 }
 
-@Composable
-fun RenameDialog(current: String, onDismiss: () -> Unit, onRename: (String) -> Unit) =
-  NameDialog(title = stringResource(R.string.rename_notebook), initial = current, placeholder = stringResource(R.string.notebook_name), confirm = stringResource(R.string.rename), onDismiss = onDismiss, onConfirm = onRename)
-
-/** A dialog with one name field, used for renaming and for new folders. */
+/** A dialog with one name field (renaming a saved shape). */
 @Composable
 fun NameDialog(title: String, initial: String, placeholder: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
   val c = Tali.colors
