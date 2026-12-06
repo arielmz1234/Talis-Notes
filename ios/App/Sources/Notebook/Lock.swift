@@ -12,8 +12,13 @@ struct LockState {
   var timer: Timer?
   /// When the pencil last touched: a hand resting while she writes mustn't unlock anything.
   var lastPencilAt: Date?
-  /// When a hold last unlocked something: the finger lifting afterwards isn't a tap.
+  /// When a hold last unlocked or picked something up: the finger lifting afterwards isn't a tap.
   var unlockedAt: Date?
+  /// A finger held on a shape, picture or text box to pick it up (`PickHold.swift`).
+  var pickTarget: String?
+  var pickAt: CGPoint = .zero
+  var pickRadius: CGFloat = 0
+  var pickTimer: Timer?
   let cues = LockCueView()
 }
 

@@ -33,7 +33,7 @@ enum DropTarget: Equatable {
 final class LibraryCarry {
   /// What's being carried, nil when nothing is.
   private(set) var item: LibraryDrag.Item?
-  /// Where it was picked up from: the side menu's rows are carried as a small pill.
+  /// Where it was picked up from: a side-menu row is carried as a tile as wide as the row.
   private(set) var fromSidebar = false
   /// The finger, in the window.
   private(set) var at: CGPoint = .zero
@@ -75,10 +75,11 @@ final class LibraryCarry {
   func start(_ item: LibraryDrag.Item, at p: CGPoint, card: CGRect, fromSidebar: Bool) {
     self.fromSidebar = fromSidebar
     if fromSidebar {
-      // A side-menu row is carried as the whole folder tile, as in the library, the finger on its
-      // folder icon.
-      size = CGSize(width: 260, height: 76)
-      grab = CGSize(width: size.width / 2 - 44, height: 0)
+      // A side-menu row is carried as the whole folder tile, as in the library, but as wide as the
+      // row it came from (a library-sized tile spilled out of the iPhone's drawer), a little taller,
+      // and held where the finger took the row.
+      size = CGSize(width: card.width, height: max(card.height, 60))
+      grab = CGSize(width: card.midX - p.x, height: card.midY - p.y)
     } else {
       grab = CGSize(width: card.midX - p.x, height: card.midY - p.y)
       size = card.size

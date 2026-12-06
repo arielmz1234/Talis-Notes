@@ -15,6 +15,13 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 6 Dec 2026, afternoon: glass in the notebook again, and finger hold picks up (branch `ios-liquid-glass`, built in CI)
+
+- **The notebook is glassy again** in the Glass style (the owner: since Glass is a style of its own in Settings, the notebook should have it too). The overnight notebook changes are back (`git checkout b47deb4 -- App/Sources/Notebook`): toolbars, panels, cards and the ⋯ menu are Liquid Glass (`menuCardSurface` is back in `Glass.swift`), and no longer `glassHere = false`, so the gliding selectors there are glass lenses too. Cloudy and Minimal keep the drawn notebook. The Settings hint says so in all six languages.
+- **A folder carried from the side menu fits it**: the tile is as wide as the row it came from (the iPhone's drawer showed a library-sized tile spilling out of it, the owner's video), held where the finger took it.
+- **Finger hold picks up objects** (the ⋯ menu, off at first, app-wide `fingerPicksUp`; Android item 118 the same): a fingertip held still 0.5 s on a shape, a picture or a text box picks it up as a lasso tap does, with any tool but the lasso. Never handwriting, area fills, PDF pages or locked things (`objectAt`). Guarded like hold-to-unlock: fingertip-sized (`palmRadius`), no pencil in the last 1.5 s, no move past 5 pt, no growth past 1.5× its first radius, no second finger, the system's palm rejection cancels it; afterwards the lift isn't a tap and the page doesn't slide (`PickHold.swift`).
+- Checked: built in CI. Not tried on a device.
+
 ## 6 Dec 2026, midday: the hold, carrying and gliding glass (branch `ios-liquid-glass`, built in CI)
 
 The owner's next list, after trying the morning's build:

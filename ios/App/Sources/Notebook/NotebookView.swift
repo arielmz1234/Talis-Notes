@@ -113,6 +113,8 @@ struct NotebookView: View {
   /// Draw with finger: -1 Auto, 0 off, 1 on (app-wide, as on Android).
   @AppStorage("fingerDraws") private var fingerDrawsRaw = -1
   @AppStorage("smartUndo") private var smartUndo = true
+  /// Finger hold picks up objects (the ⋯ menu; off at first, app-wide, as on Android).
+  @AppStorage("fingerPicksUp") private var fingerPicksUp = false
   @AppStorage("inkBetweenPages") private var between = false
   // On unless she turns it off (the owner, 1 Dec 2026).
   @AppStorage("hideNavBar") private var fullScreen = true
@@ -149,7 +151,8 @@ struct NotebookView: View {
           topClearance: (narrow ? 164 : 104) * k,
           leftInset: stripShown ? stripRoom : 0,
           settings: CanvasSettings(
-            paper: paperSpec, fingerDraws: fingerDraws, smartUndo: smartUndo, between: between, pageGuides: PaperSettings.shared.pageGuides),
+            paper: paperSpec, fingerDraws: fingerDraws, smartUndo: smartUndo, between: between, pageGuides: PaperSettings.shared.pageGuides,
+            fingerPicksUp: fingerPicksUp),
           bridge: bridge,
           eraser: EraserSettings(precise: eraserPrecise, size: Float(eraserSize), affects: eraserAffects, fills: eraserFills, scribbleDelete: scribbleDelete),
           shape: shapeSource,
@@ -831,7 +834,7 @@ struct NotebookView: View {
       },
       dark: $dark,
       fingerDraws: Binding(get: { fingerDraws }, set: { fingerDrawsRaw = $0 == nil ? -1 : ($0! ? 1 : 0) }),
-      smartUndo: $smartUndo, between: $between,
+      smartUndo: $smartUndo, fingerPicksUp: $fingerPicksUp, between: $between,
       pageGuides: Binding(get: { PaperSettings.shared.pageGuides }, set: { PaperSettings.shared.pageGuides = $0 }), fullScreen: $fullScreen,
       onEndless: { on in
         endless = on

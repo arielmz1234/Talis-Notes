@@ -14,6 +14,8 @@ struct CanvasSettings: Equatable {
   var between: Bool
   /// Faint A4 page edges on an endless canvas.
   var pageGuides = false
+  /// Finger hold picks up objects: a fingertip held on a shape, picture or text box picks it up.
+  var fingerPicksUp = false
 }
 
 /// The ⋯ menu (Android's `MoreMenu`), kept compact: the actions as tiles, the paper choices, then
@@ -27,6 +29,7 @@ struct MoreMenu<Papers: View>: View {
   @Binding var dark: Bool
   @Binding var fingerDraws: Bool?
   @Binding var smartUndo: Bool
+  @Binding var fingerPicksUp: Bool
   @Binding var between: Bool
   @Binding var pageGuides: Bool
   @Binding var fullScreen: Bool
@@ -64,6 +67,8 @@ struct MoreMenu<Papers: View>: View {
         fingerDraws = fingerDraws == nil ? true : (fingerDraws! ? false : nil)
       }
       row(.material(.undo), L("tap_2_fingers_to_undo_3"), checked: smartUndo) { smartUndo.toggle() }
+      row(.system("hand.raised"), L("finger_hold_picks_up"), checked: fingerPicksUp) { fingerPicksUp.toggle() }
+        .accessibilityIdentifier("finger-picks-up")
       if paged {
         row(.system("arrow.up.and.down.text.horizontal"), L("write_between_pages"), checked: between) { between.toggle() }
       } else {

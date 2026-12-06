@@ -1108,6 +1108,47 @@
         }
       }
     },
+    "finger_hold_picks_up": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finger hold picks up objects"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantener el dedo selecciona objetos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenir le doigt sélectionne les objets"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segurar com o dedo seleciona objetos"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الضغط المطوّل بالإصبع يحدد العناصر"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "החזקה באצבע בוחרת פריטים"
+          }
+        }
+      }
+    },
     "folder_goes_with_everything_in_it": {
       "extractionState": "manual",
       "localizations": {
@@ -35185,37 +35226,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple's Liquid Glass across the library, over the sky and clouds. Notebooks keep their own look."
+            "value": "Apple's Liquid Glass in the library and in notebooks, over the sky and clouds."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El Liquid Glass de Apple en toda la biblioteca, sobre el cielo y las nubes. Los cuadernos mantienen su propio aspecto."
+            "value": "El Liquid Glass de Apple en la biblioteca y en los cuadernos, sobre el cielo y las nubes."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le Liquid Glass d'Apple dans toute la bibliothèque, au-dessus du ciel et des nuages. Les carnets gardent leur propre style."
+            "value": "Le Liquid Glass d'Apple dans la bibliothèque et les carnets, au-dessus du ciel et des nuages."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Liquid Glass da Apple em toda a biblioteca, sobre o céu e as nuvens. Os cadernos mantêm seu próprio visual."
+            "value": "O Liquid Glass da Apple na biblioteca e nos cadernos, sobre o céu e as nuvens."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "زجاج Liquid Glass من Apple في المكتبة كلها، فوق السماء والغيوم. تحتفظ الدفاتر بمظهرها الخاص."
+            "value": "زجاج Liquid Glass من Apple في المكتبة وفي الدفاتر، فوق السماء والغيوم."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "ה-Liquid Glass של Apple בכל הספרייה, מעל השמיים והעננים. המחברות שומרות על המראה שלהן."
+            "value": "ה-Liquid Glass של Apple בספרייה ובמחברות, מעל השמיים והעננים."
           }
         }
       }

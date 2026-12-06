@@ -64,12 +64,12 @@
     "he": "שחרר כדי להעביר לכאן"
   },
   "style_glass_hint": {
-    "en": "Apple's Liquid Glass across the library, over the sky and clouds. Notebooks keep their own look.",
-    "es": "El Liquid Glass de Apple en toda la biblioteca, sobre el cielo y las nubes. Los cuadernos mantienen su propio aspecto.",
-    "fr": "Le Liquid Glass d'Apple dans toute la bibliothèque, au-dessus du ciel et des nuages. Les carnets gardent leur propre style.",
-    "pt-BR": "O Liquid Glass da Apple em toda a biblioteca, sobre o céu e as nuvens. Os cadernos mantêm seu próprio visual.",
-    "ar": "زجاج Liquid Glass من Apple في المكتبة كلها، فوق السماء والغيوم. تحتفظ الدفاتر بمظهرها الخاص.",
-    "he": "ה-Liquid Glass של Apple בכל הספרייה, מעל השמיים והעננים. המחברות שומרות על המראה שלהן."
+    "en": "Apple's Liquid Glass in the library and in notebooks, over the sky and clouds.",
+    "es": "El Liquid Glass de Apple en la biblioteca y en los cuadernos, sobre el cielo y las nubes.",
+    "fr": "Le Liquid Glass d'Apple dans la bibliothèque et les carnets, au-dessus du ciel et des nuages.",
+    "pt-BR": "O Liquid Glass da Apple na biblioteca e nos cadernos, sobre o céu e as nuvens.",
+    "ar": "زجاج Liquid Glass من Apple في المكتبة وفي الدفاتر، فوق السماء والغيوم.",
+    "he": "ה-Liquid Glass של Apple בספרייה ובמחברות, מעל השמיים והעננים."
   },
   "n_moved_to_n": {
     "en": "“%1$@” moved to %2$@",
@@ -86,5 +86,13 @@
     "pt-BR": "Toque para desfazer",
     "ar": "انقر للتراجع",
     "he": "הקשה לביטול"
+  },
+  "finger_hold_picks_up": {
+    "en": "Finger hold picks up objects",
+    "es": "Mantener el dedo selecciona objetos",
+    "fr": "Maintenir le doigt sélectionne les objets",
+    "pt-BR": "Segurar com o dedo seleciona objetos",
+    "ar": "الضغط المطوّل بالإصبع يحدد العناصر",
+    "he": "החזקה באצבע בוחרת פריטים"
   }
 }

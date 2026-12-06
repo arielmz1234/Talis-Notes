@@ -2,9 +2,9 @@ import SwiftUI
 
 /// The Glass style (Settings › Style › Glass, the first choice on iOS 26): the library's surfaces,
 /// bars, buttons, fields and menus are Apple's Liquid Glass, tinted with the colour family, over the
-/// same sky and clouds. A notebook keeps the app's own drawn look in every style (the owner, 6 Dec
-/// 2026: glass for the library only; `glassHere` is false inside it). Cloudy and Minimal keep the
-/// drawn surfaces everywhere. Before iOS 26 there is no Liquid Glass, so Glass looks as Cloudy does.
+/// same sky and clouds, and so are a notebook's toolbars, panels and menus (the owner, 6 Dec 2026:
+/// glass is a style of its own, so the notebook has it too). Cloudy and Minimal keep the drawn
+/// surfaces everywhere. Before iOS 26 there is no Liquid Glass, so Glass looks as Cloudy does.
 enum GlassLook {
   /// The stored choice (`glass`, on unless she picks Cloudy or Minimal).
   static let key = "glass"
@@ -57,6 +57,28 @@ extension View {
       GlassEffectContainer(spacing: spacing) { self }
     } else {
       self
+    }
+  }
+}
+
+extension View {
+  /// A drop-down card under the notebook's top bar (the ⋯ menu): Liquid Glass in the Glass style,
+  /// else the bar's own surface with a shadow.
+  func menuCardSurface(_ c: TaliColors) -> some View { modifier(MenuCardSurface(c: c)) }
+}
+
+private struct MenuCardSurface: ViewModifier {
+  var c: TaliColors
+  @AppStorage(GlassLook.key) private var glass = true
+  @Environment(\.glassHere) private var glassHere
+
+  func body(content: Content) -> some View {
+    let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+    if glass && glassHere && GlassLook.available {
+      content.clipShape(shape).taliGlass(in: shape, tint: GlassFrost.card(c))
+    } else {
+      content.background(c.surface).clipShape(RoundedRectangle(cornerRadius: 22))
+        .shadow(color: .black.opacity(c.isDark ? 0.5 : 0.16), radius: 18, y: 8)
     }
   }
 }

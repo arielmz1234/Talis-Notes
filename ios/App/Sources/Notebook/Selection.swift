@@ -115,6 +115,7 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
     edge.scrolled = { [weak self] in self?.pageScrolledUnderTheCarried() }
     lasso.edge = edge
     installLock(on: v)
+    installPickHold(on: v)
     installShotFlash(on: v)
   }
 
