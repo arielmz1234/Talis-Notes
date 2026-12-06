@@ -97,6 +97,9 @@ final class MenuSlide {
   }
 
   func clear() { lit = nil }
+
+  /// Whether a hold menu's rows are on screen.
+  var shown: Bool { !rows.isEmpty }
 }
 
 extension EnvironmentValues {
@@ -360,6 +363,7 @@ private struct HoldInstaller: UIViewRepresentable {
     private var carrying = false
     /// The finger went onto the held card's menu: it slides along the rows, and never carries.
     private var sliding = false
+    private var mayChoose = false
     private lazy var press: UILongPressGestureRecognizer = {
       let g = UILongPressGestureRecognizer(target: self, action: #selector(held(_:)))
       g.minimumPressDuration = 0.45
@@ -425,6 +429,7 @@ private struct HoldInstaller: UIViewRepresentable {
         heldAt = g.location(in: window)
         carrying = false
         sliding = false
+        mayChoose = false
         MenuSlide.shared.clear()
         // The finger is the card's now: the list doesn't scroll under it.
         if let pan = scroll?.panGestureRecognizer, carries(id) != nil {
@@ -435,6 +440,8 @@ private struct HoldInstaller: UIViewRepresentable {
       case .changed:
         guard heldCard != nil else { return }
         let p = g.location(in: window)
+        // Only once the menu shows: the finger off it, or slid along it.
+        if MenuSlide.shared.shown, !MenuSlide.shared.onMenu(p) || hypot(p.x - heldAt.x, p.y - heldAt.y) > 18 { mayChoose = true }
         if carrying {
           carry?.move(to: p)
         } else if sliding, MenuSlide.shared.leftMenu(p), let id = heldCard, let item = carries(id), let carry, let spots, let local = spots.frame(of: id) {
@@ -446,6 +453,11 @@ private struct HoldInstaller: UIViewRepresentable {
           onCarry()
           carry.start(item, at: heldAt, card: convert(local, to: window), fromSidebar: fromSidebar)
           carry.move(to: p)
+        } else if !sliding, MenuSlide.shared.onMenu(p), !mayChoose, hypot(p.x - heldAt.x, p.y - heldAt.y) <= 18 {
+          // A menu that opened under the still finger: lifting there must never choose the row
+          // under it (Android, a phone on its side, chose Duplicate). It counts once the finger has
+          // been off the menu, or slid along it.
+          return
         } else if sliding || MenuSlide.shared.onMenu(p) {
           // Onto the menu: the row under the finger lights up, as in iOS's own menus.
           sliding = true
