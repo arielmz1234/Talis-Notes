@@ -2467,37 +2467,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Backs up by itself a couple of minutes after you finish writing: one file per notebook in a “Tali's Notes” folder in your Drive, sending only the notebooks that changed. The app can only see its own files, nothing else in your Drive."
+            "value": "Backs up by itself a few seconds after you close a notebook, and when you leave the app: one file per notebook in a “Tali's Notes” folder in your Drive, sending only the notebooks that changed. The app can only see its own files, nothing else in your Drive."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hace la copia sola un par de minutos después de que termines de escribir: un archivo por cuaderno en una carpeta «Tali's Notes» de tu Drive, enviando solo los cuadernos que cambiaron. La app solo ve sus propios archivos, nada más de tu Drive."
+            "value": "Hace la copia sola unos segundos después de cerrar un cuaderno, y al salir de la app: un archivo por cuaderno en una carpeta «Tali's Notes» de tu Drive, enviando solo los cuadernos que cambiaron. La app solo ve sus propios archivos, nada más de tu Drive."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se sauvegarde tout seul quelques minutes après que vous avez fini d'écrire : un fichier par carnet dans un dossier « Tali's Notes » de votre Drive, en n'envoyant que les carnets modifiés. L'appli ne voit que ses propres fichiers, rien d'autre dans votre Drive."
+            "value": "Se sauvegarde tout seul quelques secondes après la fermeture d'un carnet, et quand vous quittez l'appli : un fichier par carnet dans un dossier « Tali's Notes » de votre Drive, en n'envoyant que les carnets modifiés. L'appli ne voit que ses propres fichiers, rien d'autre dans votre Drive."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faz o backup sozinho alguns minutos depois que você para de escrever: um arquivo por caderno numa pasta “Tali's Notes” do seu Drive, enviando só os cadernos que mudaram. O app só vê os próprios arquivos, nada mais do seu Drive."
+            "value": "Faz o backup sozinho alguns segundos depois que você fecha um caderno, e quando você sai do app: um arquivo por caderno numa pasta “Tali's Notes” do seu Drive, enviando só os cadernos que mudaram. O app só vê os próprios arquivos, nada mais do seu Drive."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ينسخ تلقائيًا بعد دقيقتين من انتهائك من الكتابة: ملف لكل دفتر في مجلد «Tali's Notes» على Drive، ويرسل فقط الدفاتر التي تغيّرت. لا يرى التطبيق إلا ملفاته، ولا شيء آخر في Drive."
+            "value": "ينسخ تلقائيًا بعد ثوانٍ من إغلاق الدفتر، وعند مغادرة التطبيق: ملف لكل دفتر في مجلد «Tali's Notes» على Drive، ويرسل فقط الدفاتر التي تغيّرت. لا يرى التطبيق إلا ملفاته، ولا شيء آخر في Drive."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "מגבה מעצמו כמה דקות אחרי שסיימת לכתוב: קובץ אחד לכל מחברת בתיקייה \"Tali's Notes\" ב-Drive שלך, ושולח רק מחברות שהשתנו. האפליקציה רואה רק את הקבצים שלה, שום דבר אחר ב-Drive."
+            "value": "מגבה מעצמו כמה שניות אחרי שסוגרים מחברת, וכשיוצאים מהאפליקציה: קובץ אחד לכל מחברת בתיקייה \"Tali's Notes\" ב-Drive שלך, ושולח רק מחברות שהשתנו. האפליקציה רואה רק את הקבצים שלה, שום דבר אחר ב-Drive."
           }
         }
       }
