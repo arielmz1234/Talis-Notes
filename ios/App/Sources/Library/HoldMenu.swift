@@ -78,7 +78,7 @@ private struct InWindowRoom: ViewModifier {
   }
 }
 
-private struct RoomLayout: Layout {
+private struct RoomLayout: SwiftUI.Layout {
   var room: CGSize
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
