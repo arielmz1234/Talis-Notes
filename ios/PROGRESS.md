@@ -21,6 +21,7 @@
 - `FolderHoldMenu(part:)` (`.actions` / `.side`); `LibraryView.menuSide(for:)` holds the notebook's colours and Delete.
 - The side menu's ScrollView (Cards.swift) has 10 pt inner padding, taken back with negative outer padding, so a folder row lit by a carried card isn't cut at its sides.
 - Android got the same two-column hold menu on short screens (1.0.75).
+- Fix after the owner tried it: the popover asks for the menu's size with no room given, so `ViewThatFits` answered with the one column's width (280) and then laid the two columns into it: the actions slid off the left and the colours were cut. `InWindowRoom` / `RoomLayout` lay the menu out in the room the key window has (less the safe area, 32 across and 44 down for the popover's margins and arrow) and report that size.
 
 ## 6 Dec 2026, late night: sideways carry found, hold menus never choose under a still finger (branch `ios-liquid-glass`, built in CI)
 

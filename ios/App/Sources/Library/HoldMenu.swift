@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import TaliCore
 
 /// A notebook's hold menu (Android's card menu): the app's own small card beside the notebook,
@@ -30,6 +31,11 @@ struct HoldMenu<Content: View, Side: View>: View {
       column(dense: true).frame(width: 280)
       ScrollView { column(dense: true) }.frame(width: 280)
     }
+    // The popover asks for the menu's size with no room given, so ViewThatFits answered with the one
+    // column's width and then laid the two columns into it: the actions slid off the left and the
+    // colours were cut (the owner's iPhone on its side, 6 Dec 2026). Lay it out in the room the
+    // window really has, and tell the popover that size.
+    .modifier(InWindowRoom())
     .environment(\.tali, c)
     .presentationCompactAdaptation(.popover)
     .popoverSurface(c.surface)
@@ -54,6 +60,36 @@ struct HoldMenu<Content: View, Side: View>: View {
     .environment(\.holdMenuDense, dense)
     .environment(\.holdMenuGroup, glide)
     .slidingHighlight(glide, selected: MenuSlide.shared.lit.map { AnyHashable($0) }, fill: .color(c.accentSoft), corner: 12)
+  }
+}
+
+/// Lays its content out in the room the window has for a popover (less the safe area and the popover's
+/// own margins and arrow), whatever size it's asked for, and reports the size that gives.
+private struct InWindowRoom: ViewModifier {
+  func body(content: Content) -> some View {
+    RoomLayout(room: Self.room()) { content }
+  }
+
+  @MainActor static func room() -> CGSize {
+    let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+    guard let window else { return CGSize(width: 600, height: 700) }
+    let b = window.bounds.size, i = window.safeAreaInsets
+    return CGSize(width: max(200, b.width - i.left - i.right - 32), height: max(160, b.height - i.top - i.bottom - 44))
+  }
+}
+
+private struct RoomLayout: Layout {
+  var room: CGSize
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard let only = subviews.first else { return .zero }
+    let size = only.sizeThatFits(ProposedViewSize(room))
+    return CGSize(width: min(size.width, room.width), height: min(size.height, room.height))
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    guard let only = subviews.first else { return }
+    only.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: ProposedViewSize(room))
   }
 }
 
