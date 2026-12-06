@@ -67,7 +67,7 @@ struct MoreMenu<Papers: View>: View {
         fingerDraws = fingerDraws == nil ? true : (fingerDraws! ? false : nil)
       }
       row(.material(.undo), L("tap_2_fingers_to_undo_3"), checked: smartUndo) { smartUndo.toggle() }
-      row(.system("hand.raised"), L("finger_hold_picks_up"), checked: fingerPicksUp) { fingerPicksUp.toggle() }
+      row(.holdPick, L("finger_hold_picks_up"), checked: fingerPicksUp) { fingerPicksUp.toggle() }
         .accessibilityIdentifier("finger-picks-up")
       if paged {
         row(.system("arrow.up.and.down.text.horizontal"), L("write_between_pages"), checked: between) { between.toggle() }
@@ -151,6 +151,8 @@ struct MenuParts {
 enum MenuIcon {
   case system(String)
   case material(MaterialIcon)
+  /// Finger hold picks up: a fingertip on a ring with arrows (Android's `TaliIcons.HoldPick`).
+  case holdPick
 
   /// [size]: the symbol's font size; Material's icons are drawn a little larger, as their 24-unit
   /// grid leaves room round the shape.
@@ -158,7 +160,62 @@ enum MenuIcon {
     switch self {
     case .system(let name): Image(systemName: name).font(.system(size: size)).foregroundStyle(color)
     case .material(let icon): MaterialIconView(icon: icon, color: color, size: size * 1.3)
+    case .holdPick:
+      HoldPickGlyph()
+        .stroke(color, style: StrokeStyle(lineWidth: size * 1.3 * 1.6 / 24, lineCap: .round, lineJoin: .round))
+        .frame(width: size * 1.3, height: size * 1.3)
     }
+  }
+}
+
+/// A fingertip pressing on a ring, with arrows up and to each side, on a 24-unit grid (the finger
+/// drawn over the ring, which stops where it meets it). Android draws the same lines.
+struct HoldPickGlyph: Shape {
+  func path(in rect: CGRect) -> Path {
+    var p = Path()
+    /// Points round a circle, degrees with 270 up (y down), added as lines.
+    func arc(_ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat, _ a0: CGFloat, _ a1: CGFloat) {
+      let steps = 16
+      for i in 0...steps {
+        let a = (a0 + (a1 - a0) * CGFloat(i) / CGFloat(steps)) * .pi / 180
+        p.addLine(to: CGPoint(x: cx + r * cos(a), y: cy + r * sin(a)))
+      }
+    }
+    // The pointing finger.
+    p.move(to: CGPoint(x: 9.6, y: 17))
+    p.addLine(to: CGPoint(x: 9.6, y: 9))
+    arc(11.1, 9, 1.5, 180, 360)
+    p.addLine(to: CGPoint(x: 12.6, y: 14.4))
+    // The knuckles.
+    p.move(to: CGPoint(x: 12.6, y: 13.6))
+    arc(14, 13.6, 1.4, 180, 360)
+    p.addLine(to: CGPoint(x: 15.4, y: 14.8))
+    p.move(to: CGPoint(x: 15.4, y: 14.4))
+    arc(16.7, 14.4, 1.3, 180, 360)
+    p.addLine(to: CGPoint(x: 18, y: 18.2))
+    p.addCurve(to: CGPoint(x: 13.6, y: 22.5), control1: CGPoint(x: 18, y: 20.7), control2: CGPoint(x: 16, y: 22.5))
+    p.addLine(to: CGPoint(x: 11.4, y: 22.5))
+    p.addCurve(to: CGPoint(x: 8, y: 20.6), control1: CGPoint(x: 9.9, y: 22.5), control2: CGPoint(x: 8.8, y: 21.8))
+    p.addLine(to: CGPoint(x: 5.6, y: 17.4))
+    // The thumb's tip.
+    arc(6.65, 16.65, 1.29, 144.5, 324.5)
+    p.addLine(to: CGPoint(x: 9.6, y: 18))
+    // The ring, over the top, stopping at the finger.
+    p.move(to: CGPoint(x: 13.95, y: 9.54))
+    arc(11.1, 8.6, 3, 18.25, -198.25)
+    // Arrows: up, left, right.
+    for (a, b, c, d) in [
+      (CGPoint(x: 11.1, y: 4.2), CGPoint(x: 11.1, y: 1.6), CGPoint(x: 9.6, y: 3), CGPoint(x: 12.6, y: 3)),
+      (CGPoint(x: 6.8, y: 8.6), CGPoint(x: 4.2, y: 8.6), CGPoint(x: 5.6, y: 7.1), CGPoint(x: 5.6, y: 10.1)),
+      (CGPoint(x: 15.4, y: 8.6), CGPoint(x: 18, y: 8.6), CGPoint(x: 16.6, y: 7.1), CGPoint(x: 16.6, y: 10.1)),
+    ] {
+      p.move(to: a)
+      p.addLine(to: b)
+      p.move(to: c)
+      p.addLine(to: b)
+      p.addLine(to: d)
+    }
+    return p.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: rect.width / 24, y: rect.height / 24))
   }
 }
 

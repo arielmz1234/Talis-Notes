@@ -21,7 +21,7 @@ extension NoteCanvas.Coordinator {
     w.accepts = { [weak self] t in self?.holdsToPick(t) ?? false }
     w.began = { [weak self] t, _ in self?.pickHoldBegan(t) }
     w.moved = { [weak self] t, _ in self?.pickHoldMoved(t) }
-    w.ended = { [weak self] _ in self?.cancelPickHold() }
+    w.ended = { [weak self] cancelled in self?.pickHoldEnded(cancelled: cancelled) }
     v.addGestureRecognizer(w)
   }
 
@@ -52,12 +52,39 @@ extension NoteCanvas.Coordinator {
     }
   }
 
-  /// The hold must stay put and stay fingertip-sized.
+  /// The hold must stay put and stay fingertip-sized; once it has picked something up, the same
+  /// finger moving on carries it, as a finger on a selection does.
   private func pickHoldMoved(_ t: UITouch) {
-    guard let canvas, lasso.lock.pickTarget != nil else { return }
+    guard let canvas else { return }
     let at = t.location(in: canvas)
+    if lasso.lock.pickHeld {
+      let p = Pt(at) / zoom
+      if !lasso.lock.pickCarrying {
+        // A still finger jitters: it carries only once it really moves.
+        guard hypot(at.x - lasso.lock.pickAt.x, at.y - lasso.lock.pickAt.y) > 8, lasso.bounds != nil else { return }
+        lasso.lock.pickCarrying = true
+        beginDrag(.move, at: Pt(lasso.lock.pickAt) / zoom)
+      }
+      continueDrag(to: p)
+      lasso.edge?.carry(CGPoint(x: at.x - canvas.bounds.minX, y: at.y - canvas.bounds.minY))
+      return
+    }
+    guard lasso.lock.pickTarget != nil else { return }
     let grew = lasso.lock.pickRadius > 0 && t.majorRadius > lasso.lock.pickRadius * Self.pickGrowth
     if hypot(at.x - lasso.lock.pickAt.x, at.y - lasso.lock.pickAt.y) > 5 || t.majorRadius > Self.palmRadius || grew { cancelPickHold() }
+  }
+
+  /// The finger lifted (or the system cancelled it): what it carried is put down where it is.
+  private func pickHoldEnded(cancelled: Bool) {
+    cancelPickHold()
+    guard lasso.lock.pickHeld else { return }
+    lasso.lock.pickHeld = false
+    lasso.edge?.carry(nil)
+    if lasso.lock.pickCarrying {
+      lasso.lock.pickCarrying = false
+      endDrag(cancelled: cancelled)
+    }
+    freePage()
   }
 
   private func cancelPickHold() {
@@ -68,16 +95,19 @@ extension NoteCanvas.Coordinator {
 
   /// The finger stayed: what's under it is picked up, as by a lasso tap.
   private func pickHeld() {
-    guard let canvas, let target = lasso.lock.pickTarget else { return }
+    guard canvas != nil, let target = lasso.lock.pickTarget else { return }
     lasso.lock.pickTimer = nil
     lasso.lock.pickTarget = nil
     if let pencil = lasso.lock.lastPencilAt, Date().timeIntervalSince(pencil) < Self.pencilNearby { return }
     guard let item = objectAt(Pt(lasso.lock.pickAt) / zoom), item.id == target else { return }
     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-    // The finger lifting afterwards isn't a tap, and moving it doesn't slide the page.
+    // The finger lifting afterwards isn't a tap, and moving it carries what it picked up instead of
+    // sliding the page.
     lasso.lock.unlockedAt = Date()
-    canvas.panGestureRecognizer.isEnabled = false
-    canvas.panGestureRecognizer.isEnabled = true
     selectGroup(item)
+    guard lasso.bounds != nil else { return }
+    lasso.lock.pickHeld = true
+    lasso.lock.pickCarrying = false
+    holdPage()
   }
 }

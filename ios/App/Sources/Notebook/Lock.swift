@@ -19,6 +19,9 @@ struct LockState {
   var pickAt: CGPoint = .zero
   var pickRadius: CGFloat = 0
   var pickTimer: Timer?
+  /// Picked up by the hold and still held: the finger carries it once it really moves.
+  var pickHeld = false
+  var pickCarrying = false
   let cues = LockCueView()
 }
 
