@@ -185,7 +185,7 @@ private struct DriveSection: View {
         Image(systemName: drive.enabled ? "checkmark.icloud" : "icloud.and.arrow.up").font(.system(size: 17)).foregroundStyle(c.blue)
         Text(L("google_drive")).font(TaliFont.body(17, .semibold)).foregroundStyle(c.ink)
       }
-      Text(L("backs_up_by_itself_a_couple")).font(TaliFont.body(14)).foregroundStyle(c.inkMuted)
+      Text(L("backs_up_by_itself_a_couple")).font(TaliFont.body(14)).foregroundStyle(c.inkMuted).fixedSize(horizontal: false, vertical: true)
       ToggleRow(
         label: L("back_up_automatically"),
         on: Binding(
@@ -206,7 +206,7 @@ private struct DriveSection: View {
       if drive.enabled {
         ToggleRow(label: L("also_keep_a_pdf_of_each"), on: Binding(get: { drive.pdf }, set: { drive.pdf = $0 }), detail: L("opens_on_any_computer_or_phone"))
       }
-      Text(line).font(TaliFont.body(13)).foregroundStyle(note != nil ? c.blue : drive.error != nil ? c.danger : c.inkFaint)
+      Text(line).fixedSize(horizontal: false, vertical: true).font(TaliFont.body(13)).foregroundStyle(note != nil ? c.blue : drive.error != nil ? c.danger : c.inkFaint)
         .animation(.easeOut(duration: 0.2), value: line)
       HStack(spacing: 10) {
         if drive.enabled {
