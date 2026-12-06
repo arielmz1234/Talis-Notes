@@ -31,6 +31,8 @@ for run in "$@"; do
   # Why a test failed (the element it couldn't find, the line), then the summary.
   grep -E "error:|failed:|Assertion|No matches|not hittable" "build/$2.log" | grep -v "Test Suite" | head -20 || true
   grep -E "Executed .* tests?, with|Test Case .* (passed|failed) on (Retry|Repetition)" "build/$2.log" | tail -8
+  # How long each test took (a test that suddenly takes minutes is waiting on something).
+  grep -E "Test Case .* (passed|failed) \(" "build/$2.log" | sed -E 's/.*-\[[A-Za-z.]+ ([A-Za-z0-9_]+)\]. (passed|failed) \(([0-9.]+) seconds\).*/  \3 s \2 \1/' || true
 done
 ls shots
 test "$(ls shots | wc -l)" -gt 0

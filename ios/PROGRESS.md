@@ -35,6 +35,18 @@ WhatsApp's new look does, while keeping the app's colours, sky and clouds, and c
   Folders can be carried into folders. A notebook carried while picking takes the picked ones along
   (`NativeHold.swift`). Cover and folder colours are a palette row in the menu, Move to folder a submenu.
   While picking and in Recently deleted a hold does what it did.
+- Checked in CI (quick and full runs, screenshots in light, dark, Hebrew, iPhone and the 11-inch iPad): glass bars,
+  side menu, cards, popovers and buttons; the native hold menu with its palette and Move submenu; a notebook dragged
+  onto a side-menu folder lands there (`testHoldMenuAndDragToFolder`). No sky cloud sits behind the glass side menu
+  (`SkyClouds(clearOfSidebar:)`). The pen panel's bottom fade is iOS's own scroll edge in Glass.
+- CI: the library/pages/shapes job was split in two (`ipad-library-pages`, `ipad-shapes-phone`); with Glass and the
+  new test it ran past its 75-minute limit.
+- Test failures that are not from this branch (the same on master's full run of 6 Dec): `ErasePatchTests`
+  `testPreciseEraser` (11604 vs 3000), `MediaTests.testExportWriting`, `PhoneTests.testPanels` on iPad,
+  `SelectingTests` `testTheKeptPageAndClosingMenus` / `testTypedTextInTheLasso` on iPhone, `PhoneTests.testMemosAndText`
+  and `testNotebookNameOnTheToolbarRow` in the looks job. Flaky on both: `testPagesOverview`'s 0.6 s puff check,
+  `testEraser`, `testFillUnderAHighlight`.
+- Not tried on a real iPad yet: how the glass reads over real notes, and the hold-then-drag feel with a finger.
 
 ## 5 Dec 2026, view mode (built in CI, not run)
 
