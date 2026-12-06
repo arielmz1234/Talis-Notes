@@ -148,7 +148,7 @@ private struct GlidePaint: View {
     let mix = glide.mix
     let from = glide.from
     let to = glide.to
-    Canvas { ctx, size in
+    return Canvas { ctx, size in
       guard a > 0.001 else { return }
       let scale = 0.88 + 0.12 * a
       let w = (edges.r - edges.l) * scale
