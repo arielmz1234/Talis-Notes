@@ -274,6 +274,10 @@ fun Modifier.holdToCarry(item: HoldItem?, menuOpen: () -> Boolean, closeMenu: ()
           // 0: waiting for the menu, 1: sliding on it, 2: carrying.
           var mode = 0
           var start: Offset? = null
+          // Whether the finger may choose from the menu by lifting: only once it has been off the
+          // menu since it opened, or has slid well along it. A menu that opens under a still finger
+          // must never choose the row there when it lifts (a phone on its side: Duplicate).
+          var mayChoose = false
           try {
             while (true) {
               val ev = awaitPointerEvent(PointerEventPass.Initial)
@@ -297,7 +301,9 @@ fun Modifier.holdToCarry(item: HoldItem?, menuOpen: () -> Boolean, closeMenu: ()
                   val gap = hold.gapToMenu(screen)
                   if (gap != null) {
                     val from = start ?: screen.also { start = it }
-                    if (gap <= 0f) {
+                    if (gap > 0f) mayChoose = true
+                    if (gap <= 0f && !mayChoose && (screen - from).getDistance() > carryAfter) mayChoose = true
+                    if (gap <= 0f && mayChoose) {
                       mode = 1
                       hold.slide(screen)
                     } else if ((screen - from).getDistance() > carryAfter && !hold.headingForMenu(from, screen)) {

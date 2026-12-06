@@ -1683,7 +1683,7 @@ private fun FolderTile(
         )
       }
     }
-    FolderMenu(f, menu, { menu = false }, onNewFolder, onRename, onRecolor, onMove, onDelete, onSelect = onPick)
+    FolderMenu(f, menu, { menu = false }, onNewFolder, onRename, onRecolor, onMove, onDelete, onSelect = onPick, offset = menuBeside())
   }
 }
 
@@ -2035,10 +2035,14 @@ internal const val PHONE_DP = 600
  */
 @Composable
 internal fun androidx.compose.foundation.layout.BoxScope.menuBeside(): androidx.compose.ui.unit.DpOffset {
-  val phone = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < PHONE_DP
+  // Beside the card (right, or left where the right has no room: the menu's own placement flips it),
+  // so it never opens under the held finger. A phone held upright keeps it below or above the card:
+  // beside, it wouldn't fit. (A phone on its side opened it over the card, under the finger.)
+  val config = androidx.compose.ui.platform.LocalConfiguration.current
+  val upright = config.smallestScreenWidthDp < PHONE_DP && config.screenHeightDp > config.screenWidthDp
   var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
   Box(Modifier.matchParentSize().onSizeChanged { size = it })
-  if (phone || size == androidx.compose.ui.unit.IntSize.Zero) return androidx.compose.ui.unit.DpOffset(0.dp, 0.dp)
+  if (upright || size == androidx.compose.ui.unit.IntSize.Zero) return androidx.compose.ui.unit.DpOffset(0.dp, 0.dp)
   return with(LocalDensity.current) { androidx.compose.ui.unit.DpOffset(size.width.toDp() + 8.dp, -size.height.toDp()) }
 }
 
