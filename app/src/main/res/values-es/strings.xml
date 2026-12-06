@@ -45,7 +45,7 @@
     <string name="backing_up_now">Haciendo la copia ahora…</string>
     <string name="backing_up_to_drive">Copiando en Drive…</string>
     <string name="backs_up_by_itself">Se copia sola</string>
-    <string name="backs_up_by_itself_a_couple">Hace la copia sola un par de minutos después de que termines de escribir: un archivo por cuaderno en una carpeta «Tali\'s Notes» de tu Drive, enviando solo los cuadernos que cambiaron. La app solo ve sus propios archivos, nada más de tu Drive.</string>
+    <string name="backs_up_by_itself_a_couple">Hace la copia sola unos segundos después de cerrar un cuaderno, y al salir de la app: un archivo por cuaderno en una carpeta «Tali\'s Notes» de tu Drive, enviando solo los cuadernos que cambiaron. La app solo ve sus propios archivos, nada más de tu Drive.</string>
     <string name="backup_failed_n">La copia falló: %1$s</string>
     <string name="backup_file">Archivo de copia</string>
     <string name="backup_files">Archivos de copia</string>

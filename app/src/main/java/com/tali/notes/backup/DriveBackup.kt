@@ -259,11 +259,17 @@ object DriveBackup {
         val remote = listFolder(token, folder)
         val sent = sent(context)
         val pdfOn = app.settings.settings.value.drivePdf
-        tmp.outputStream().use { BackupArchive.writeSettings(context, snapshot, it) }
         val me = deviceId(context)
-        val settingsAt = System.currentTimeMillis()
-        upload(token, tmp, remote.firstOrNull { it.kind == SETTINGS }?.id, folder, SETTINGS_NAME, BackupArchive.MIME, mapOf(KIND to SETTINGS, UPDATED to settingsAt.toString(), DEVICE to me))
-        prefs(context).edit().putLong("settings_seen", settingsAt).apply()
+        // Her settings and folders, only when what another device takes from them changed (or the
+        // file isn't there): sending them every time made every other device merge them again.
+        val settingsFile = remote.firstOrNull { it.kind == SETTINGS }
+        val settingsSig = settingsSignature(app.settings.settings.value, repo.folders.value)
+        if (settingsFile == null || settingsSig != prefs(context).getString("settings_sig", null)) {
+          tmp.outputStream().use { BackupArchive.writeSettings(context, snapshot, it) }
+          val settingsAt = System.currentTimeMillis()
+          upload(token, tmp, settingsFile?.id, folder, SETTINGS_NAME, BackupArchive.MIME, mapOf(KIND to SETTINGS, UPDATED to settingsAt.toString(), DEVICE to me))
+          prefs(context).edit().putLong("settings_seen", settingsAt).putString("settings_sig", settingsSig).apply()
+        }
         val live = repo.notebooks.value
         for (nb in live) {
           val sig = signature(nb)
@@ -312,6 +318,22 @@ object DriveBackup {
         tmp.delete()
       }
     }
+
+  /**
+   * What another device takes from the settings file, boiled down: her folders and what a restore
+   * merges (`BackupArchive.mergeSettings`: saved colours, own shapes and papers). Keep the two in step.
+   */
+  private fun settingsSignature(s: com.tali.notes.data.AppSettings, folders: List<com.tali.notes.data.Folder>): String {
+    val j = com.tali.notes.data.ItemCodec.json
+    val text = listOf(
+      s.savedColors.toString(),
+      s.highlighterColors.toString(),
+      j.encodeToString(kotlinx.serialization.builtins.ListSerializer(com.tali.notes.model.CustomShape.serializer()), s.customShapes),
+      j.encodeToString(kotlinx.serialization.builtins.ListSerializer(com.tali.notes.model.CustomPaper.serializer()), s.customPapers),
+      folders.joinToString(";") { "${it.id}|${it.name}|${it.color}|${it.parentId}|${it.position}" },
+    ).joinToString(";")
+    return java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+  }
 
   /** A PDF of the notebook (A4 pages, pictures at print quality), written to [out]. */
   private suspend fun makePdf(context: Context, nb: NotebookMeta, out: File): Boolean {

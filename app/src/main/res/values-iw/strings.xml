@@ -46,7 +46,7 @@
     <string name="backing_up_now">מגבה עכשיו…</string>
     <string name="backing_up_to_drive">מגבה ל-Drive…</string>
     <string name="backs_up_by_itself">מגבה מעצמו</string>
-    <string name="backs_up_by_itself_a_couple">מגבה מעצמו כמה דקות אחרי שסיימת לכתוב: קובץ אחד לכל מחברת בתיקייה \"Tali\'s Notes\" ב-Drive שלך, ושולח רק מחברות שהשתנו. האפליקציה רואה רק את הקבצים שלה, שום דבר אחר ב-Drive.</string>
+    <string name="backs_up_by_itself_a_couple">מגבה מעצמו כמה שניות אחרי שסוגרים מחברת, וכשיוצאים מהאפליקציה: קובץ אחד לכל מחברת בתיקייה \"Tali\'s Notes\" ב-Drive שלך, ושולח רק מחברות שהשתנו. האפליקציה רואה רק את הקבצים שלה, שום דבר אחר ב-Drive.</string>
     <string name="backup_failed_n">הגיבוי נכשל: %1$s</string>
     <string name="backup_file">קובץ גיבוי</string>
     <string name="backup_files">קובצי גיבוי</string>

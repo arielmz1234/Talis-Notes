@@ -45,7 +45,7 @@
     <string name="backing_up_now">Fazendo backup agora…</string>
     <string name="backing_up_to_drive">Fazendo backup no Drive…</string>
     <string name="backs_up_by_itself">Backup automático</string>
-    <string name="backs_up_by_itself_a_couple">Faz o backup sozinho alguns minutos depois que você para de escrever: um arquivo por caderno numa pasta “Tali\'s Notes” do seu Drive, enviando só os cadernos que mudaram. O app só vê os próprios arquivos, nada mais do seu Drive.</string>
+    <string name="backs_up_by_itself_a_couple">Faz o backup sozinho alguns segundos depois que você fecha um caderno, e quando você sai do app: um arquivo por caderno numa pasta “Tali\'s Notes” do seu Drive, enviando só os cadernos que mudaram. O app só vê os próprios arquivos, nada mais do seu Drive.</string>
     <string name="backup_failed_n">O backup falhou: %1$s</string>
     <string name="backup_file">Arquivo de backup</string>
     <string name="backup_files">Arquivos de backup</string>

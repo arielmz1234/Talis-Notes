@@ -45,7 +45,7 @@
     <string name="backing_up_now">جارٍ النسخ الاحتياطي الآن…</string>
     <string name="backing_up_to_drive">جارٍ النسخ إلى Drive…</string>
     <string name="backs_up_by_itself">نسخ احتياطي تلقائي</string>
-    <string name="backs_up_by_itself_a_couple">ينسخ تلقائيًا بعد دقيقتين من انتهائك من الكتابة: ملف لكل دفتر في مجلد «Tali\'s Notes» على Drive، ويرسل فقط الدفاتر التي تغيّرت. لا يرى التطبيق إلا ملفاته، ولا شيء آخر في Drive.</string>
+    <string name="backs_up_by_itself_a_couple">ينسخ تلقائيًا بعد ثوانٍ من إغلاق الدفتر، وعند مغادرة التطبيق: ملف لكل دفتر في مجلد «Tali\'s Notes» على Drive، ويرسل فقط الدفاتر التي تغيّرت. لا يرى التطبيق إلا ملفاته، ولا شيء آخر في Drive.</string>
     <string name="backup_failed_n">فشل النسخ الاحتياطي: %1$s</string>
     <string name="backup_file">ملف النسخة الاحتياطية</string>
     <string name="backup_files">ملفات النسخ الاحتياطية</string>

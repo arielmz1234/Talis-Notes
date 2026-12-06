@@ -45,7 +45,7 @@
     <string name="backing_up_now">Backing up now…</string>
     <string name="backing_up_to_drive">Backing up to Drive…</string>
     <string name="backs_up_by_itself">Backs up by itself</string>
-    <string name="backs_up_by_itself_a_couple">Backs up by itself a couple of minutes after you finish writing: one file per notebook in a “Tali\'s Notes” folder in your Drive, sending only the notebooks that changed. The app can only see its own files, nothing else in your Drive.</string>
+    <string name="backs_up_by_itself_a_couple">Backs up by itself a few seconds after you close a notebook, and when you leave the app: one file per notebook in a “Tali\'s Notes” folder in your Drive, sending only the notebooks that changed. The app can only see its own files, nothing else in your Drive.</string>
     <string name="backup_failed_n">Backup failed: %1$s</string>
     <string name="backup_file">Backup file</string>
     <string name="backup_files">Backup files</string>

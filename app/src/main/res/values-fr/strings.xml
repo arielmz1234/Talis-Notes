@@ -45,7 +45,7 @@
     <string name="backing_up_now">Sauvegarde en cours…</string>
     <string name="backing_up_to_drive">Sauvegarde sur Drive…</string>
     <string name="backs_up_by_itself">Se sauvegarde tout seul</string>
-    <string name="backs_up_by_itself_a_couple">Se sauvegarde tout seul quelques minutes après que vous avez fini d\'écrire : un fichier par carnet dans un dossier « Tali\'s Notes » de votre Drive, en n\'envoyant que les carnets modifiés. L\'appli ne voit que ses propres fichiers, rien d\'autre dans votre Drive.</string>
+    <string name="backs_up_by_itself_a_couple">Se sauvegarde tout seul quelques secondes après la fermeture d\'un carnet, et quand vous quittez l\'appli : un fichier par carnet dans un dossier « Tali\'s Notes » de votre Drive, en n\'envoyant que les carnets modifiés. L\'appli ne voit que ses propres fichiers, rien d\'autre dans votre Drive.</string>
     <string name="backup_failed_n">Échec de la sauvegarde : %1$s</string>
     <string name="backup_file">Fichier de sauvegarde</string>
     <string name="backup_files">Fichiers de sauvegarde</string>
