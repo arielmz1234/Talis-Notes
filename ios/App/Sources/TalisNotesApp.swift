@@ -104,6 +104,8 @@ struct RootView: View {
           }
         )
         .environment(\.layoutDirection, .leftToRight)
+        // The Glass style is the library's: a notebook keeps the app's own drawn bars and cards.
+        .environment(\.glassHere, false)
           .transition(.opacity)
       }
     }

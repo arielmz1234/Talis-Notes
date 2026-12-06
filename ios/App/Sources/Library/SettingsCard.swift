@@ -120,8 +120,7 @@ struct SettingsCard: View {
       ForEach(ColorTheme.allCases) { f in
         let on = family == f.rawValue
         Button {
-          ThemeFade.beforeChange()
-          family = f.rawValue
+          ThemeFade.change { family = f.rawValue }
         } label: {
           VStack(spacing: 6) {
             // Five side by side where four were: each a smaller copy of the same little drawing.
@@ -147,9 +146,10 @@ struct SettingsCard: View {
       SectionLabel(text: L("theme"))
       // Applied to the window as it's picked, before Done (see `Appearance`).
       Segmented(options: ["SYSTEM", "LIGHT", "DARK"], selected: Binding(get: { themeMode }, set: { new in
-        ThemeFade.beforeChange()
-        themeMode = new
-        Appearance.apply(new)
+        ThemeFade.window {
+          themeMode = new
+          Appearance.apply(new)
+        }
       })) { mode in
         switch mode {
         case "SYSTEM": return L("system_default")
@@ -183,8 +183,7 @@ struct SettingsCard: View {
   /// A choice that changes the whole look, which fades over from the screen as it was.
   private func faded<T>(_ value: Binding<T>) -> Binding<T> {
     Binding(get: { value.wrappedValue }, set: { new in
-      ThemeFade.beforeChange()
-      value.wrappedValue = new
+      ThemeFade.change { value.wrappedValue = new }
     })
   }
 

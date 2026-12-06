@@ -22,8 +22,11 @@ struct Sidebar: View {
   @AppStorage("minimal") private var minimal = false
   /// The folders folded away (the library keeps it: a phone's side menu comes and goes).
   @Binding var collapsed: Set<String>
-  /// Notebooks and folders dropped on a folder row (or All notebooks: nil) move there.
-  var onDrop: ([LibraryDrag.Item], String?) -> Bool = { _, _ in false }
+  /// The folder whose hold menu is open.
+  @State private var holdingFolder: String?
+  /// Where the folder rows are, for the list's hold and for dropping carried cards on.
+  @State private var holdSpots = HoldSpots()
+  @Environment(\.libraryCarry) private var carry
   @Namespace private var nav
 
   @Environment(\.verticalSizeClass) private var heightClass
@@ -48,6 +51,16 @@ struct Sidebar: View {
       }
       ForEach(tree, id: \.folder.id) { f, depth in folderRow(f).padding(.leading, CGFloat(depth) * 16) }
     }
+    .holdsCards(
+      holdSpots, allowed: { key in lib.folders.contains { $0.id == (key.base as? String) } },
+      carry: carry, fromSidebar: true,
+      carries: { key in (key.base as? String).map { LibraryDrag.Item.folder($0) } },
+      drops: { key in (key.base as? String).map { DropTarget.folder($0) } },
+      onCarry: { holdingFolder = nil }
+    ) { key in
+      guard let id = key.base as? String else { return }
+      holdingFolder = id
+    }
   }
 
   private func column(short: Bool) -> some View {
@@ -58,8 +71,9 @@ struct Sidebar: View {
       NavRow(label: L("all_notebooks"), count: lib.notebooks.count, selected: lib.shelf == .all, nav: nav, key: Shelf.all) {
         Image(systemName: "book.pages").font(.system(size: 17)).foregroundStyle(lib.shelf == .all ? c.blue : c.inkMuted)
       } action: { pick(.all) }
-      // A notebook or folder dropped here leaves its folder.
-      .takesLibraryDrops(into: nil, radius: 14, onDrop: onDrop)
+      // A card carried here leaves its folder.
+      .modifier(HeldLook(held: false, target: carry?.over == .all, radius: 14))
+      .carryDropSpot(.all)
       .accessibilityIdentifier("shelf-all")
       Spacer().frame(height: 4)
       NavRow(
@@ -144,6 +158,7 @@ struct Sidebar: View {
     }
     .padding(.horizontal, 18)
     .slidingHighlight(nav, selected: lit, fill: .across([c.lilac, c.sky]), corner: 14)
+    .onChange(of: holdingFolder) { _, now in HoldTracker.menu("sidebar", open: now != nil) }
   }
 
   private func folderRow(_ f: Folder) -> some View {
@@ -175,23 +190,18 @@ struct Sidebar: View {
       .buttonStyle(.plain).contentShape(Rectangle())
       .accessibilityLabel(expanded ? L("fold") : L("unfold"))
     }
-    // Held: iOS's own menu with the row lifted, as on the folder tiles; moved on, the folder is
-    // carried to drop in another one. Notebooks and folders can be dropped on it.
-    .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 14, style: .continuous))
-    .contextMenu {
-      NativeFolderMenu(
-        folder: f, onSelect: nil, onNewFolder: { fromMenu { onNewFolder(f.id) } }, onRename: { fromMenu { onRenameFolder(f) } },
-        onMove: { fromMenu { onMoveFolder(f) } }, onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { fromMenu { onDeleteFolder(f) } })
-    }
-    .draggable(LibraryDrag.folder(f.id)) {
-      HStack(spacing: 10) {
-        FolderGlyph().fill(tint, style: FillStyle(eoFill: true)).frame(width: 20, height: 20)
-        Text(f.name).font(TaliType.labelLarge).foregroundStyle(c.ink)
+    // The app's own hold menu, as on the folder tiles: the row is marked as picked where it is
+    // while its menu is open (no lift, no dimming), and moved on it's carried (`Carry.swift`).
+    .modifier(HeldLook(held: holdingFolder == f.id, carried: carry?.item == .folder(f.id), target: carry?.over == .folder(f.id), radius: 14))
+    .holdSpot(f.id, in: holdSpots)
+    .popover(isPresented: Binding(get: { holdingFolder == f.id }, set: { if !$0, holdingFolder == f.id { holdingFolder = nil } })) {
+      HoldMenu {
+        FolderHoldMenu(
+          folder: f, onNewFolder: { fromMenu { onNewFolder(f.id) } }, onRename: { fromMenu { onRenameFolder(f) } },
+          onMove: { fromMenu { onMoveFolder(f) } }, onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { fromMenu { onDeleteFolder(f) } })
       }
-      .padding(.horizontal, 14).frame(height: 44)
-      .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(c.surface))
+      .environment(\.tali, c)
     }
-    .takesLibraryDrops(into: f.id, radius: 14, onDrop: onDrop)
     .puffBox(leaving: vanishing.contains(f.id), appearing: fresh.contains(f.id))
     .accessibilityIdentifier("sidebar-folder-\(f.name)")
   }
@@ -199,9 +209,10 @@ struct Sidebar: View {
   @Environment(\.layoutDirection) private var direction
   private var rtl: Bool { direction == .rightToLeft }
 
-  /// Does [action] once the system menu has gone.
+  /// Closes the hold menu, then does [action] once it has gone.
   private func fromMenu(_ action: @escaping () -> Void) {
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: action)
+    holdingFolder = nil
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: action)
   }
 
   /// Scrolls just enough to show the last of what's in [id], once it's laid out; never past the folder itself.
@@ -495,11 +506,12 @@ struct PrimaryButtonStyle: ButtonStyle {
   var side: CGFloat = 20
   @Environment(\.tali) private var c
   @AppStorage(GlassLook.key) private var glass = true
+  @Environment(\.glassHere) private var glassHere
   func makeBody(configuration: Configuration) -> some View {
     configuration.label.font(TaliType.labelLarge).foregroundStyle(c.onAccent).lineLimit(1).fixedSize(horizontal: true, vertical: false)
       .padding(.horizontal, side).frame(minHeight: 48)
       // Glass: Apple's prominent glass button, a capsule tinted with the accent.
-      .glassOr(glass, in: Capsule(), tint: GlassFrost.accent(c), interactive: true) { RoundedRectangle(cornerRadius: 16).fill(c.accentGradient) }
+      .glassOr(glass && glassHere, in: Capsule(), tint: GlassFrost.accent(c), interactive: true) { RoundedRectangle(cornerRadius: 16).fill(c.accentGradient) }
       .scaleEffect(configuration.isPressed ? 0.96 : 1)
       .animation(.easeOut(duration: configuration.isPressed ? 0.09 : 0.16), value: configuration.isPressed)
       // Touched over its whole size while pressed in too (see `PressStyle`).
@@ -514,12 +526,13 @@ struct QuietButtonStyle: ButtonStyle {
   var side: CGFloat = 18
   @Environment(\.tali) private var c
   @AppStorage(GlassLook.key) private var glass = true
+  @Environment(\.glassHere) private var glassHere
   func makeBody(configuration: Configuration) -> some View {
     let wash = warning ? c.danger.opacity(c.isDark ? 0.12 : 0.15) : (c.isDark ? c.accentSoft : mix(c.accentSoft, c.accent, 0.12))
     configuration.label.font(TaliType.labelLarge).foregroundStyle(warning ? c.danger : c.accent).lineLimit(1).fixedSize(horizontal: true, vertical: false)
       .padding(.horizontal, side).frame(minHeight: 44)
       // Glass: a clear glass capsule with a faint wash of the accent (or the warning colour).
-      .glassOr(glass, in: Capsule(), tint: warning ? c.danger.opacity(0.12) : GlassFrost.soft(c), interactive: true) { RoundedRectangle(cornerRadius: 14).fill(wash) }
+      .glassOr(glass && glassHere, in: Capsule(), tint: warning ? c.danger.opacity(0.12) : GlassFrost.soft(c), interactive: true) { RoundedRectangle(cornerRadius: 14).fill(wash) }
       .scaleEffect(configuration.isPressed ? 0.96 : 1)
       .animation(.easeOut(duration: configuration.isPressed ? 0.09 : 0.16), value: configuration.isPressed)
       // Touched over its whole size while pressed in too (see `PressStyle`).

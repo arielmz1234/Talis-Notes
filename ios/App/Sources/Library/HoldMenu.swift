@@ -3,6 +3,7 @@ import TaliCore
 
 /// A notebook's hold menu (Android's card menu): the app's own small card beside the notebook,
 /// instead of the system's, which dimmed the screen and lifted a second copy of the card over the first.
+/// In the Glass style it sits on iOS's own glass popover.
 struct HoldMenu<Content: View>: View {
   @ViewBuilder var content: Content
   @Environment(\.tali) private var c
@@ -17,7 +18,6 @@ struct HoldMenu<Content: View>: View {
     .frame(width: 280)
     .environment(\.tali, c)
     .presentationCompactAdaptation(.popover)
-    // Glass: the system's own glass popover; otherwise the app's surface.
     .popoverSurface(c.surface)
   }
 
@@ -31,8 +31,9 @@ struct HoldMenu<Content: View>: View {
 struct PopoverBackground: ViewModifier {
   var surface: Color
   @AppStorage(GlassLook.key) private var glass = true
+  @Environment(\.glassHere) private var glassHere
   func body(content: Content) -> some View {
-    if glass && GlassLook.available { content } else { content.presentationBackground(surface) }
+    if glass && glassHere && GlassLook.available { content } else { content.presentationBackground(surface) }
   }
 }
 
@@ -68,6 +69,33 @@ struct HoldRowButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .background(RoundedRectangle(cornerRadius: 10).fill(configuration.isPressed ? c.accentSoft.opacity(0.7) : .clear))
+  }
+}
+
+/// The cover colours in a hold menu: a row of dots, the current one ringed.
+struct HoldMenuColours: View {
+  var current: UInt32
+  var onPick: (UInt32) -> Void
+  @Environment(\.tali) private var c
+
+  var body: some View {
+    // Smaller on a phone, so they take two rows.
+    let phone = PhoneWriting.onPhone
+    let cell: CGFloat = phone ? 24 : 26
+    let columns = Array(repeating: GridItem(.fixed(cell), spacing: phone ? 4 : 6), count: phone ? 9 : 8)
+    LazyVGrid(columns: columns, alignment: .leading, spacing: phone ? 8 : 6) {
+      ForEach(Covers.all, id: \.self) { col in
+        let on = col | 0xFF00_0000 == current | 0xFF00_0000
+        Circle().fill(Color(argb: col)).frame(width: cell - 4, height: cell - 4)
+          .overlay(Circle().stroke(on ? c.accent : .clear, lineWidth: 2).padding(-3))
+          .frame(width: cell, height: cell)
+          .contentShape(Circle())
+          .onTapGesture { onPick(col) }
+          .accessibilityLabel(L("colour"))
+          .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+      }
+    }
+    .padding(.horizontal, 8).padding(.vertical, 6)
   }
 }
 
@@ -126,6 +154,8 @@ final class HoldSpots {
   private var shown: [AnyHashable: Int] = [:]
 
   func placed(_ id: AnyHashable, _ r: CGRect) { frames[id] = r }
+  /// Where [id] is in the list.
+  func frame(of id: AnyHashable) -> CGRect? { frames[id] }
   func appeared(_ id: AnyHashable) { shown[id, default: 0] += 1 }
   func left(_ id: AnyHashable) {
     let n = (shown[id] ?? 1) - 1
@@ -153,17 +183,37 @@ extension View {
 
   /// Put on the content of a scrolling list: holding one of its cards calls [onHold] with the card.
   /// [allowed] says which cards the list shows now.
-  func holdsCards(_ spots: HoldSpots, allowed: @escaping (AnyHashable) -> Bool = { _ in true }, onHold: @escaping (AnyHashable) -> Void) -> some View {
+  ///
+  /// With [carry]: a held card that [carries] names can be carried on (`Carry.swift`), and the cards
+  /// [drops] names take carried ones.
+  func holdsCards(
+    _ spots: HoldSpots, allowed: @escaping (AnyHashable) -> Bool = { _ in true },
+    carry: LibraryCarry? = nil, fromSidebar: Bool = false,
+    carries: @escaping (AnyHashable) -> LibraryDrag.Item? = { _ in nil },
+    drops: @escaping (AnyHashable) -> DropTarget? = { _ in nil },
+    onCarry: @escaping () -> Void = {},
+    onHold: @escaping (AnyHashable) -> Void
+  ) -> some View {
     // The installer's view is exactly the content's size and place, so a point in it is a point in
     // the content's coordinate space.
-    background(HoldInstaller(spots: spots, allowed: allowed, onHold: onHold).allowsHitTesting(false))
-      .coordinateSpace(.named(HoldSpots.space))
+    background(
+      HoldInstaller(
+        spots: spots, allowed: allowed, carry: carry, fromSidebar: fromSidebar, carries: carries, drops: drops, onCarry: onCarry, onHold: onHold
+      )
+      .allowsHitTesting(false)
+    )
+    .coordinateSpace(.named(HoldSpots.space))
   }
 }
 
 private struct HoldInstaller: UIViewRepresentable {
   var spots: HoldSpots
   var allowed: (AnyHashable) -> Bool
+  var carry: LibraryCarry?
+  var fromSidebar: Bool
+  var carries: (AnyHashable) -> LibraryDrag.Item?
+  var drops: (AnyHashable) -> DropTarget?
+  var onCarry: () -> Void
   var onHold: (AnyHashable) -> Void
 
   func makeUIView(context: Context) -> Probe { Probe() }
@@ -171,15 +221,30 @@ private struct HoldInstaller: UIViewRepresentable {
   func updateUIView(_ v: Probe, context: Context) {
     v.spots = spots
     v.allowed = allowed
+    v.carry = carry
+    v.fromSidebar = fromSidebar
+    v.carries = carries
+    v.drops = drops
+    v.onCarry = onCarry
     v.onHold = onHold
     v.install()
+    v.registerDrops()
   }
 
   final class Probe: UIView, UIGestureRecognizerDelegate {
     var spots: HoldSpots?
     var allowed: (AnyHashable) -> Bool = { _ in true }
     var onHold: (AnyHashable) -> Void = { _ in }
+    var carry: LibraryCarry?
+    var fromSidebar = false
+    var carries: (AnyHashable) -> LibraryDrag.Item? = { _ in nil }
+    var drops: (AnyHashable) -> DropTarget? = { _ in nil }
+    var onCarry: () -> Void = {}
     private weak var scroll: UIScrollView?
+    /// The card held, where the finger was then (in the window), and whether it's being carried.
+    private var heldCard: AnyHashable?
+    private var heldAt: CGPoint = .zero
+    private var carrying = false
     private lazy var press: UILongPressGestureRecognizer = {
       let g = UILongPressGestureRecognizer(target: self, action: #selector(held(_:)))
       g.minimumPressDuration = 0.45
@@ -225,6 +290,13 @@ private struct HoldInstaller: UIViewRepresentable {
       scroll?.removeGestureRecognizer(press)
       list.addGestureRecognizer(press)
       scroll = list
+      registerDrops()
+    }
+
+    func registerDrops() {
+      guard let carry, let spots else { return }
+      let drops = self.drops
+      carry.register(self, scroll: scroll, spots: spots) { drops($0) }
     }
 
     @objc private func held(_ g: UILongPressGestureRecognizer) {
@@ -234,8 +306,33 @@ private struct HoldInstaller: UIViewRepresentable {
         guard !HoldTracker.menuInTheWay, let id = spots?.card(at: g.location(in: self), allowed: allowed) else { return }
         HoldTracker.held = true
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        heldCard = id
+        heldAt = g.location(in: nil)
+        carrying = false
+        // The finger is the card's now: the list doesn't scroll under it.
+        if let pan = scroll?.panGestureRecognizer, carries(id) != nil {
+          pan.isEnabled = false
+          pan.isEnabled = true
+        }
         onHold(id)
+      case .changed:
+        let p = g.location(in: nil)
+        if carrying {
+          carry?.move(to: p)
+        } else if let id = heldCard, let item = carries(id), let carry, let spots,
+          hypot(p.x - heldAt.x, p.y - heldAt.y) > 18, let local = spots.frame(of: id)
+        {
+          // Moved on from the hold: the menu goes and the card is carried.
+          carrying = true
+          onCarry()
+          let card = convert(local, to: nil)
+          carry.start(item, at: heldAt, card: card, fromSidebar: fromSidebar)
+          carry.move(to: p)
+        }
       case .ended, .cancelled, .failed:
+        if carrying { carry?.end(at: g.state == .ended ? g.location(in: nil) : nil) }
+        carrying = false
+        heldCard = nil
         // The tap that may fire as the held finger lifts has been told; a later tap is a tap.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { HoldTracker.held = false }
       default: break
@@ -243,13 +340,5 @@ private struct HoldInstaller: UIViewRepresentable {
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
-  }
-}
-
-/// A held card sinks a touch as its menu opens and comes back up.
-struct HoldSink: ViewModifier {
-  var sinking: Bool
-  func body(content: Content) -> some View {
-    content.scaleEffect(sinking ? 0.96 : 1).animation(.easeOut(duration: sinking ? 0.12 : 0.2), value: sinking)
   }
 }

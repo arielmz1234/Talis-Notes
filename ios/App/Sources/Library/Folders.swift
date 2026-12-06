@@ -137,6 +137,29 @@ struct Breadcrumb: View {
   }
 }
 
+/// A folder's menu in the app's own hold card (the folder tiles' and the sidebar's).
+struct FolderHoldMenu: View {
+  var folder: Folder
+  var onNewFolder: () -> Void
+  var onRename: () -> Void
+  var onMove: () -> Void
+  var onRecolor: (UInt32) -> Void
+  var onDelete: () -> Void
+  /// Starts picking with this folder picked, as a notebook's hold menu does.
+  var onSelect: (() -> Void)?
+  @Environment(\.tali) private var c
+
+  var body: some View {
+    if let onSelect { HoldMenuRow(icon: "checkmark.circle", label: L("select"), action: onSelect) }
+    HoldMenuRow(icon: "folder.badge.plus", label: L("new_folder_inside"), action: onNewFolder)
+    HoldMenuRow(icon: "pencil", label: L("rename"), action: onRename)
+    HoldMenuRow(icon: "folder", label: L("move_to_2"), action: onMove).accessibilityIdentifier("menu-move-folder")
+    HoldMenuColours(current: folder.color, onPick: onRecolor)
+    Divider().overlay(c.line).padding(.vertical, 4)
+    HoldMenuRow(icon: "trash", label: L("delete_folder"), warning: true, action: onDelete).accessibilityIdentifier("menu-delete-folder")
+  }
+}
+
 /// A folder inside the open folder (Android's `FolderTile`): a 76 pt row tinted with its colour,
 /// its name and what it holds.
 struct FolderTile: View {

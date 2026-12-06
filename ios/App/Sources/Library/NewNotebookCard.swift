@@ -89,8 +89,7 @@ struct NewNotebookCard: View {
           .font(TaliType.bodyLarge).foregroundStyle(c.ink).tint(c.accent)
           .focused($nameFocused).submitLabel(.done).onSubmit { nameFocused = false }
           .padding(.horizontal, 16).frame(height: 52)
-          .background(RoundedRectangle(cornerRadius: 14).fill(c.background))
-          .overlay(RoundedRectangle(cornerRadius: 14).stroke(c.line, lineWidth: 1))
+          .glassField(fill: c.background)
           .accessibilityLabel(L("notebook_name"))
         Spacer().frame(height: 14)
         SectionLabel(text: L("paper"))

@@ -15,6 +15,29 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 6 Dec 2026, morning: the owner's changes to the Glass experiment (branch `ios-liquid-glass`, built in CI)
+
+- **Glass is the library's only.** A notebook is as on master in every style: its files are master's again, and
+  `RootView` gives the notebook `glassHere = false` (`Theme/Glass.swift`), which the shared pieces read (cards,
+  segmented controls, the main and quiet buttons, popovers, text fields). The Style hint says so.
+- **Holding a notebook or folder** (the owner: no lift, no dimming, no colour change, just show it's picked): iOS's
+  own menu does all three and can't be told not to, so the hold is the app's own again (the list's hold, `HoldMenu`,
+  on iOS's glass popover in Glass). The card stays where it is with an accent ring while its menu is open
+  (`HeldLook`; the old sink is gone). Moving the finger on without lifting closes the menu and carries the card:
+  a copy follows the finger (`CarryLayer`), the card left behind fades, and a folder tile, a folder in the side menu
+  or *All notebooks* lights up under it; let go there and it moves (`Library/Carry.swift`, which replaces
+  `NativeHold.swift`). The lists that take drops are asked where the finger is in them at that moment
+  (`UIView.convert`), so it's right however they've scrolled. Not while picking or in Recently deleted.
+- **Glass text fields**: the search box and the name fields in the library's cards (new notebook, rename, new
+  folder) are clear glass capsules (`glassField`); drawn as before in Cloudy, Minimal and notebooks.
+- **Settings no longer flashes** when a colour family, light/dark or the style is picked: the fade from a still
+  picture of the screen couldn't hold Liquid Glass, so Settings itself was missing from it and the library showed
+  through. With glass on, a colour family or style change animates in place, and light/dark cross-dissolves the
+  window (`ThemeFade.change`, `ThemeFade.window`). Glass cards no longer play iOS's own materializing as they open
+  (`glassEffectTransition(.identity)`), which looked like a jump as Settings opened.
+- CI: LibraryTests get a job of their own (`ipad-library`), and each run's log lists every test's time: with iOS's
+  menu they took 46 minutes against 10 on master.
+
 ## 6 Dec 2026, overnight: the Glass experiment (branch `ios-liquid-glass`, built in CI)
 
 The owner's experiment (a friend's suggestion): use iOS's own design pieces, Liquid Glass above all, the way

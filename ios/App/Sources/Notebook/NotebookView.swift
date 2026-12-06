@@ -760,7 +760,9 @@ struct NotebookView: View {
           ScrollView { moreMenu }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
         }
         .frame(width: 330)
-        .menuCardSurface(barColors)
+        .background(barColors.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .shadow(color: .black.opacity(barColors.isDark ? 0.5 : 0.16), radius: 18, y: 8)
         .padding(.top, top).padding(.trailing, 16)
         .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .topTrailing)))
       }
@@ -801,7 +803,9 @@ struct NotebookView: View {
           }
           .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
         }
-        .menuCardSurface(barColors)
+        .background(barColors.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .shadow(color: .black.opacity(barColors.isDark ? 0.5 : 0.16), radius: 18, y: 8)
         .padding(.top, top).padding(.trailing, 16)
         .environment(\.tali, barColors)
         .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .topTrailing)))
@@ -877,7 +881,7 @@ struct NotebookView: View {
             .environment(\.tali, barColors)
             .presentationCompactAdaptation(.popover)
             // The menu's own surface (Android's white or mist menu), not the system's popover colour.
-            .popoverSurface(barColors.surface)
+            .presentationBackground(barColors.surface)
             .background(PopoverTint(color: UIColor(barColors.surface), dark: barColors.isDark).frame(width: 0, height: 0))
           }
       }
@@ -1251,7 +1255,6 @@ struct BarPuffs: View {
 struct ShowToolbarsButton: View {
   var action: () -> Void
   @Environment(\.tali) private var c
-  @AppStorage(GlassLook.key) private var glass = true
 
   var body: some View {
     Button(action: action) {
@@ -1259,9 +1262,8 @@ struct ShowToolbarsButton: View {
       // line through it that hid the toolbars.
       MaterialIconView(icon: .viewOnly, color: c.inkMuted, size: 20)
         .frame(width: 40, height: 40)
-        .glassOr(glass, in: Circle(), tint: GlassFrost.bar(c), interactive: true) {
-          Circle().fill(c.surface.opacity(0.72)).overlay(Circle().stroke(c.line, lineWidth: 1))
-        }
+        .background(Circle().fill(c.surface.opacity(0.72)))
+        .overlay(Circle().stroke(c.line, lineWidth: 1))
         .contentShape(Circle())
     }
     .buttonStyle(PressStyle(scale: 0.9))

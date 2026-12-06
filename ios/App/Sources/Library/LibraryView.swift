@@ -54,9 +54,16 @@ struct LibraryView: View {
   @State private var collapsed: Set<String> = []
   /// Picking several notebooks (Select): the ones ticked, or nil when not picking.
   @State private var picked: Set<String>?
-  /// Where the cards are, for the list's hold, and the one sinking as it's held.
+  /// The notebook whose hold menu is open.
+  @State private var holding: String?
+  /// The folder tile whose hold menu is open.
+  @State private var holdingFolder: String?
+  /// Where the cards are, for the list's hold and for dropping carried cards on.
   @State private var holdSpots = HoldSpots()
-  @State private var sinking: String?
+  /// A held card carried on to a folder (`Carry.swift`).
+  @State private var carry = LibraryCarry()
+  /// The notebook whose hold menu is showing the folders to move it to.
+  @State private var movingFrom: String?
   /// Notebooks and folders on their way out (puffing away), and a folder that has just been made.
   @State private var vanishing: Set<String> = []
   /// Leaving the grid only (moved to another folder): a folder moved stays in the sidebar's tree.
@@ -153,6 +160,8 @@ struct LibraryView: View {
       }
     }
     // A hold menu open: the tap that closes it only closes it (HoldTracker).
+    .onChange(of: holding) { _, now in HoldTracker.menu("notebook", open: now != nil) }
+    .onChange(of: holdingFolder) { _, now in HoldTracker.menu("folder", open: now != nil) }
     // Changing folder or opening Recently deleted ends picking.
     .onChange(of: lib.shelf) { _, shelf in
       picked = nil
@@ -163,6 +172,58 @@ struct LibraryView: View {
     }
     .onChange(of: lib.folders.map(\.id), initial: true) { _, ids in noteNewFolder(Set(ids)) }
     .onAppear(perform: welcome)
+    // A card carried from a hold: its copy under the finger, over everything.
+    .overlay { CarryLayer(carry: carry) { carried($0) } }
+    .environment(\.libraryCarry, carry)
+    .onAppear {
+      let lib = lib
+      carry.accepts = { item, target in
+        switch item {
+        case .notebook(let id): return lib.notebooks.first { $0.id == id }?.folderId != target.folderId
+        case .folder(let id):
+          guard let f = lib.folder(id) else { return false }
+          return f.parentId != target.folderId && FolderTree.canMove(id, into: target.folderId, in: lib.folders)
+        }
+      }
+      carry.onDrop = { dropped($0, on: $1) }
+    }
+  }
+
+  /// The copy of a carried card under the finger.
+  @ViewBuilder private func carried(_ item: LibraryDrag.Item) -> some View {
+    switch item {
+    case .notebook(let id):
+      if let n = lib.notebooks.first(where: { $0.id == id }) {
+        NotebookCard(notebook: n, starred: lib.starred.contains(n.id), inTrash: false)
+      }
+    case .folder(let id):
+      if let f = lib.folder(id) {
+        if carry.fromSidebar {
+          HStack(spacing: 10) {
+            FolderGlyph().fill(Color(argb: f.color), style: FillStyle(eoFill: true)).frame(width: 20, height: 20)
+            Text(f.name).font(TaliType.labelLarge).foregroundStyle(c.ink).lineLimit(1)
+            Spacer(minLength: 0)
+          }
+          .padding(.horizontal, 14)
+          .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(c.surface))
+        } else {
+          FolderTile(folder: f, count: lib.count(in: f.id), inner: lib.folders.filter { $0.parentId == f.id }.count)
+        }
+      }
+    }
+  }
+
+  /// A notebook or folder carried to [target] moves there.
+  private func dropped(_ item: LibraryDrag.Item, on target: DropTarget) -> Bool {
+    switch item {
+    case .notebook(let id):
+      guard let n = lib.notebooks.first(where: { $0.id == id }), n.folderId != target.folderId else { return false }
+      move(id, to: target.folderId)
+    case .folder(let id):
+      guard let f = lib.folder(id), f.parentId != target.folderId, FolderTree.canMove(id, into: target.folderId, in: lib.folders) else { return false }
+      moveFolder(f, to: target.folderId)
+    }
+    return true
   }
 
   // MARK: Dialogs
@@ -411,7 +472,7 @@ struct LibraryView: View {
       onDeleteFolder: { show(.deleteFolder($0)) },
       onPicked: { closeDrawer(phone) },
       onBackups: { show(.backups) }, onSettings: { show(.settings) },
-      vanishing: vanishing, fresh: fresh, collapsed: $collapsed, onDrop: dropped)
+      vanishing: vanishing, fresh: fresh, collapsed: $collapsed)
   }
 
   private func openDrawer() {
@@ -461,8 +522,22 @@ struct LibraryView: View {
                 }
             }
             content(phone: phone).padding(.bottom, 40)
-              // Only while picking and in Recently deleted: otherwise a hold is iOS's own menu.
-              .holdsCards(holdSpots, allowed: { (picked != nil || lib.shelf == .trash) && shownNow($0) }) { held($0) }
+              .holdsCards(
+                holdSpots, allowed: { shownNow($0) }, carry: carry,
+                // Carried on from a hold: not while picking or in Recently deleted.
+                carries: { key in
+                  guard picked == nil, lib.shelf != .trash, let id = key.base as? String else { return nil }
+                  return id.hasPrefix("folder:") ? .folder(String(id.dropFirst("folder:".count))) : .notebook(id)
+                },
+                drops: { key in
+                  guard let id = key.base as? String, id.hasPrefix("folder:") else { return nil }
+                  return .folder(String(id.dropFirst("folder:".count)))
+                },
+                onCarry: {
+                  holding = nil
+                  holdingFolder = nil
+                }
+              ) { held($0) }
             // Room to scroll the + to the top even when the list is short (below).
             if short && addCardOpen { Color.clear.frame(height: 420) }
           }
@@ -680,14 +755,13 @@ struct LibraryView: View {
                   if HoldTracker.takeHold() { return }
                   if let chosen = picked { togglePick(key, in: chosen) } else { lib.shelf = .folder(f.id) }
                 }
-                // Held: iOS's own menu with the tile lifted (`NativeHold.swift`); moved on, the tile
-                // is carried to drop on another folder. While picking the hold is the list's own.
-                .modifier(HoldSink(sinking: sinking == "folder:" + f.id))
+                // Its menu as a notebook's: the tile is marked as picked where it is while its menu
+                // is open (no lift, no dimming), and moved on it's carried. The hold is the list's own.
+                .modifier(HeldLook(held: holdingFolder == f.id, carried: carry.item == .folder(f.id), target: carry.over == .folder(f.id)))
                 .holdSpot("folder:" + f.id, in: holdSpots)
-                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .contextMenu { if picked == nil { folderMenu(f) } }
-                .draggable(LibraryDrag.folder(f.id)) { FolderTile(folder: f, count: lib.count(in: f.id), inner: 0).frame(width: 240).environment(\.tali, c) }
-                .takesLibraryDrops(into: f.id, onDrop: dropped)
+                .popover(isPresented: Binding(get: { holdingFolder == f.id }, set: { if !$0, holdingFolder == f.id { holdingFolder = nil } })) {
+                  HoldMenu { folderMenu(f) }.environment(\.tali, c)
+                }
                 .puffBox(leaving: vanishing.contains(f.id) || leavingGrid.contains(f.id), appearing: fresh.contains(f.id), arriving: arrives(f.id))
             }
             NewFolderTile { show(.newFolder(parent: open?.id)) }
@@ -713,14 +787,13 @@ struct LibraryView: View {
                   onOpen(n)
                 }
               }
-              // Held: iOS's own menu with the card lifted; moved on, the card is carried to drop on
-              // a folder (`NativeHold.swift`). While picking and in Recently deleted the hold is the
-              // list's own (`held`).
-              .modifier(HoldSink(sinking: sinking == n.id))
+              // Held (the list's own hold, `held`): marked as picked where it is while its menu is
+              // open, faded while a copy of it is carried.
+              .modifier(HeldLook(held: holding == n.id, carried: carry.item == .notebook(n.id)))
               .holdSpot(n.id, in: holdSpots)
-              .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
-              .contextMenu { if picked == nil && lib.shelf != .trash { notebookMenu(n) } }
-              .draggable(LibraryDrag.notebook(n.id)) { dragPreview(n) }
+              .popover(isPresented: holdBinding(n.id)) {
+                HoldMenu { menu(for: n) }.environment(\.tali, c)
+              }
               .puffBox(leaving: vanishing.contains(n.id) || leavingGrid.contains(n.id), arriving: arrives(n.id))
             }
           } header: {
@@ -748,11 +821,9 @@ struct LibraryView: View {
 
   private func held(_ key: AnyHashable) {
     guard let id = key.base as? String else { return }
-    sinking = id
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { if sinking == id { sinking = nil } }
     if id.hasPrefix("folder:") {
       // While picking, a hold picks it as a tap does.
-      if let chosen = picked { togglePick(id, in: chosen) }
+      if let chosen = picked { togglePick(id, in: chosen) } else { holdingFolder = String(id.dropFirst("folder:".count)) }
       return
     }
     guard let n = lib.shown.first(where: { $0.id == id }) else { return }
@@ -760,6 +831,8 @@ struct LibraryView: View {
       togglePick(n.id, in: chosen)
     } else if lib.shelf == .trash {
       show(.trash(n))
+    } else {
+      holding = n.id
     }
   }
 
@@ -781,63 +854,57 @@ struct LibraryView: View {
     }
   }
 
-  /// A folder tile's hold menu (the same as its menu in the sidebar), iOS's own.
+  /// A notebook's hold menu, in Android's order.
+  private func holdBinding(_ id: String) -> Binding<Bool> {
+    Binding(get: { holding == id }, set: { if !$0, holding == id { holding = nil; menuClosed() } })
+  }
+
+  /// A hold menu closing forgets that it was showing the folders (the next one opens on its actions).
+  private func menuClosed() {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if holding == nil { movingFrom = nil } }
+  }
+
+  /// Closes the hold menu, then does [action] once it has gone (a card or dialog opened from it comes after).
+  private func fromMenu(_ action: @escaping () -> Void) {
+    holding = nil
+    menuClosed()
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: action)
+  }
+
+  /// A folder tile's hold menu (the same as its menu in the sidebar).
   @ViewBuilder private func folderMenu(_ f: Folder) -> some View {
-    NativeFolderMenu(
-      folder: f,
-      onSelect: { afterMenu { withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { picked = ["folder:" + f.id] } } },
-      onNewFolder: { afterMenu { show(.newFolder(parent: f.id)) } }, onRename: { afterMenu { show(.renameFolder(f)) } },
-      onMove: { afterMenu { show(.moveFolder(f)) } }, onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { afterMenu { show(.deleteFolder(f)) } })
+    FolderHoldMenu(
+      folder: f, onNewFolder: { fromFolderMenu { show(.newFolder(parent: f.id)) } }, onRename: { fromFolderMenu { show(.renameFolder(f)) } },
+      onMove: { fromFolderMenu { show(.moveFolder(f)) } }, onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { fromFolderMenu { show(.deleteFolder(f)) } },
+      onSelect: { fromFolderMenu { withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { picked = ["folder:" + f.id] } } })
   }
 
-  /// Does [action] once the system menu has gone (a card opened from it comes after).
-  private func afterMenu(_ action: @escaping () -> Void) {
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: action)
+  private func fromFolderMenu(_ action: @escaping () -> Void) {
+    holdingFolder = nil
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: action)
   }
 
-  /// A notebook's hold menu, in Android's order, as iOS's own menu.
+  @ViewBuilder private func menu(for n: NotebookMeta) -> some View {
+    if movingFrom == n.id {
+      // Move to folder opens the folders in the same card (Android's), not the system's menu.
+      FolderPickList(folders: lib.folders, here: n.folderId) { target in fromMenu { move(n.id, to: target) } }
+    } else {
+      notebookMenu(n)
+    }
+  }
+
   @ViewBuilder private func notebookMenu(_ n: NotebookMeta) -> some View {
     let starred = lib.starred.contains(n.id)
-    Button { afterMenu { withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { picked = [n.id] } } } label: {
-      Label(L("select"), systemImage: "checkmark.circle")
-    }
-    Button { lib.toggleStar(n.id) } label: { Label(L(starred ? "remove_star" : "star"), systemImage: starred ? "star.slash" : "star") }
-    Button { afterMenu { show(.rename(n)) } } label: { Label(L("rename"), systemImage: "pencil") }.accessibilityIdentifier("menu-rename")
-    Button { lib.duplicate(n.id) } label: { Label(L("duplicate"), systemImage: "plus.square.on.square") }
-    FolderTargetsMenu(folders: lib.folders, here: n.folderId) { target in afterMenu { move(n.id, to: target) } }
+    HoldMenuRow(icon: "checkmark.circle", label: L("select")) { fromMenu { withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { picked = [n.id] } } }
+    HoldMenuRow(icon: starred ? "star.fill" : "star", label: L(starred ? "remove_star" : "star")) { fromMenu { lib.toggleStar(n.id) } }
+    HoldMenuRow(icon: "pencil", label: L("rename")) { fromMenu { show(.rename(n)) } }.accessibilityIdentifier("menu-rename")
+    HoldMenuRow(icon: "doc.on.doc", label: L("duplicate")) { fromMenu { lib.duplicate(n.id) } }
+    HoldMenuRow(icon: "folder", label: L("move_to_folder")) { withAnimation(.easeOut(duration: 0.16)) { movingFrom = n.id } }
+    .accessibilityLabel(L("move_to_folder"))
     // Only a notebook has a cover (its spine).
-    if n.kind == .notebook { ColourPaletteMenu(current: n.cover) { lib.setCover(n.id, $0) } }
-    Divider()
-    Button(role: .destructive) { afterMenu { show(.delete(n)) } } label: { Label(L("delete"), systemImage: "trash") }
-  }
-
-  /// What's under the finger while a notebook is carried: its cover, a little smaller.
-  private func dragPreview(_ n: NotebookMeta) -> some View {
-    NotebookCard(notebook: n, starred: false, inTrash: false).frame(width: 180).padding(6).environment(\.tali, c)
-  }
-
-  /// Notebooks and folders dropped on a folder (or All notebooks, [target] nil) move there. A notebook
-  /// carried while picking takes every picked notebook with it.
-  private func dropped(_ items: [LibraryDrag.Item], on target: String?) -> Bool {
-    var did = false
-    for item in items {
-      switch item {
-      case .notebook(let id):
-        let ids: [String]
-        if let chosen = picked, chosen.contains(id) { ids = chosen.filter { !$0.hasPrefix("folder:") } } else { ids = [id] }
-        for i in ids {
-          guard let n = lib.notebooks.first(where: { $0.id == i }), n.folderId != target else { continue }
-          move(i, to: target)
-          did = true
-        }
-      case .folder(let id):
-        guard let f = lib.folder(id), f.parentId != target, FolderTree.canMove(id, into: target, in: lib.folders) else { continue }
-        moveFolder(f, to: target)
-        did = true
-      }
-    }
-    if did { UINotificationFeedbackGenerator().notificationOccurred(.success) }
-    return did
+    if n.kind == .notebook { HoldMenuColours(current: n.cover) { lib.setCover(n.id, $0) } }
+    Divider().overlay(c.line).padding(.vertical, 4)
+    HoldMenuRow(icon: "trash", label: L("delete"), warning: true) { fromMenu { show(.delete(n)) } }
   }
 
   /// Glides in from the left side (the right one in Hebrew and Arabic) and out again. Laid out left to right, so the slide has one direction to work out.
@@ -1033,11 +1100,11 @@ struct GreetingLine: View {
   }
 }
 
-/// The search box: white with a hairline edge and 16 pt corners (no cloud), as on Android.
+/// The search box: white with a hairline edge and 16 pt corners (no cloud), as on Android; clear
+/// Liquid Glass in the Glass style.
 struct SearchField: View {
   @Binding var text: String
   @Environment(\.tali) private var c
-  @AppStorage(GlassLook.key) private var glass = true
   var body: some View {
     HStack(spacing: 10) {
       Image(systemName: "magnifyingglass").font(.system(size: 17)).foregroundStyle(c.inkFaint)
@@ -1051,9 +1118,7 @@ struct SearchField: View {
     }
     .padding(.horizontal, 14)
     .frame(minHeight: 48)
-    .glassOr(glass, in: Capsule(), tint: GlassFrost.bar(c)) {
-      RoundedRectangle(cornerRadius: 16).fill(c.surface).overlay(RoundedRectangle(cornerRadius: 16).stroke(c.line, lineWidth: 1))
-    }
+    .glassField(fill: c.surface, corner: 16)
   }
 }
 

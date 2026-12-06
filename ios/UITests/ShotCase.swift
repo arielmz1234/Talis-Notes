@@ -178,8 +178,8 @@ struct Pixels {
   }
 }
 
-/// A row of a hold menu by its identifier, or by its words (the library's hold menu is iOS's own,
-/// which may not carry identifiers across): menu-rename, menu-move-folder, menu-delete-folder.
+/// A row of a hold menu by its identifier, or by its words: menu-rename, menu-move-folder,
+/// menu-delete-folder.
 func menuRow(_ app: XCUIApplication, _ id: String) -> XCUIElement {
   let words = ["menu-rename": "Rename", "menu-move-folder": "Move to…", "menu-delete-folder": "Delete folder"][id] ?? id
   return app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", id, words)).firstMatch

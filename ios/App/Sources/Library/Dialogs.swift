@@ -16,8 +16,7 @@ struct TitleField: View {
       .font(TaliType.bodyLarge).foregroundStyle(c.ink).tint(c.accent)
       .focused($focused).submitLabel(.done).onSubmit { focused = false }
       .padding(.horizontal, 16).frame(height: 52)
-      .background(RoundedRectangle(cornerRadius: 14).fill(c.background))
-      .overlay(RoundedRectangle(cornerRadius: 14).stroke(c.line, lineWidth: 1))
+      .glassField(fill: c.background)
       .onAppear {
         guard autoFocus else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { focused = true }

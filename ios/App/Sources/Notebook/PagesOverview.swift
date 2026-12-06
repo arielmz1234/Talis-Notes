@@ -166,7 +166,7 @@ struct PagesOverview: View {
       }
       .padding(24)
       .frame(maxWidth: 900, maxHeight: .infinity)
-      .cloudSurface(radius: 24, crown: .none, shadowDepth: 12, card: true)
+      .cloudSurface(radius: 24, crown: .none, shadowDepth: 12)
       // While pages glide into place, touches wait (and don't fall through to the tint, which closes).
       .overlay { if landing != nil { Color.clear.contentShape(Rectangle()).onTapGesture {} } }
       .padding(24)

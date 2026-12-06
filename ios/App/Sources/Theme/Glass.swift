@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The Glass style (Settings › Style › Glass, the first choice on iOS 26): the app's surfaces, bars,
-/// buttons and menus are Apple's Liquid Glass, tinted with the colour family, over the same sky,
-/// clouds and paper. Cloudy and Minimal keep the app's own drawn surfaces. Before iOS 26 there is
-/// no Liquid Glass, so Glass looks as Cloudy does there.
+/// The Glass style (Settings › Style › Glass, the first choice on iOS 26): the library's surfaces,
+/// bars, buttons, fields and menus are Apple's Liquid Glass, tinted with the colour family, over the
+/// same sky and clouds. A notebook keeps the app's own drawn look in every style (the owner, 6 Dec
+/// 2026: glass for the library only; `glassHere` is false inside it). Cloudy and Minimal keep the
+/// drawn surfaces everywhere. Before iOS 26 there is no Liquid Glass, so Glass looks as Cloudy does.
 enum GlassLook {
   /// The stored choice (`glass`, on unless she picks Cloudy or Minimal).
   static let key = "glass"
@@ -16,6 +17,17 @@ enum GlassLook {
 
   /// Glass is chosen and can be shown (for code outside views; views read `@AppStorage(GlassLook.key)`).
   static var on: Bool { available && (UserDefaults.standard.object(forKey: key) as? Bool ?? true) }
+
+}
+
+private struct GlassHereKey: EnvironmentKey { static let defaultValue = true }
+
+extension EnvironmentValues {
+  /// Whether the Glass style applies here: true in the library and its cards, false in a notebook.
+  var glassHere: Bool {
+    get { self[GlassHereKey.self] }
+    set { self[GlassHereKey.self] = newValue }
+  }
 }
 
 extension View {
@@ -56,25 +68,37 @@ enum GlassFrost {
   static func card(_ c: TaliColors) -> Color { c.surface.opacity(c.isDark ? 0.55 : 0.72) }
   static func accent(_ c: TaliColors) -> Color { c.accent.opacity(c.isDark ? 0.85 : 0.9) }
   static func soft(_ c: TaliColors) -> Color { c.accent.opacity(c.isDark ? 0.22 : 0.14) }
+  /// Text fields: nearly clear, so the sky or the card shows through, as iOS 26's own search fields.
+  static func field(_ c: TaliColors) -> Color { c.surface.opacity(c.isDark ? 0.06 : 0.14) }
 }
 
 extension View {
-  /// A menu card of the app's own (the phone's ⋯, the viewer's ⋯): Liquid Glass in the Glass style,
-  /// else the bars' surface with a soft shadow.
-  func menuCardSurface(_ c: TaliColors) -> some View { modifier(MenuCardSurface(c: c)) }
+  /// A text field's surface: clear Liquid Glass in a capsule in the Glass style (the library), else
+  /// [fill] with a hairline edge and [corner] corners.
+  func glassField(fill: Color, corner: CGFloat = 14) -> some View { modifier(GlassField(fill: fill, corner: corner)) }
 }
 
-private struct MenuCardSurface: ViewModifier {
-  var c: TaliColors
+private struct GlassField: ViewModifier {
+  var fill: Color
+  var corner: CGFloat
+  @Environment(\.tali) private var c
+  @Environment(\.glassHere) private var glassHere
   @AppStorage(GlassLook.key) private var glass = true
 
   func body(content: Content) -> some View {
-    let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-    if glass && GlassLook.available {
-      content.clipShape(shape).taliGlass(in: shape, tint: GlassFrost.card(c))
+    if glass && glassHere && GlassLook.available {
+      content.taliGlass(in: Capsule(), tint: GlassFrost.field(c), interactive: true)
     } else {
-      content.background(c.surface).clipShape(RoundedRectangle(cornerRadius: 22))
-        .shadow(color: .black.opacity(c.isDark ? 0.5 : 0.16), radius: 18, y: 8)
+      content
+        .background(RoundedRectangle(cornerRadius: corner).fill(fill))
+        .overlay(RoundedRectangle(cornerRadius: corner).stroke(c.line, lineWidth: 1))
     }
+  }
+}
+
+/// Glass that comes and goes with its view's own transition, without iOS's materializing on top.
+struct PlainGlassTransition: ViewModifier {
+  func body(content: Content) -> some View {
+    if #available(iOS 26.0, *) { content.glassEffectTransition(.identity) } else { content }
   }
 }

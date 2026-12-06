@@ -88,7 +88,7 @@ struct ReorderableColors: View {
             .buttonStyle(QuietButtonStyle(warning: true))
             .padding(10)
             .presentationCompactAdaptation(.popover)
-            .popoverSurface(c.surface)
+            .presentationBackground(c.surface)
           }
           .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
           .accessibilityLabel(L("colour"))

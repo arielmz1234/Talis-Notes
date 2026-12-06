@@ -57,7 +57,7 @@ struct SaveShapeCard: View {
     }
     .padding(28)
     .frame(maxWidth: 480)
-    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12, card: true)
+    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12)
     .onAppear { focused = true }
   }
 }
