@@ -447,6 +447,13 @@ final class ScreenshotTests: ShotCase {
     settle()
     let card = app.descendants(matching: .any)["notebook-Truss problems"].firstMatch
     XCTAssertTrue(card.waitForExistence(timeout: 10))
+    // On a smaller iPad the card can sit below the screen: bring it up first.
+    for _ in 0..<3 where !card.isHittable {
+      app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.8))
+        .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)))
+      settle()
+    }
+    guard card.isHittable else { return XCTFail("the card can be reached") }
     card.press(forDuration: 1.0)
     Thread.sleep(forTimeInterval: 0.8)
     shot("g1-hold-menu")

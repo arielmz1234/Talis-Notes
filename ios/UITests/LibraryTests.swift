@@ -272,6 +272,8 @@ final class LibraryTests: ShotCase {
         guard rename.exists else { continue }
         rename.tap()
         let field = app.textFields["name-field"].firstMatch
+        // iOS's menu ignores a tap while it's still opening: tap again if it's still there.
+        if !field.waitForExistence(timeout: 2), rename.exists { rename.tap() }
         XCTAssert(field.waitForExistence(timeout: 3))
         XCTAssertEqual(field.value as? String, name, "the menu is \(name)'s")
         app.buttons["name-cancel"].firstMatch.tap()
