@@ -110,7 +110,7 @@ final class PhoneFixesTests: ShotCase {
     settle()
     any(app, "folder-Statics").press(forDuration: 1)
     settle()
-    any(app, "menu-delete-folder").tap()
+    menuRow(app, "menu-delete-folder").tap()
     settle()
     shot("pf-f1-delete-folder")
     app.buttons["confirm"].firstMatch.tap()

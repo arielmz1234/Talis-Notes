@@ -607,9 +607,7 @@ struct ToolPanel<Content: View>: View {
         ScrollView { column.padding(.bottom, 20) }
           .scrollIndicators(.hidden)
           .environment(\.showInPanel) { id in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .bottom) } }
-          .overlay(alignment: .bottom) {
-            LinearGradient(colors: [c.cloudBelly.opacity(0), c.cloudBelly], startPoint: .top, endPoint: .bottom).frame(height: 28).allowsHitTesting(false)
-          }
+          .modifier(PanelEdge(belly: c.cloudBelly))
       }
     }
     // Its own width, or less on a phone so it never runs off the screen.
@@ -887,5 +885,22 @@ struct ZoomChip: View {
     .buttonStyle(PressStyle())
     .accessibilityLabel(L("reset_zoom"))
     .accessibilityIdentifier("zoom-chip")
+  }
+}
+
+/// A panel's soft edge at the bottom while there's more to scroll to: iOS's own scroll edge in the
+/// Glass style (a band of the cloud's belly colour showed on glass), else a fade to the cloud's belly.
+private struct PanelEdge: ViewModifier {
+  var belly: Color
+  @AppStorage(GlassLook.key) private var glass = true
+
+  func body(content: Content) -> some View {
+    if glass && GlassLook.available {
+      if #available(iOS 26.0, *) { content.scrollEdgeEffectStyle(.soft, for: .bottom) } else { content }
+    } else {
+      content.overlay(alignment: .bottom) {
+        LinearGradient(colors: [belly.opacity(0), belly], startPoint: .top, endPoint: .bottom).frame(height: 28).allowsHitTesting(false)
+      }
+    }
   }
 }

@@ -35,7 +35,7 @@ struct SettingsCard: View {
           styleChoice
         }
         Spacer().frame(height: 6)
-        Text(minimal ? L("clean_edges_on_bars_and_cards") : L("soft_cloud_edges_on_bars_and"))
+        Text(glass && GlassLook.available ? L("style_glass_hint") : minimal ? L("clean_edges_on_bars_and_cards") : L("soft_cloud_edges_on_bars_and"))
           .font(TaliType.bodySmall).foregroundStyle(c.inkMuted)
         Spacer().frame(height: 18)
         SectionLabel(text: L("pdfs_from_other_apps"))

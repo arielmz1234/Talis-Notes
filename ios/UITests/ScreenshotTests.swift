@@ -435,4 +435,32 @@ final class ScreenshotTests: ShotCase {
       shot("7-settings")
     }
   }
+
+  /// The Glass experiment: holding a notebook opens iOS's own menu; holding and moving carries it to a
+  /// folder in the side menu.
+  func testHoldMenuAndDragToFolder() {
+    continueAfterFailure = true
+    let device = XCUIDevice.shared
+    guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+    device.orientation = .landscapeLeft
+    let app = launch()
+    settle()
+    let card = app.descendants(matching: .any)["notebook-Truss problems"].firstMatch
+    XCTAssertTrue(card.waitForExistence(timeout: 10))
+    card.press(forDuration: 1.0)
+    Thread.sleep(forTimeInterval: 0.8)
+    shot("g1-hold-menu")
+    XCTAssertTrue(menuRow(app, "menu-rename").waitForExistence(timeout: 3), "the hold opens the menu")
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.95)).tap()
+    settle()
+    let folder = app.descendants(matching: .any)["sidebar-folder-Statics"].firstMatch
+    XCTAssertTrue(folder.exists)
+    card.press(forDuration: 1.0, thenDragTo: folder, withVelocity: .slow, thenHoldForDuration: 0.6)
+    settle()
+    shot("g2-after-drop")
+    folder.tap()
+    settle()
+    shot("g3-in-folder")
+    XCTAssertTrue(app.descendants(matching: .any)["notebook-Truss problems"].firstMatch.exists, "the notebook is in Statics now")
+  }
 }

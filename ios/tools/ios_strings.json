@@ -62,5 +62,13 @@
     "pt-BR": "Solte para mover aqui",
     "ar": "أفلت للنقل هنا",
     "he": "שחרר כדי להעביר לכאן"
+  },
+  "style_glass_hint": {
+    "en": "Apple's Liquid Glass on bars, buttons and cards, over the sky and clouds.",
+    "es": "El Liquid Glass de Apple en barras, botones y tarjetas, sobre el cielo y las nubes.",
+    "fr": "Le Liquid Glass d'Apple sur les barres, les boutons et les cartes, au-dessus du ciel et des nuages.",
+    "pt-BR": "O Liquid Glass da Apple nas barras, botões e cartões, sobre o céu e as nuvens.",
+    "ar": "زجاج Liquid Glass من Apple على الأشرطة والأزرار والبطاقات، فوق السماء والغيوم.",
+    "he": "ה-Liquid Glass של Apple על הסרגלים, הכפתורים והכרטיסים, מעל השמיים והעננים."
   }
 }

@@ -30,7 +30,7 @@ final class LibraryTests: ShotCase {
 
   /// Holds [id] until its menu shows [item]; a slow simulator sometimes misses the first hold.
   private func hold(_ app: XCUIApplication, _ id: String, for item: String) -> XCUIElement {
-    let menuItem = app.buttons[item].firstMatch
+    let menuItem = menuRow(app, item)
     for _ in 0..<2 where !menuItem.exists {
       app.descendants(matching: .any)[id].firstMatch.press(forDuration: 1.0)
       _ = menuItem.waitForExistence(timeout: 4)
@@ -266,7 +266,7 @@ final class LibraryTests: ShotCase {
         let at = CGPoint(x: f.midX, y: f.minY + 60)
         guard at.y > window.height * 0.5, at.y < window.height - 40 else { continue }
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: at.x, dy: at.y)).press(forDuration: 0.9)
-        let rename = app.buttons["menu-rename"].firstMatch
+        let rename = menuRow(app, "menu-rename")
         XCTAssert(rename.waitForExistence(timeout: 3), "holding \(name) after scroll \(step) opens its menu")
         if step == 0 && held == 0 { shot("lib-37-hold-after-scroll") }
         guard rename.exists else { continue }

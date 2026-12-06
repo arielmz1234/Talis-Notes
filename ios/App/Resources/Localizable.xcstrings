@@ -35178,6 +35178,47 @@
           }
         }
       }
+    },
+    "style_glass_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple's Liquid Glass on bars, buttons and cards, over the sky and clouds."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Liquid Glass de Apple en barras, botones y tarjetas, sobre el cielo y las nubes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le Liquid Glass d'Apple sur les barres, les boutons et les cartes, au-dessus du ciel et des nuages."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Liquid Glass da Apple nas barras, botões e cartões, sobre o céu e as nuvens."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زجاج Liquid Glass من Apple على الأشرطة والأزرار والبطاقات، فوق السماء والغيوم."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ה-Liquid Glass של Apple על הסרגלים, הכפתורים והכרטיסים, מעל השמיים והעננים."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
