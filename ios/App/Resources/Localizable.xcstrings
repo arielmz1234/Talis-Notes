@@ -1770,37 +1770,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saves a fresh backup a couple of minutes after you finish, and once a day, into “%1$@” on this tablet."
+            "value": "Saves a fresh backup a couple of minutes after you finish, and once a day, into “%1$@” on this device."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guarda una copia nueva un par de minutos después de que termines, y una vez al día, en «%1$@» en esta tableta."
+            "value": "Guarda una copia nueva un par de minutos después de que termines, y una vez al día, en «%1$@» en este dispositivo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enregistre une nouvelle sauvegarde quelques minutes après que vous avez fini, et une fois par jour, dans « %1$@ » sur cette tablette."
+            "value": "Enregistre une nouvelle sauvegarde quelques minutes après que vous avez fini, et une fois par jour, dans « %1$@ » sur cet appareil."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Salva um backup novo alguns minutos depois que você termina, e uma vez por dia, em “%1$@” neste tablet."
+            "value": "Salva um backup novo alguns minutos depois que você termina, e uma vez por dia, em “%1$@” neste dispositivo."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يحفظ نسخة احتياطية جديدة بعد دقيقتين من انتهائك، ومرة كل يوم، في «%1$@» على هذا الجهاز اللوحي."
+            "value": "يحفظ نسخة احتياطية جديدة بعد دقيقتين من انتهائك، ومرة كل يوم، في «%1$@» على هذا الجهاز."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "שומר גיבוי חדש כמה דקות אחרי שסיימת, ופעם ביום, בקובץ \"%1$@\" בטאבלט הזה."
+            "value": "שומר גיבוי חדש כמה דקות אחרי שסיימת, ופעם ביום, בקובץ \"%1$@\" במכשיר הזה."
           }
         }
       }
@@ -2467,37 +2467,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Backs up by itself a few seconds after you close a notebook, and when you leave the app: one file per notebook in a “Tali's Notes” folder in your Drive, sending only the notebooks that changed. The app can only see its own files, nothing else in your Drive."
+            "value": "Each notebook is saved to a “Tali's Notes” folder in your Drive as you work, and your other devices bring in the changes within a minute. The app sees only its own files."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hace la copia sola unos segundos después de cerrar un cuaderno, y al salir de la app: un archivo por cuaderno en una carpeta «Tali's Notes» de tu Drive, enviando solo los cuadernos que cambiaron. La app solo ve sus propios archivos, nada más de tu Drive."
+            "value": "Cada cuaderno se guarda en una carpeta «Tali's Notes» de tu Drive mientras trabajas, y tus otros dispositivos reciben los cambios en un minuto. La app solo ve sus propios archivos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se sauvegarde tout seul quelques secondes après la fermeture d'un carnet, et quand vous quittez l'appli : un fichier par carnet dans un dossier « Tali's Notes » de votre Drive, en n'envoyant que les carnets modifiés. L'appli ne voit que ses propres fichiers, rien d'autre dans votre Drive."
+            "value": "Chaque carnet est enregistré dans un dossier « Tali's Notes » de votre Drive pendant que vous travaillez, et vos autres appareils reçoivent les changements en une minute. L'appli ne voit que ses propres fichiers."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faz o backup sozinho alguns segundos depois que você fecha um caderno, e quando você sai do app: um arquivo por caderno numa pasta “Tali's Notes” do seu Drive, enviando só os cadernos que mudaram. O app só vê os próprios arquivos, nada mais do seu Drive."
+            "value": "Cada caderno é salvo numa pasta “Tali's Notes” do seu Drive enquanto você trabalha, e seus outros dispositivos recebem as mudanças em um minuto. O app só vê os próprios arquivos."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ينسخ تلقائيًا بعد ثوانٍ من إغلاق الدفتر، وعند مغادرة التطبيق: ملف لكل دفتر في مجلد «Tali's Notes» على Drive، ويرسل فقط الدفاتر التي تغيّرت. لا يرى التطبيق إلا ملفاته، ولا شيء آخر في Drive."
+            "value": "يُحفظ كل دفتر في مجلد «Tali's Notes» على Drive أثناء عملك، وتصل التغييرات إلى أجهزتك الأخرى خلال دقيقة. لا يرى التطبيق إلا ملفاته."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "מגבה מעצמו כמה שניות אחרי שסוגרים מחברת, וכשיוצאים מהאפליקציה: קובץ אחד לכל מחברת בתיקייה \"Tali's Notes\" ב-Drive שלך, ושולח רק מחברות שהשתנו. האפליקציה רואה רק את הקבצים שלה, שום דבר אחר ב-Drive."
+            "value": "כל מחברת נשמרת בתיקייה \"Tali's Notes\" ב-Drive שלך בזמן העבודה, והמכשירים האחרים שלך מקבלים את השינויים תוך דקה. האפליקציה רואה רק את הקבצים שלה."
           }
         }
       }
@@ -8371,25 +8371,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Every backup in a folder on the tablet or a memory card."
+            "value": "Every backup in a folder on this device or a memory card."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Todas las copias de una carpeta de la tableta o una tarjeta de memoria."
+            "value": "Todas las copias de una carpeta de este dispositivo o una tarjeta de memoria."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toutes les sauvegardes d'un dossier de la tablette ou d'une carte mémoire."
+            "value": "Toutes les sauvegardes d'un dossier de cet appareil ou d'une carte mémoire."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Todos os backups de uma pasta do tablet ou de um cartão de memória."
+            "value": "Todos os backups de uma pasta deste dispositivo ou de um cartão de memória."
           }
         },
         "ar": {
@@ -8401,7 +8401,7 @@
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "כל הגיבויים בתיקייה בטאבלט או בכרטיס זיכרון."
+            "value": "כל הגיבויים בתיקייה במכשיר או בכרטיס זיכרון."
           }
         }
       }
@@ -11118,25 +11118,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "For OneDrive, Dropbox or the tablet"
+            "value": "For OneDrive, Dropbox or this device"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Para OneDrive, Dropbox o la tableta"
+            "value": "Para OneDrive, Dropbox o este dispositivo"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour OneDrive, Dropbox ou la tablette"
+            "value": "Pour OneDrive, Dropbox ou cet appareil"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Para OneDrive, Dropbox ou o tablet"
+            "value": "Para OneDrive, Dropbox ou este dispositivo"
           }
         },
         "ar": {
@@ -11148,7 +11148,7 @@
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "ל-OneDrive, ל-Dropbox או לטאבלט"
+            "value": "ל-OneDrive, ל-Dropbox או למכשיר הזה"
           }
         }
       }
@@ -12256,6 +12256,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "לחיצה ממושכת לצורות מושלמות"
+          }
+        }
+      }
+    },
+    "how_it_works": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How it works"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cómo funciona"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comment ça marche"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como funciona"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كيف يعمل"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "איך זה עובד"
           }
         }
       }
@@ -17227,25 +17268,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nothing on this tablet is deleted: notebooks from the backup are added, and if a notebook is in both places, the newest version is kept."
+            "value": "Nothing on this device is deleted: notebooks from the backup are added, and if a notebook is in both places, the newest version is kept."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se borra nada de esta tableta: se añaden los cuadernos de la copia y, si un cuaderno está en ambos sitios, se conserva la versión más reciente."
+            "value": "No se borra nada de este dispositivo: se añaden los cuadernos de la copia y, si un cuaderno está en ambos sitios, se conserva la versión más reciente."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rien n'est supprimé de cette tablette : les carnets de la sauvegarde sont ajoutés et, si un carnet est aux deux endroits, la version la plus récente est gardée."
+            "value": "Rien n'est supprimé de cet appareil : les carnets de la sauvegarde sont ajoutés et, si un carnet est aux deux endroits, la version la plus récente est gardée."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nada deste tablet é apagado: os cadernos do backup são adicionados e, se um caderno estiver nos dois lugares, a versão mais recente é mantida."
+            "value": "Nada deste dispositivo é apagado: os cadernos do backup são adicionados e, se um caderno estiver nos dois lugares, a versão mais recente é mantida."
           }
         },
         "ar": {
@@ -17257,7 +17298,7 @@
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "שום דבר בטאבלט לא נמחק: מחברות מהגיבוי מתווספות, ואם מחברת נמצאת בשני המקומות, נשמרת הגרסה החדשה ביותר."
+            "value": "שום דבר במכשיר לא נמחק: מחברות מהגיבוי מתווספות, ואם מחברת נמצאת בשני המקומות, נשמרת הגרסה החדשה ביותר."
           }
         }
       }
@@ -17432,25 +17473,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On this tablet"
+            "value": "On this device"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En esta tableta"
+            "value": "En este dispositivo"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sur cette tablette"
+            "value": "Sur cet appareil"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Neste tablet"
+            "value": "Neste dispositivo"
           }
         },
         "ar": {
@@ -17462,7 +17503,7 @@
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "בטאבלט הזה"
+            "value": "במכשיר הזה"
           }
         }
       }
@@ -21409,37 +21450,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restoring never deletes anything: notebooks from a backup are added, and if a notebook is in both places, the newest version is kept. To bring back every notebook at once, pick several files or the folder they're in."
+            "value": "Restoring never deletes anything: notebooks are added, and if one is in both places, the newest is kept. Pick several files or a folder to bring everything back at once."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restaurar nunca borra nada: se añaden los cuadernos de la copia y, si un cuaderno está en ambos sitios, se conserva la versión más reciente. Para recuperar todos los cuadernos a la vez, elige varios archivos o la carpeta donde están."
+            "value": "Restaurar nunca borra nada: se añaden los cuadernos y, si uno está en ambos sitios, se conserva el más reciente. Elige varios archivos o una carpeta para recuperarlo todo de una vez."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restaurer ne supprime jamais rien : les carnets d'une sauvegarde sont ajoutés et, si un carnet est aux deux endroits, la version la plus récente est gardée. Pour récupérer tous les carnets d'un coup, choisissez plusieurs fichiers ou le dossier qui les contient."
+            "value": "La restauration ne supprime rien : les carnets sont ajoutés et, si l'un est aux deux endroits, le plus récent est gardé. Choisissez plusieurs fichiers ou un dossier pour tout récupérer d'un coup."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restaurar nunca apaga nada: os cadernos de um backup são adicionados e, se um caderno estiver nos dois lugares, a versão mais recente é mantida. Para trazer todos os cadernos de uma vez, escolha vários arquivos ou a pasta onde estão."
+            "value": "Restaurar nunca apaga nada: os cadernos são adicionados e, se um estiver nos dois lugares, o mais recente é mantido. Escolha vários arquivos ou uma pasta para trazer tudo de volta de uma vez."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الاستعادة لا تحذف شيئًا أبدًا: تُضاف الدفاتر من النسخة الاحتياطية، وإذا كان الدفتر في المكانين، يُحتفظ بالنسخة الأحدث. لاستعادة كل الدفاتر دفعة واحدة، اختر عدة ملفات أو المجلد الذي يحتويها."
+            "value": "الاستعادة لا تحذف شيئًا: تُضاف الدفاتر، وإذا كان الدفتر في المكانين يُحتفظ بالأحدث. اختر عدة ملفات أو مجلدًا لاستعادة كل شيء دفعة واحدة."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "שחזור אף פעם לא מוחק: מחברות מהגיבוי מתווספות, ואם מחברת נמצאת בשני המקומות, נשמרת הגרסה החדשה ביותר. כדי להחזיר את כל המחברות בבת אחת, בוחרים כמה קבצים או את התיקייה שבה הם נמצאים."
+            "value": "שחזור אף פעם לא מוחק: מחברות מתווספות, ואם מחברת נמצאת בשני המקומות, נשמרת החדשה ביותר. אפשר לבחור כמה קבצים או תיקייה כדי להחזיר הכול בבת אחת."
           }
         }
       }
@@ -21942,25 +21983,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved on this tablet"
+            "value": "Saved on this device"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guardado en esta tableta"
+            "value": "Guardado en este dispositivo"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enregistré sur cette tablette"
+            "value": "Enregistré sur cet appareil"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Salvo neste tablet"
+            "value": "Salvo neste dispositivo"
           }
         },
         "ar": {
@@ -21972,7 +22013,7 @@
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "נשמר בטאבלט הזה"
+            "value": "נשמר במכשיר הזה"
           }
         }
       }
@@ -31495,25 +31536,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "That place doesn't let apps keep saving to a file. Try Google Drive or the tablet."
+            "value": "That place doesn't let apps keep saving to a file. Try Google Drive or this device."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ese lugar no deja que las apps sigan guardando en un archivo. Prueba con Google Drive o la tableta."
+            "value": "Ese lugar no deja que las apps sigan guardando en un archivo. Prueba con Google Drive o este dispositivo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cet endroit ne permet pas aux applis d'enregistrer en continu dans un fichier. Essayez Google Drive ou la tablette."
+            "value": "Cet endroit ne permet pas aux applis d'enregistrer en continu dans un fichier. Essayez Google Drive ou cet appareil."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esse local não deixa os apps continuarem salvando num arquivo. Tente o Google Drive ou o tablet."
+            "value": "Esse local não deixa os apps continuarem salvando num arquivo. Tente o Google Drive ou este dispositivo."
           }
         },
         "ar": {
@@ -31525,7 +31566,7 @@
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "המקום הזה לא מאפשר לאפליקציות לשמור לקובץ באופן קבוע. כדאי לנסות את Google Drive או את הטאבלט."
+            "value": "המקום הזה לא מאפשר לאפליקציות לשמור לקובץ באופן קבוע. כדאי לנסות את Google Drive או את המכשיר הזה."
           }
         }
       }

@@ -129,7 +129,7 @@ final class CloudBackup {
   static func syncSoon() { for b in all { b.syncSoon() } }
 
   /// How long things wait (the owner, 7 Dec 2026: changes should reach the other device as soon as
-  /// she's done, so these are shorter than Android's 5 s and once a minute).
+  /// she's done, Android has the same numbers).
   enum Wait {
     /// After a change in the library (new, deleted, moved, renamed, a folder): a burst becomes one upload.
     static let change: Double = 3

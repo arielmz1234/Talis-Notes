@@ -96,16 +96,25 @@ struct BackupCard: View {
         Spacer()
         Button(L("done")) { onClose() }.buttonStyle(QuietButtonStyle()).accessibilityIdentifier("backups-done")
       }
-      Text(L("every_stroke_is_saved_the_moment")).font(TaliFont.body(15)).foregroundStyle(c.inkMuted)
+      // On this device (Android's first card): everything is saved here as it's written.
+      HStack(alignment: .top, spacing: 8) {
+        Image(systemName: UIDevice.current.userInterfaceIdiom == .phone ? "iphone" : "ipad").font(.system(size: 17)).foregroundStyle(c.blue)
+        VStack(alignment: .leading, spacing: 4) {
+          Text(L("on_this_tablet")).font(TaliFont.body(17, .semibold)).foregroundStyle(c.ink)
+          Text(L("every_stroke_is_saved_the_moment")).font(TaliFont.body(14)).foregroundStyle(c.inkMuted).fixedSize(horizontal: false, vertical: true)
+        }
+      }
+      .padding(18)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(RoundedRectangle(cornerRadius: 20).fill(c.sunken.opacity(0.6)))
       DriveSection(describe: describe)
       VStack(alignment: .leading, spacing: 10) {
         Text(L("backup_file")).font(TaliFont.body(17, .semibold)).foregroundStyle(c.ink)
-        Text(L("everything_in_one_file_notebooks_pictures")).font(TaliFont.body(14)).foregroundStyle(c.inkMuted)
+        HowItWorks(texts: [L("everything_in_one_file_notebooks_pictures"), L("restoring_never_deletes_anything_notebooks_from")])
         HStack(spacing: 10) {
           Button(L("save_backup_file")) { save() }.buttonStyle(PrimaryButtonStyle()).disabled(busy)
           Button(L("restore_files")) { picking = true }.buttonStyle(QuietButtonStyle()).disabled(busy)
         }
-        Text(L("restoring_never_deletes_anything_notebooks_from")).font(TaliFont.body(13)).foregroundStyle(c.inkFaint)
       }
       .padding(18)
       .background(RoundedRectangle(cornerRadius: 20).fill(c.sunken.opacity(0.6)))
@@ -172,6 +181,40 @@ struct BackupCard: View {
 
 /// Google Drive in Backups (Android's `DriveCard`): the switch that signs in and backs up by itself,
 /// a PDF beside each notebook, how it went, Back up now and Restore from Drive.
+/// *How it works* and a small arrow (Android's `HowItWorks`): a tap unfolds the explanation under
+/// it and turns the arrow over, so the cards stay short.
+private struct HowItWorks: View {
+  var texts: [String]
+  @Environment(\.tali) private var c
+  @State private var open = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Button {
+        withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: open ? 0.18 : 0.24)) { open.toggle() }
+      } label: {
+        HStack(spacing: 3) {
+          Text(L("how_it_works")).font(TaliFont.body(14))
+          Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).rotationEffect(.degrees(open ? 180 : 0))
+        }
+        .foregroundStyle(c.accent)
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityIdentifier("how-it-works")
+      if open {
+        VStack(alignment: .leading, spacing: 6) {
+          ForEach(texts, id: \.self) { t in
+            Text(t).font(TaliFont.body(14)).foregroundStyle(c.inkMuted).fixedSize(horizontal: false, vertical: true)
+          }
+        }
+        .transition(.opacity.combined(with: .move(edge: .top)))
+      }
+    }
+  }
+}
+
 private struct DriveSection: View {
   var describe: (MergeResult) -> String
   @Environment(\.tali) private var c
@@ -185,7 +228,7 @@ private struct DriveSection: View {
         Image(systemName: drive.enabled ? "checkmark.icloud" : "icloud.and.arrow.up").font(.system(size: 17)).foregroundStyle(c.blue)
         Text(L("google_drive")).font(TaliFont.body(17, .semibold)).foregroundStyle(c.ink)
       }
-      Text(L("backs_up_by_itself_a_couple")).font(TaliFont.body(14)).foregroundStyle(c.inkMuted).fixedSize(horizontal: false, vertical: true)
+      HowItWorks(texts: [L("backs_up_by_itself_a_couple")])
       ToggleRow(
         label: L("back_up_automatically"),
         on: Binding(
