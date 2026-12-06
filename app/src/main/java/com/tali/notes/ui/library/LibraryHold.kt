@@ -247,6 +247,7 @@ fun Modifier.holdToCarry(item: HoldItem?, menuOpen: () -> Boolean, closeMenu: ()
     val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val carryAfter = with(LocalDensity.current) { 20.dp.toPx() }
     val slack = with(LocalDensity.current) { 6.dp.toPx() }
+    val leave = with(LocalDensity.current) { 40.dp.toPx() }
     this.onGloballyPositioned { place[0] = it }
       .drawWithContent {
         layer.record { this@drawWithContent.drawContent() }
@@ -294,7 +295,19 @@ fun Modifier.holdToCarry(item: HoldItem?, menuOpen: () -> Boolean, closeMenu: ()
                     }
                   }
                 }
-                1 -> hold.slide(screen)
+                1 -> {
+                  if ((hold.gapToMenu(screen) ?: 0f) > leave) {
+                    // Slid onto the menu and on, well past it (it can sit between the card and a
+                    // folder): the card is carried after all.
+                    hold.clearSlide()
+                    mode = 2
+                    close()
+                    hold.start(item, c.localToWindow(change.position), Rect(c.positionInWindow(), c.size.toSize()))
+                    scope.launch { if (hold.item == item) hold.image = layer.toImageBitmap() }
+                  } else {
+                    hold.slide(screen)
+                  }
+                }
                 2 -> hold.move(c.localToWindow(change.position))
               }
               change.consume()
