@@ -624,6 +624,7 @@
     <string name="tali_s_notes_closed_unexpectedly_last">Tali\'s Notes closed unexpectedly last time</string>
     <string name="tali_s_notes_crash_report">Tali\'s Notes crash report</string>
     <string name="tap_2_fingers_to_undo_3">Tap 2 fingers to undo, 3 to redo</string>
+    <string name="finger_hold_picks_up">Finger hold picks up objects</string>
     <string name="tap_a_filled_shape_or_area">Tap a filled shape or area to take its fill away.</string>
     <string name="tap_a_filled_shape_or_area_2">Tap a filled shape or area to take its fill away</string>
     <string name="tap_a_notebook_to_bring_it">Tap a notebook to bring it back</string>

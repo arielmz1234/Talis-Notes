@@ -624,6 +624,7 @@
     <string name="tali_s_notes_closed_unexpectedly_last">أُغلق Tali\'s Notes بشكل غير متوقع في المرة السابقة</string>
     <string name="tali_s_notes_crash_report">تقرير أعطال Tali\'s Notes</string>
     <string name="tap_2_fingers_to_undo_3">انقر بإصبعين للتراجع، وبثلاثة للإعادة</string>
+    <string name="finger_hold_picks_up">الضغط المطوّل بالإصبع يحدد العناصر</string>
     <string name="tap_a_filled_shape_or_area">اضغط على شكل أو منطقة معبأة لإزالة تعبئتها.</string>
     <string name="tap_a_filled_shape_or_area_2">اضغط على شكل أو منطقة معبأة لإزالة تعبئتها</string>
     <string name="tap_a_notebook_to_bring_it">اضغط على دفتر لاستعادته</string>

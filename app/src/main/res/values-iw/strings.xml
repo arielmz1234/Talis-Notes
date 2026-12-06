@@ -625,6 +625,7 @@
     <string name="tali_s_notes_closed_unexpectedly_last">Tali\'s Notes נסגרה באופן לא צפוי בפעם הקודמת</string>
     <string name="tali_s_notes_crash_report">דוח קריסה של Tali\'s Notes</string>
     <string name="tap_2_fingers_to_undo_3">שתי אצבעות: ביטול · שלוש: חזרה</string>
+    <string name="finger_hold_picks_up">החזקה באצבע בוחרת פריטים</string>
     <string name="tap_a_filled_shape_or_area">מקישים על צורה או אזור צבועים כדי להסיר את המילוי.</string>
     <string name="tap_a_filled_shape_or_area_2">מקישים על צורה או אזור צבועים כדי להסיר את המילוי</string>
     <string name="tap_a_notebook_to_bring_it">מקישים על מחברת כדי להחזיר אותה</string>

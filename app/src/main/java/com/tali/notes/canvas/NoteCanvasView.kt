@@ -443,6 +443,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   // Fingers
   private var fingerStart = Pt.ZERO
   private var fingerDownTime = 0L
+  /** The shape, picture or text box a finger is being held on to pick it up (`fingerPicksUp`), or null. */
+  private var pickTarget: CanvasItem? = null
+  /** The held finger's contact size when it landed: a palm rolling down onto the screen grows. */
+  private var pickMajor = 0f
   private var lastFocusX = 0f
   private var lastFocusY = 0f
   private var lastSpan = 0f
@@ -4050,6 +4054,20 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       ?: near.firstOrNull { item -> item is ImageItem && (pages || !item.pdfPage) && item.rect.contains(p) }
   }
 
+  /**
+   * The topmost unlocked thing at [p] that isn't painted: a shape (by its outline), a text box or a
+   * picture. Never handwriting, an area fill or a PDF page, whatever lies over them.
+   */
+  private fun objectAt(p: Pt): CanvasItem? {
+    val d = doc ?: return null
+    val r = HIT_RADIUS_DP / camera.zoom
+    val para = parallelogram(p, p, r)
+    val near = d.intersecting(Rect(p.x - r, p.y - r, p.x + r, p.y + r)).asReversed().filter { !it.locked && it !is InkItem && !isAreaFill(it) }
+    return near.firstOrNull { item -> item is ShapeItem && strokesOf(item).any { para.intersects(it.shape, AffineTransform.IDENTITY) } }
+      ?: near.firstOrNull { item -> item is TextItem && item.bounds.contains(p) }
+      ?: near.firstOrNull { item -> item is ImageItem && !item.pdfPage && item.rect.contains(p) }
+  }
+
   /** The (unlocked) text box at [p], topmost first. */
   fun textAt(p: Pt): TextItem? = doc?.all?.filterIsInstance<TextItem>()?.filter { !it.locked && it.bounds.contains(p) }?.maxByOrNull { it.z }
 
@@ -5773,7 +5791,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
           postInvalidateOnAnimation()
         }
       }
-      if (!viewOnly && holdTarget == null && fingertip(e)) armPasteHold(Pt(e.x, e.y), camera.toWorld(e.x, e.y))
+      if (!viewOnly && holdTarget == null) armPickHold(e)
+      if (!viewOnly && holdTarget == null && pickTarget == null && fingertip(e)) armPasteHold(Pt(e.x, e.y), camera.toWorld(e.x, e.y))
     } else {
       removeCallbacks(pasteHold)
       cancelHold()
@@ -5789,7 +5808,47 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     return (0 until e.pointerCount).all { e.getTouchMajor(it) <= limit }
   }
 
+  /**
+   * *Pick up with a finger hold* (the ⋯ menu, off at first): a finger held still for [PICK_HOLD_MS] on
+   * a shape, picture or text box (never handwriting or anything painted) picks it up as a lasso tap
+   * does, with any tool. Guarded like the hold that unlocks: one fingertip-sized touch (a palm is much
+   * larger) with no S Pen touching or hovering in the last moment, that doesn't move, doesn't grow
+   * (a palm rolling down), isn't joined by another finger and isn't cancelled by the system's palm
+   * rejection; any of those calls it off.
+   */
+  private fun armPickHold(e: MotionEvent) {
+    if (!settings.fingerPicksUp || tool == Tool.LASSO) return
+    if (e.pointerCount != 1 || e.getToolType(0) != MotionEvent.TOOL_TYPE_FINGER || !fingertip(e)) return
+    if (SystemClock.uptimeMillis() - lastPenAt < PEN_NEARBY_MS) return
+    val item = objectAt(camera.toWorld(e.x, e.y)) ?: return
+    pickTarget = item
+    pickMajor = e.getTouchMajor(0)
+    postDelayed(pickHold, PICK_HOLD_MS)
+  }
+
+  private val pickHold = Runnable {
+    val target = pickTarget
+    pickTarget = null
+    if (target == null || mode != Mode.FINGER_PENDING || maxPointers != 1) return@Runnable
+    if (SystemClock.uptimeMillis() - lastPenAt < PEN_NEARBY_MS) return@Runnable
+    val item = objectAt(camera.toWorld(fingerStart.x, fingerStart.y)) ?: return@Runnable
+    if (item.id != target.id) return@Runnable
+    longPressed = true
+    // The finger stays where it is: lifting it ends the hold, and moving it doesn't slide the page.
+    mode = Mode.NONE
+    performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+    selectGroup(item)
+  }
+
+  /** Whether the held finger in [e] has stopped looking like a fingertip held still. */
+  private fun pickHoldBroken(e: MotionEvent): Boolean {
+    if (e.pointerCount > 1 || !fingertip(e) || hypot(e.x - fingerStart.x, e.y - fingerStart.y) > touchSlop / 2) return true
+    return pickMajor > 0f && e.getTouchMajor(0) > pickMajor * PICK_GROWTH
+  }
+
   private fun cancelHold() {
+    removeCallbacks(pickHold)
+    pickTarget = null
     removeCallbacks(longPress)
     if (holdTarget != null) {
       // Let go early: whatever of the padlock had appeared fades away quickly.
@@ -5986,6 +6045,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     velocity?.addMovement(e)
     // A hold to unlock must stay put and stay fingertip-sized (a palm rolling down grows).
     if (holdTarget != null && (hypot(e.x - fingerStart.x, e.y - fingerStart.y) > touchSlop / 2 || !fingertip(e) || e.pointerCount > 1)) cancelHold()
+    if (pickTarget != null && pickHoldBroken(e)) {
+      removeCallbacks(pickHold)
+      pickTarget = null
+    }
     when (mode) {
       Mode.FINGER_PENDING -> {
         if (hypot(e.x - fingerStart.x, e.y - fingerStart.y) > touchSlop) {
@@ -6658,6 +6721,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     private const val PEN_NEARBY_MS = 1500L
     private const val HIT_RADIUS_DP = 10f
     private const val MULTI_TAP_MS = 300L
+    /** How long a finger is held still on a shape, picture or text box to pick it up (`fingerPicksUp`). */
+    private const val PICK_HOLD_MS = 500L
+    /** A held finger whose contact grows past this share of its first size is a palm settling, not a finger. */
+    private const val PICK_GROWTH = 1.5f
     /**
      * Frames to wait, after the frame that put waiting strokes into the page went to the screen,
      * before Ink's layer (shown at once) is cleared: one wasn't always enough on her 120 Hz tablet,

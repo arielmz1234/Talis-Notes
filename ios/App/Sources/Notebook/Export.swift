@@ -249,7 +249,7 @@ struct ExportCard: View {
     }
     .padding(28)
     .frame(maxWidth: 560)
-    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12)
+    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12, card: true)
     .onAppear {
       source = bridge.exportSource
       if let first = pageLayouts.first { pagesLayout = first }

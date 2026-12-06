@@ -51,7 +51,7 @@ struct ShapePacksCard: View {
     }
     .padding(28)
     .frame(maxWidth: 860)
-    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12)
+    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12, card: true)
   }
 
   private var shapes: some View {

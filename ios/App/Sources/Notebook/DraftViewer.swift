@@ -201,7 +201,7 @@ struct SaveDraftCard: View {
     }
     .padding(28)
     .frame(maxWidth: 480)
-    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12)
+    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12, card: true)
     .onAppear {
       name = title
       focused = true
@@ -242,7 +242,7 @@ struct LeaveDraftCard: View {
     }
     .padding(28)
     .frame(maxWidth: 560)
-    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12)
+    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12, card: true)
   }
 
   private var stay: some View { Button(action: onStay) { Text(L("keep_looking")).fixedSize() }.buttonStyle(QuietButtonStyle()) }

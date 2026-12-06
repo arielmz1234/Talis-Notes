@@ -624,6 +624,7 @@
     <string name="tali_s_notes_closed_unexpectedly_last">Tali\'s Notes s\'est fermé de façon inattendue la dernière fois</string>
     <string name="tali_s_notes_crash_report">Rapport de plantage de Tali\'s Notes</string>
     <string name="tap_2_fingers_to_undo_3">Touchez avec 2 doigts pour annuler, 3 pour rétablir</string>
+    <string name="finger_hold_picks_up">Maintenir le doigt sélectionne les objets</string>
     <string name="tap_a_filled_shape_or_area">Touchez une forme ou une zone remplie pour retirer son remplissage.</string>
     <string name="tap_a_filled_shape_or_area_2">Touchez une forme ou une zone remplie pour retirer son remplissage</string>
     <string name="tap_a_notebook_to_bring_it">Touchez un carnet pour le récupérer</string>

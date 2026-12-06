@@ -138,6 +138,11 @@ data class AppSettings(
   val hideNavBar: Boolean = true,
   /** On A4 pages, one stroke may carry on across the gap between pages (the gap isn't exported). Off, ink stops at each page's edge. */
   val inkBetweenPages: Boolean = false,
+  /**
+   * A finger held still (a fingertip, not a palm) on a shape, picture or text box picks it up, as a tap
+   * with the lasso does; handwriting and painted things (area fills, PDF pages) never. Off at first.
+   */
+  val fingerPicksUp: Boolean = false,
   /** The Google Drive backup also keeps a PDF of each notebook beside it, readable anywhere. */
   val drivePdf: Boolean = false,
   /**
