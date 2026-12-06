@@ -6,12 +6,12 @@ import TaliCore
 /// The one card over the library at a time.
 enum LibraryDialog: Equatable {
   case newNotebook, backups, settings, tour, tips, emptyTrash
-  case rename(NotebookMeta)
+  case edit(NotebookMeta)
   case delete(NotebookMeta)
   case deletePicked(Set<String>)
   case trash(NotebookMeta)
   case newFolder(parent: String?)
-  case renameFolder(Folder)
+  case editFolder(Folder)
   case moveFolder(Folder)
   case deleteFolder(Folder)
 
@@ -264,9 +264,10 @@ struct LibraryView: View {
       SettingsCard(onClose: { close() }, onTour: { show(.tour) }, onTips: { show(.tips) })
     case .tour: TourCard(onDone: { close() }, onSettings: { show(.settings) })
     case .tips: FeaturesCard(onDone: { close() })
-    case .rename(let n):
-      NameCard(title: L("rename_notebook"), initial: n.title, placeholder: L("notebook_name"), confirm: L("rename"), onClose: { close() }) {
-        lib.rename(n.id, to: $0)
+    case .edit(let n):
+      EditNotebookCard(notebook: n, onClose: { close() }) { name, cover in
+        if name != n.title { lib.rename(n.id, to: name) }
+        if let cover, cover != n.cover { lib.setCover(n.id, cover) }
         close()
       }
     case .delete(let n):
@@ -324,9 +325,13 @@ struct LibraryView: View {
         withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { lib.createFolder(name: name, color: color, parent: parent) }
         close()
       }
-    case .renameFolder(let f):
-      NameCard(title: L("rename_folder"), initial: f.name, placeholder: L("folder_name"), confirm: L("rename"), onClose: { close() }) {
-        lib.renameFolder(f.id, to: $0)
+    case .editFolder(let f):
+      NameColourCard(
+        title: L("edit_folder"), look: .folder, initialName: f.name, placeholder: L("folder_name"), initialColor: f.color,
+        confirm: L("save"), onClose: { close() }
+      ) { name, color in
+        if name != f.name { lib.renameFolder(f.id, to: name) }
+        if let color, color != f.color { lib.recolorFolder(f.id, color) }
         close()
       }
     case .moveFolder(let f):
@@ -481,7 +486,7 @@ struct LibraryView: View {
         closeDrawer(phone)
         show(.newFolder(parent: parent))
       },
-      onRenameFolder: { show(.renameFolder($0)) },
+      onEditFolder: { show(.editFolder($0)) },
       onMoveFolder: { show(.moveFolder($0)) },
       onDeleteFolder: { show(.deleteFolder($0)) },
       onPicked: { closeDrawer(phone) },
@@ -889,8 +894,8 @@ struct LibraryView: View {
   @ViewBuilder private func folderMenu(_ f: Folder, side: Bool = false) -> some View {
     FolderHoldMenu(
       part: side ? .side : .actions,
-      folder: f, onNewFolder: { fromFolderMenu { show(.newFolder(parent: f.id)) } }, onRename: { fromFolderMenu { show(.renameFolder(f)) } },
-      onMove: { fromFolderMenu { show(.moveFolder(f)) } }, onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { fromFolderMenu { show(.deleteFolder(f)) } },
+      folder: f, onNewFolder: { fromFolderMenu { show(.newFolder(parent: f.id)) } }, onEdit: { fromFolderMenu { show(.editFolder(f)) } },
+      onMove: { fromFolderMenu { show(.moveFolder(f)) } }, onDelete: { fromFolderMenu { show(.deleteFolder(f)) } },
       onSelect: { fromFolderMenu { withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { picked = ["folder:" + f.id] } } })
   }
 
@@ -912,17 +917,16 @@ struct LibraryView: View {
     let starred = lib.starred.contains(n.id)
     HoldMenuRow(icon: "checkmark.circle", label: L("select")) { fromMenu { withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { picked = [n.id] } } }
     HoldMenuRow(icon: starred ? "star.fill" : "star", label: L(starred ? "remove_star" : "star")) { fromMenu { lib.toggleStar(n.id) } }
-    HoldMenuRow(icon: "pencil", label: L("rename")) { fromMenu { show(.rename(n)) } }.accessibilityIdentifier("menu-rename")
-    HoldMenuRow(icon: "doc.on.doc", label: L("duplicate")) { fromMenu { lib.duplicate(n.id) } }
-    HoldMenuRow(icon: "folder", label: L("move_to_folder")) { withAnimation(.easeOut(duration: 0.16)) { movingFrom = n.id } }
-    .accessibilityLabel(L("move_to_folder"))
+    // Only buttons (the owner, 6 Dec 2026): name and cover colour are one *Edit* card.
+    HoldMenuRow(icon: "pencil", label: L("edit")) { fromMenu { show(.edit(n)) } }.accessibilityIdentifier("menu-edit")
   }
 
-  /// The colours and Delete: under the rows, or beside them where the screen is short.
+  /// The rest of the rows: under the first ones, or beside them where the screen is short.
   @ViewBuilder private func menuSide(for n: NotebookMeta) -> some View {
     if movingFrom != n.id {
-      // Only a notebook has a cover (its spine).
-      if n.kind == .notebook { HoldMenuColours(current: n.cover) { lib.setCover(n.id, $0) } }
+      HoldMenuRow(icon: "doc.on.doc", label: L("duplicate")) { fromMenu { lib.duplicate(n.id) } }
+      HoldMenuRow(icon: "folder", label: L("move_to_folder")) { withAnimation(.easeOut(duration: 0.16)) { movingFrom = n.id } }
+      .accessibilityLabel(L("move_to_folder"))
       Divider().overlay(c.line).padding(.vertical, 4)
       HoldMenuRow(icon: "trash", label: L("delete"), warning: true) { fromMenu { show(.delete(n)) } }
     }

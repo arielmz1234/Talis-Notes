@@ -261,34 +261,6 @@ struct HoldRowButtonStyle: ButtonStyle {
   }
 }
 
-/// The cover colours in a hold menu: a row of dots, the current one ringed.
-struct HoldMenuColours: View {
-  var current: UInt32
-  var onPick: (UInt32) -> Void
-  @Environment(\.tali) private var c
-
-  var body: some View {
-    // Smaller on a phone, so they take two rows.
-    let phone = PhoneWriting.onPhone
-    let cell: CGFloat = phone ? 24 : 26
-    let columns = Array(repeating: GridItem(.fixed(cell), spacing: phone ? 4 : 6), count: phone ? 9 : 8)
-    LazyVGrid(columns: columns, alignment: .leading, spacing: phone ? 8 : 6) {
-      ForEach(Covers.all, id: \.self) { col in
-        let on = col | 0xFF00_0000 == current | 0xFF00_0000
-        Circle().fill(Color(argb: col)).frame(width: cell - 4, height: cell - 4)
-          .overlay(Circle().stroke(on ? c.accent : .clear, lineWidth: 2).padding(-3))
-          .frame(width: cell, height: cell)
-          .contentShape(Circle())
-          .onTapGesture { onPick(col) }
-          .slideRow("colour-\(col)") { onPick(col) }
-          .accessibilityLabel(L("colour"))
-          .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-      }
-    }
-    .padding(.horizontal, 8).padding(.vertical, 6)
-  }
-}
-
 /// Whether the press that's ending was a hold: the tap that can still fire as the finger lifts after
 /// a hold asks, and is dropped (it opened the notebook that was held, now and then). Also whether a
 /// hold menu is open or has just closed: the tap outside that closes it only closes it, and doesn't go

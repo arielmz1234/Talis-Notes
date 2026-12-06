@@ -245,7 +245,7 @@ final class LibraryTests: ShotCase {
     settle()
   }
 
-  /// A hold after the list has scrolled finds the card under the finger: its menu's Rename shows
+  /// A hold after the list has scrolled finds the card under the finger: its menu's Edit shows
   /// that card's name. (Cards' places on the screen went stale as the list scrolled, so a hold
   /// opened another card's menu or none.)
   func testHoldAfterScrolling() {
@@ -266,14 +266,14 @@ final class LibraryTests: ShotCase {
         let at = CGPoint(x: f.midX, y: f.minY + 60)
         guard at.y > window.height * 0.5, at.y < window.height - 40 else { continue }
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: at.x, dy: at.y)).press(forDuration: 0.9)
-        let rename = menuRow(app, "menu-rename")
-        XCTAssert(rename.waitForExistence(timeout: 3), "holding \(name) after scroll \(step) opens its menu")
+        let edit = menuRow(app, "menu-edit")
+        XCTAssert(edit.waitForExistence(timeout: 3), "holding \(name) after scroll \(step) opens its menu")
         if step == 0 && held == 0 { shot("lib-37-hold-after-scroll") }
-        guard rename.exists else { continue }
-        rename.tap()
+        guard edit.exists else { continue }
+        edit.tap()
         let field = app.textFields["name-field"].firstMatch
         // iOS's menu ignores a tap while it's still opening: tap again if it's still there.
-        if !field.waitForExistence(timeout: 2), rename.exists { rename.tap() }
+        if !field.waitForExistence(timeout: 2), edit.exists { edit.tap() }
         XCTAssert(field.waitForExistence(timeout: 3))
         XCTAssertEqual(field.value as? String, name, "the menu is \(name)'s")
         app.buttons["name-cancel"].firstMatch.tap()

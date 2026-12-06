@@ -11,7 +11,7 @@ struct Sidebar: View {
   @Environment(Library.self) private var lib
   @Environment(\.tali) private var c
   var onNewFolder: (String?) -> Void
-  var onRenameFolder: (Folder) -> Void
+  var onEditFolder: (Folder) -> Void
   var onMoveFolder: (Folder) -> Void
   var onDeleteFolder: (Folder) -> Void
   var onPicked: () -> Void
@@ -211,8 +211,8 @@ struct Sidebar: View {
   private func folderMenu(_ f: Folder, _ part: FolderHoldMenu.Part) -> FolderHoldMenu {
     FolderHoldMenu(
       part: part,
-      folder: f, onNewFolder: { fromMenu { onNewFolder(f.id) } }, onRename: { fromMenu { onRenameFolder(f) } },
-      onMove: { fromMenu { onMoveFolder(f) } }, onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { fromMenu { onDeleteFolder(f) } })
+      folder: f, onNewFolder: { fromMenu { onNewFolder(f.id) } }, onEdit: { fromMenu { onEditFolder(f) } },
+      onMove: { fromMenu { onMoveFolder(f) } }, onDelete: { fromMenu { onDeleteFolder(f) } })
   }
 
   /// Closes the hold menu, then does [action] once it has gone.

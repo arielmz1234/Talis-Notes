@@ -139,14 +139,13 @@ struct Breadcrumb: View {
 
 /// A folder's menu in the app's own hold card (the folder tiles' and the sidebar's).
 struct FolderHoldMenu: View {
-  /// Which part: the actions, or the colours and Delete (under them, or beside them when short).
+  /// Which part: the first rows, or the rest with Delete (under them, or beside them when short).
   enum Part { case actions, side }
   var part: Part = .actions
   var folder: Folder
   var onNewFolder: () -> Void
-  var onRename: () -> Void
+  var onEdit: () -> Void
   var onMove: () -> Void
-  var onRecolor: (UInt32) -> Void
   var onDelete: () -> Void
   /// Starts picking with this folder picked, as a notebook's hold menu does.
   var onSelect: (() -> Void)?
@@ -157,10 +156,9 @@ struct FolderHoldMenu: View {
     case .actions:
       if let onSelect { HoldMenuRow(icon: "checkmark.circle", label: L("select"), action: onSelect) }
       HoldMenuRow(icon: "folder.badge.plus", label: L("new_folder_inside"), action: onNewFolder)
-      HoldMenuRow(icon: "pencil", label: L("rename"), action: onRename)
-      HoldMenuRow(icon: "folder", label: L("move_to_2"), action: onMove).accessibilityIdentifier("menu-move-folder")
+      HoldMenuRow(icon: "pencil", label: L("edit"), action: onEdit).accessibilityIdentifier("menu-edit-folder")
     case .side:
-      HoldMenuColours(current: folder.color, onPick: onRecolor)
+      HoldMenuRow(icon: "folder", label: L("move_to_2"), action: onMove).accessibilityIdentifier("menu-move-folder")
       Divider().overlay(c.line).padding(.vertical, 4)
       HoldMenuRow(icon: "trash", label: L("delete_folder"), warning: true, action: onDelete).accessibilityIdentifier("menu-delete-folder")
     }

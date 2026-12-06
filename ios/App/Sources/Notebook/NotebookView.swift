@@ -461,6 +461,20 @@ struct NotebookView: View {
           }
           .transition(.opacity)
         }
+        if renaming {
+          // The same Edit card as the library's hold menu: name and cover colour.
+          let meta = lib.notebooks.first { $0.id == notebook.id } ?? notebook
+          let close = { withAnimation(.easeOut(duration: 0.16)) { renaming = false } }
+          DialogOverlay(onClose: close) {
+            EditNotebookCard(notebook: meta, onClose: close) { name, cover in
+              if name != meta.title { lib.rename(notebook.id, to: name) }
+              if let cover, cover != meta.cover { lib.setCover(notebook.id, cover) }
+              title = lib.notebooks.first { $0.id == notebook.id }?.title ?? name
+              close()
+            }
+          }
+          .transition(.opacity)
+        }
         if exporting {
           DialogOverlay(onClose: { withAnimation(.easeOut(duration: 0.16)) { exporting = false } }) {
             ExportCard(bridge: bridge, paged: !endless) { withAnimation(.easeOut(duration: 0.16)) { exporting = false } }
@@ -510,12 +524,6 @@ struct NotebookView: View {
     }
     .onDisappear { memos.leave() }
     .onChange(of: scenePhase) { _, phase in if phase == .background { memos.leave() } }
-    .alert(L("rename"), isPresented: $renaming) {
-      RenameField(initial: title) { name in
-        lib.rename(notebook.id, to: name)
-        title = lib.notebooks.first { $0.id == notebook.id }?.title ?? name
-      }
-    }
     .onChange(of: pens) { _, new in PenStore.save(new) }
     .onChange(of: paperColumn) { _, p in try? lib.db.run("UPDATE notebooks SET paper=? WHERE id=?", [.text(p), .text(notebook.id)]) }
     .onChange(of: tool) { old, new in
@@ -729,7 +737,7 @@ struct NotebookView: View {
     }
   }
 
-  /// The notebook's name with a pencil to rename it.
+  /// The notebook's name with a pencil: tapping it opens the Edit card (name and cover colour).
   private var nameBar: some View {
         FloatingBar(crown: .none, height: 44) {
           HStack(spacing: 8) {
@@ -740,10 +748,10 @@ struct NotebookView: View {
           }
           .padding(.leading, 10).padding(.trailing, 8).padding(.vertical, 6)
           .contentShape(Rectangle())
-          .onTapGesture { renaming = true }
+          .onTapGesture { withAnimation(.easeOut(duration: 0.16)) { renaming = true } }
           .accessibilityElement(children: .combine)
           .accessibilityAddTraits(.isButton)
-          .accessibilityHint(L("rename"))
+          .accessibilityHint(L("edit"))
           .accessibilityIdentifier("notebook-title")
         }
   }

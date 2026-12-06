@@ -15,6 +15,14 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 6 Dec 2026, evening: one Edit card for name and colour (branch `ios-liquid-glass`, built in CI)
+
+- Hold menus are only buttons: the notebook's (Select, Star, Edit | Duplicate, Move to folder, Delete) and the folder's (Select, New folder inside, Edit | Move to, Delete). Rename and the colour dots (`HoldMenuColours`, removed) are one *Edit* row (`menu-edit`, `menu-edit-folder`).
+- `NameColourCard` (Dialogs.swift): title with a picture that takes the colour live (folder, notebook with spine, page), the name field, the colours (none for PDFs, pictures, scans), Cancel and Save; tighter when `verticalSizeClass` is compact. `NewFolderCard` and `EditNotebookCard` are this card; `NameCard` went. `LibraryDialog.edit` / `.editFolder` replace `.rename` / `.renameFolder`.
+- The notebook's name pill opens `EditNotebookCard` in a `DialogOverlay` (was a system alert with `RenameField`, which the shapes panel still uses).
+- UI tests: `menu-rename` became `menu-edit` (word "Edit"); the long-name test types into `name-field` and taps `name-confirm`.
+- Same on Android (1.0.76).
+
 ## 6 Dec 2026, later: hold menus never cut off, side-menu highlight not clipped (branch `ios-liquid-glass`, built in CI)
 
 - `HoldMenu(content:side:)` (HoldMenu.swift): the notebook's and folder's hold menus are split into actions and a side part (cover colours, Delete). `ViewThatFits(in: .vertical)` tries the full column, the two parts side by side, the same denser (`holdMenuDense`: 34 pt rows), a dense column, then a scrolling column. On an iPhone held sideways the menu showed cut off at the bottom.
