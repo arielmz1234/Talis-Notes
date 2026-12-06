@@ -1637,7 +1637,7 @@ private fun FolderTile(
   val interaction = remember { MutableInteractionSource() }
   val pressed by interaction.collectIsPressedAsState()
   val scale by animateFloatAsState(if (pressed) 0.97f else 1f, label = "press")
-  // Picked, it lights up: an accent outline, a wash and a glow round it. Nothing sits on the tile
+  // Picked, it lights up: an accent outline and a wash, nothing outside its shape. Nothing sits on the tile
   // itself, so its name and what it holds read just as before.
   // A card carried over it lights it up the same way.
   val hold = LocalLibraryHold.current
@@ -1653,18 +1653,6 @@ private fun FolderTile(
       Modifier.scale(scale)
         .fillMaxWidth()
         .height(76.dp)
-        .drawBehind {
-          // The glow: soft rings fading outwards.
-          if (lit > 0f) for (i in 1..5) {
-            val out = i * 1.6.dp.toPx()
-            drawRoundRect(
-              c.accent.copy(alpha = 0.06f * lit),
-              Offset(-out, -out),
-              Size(size.width + 2 * out, size.height + 2 * out),
-              CornerRadius(18.dp.toPx() + out),
-            )
-          }
-        }
         .shadow(8.dp, shape, ambientColor = c.blue.copy(alpha = 0.13f), spotColor = c.accent.copy(alpha = 0.16f))
         .clip(shape)
         .background(c.surface)
