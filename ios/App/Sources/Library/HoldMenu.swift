@@ -50,7 +50,7 @@ final class MenuSlide {
     var action: () -> Void
     var frame: CGRect {
       guard let view, view.window != nil else { return fallback }
-      return view.convert(view.bounds, to: nil)
+      return view.convert(view.bounds, to: view.window)
     }
   }
   @ObservationIgnored private var rows: [String: Row] = [:]
@@ -422,7 +422,7 @@ private struct HoldInstaller: UIViewRepresentable {
         HoldTracker.held = true
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         heldCard = id
-        heldAt = g.location(in: nil)
+        heldAt = g.location(in: window)
         carrying = false
         sliding = false
         MenuSlide.shared.clear()
@@ -434,7 +434,7 @@ private struct HoldInstaller: UIViewRepresentable {
         onHold(id)
       case .changed:
         guard heldCard != nil else { return }
-        let p = g.location(in: nil)
+        let p = g.location(in: window)
         if carrying {
           carry?.move(to: p)
         } else if sliding, MenuSlide.shared.leftMenu(p), let id = heldCard, let item = carries(id), let carry, let spots, let local = spots.frame(of: id) {
@@ -444,7 +444,7 @@ private struct HoldInstaller: UIViewRepresentable {
           MenuSlide.shared.clear()
           carrying = true
           onCarry()
-          carry.start(item, at: heldAt, card: convert(local, to: nil), fromSidebar: fromSidebar)
+          carry.start(item, at: heldAt, card: convert(local, to: window), fromSidebar: fromSidebar)
           carry.move(to: p)
         } else if sliding || MenuSlide.shared.onMenu(p) {
           // Onto the menu: the row under the finger lights up, as in iOS's own menus.
@@ -453,7 +453,7 @@ private struct HoldInstaller: UIViewRepresentable {
         } else if let id = heldCard, let item = carries(id), let carry, let spots, let local = spots.frame(of: id) {
           // Moved off the card (not towards its menu, which sits right beside it): the menu goes
           // and the card is carried.
-          let card = convert(local, to: nil)
+          let card = convert(local, to: window)
           guard !card.insetBy(dx: -24, dy: -24).contains(p), hypot(p.x - heldAt.x, p.y - heldAt.y) > 18 else { return }
           carrying = true
           onCarry()
@@ -461,7 +461,7 @@ private struct HoldInstaller: UIViewRepresentable {
           carry.move(to: p)
         }
       case .ended, .cancelled, .failed:
-        if carrying { carry?.end(at: g.state == .ended ? g.location(in: nil) : nil) }
+        if carrying { carry?.end(at: g.state == .ended ? g.location(in: window) : nil) }
         if sliding {
           if g.state == .ended { MenuSlide.shared.release() } else { MenuSlide.shared.clear() }
         }

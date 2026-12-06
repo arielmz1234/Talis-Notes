@@ -115,13 +115,13 @@ final class LibraryCarry {
   private func target(at p: CGPoint) -> DropTarget? {
     for spot in spots.values {
       guard let view = spot.view, view.window != nil else { continue }
-      if view.bounds.contains(view.convert(p, from: nil)) { return spot.target }
+      if view.bounds.contains(view.convert(p, from: view.window)) { return spot.target }
     }
     for list in lists.values {
       guard let view = list.view, view.window != nil else { continue }
       // Only where the list shows: a card scrolled out of sight doesn't take drops.
-      if let scroll = list.scroll, !scroll.bounds.contains(scroll.convert(p, from: nil)) { continue }
-      let local = view.convert(p, from: nil)
+      if let scroll = list.scroll, !scroll.bounds.contains(scroll.convert(p, from: scroll.window)) { continue }
+      let local = view.convert(p, from: view.window)
       if let card = list.spots.card(at: local, allowed: { list.target($0) != nil }), let t = list.target(card) { return t }
     }
     return nil
@@ -199,7 +199,7 @@ final class CarryAnchor {
 
   func local(_ p: CGPoint) -> CGPoint {
     guard let view, view.window != nil else { return p }
-    return view.convert(p, from: nil)
+    return view.convert(p, from: view.window)
   }
 }
 
