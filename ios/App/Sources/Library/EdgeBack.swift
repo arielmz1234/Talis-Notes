@@ -22,18 +22,20 @@ struct EdgeBack: UIViewRepresentable {
     v.edge = direction == .rightToLeft ? .right : .left
   }
 
-  final class Probe: UIView, UIGestureRecognizerDelegate {
+  final class Probe: UIView {
     var enabled = false
     var action: () -> Void = {}
     var edge: UIRectEdge = .left {
       didSet { pan.edges = edge }
     }
     private weak var installedOn: UIWindow?
+    /// Asked before the swipe starts (a separate object: UIView has its own gestureRecognizerShouldBegin).
+    private lazy var gate = Gate(probe: self)
 
     private lazy var pan: UIScreenEdgePanGestureRecognizer = {
       let g = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swiped(_:)))
       g.edges = edge
-      g.delegate = self
+      g.delegate = gate
       return g
     }()
 
@@ -45,7 +47,11 @@ struct EdgeBack: UIViewRepresentable {
       installedOn = window
     }
 
-    func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { enabled && !HoldTracker.held }
+    @MainActor final class Gate: NSObject, UIGestureRecognizerDelegate {
+      weak var probe: Probe?
+      init(probe: Probe) { self.probe = probe }
+      func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { (probe?.enabled ?? false) && !HoldTracker.held }
+    }
 
     @objc private func swiped(_ g: UIScreenEdgePanGestureRecognizer) {
       guard g.state == .ended, enabled, let view = g.view else { return }
