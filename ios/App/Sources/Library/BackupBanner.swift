@@ -23,8 +23,7 @@ struct BackupBanner: View {
       Spacer().frame(width: 12)
       VStack(alignment: .leading, spacing: 2) {
         Text(L("your_notebooks_aren_t_backed_up")).font(TaliType.titleSmall).foregroundStyle(c.ink)
-        Text(busy ?? result ?? L("connect_your_google_drive_to_back")).font(TaliType.bodySmall)
-          .foregroundStyle(busy != nil || result != nil ? c.blue : c.inkMuted)
+        WorkingText(busy ?? result ?? L("connect_your_google_drive_to_back"), font: TaliType.bodySmall, color: busy != nil || result != nil ? c.blue : c.inkMuted)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       // On a phone the whole banner is the button; a tablet has room for one too.

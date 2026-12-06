@@ -150,7 +150,7 @@ struct Sidebar: View {
           Image(systemName: drive.enabled ? "checkmark.icloud" : "checkmark.circle").font(.system(size: 15)).foregroundStyle(c.blue)
           VStack(alignment: .leading, spacing: 1) {
             Text(drive.enabled ? L("backed_up_to_google_drive_2") : L("saved_on_this_tablet")).font(TaliType.labelMedium).foregroundStyle(c.inkMuted)
-            Text(backupLine(drive)).font(TaliType.bodySmall).foregroundStyle(drive.enabled && drive.error != nil ? c.danger : c.inkFaint)
+            WorkingText(backupLine(drive), font: TaliType.bodySmall, color: drive.enabled && drive.error != nil ? c.danger : c.inkFaint)
               .lineLimit(2)
           }
           Spacer()

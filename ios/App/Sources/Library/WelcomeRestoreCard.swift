@@ -21,9 +21,7 @@ struct WelcomeRestoreCard: View {
     DialogCard(width: 640) {
       Text(restored ? L("welcome_back") : L("welcome_to_tali_s_notes")).font(TaliType.titleLarge).foregroundStyle(c.ink)
       Spacer().frame(height: 10)
-      Text(busy ?? result ?? L("new_tablet_or_the_app_installed")).font(TaliType.bodyMedium)
-        .foregroundStyle(busy != nil || result != nil ? c.blue : c.inkMuted)
-        .fixedSize(horizontal: false, vertical: true)
+      WorkingText(busy ?? result ?? L("new_tablet_or_the_app_installed"), font: TaliType.bodyMedium, color: busy != nil || result != nil ? c.blue : c.inkMuted)
       if !restored {
         Spacer().frame(height: 18)
         // Side by side on a tablet; on a phone, one under the other.

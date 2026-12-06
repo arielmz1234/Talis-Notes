@@ -110,7 +110,7 @@ struct BackupCard: View {
       .padding(18)
       .background(RoundedRectangle(cornerRadius: 20).fill(c.sunken.opacity(0.6)))
       if let status {
-        Text(status).font(TaliFont.body(15, .semibold)).foregroundStyle(c.accent).transition(.opacity)
+        WorkingText(status, font: TaliFont.body(15, .semibold), color: c.accent).transition(.opacity)
       }
     }
     .padding(28)
@@ -206,8 +206,7 @@ private struct DriveSection: View {
       if drive.enabled {
         ToggleRow(label: L("also_keep_a_pdf_of_each"), on: Binding(get: { drive.pdf }, set: { drive.pdf = $0 }), detail: L("opens_on_any_computer_or_phone"))
       }
-      Text(line).fixedSize(horizontal: false, vertical: true).font(TaliFont.body(13)).foregroundStyle(note != nil ? c.blue : drive.error != nil ? c.danger : c.inkFaint)
-        .animation(.easeOut(duration: 0.2), value: line)
+      WorkingText(line, font: TaliFont.body(13), color: note != nil ? c.blue : drive.error != nil ? c.danger : c.inkFaint)
       HStack(spacing: 10) {
         if drive.enabled {
           Button(L("back_up_now")) {
