@@ -195,17 +195,8 @@ struct LibraryView: View {
       }
     case .folder(let id):
       if let f = lib.folder(id) {
-        if carry.fromSidebar {
-          HStack(spacing: 10) {
-            FolderGlyph().fill(Color(argb: f.color), style: FillStyle(eoFill: true)).frame(width: 20, height: 20)
-            Text(f.name).font(TaliType.labelLarge).foregroundStyle(c.ink).lineLimit(1)
-            Spacer(minLength: 0)
-          }
-          .padding(.horizontal, 14)
-          .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(c.surface))
-        } else {
-          FolderTile(folder: f, count: lib.count(in: f.id), inner: lib.folders.filter { $0.parentId == f.id }.count)
-        }
+        // From the grid or the side menu alike, the whole folder tile.
+        FolderTile(folder: f, count: lib.count(in: f.id), inner: lib.folders.filter { $0.parentId == f.id }.count)
       }
     }
   }
@@ -226,11 +217,21 @@ struct LibraryView: View {
   /// A notebook or folder carried to [target] moves there.
   private func dropped(_ item: LibraryDrag.Item, on target: DropTarget) -> Bool {
     guard accepts(item, on: target) else { return false }
+    let place = target.folderId.flatMap { lib.folder($0)?.name } ?? L("all_notebooks")
     switch item {
-    case .notebook(let id): move(id, to: target.folderId)
+    case .notebook(let id):
+      guard let n = lib.notebooks.first(where: { $0.id == id }) else { return false }
+      let from = n.folderId
+      move(id, to: target.folderId)
+      // "Truss problems" moved to Statics, tap to undo: it goes back where it was.
+      adding.offer(L("n_moved_to_n", n.title, place), detail: L("tap_to_undo")) { move(id, to: from) }
     case .folder(let id):
       guard let f = lib.folder(id) else { return false }
+      let from = f.parentId
       moveFolder(f, to: target.folderId)
+      adding.offer(L("n_moved_to_n", f.name, place), detail: L("tap_to_undo")) {
+        if let now = lib.folder(id) { moveFolder(now, to: from) }
+      }
     }
     return true
   }
@@ -783,7 +784,7 @@ struct LibraryView: View {
             ForEach(items) { n in
               NotebookCard(
                 notebook: n, starred: lib.starred.contains(n.id), inTrash: lib.shelf == .trash, picking: picked != nil,
-                picked: picked?.contains(n.id) == true
+                picked: picked?.contains(n.id) == true, held: holding == n.id
               )
               .onTapGesture {
                 // The finger lifting after a hold isn't a tap: it opened the notebook.
@@ -796,9 +797,9 @@ struct LibraryView: View {
                   onOpen(n)
                 }
               }
-              // Held (the list's own hold, `held`): marked as picked where it is while its menu is
-              // open, faded while a copy of it is carried.
-              .modifier(HeldLook(held: holding == n.id, carried: carry.item == .notebook(n.id)))
+              // Held (the list's own hold, `held`): its cover is ringed where it is while its menu
+              // is open (`NotebookCard.held`), and it fades while a copy of it is carried.
+              .modifier(HeldLook(held: false, carried: carry.item == .notebook(n.id)))
               .holdSpot(n.id, in: holdSpots)
               .popover(isPresented: holdBinding(n.id)) {
                 HoldMenu { menu(for: n) }.environment(\.tali, c)

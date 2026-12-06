@@ -7,6 +7,8 @@ import TaliCore
 struct HoldMenu<Content: View>: View {
   @ViewBuilder var content: Content
   @Environment(\.tali) private var c
+  /// The highlight that glides from row to row as the finger slides along the menu (`MenuSlide`).
+  @Namespace private var glide
 
   var body: some View {
     // Scrolls when there isn't room for all of it (a phone, a card halfway up): its first and last
@@ -24,6 +26,78 @@ struct HoldMenu<Content: View>: View {
   private var rows: some View {
     VStack(alignment: .leading, spacing: 0) { content }
       .padding(.horizontal, 8).padding(.vertical, 8)
+      .environment(\.holdMenuGroup, glide)
+      .slidingHighlight(glide, selected: MenuSlide.shared.lit.map { AnyHashable($0) }, fill: .color(c.accentSoft), corner: 12)
+  }
+}
+
+/// Sliding along a hold menu with the finger still down from the hold, as iOS's own menus do: the
+/// row under the finger lights up (the highlight glides between them), and lifting the finger there
+/// chooses it. The list's hold (`holdsCards`) keeps the finger, so it tells this where it is; the
+/// rows say where they are on the screen (`slideRow`).
+@MainActor @Observable
+final class MenuSlide {
+  static let shared = MenuSlide()
+
+  /// The row under the finger.
+  private(set) var lit: String?
+
+  private struct Row {
+    var frame: CGRect
+    var action: () -> Void
+  }
+  @ObservationIgnored private var rows: [String: Row] = [:]
+
+  func place(_ id: String, frame: CGRect, action: @escaping () -> Void) { rows[id] = Row(frame: frame, action: action) }
+
+  func remove(_ id: String) {
+    rows[id] = nil
+    if lit == id { lit = nil }
+  }
+
+  /// Whether [p] (in the window) is on the menu: a row, or between them.
+  func onMenu(_ p: CGPoint) -> Bool {
+    guard !rows.isEmpty else { return false }
+    let all = rows.values.reduce(CGRect.null) { $0.union($1.frame) }
+    return all.insetBy(dx: -10, dy: -10).contains(p)
+  }
+
+  func slide(to p: CGPoint) {
+    let now = rows.first { $0.value.frame.contains(p) }?.key
+    guard now != lit else { return }
+    lit = now
+    if now != nil { UISelectionFeedbackGenerator().selectionChanged() }
+  }
+
+  /// The finger lifted: the row under it is chosen.
+  func release() {
+    let id = lit
+    lit = nil
+    if let id, let row = rows[id] { row.action() }
+  }
+
+  func clear() { lit = nil }
+}
+
+extension EnvironmentValues {
+  @Entry var holdMenuGroup: Namespace.ID? = nil
+}
+
+extension View {
+  /// A hold menu's row (or colour) [id] that the finger can slide onto; lifting there does [action].
+  func slideRow(_ id: String, action: @escaping () -> Void) -> some View { modifier(SlideRow(id: id, action: action)) }
+}
+
+private struct SlideRow: ViewModifier {
+  let id: String
+  let action: () -> Void
+  @Environment(\.holdMenuGroup) private var group
+
+  func body(content: Content) -> some View {
+    let placed = content
+      .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { MenuSlide.shared.place(id, frame: $0, action: action) }
+      .onDisappear { MenuSlide.shared.remove(id) }
+    if let group { placed.slidingOption(id, in: group) } else { placed }
   }
 }
 
@@ -60,6 +134,7 @@ struct HoldMenuRow: View {
       .padding(.horizontal, 8).frame(minHeight: 42).contentShape(Rectangle())
     }
     .buttonStyle(HoldRowButtonStyle())
+    .slideRow(label, action: action)
     .accessibilityLabel(label)
   }
 }
@@ -91,6 +166,7 @@ struct HoldMenuColours: View {
           .frame(width: cell, height: cell)
           .contentShape(Circle())
           .onTapGesture { onPick(col) }
+          .slideRow("colour-\(col)") { onPick(col) }
           .accessibilityLabel(L("colour"))
           .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
       }
@@ -245,6 +321,8 @@ private struct HoldInstaller: UIViewRepresentable {
     private var heldCard: AnyHashable?
     private var heldAt: CGPoint = .zero
     private var carrying = false
+    /// The finger went onto the held card's menu: it slides along the rows, and never carries.
+    private var sliding = false
     private lazy var press: UILongPressGestureRecognizer = {
       let g = UILongPressGestureRecognizer(target: self, action: #selector(held(_:)))
       g.minimumPressDuration = 0.45
@@ -309,6 +387,8 @@ private struct HoldInstaller: UIViewRepresentable {
         heldCard = id
         heldAt = g.location(in: nil)
         carrying = false
+        sliding = false
+        MenuSlide.shared.clear()
         // The finger is the card's now: the list doesn't scroll under it.
         if let pan = scroll?.panGestureRecognizer, carries(id) != nil {
           pan.isEnabled = false
@@ -316,22 +396,31 @@ private struct HoldInstaller: UIViewRepresentable {
         }
         onHold(id)
       case .changed:
+        guard heldCard != nil else { return }
         let p = g.location(in: nil)
         if carrying {
           carry?.move(to: p)
-        } else if let id = heldCard, let item = carries(id), let carry, let spots,
-          hypot(p.x - heldAt.x, p.y - heldAt.y) > 18, let local = spots.frame(of: id)
-        {
-          // Moved on from the hold: the menu goes and the card is carried.
+        } else if sliding || MenuSlide.shared.onMenu(p) {
+          // Onto the menu: the row under the finger lights up, as in iOS's own menus.
+          sliding = true
+          MenuSlide.shared.slide(to: p)
+        } else if let id = heldCard, let item = carries(id), let carry, let spots, let local = spots.frame(of: id) {
+          // Moved off the card (not towards its menu, which sits right beside it): the menu goes
+          // and the card is carried.
+          let card = convert(local, to: nil)
+          guard !card.insetBy(dx: -24, dy: -24).contains(p), hypot(p.x - heldAt.x, p.y - heldAt.y) > 18 else { return }
           carrying = true
           onCarry()
-          let card = convert(local, to: nil)
           carry.start(item, at: heldAt, card: card, fromSidebar: fromSidebar)
           carry.move(to: p)
         }
       case .ended, .cancelled, .failed:
         if carrying { carry?.end(at: g.state == .ended ? g.location(in: nil) : nil) }
+        if sliding {
+          if g.state == .ended { MenuSlide.shared.release() } else { MenuSlide.shared.clear() }
+        }
         carrying = false
+        sliding = false
         heldCard = nil
         // The tap that may fire as the held finger lifts has been told; a later tap is a tap.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { HoldTracker.held = false }

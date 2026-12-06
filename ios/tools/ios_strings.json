@@ -70,5 +70,21 @@
     "pt-BR": "O Liquid Glass da Apple em toda a biblioteca, sobre o céu e as nuvens. Os cadernos mantêm seu próprio visual.",
     "ar": "زجاج Liquid Glass من Apple في المكتبة كلها، فوق السماء والغيوم. تحتفظ الدفاتر بمظهرها الخاص.",
     "he": "ה-Liquid Glass של Apple בכל הספרייה, מעל השמיים והעננים. המחברות שומרות על המראה שלהן."
+  },
+  "n_moved_to_n": {
+    "en": "“%1$@” moved to %2$@",
+    "es": "«%1$@» se movió a %2$@",
+    "fr": "« %1$@ » déplacé dans %2$@",
+    "pt-BR": "“%1$@” movido para %2$@",
+    "ar": "نُقل «%1$@» إلى %2$@",
+    "he": "\"%1$@\" הועבר אל %2$@"
+  },
+  "tap_to_undo": {
+    "en": "Tap to undo",
+    "es": "Toca para deshacer",
+    "fr": "Touchez pour annuler",
+    "pt-BR": "Toque para desfazer",
+    "ar": "انقر للتراجع",
+    "he": "הקשה לביטול"
   }
 }

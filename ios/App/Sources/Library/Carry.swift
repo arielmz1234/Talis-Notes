@@ -74,8 +74,15 @@ final class LibraryCarry {
 
   func start(_ item: LibraryDrag.Item, at p: CGPoint, card: CGRect, fromSidebar: Bool) {
     self.fromSidebar = fromSidebar
-    grab = CGSize(width: card.midX - p.x, height: card.midY - p.y)
-    size = card.size
+    if fromSidebar {
+      // A side-menu row is carried as the whole folder tile, as in the library, the finger on its
+      // folder icon.
+      size = CGSize(width: 260, height: 76)
+      grab = CGSize(width: size.width / 2 - 44, height: 0)
+    } else {
+      grab = CGSize(width: card.midX - p.x, height: card.midY - p.y)
+      size = card.size
+    }
     at = p
     over = nil
     withAnimation(.easeOut(duration: 0.16)) { self.item = item }

@@ -70,6 +70,8 @@ private struct SlidingHighlight: ViewModifier {
   let above: Bool
   @State private var glide = Glide()
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @AppStorage(GlassLook.key) private var glass = true
+  @Environment(\.glassHere) private var glassHere
 
   func body(content: Content) -> some View {
     if above {
@@ -87,7 +89,7 @@ private struct SlidingHighlight: ViewModifier {
         if o.clipped, let clip = map.clips[group] { r = r.intersection(g[clip]) }
         return !r.isNull && r.width > 0 && r.height > 0 ? r : nil
       }
-      GlidePaint(glide: glide, corner: corner, ring: ring, lift: lift)
+      GlidePaint(glide: glide, corner: corner, ring: ring, lift: lift, lens: ring == 0 && glass && glassHere && GlassLook.available)
         .onChange(of: GlideTarget(key: selected, rect: target, fill: option?.fill ?? fill), initial: true) { _, t in
           glide.go(t, reduceMotion: reduceMotion)
         }
@@ -108,8 +110,39 @@ private struct GlidePaint: View {
   let corner: CGFloat
   let ring: CGFloat
   let lift: Bool
+  /// In the Glass style (the library) the highlight is a lens of Liquid Glass gliding between the
+  /// options, as iOS 26's own selectors do, tinted with the option's fill.
+  let lens: Bool
 
   var body: some View {
+    if lens, #available(iOS 26.0, *) { glassLens } else { painted }
+  }
+
+  @available(iOS 26.0, *)
+  private var glassLens: some View {
+    let a = glide.shown
+    let e = glide.edges
+    let scale = 0.88 + 0.12 * a
+    let w = max((e.r - e.l) * scale, 0)
+    let h = max((e.b - e.t) * scale, 0)
+    let radius = min(corner * scale, min(w, h) / 2)
+    let tint: Color? =
+      switch glide.to ?? glide.from {
+      case .color(let c): c.opacity(0.6)
+      case .across(let cs): cs.isEmpty ? nil : cs[cs.count / 2].opacity(0.6)
+      case nil: nil
+      }
+    return Color.clear
+      .frame(width: w, height: h)
+      .glassEffect(Glass.regular.tint(tint), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+      .glassEffectTransition(.identity)
+      .opacity(min(a * 1.4, 1))
+      .position(x: (e.l + e.r) / 2, y: (e.t + e.b) / 2)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .opacity(a > 0.001 && w > 0 && h > 0 ? 1 : 0)
+  }
+
+  private var painted: some View {
     let a = glide.shown
     let edges = glide.edges
     let mix = glide.mix

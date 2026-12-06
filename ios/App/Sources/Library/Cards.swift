@@ -343,6 +343,8 @@ struct NotebookCard: View {
   var inTrash: Bool
   var picking = false
   var picked = false
+  /// Its hold menu is open: the cover alone is ringed in the accent, where it is.
+  var held = false
   @Environment(\.tali) private var c
 
   @Environment(\.layoutDirection) private var direction
@@ -398,7 +400,8 @@ struct NotebookCard: View {
       .aspectRatio(1.32, contentMode: .fit)
       .background(c.paper)
       .clipShape(shape)
-      .overlay(shape.stroke(picked ? c.accent : c.line, lineWidth: picked ? 2.5 : 1))
+      .overlay(shape.stroke(picked || held ? c.accent : c.line, lineWidth: picked || held ? 2.5 : 1))
+      .animation(.easeOut(duration: 0.16), value: held)
       .overlay(alignment: .topTrailing) {
         if picking {
           ZStack {
@@ -422,7 +425,7 @@ struct NotebookCard: View {
         }
       }
       .animation(.spring(response: 0.3, dampingFraction: 0.5), value: starred)
-      .shadow(color: c.accent.opacity(0.2), radius: 12, x: 0, y: 6)
+      .shadow(color: c.accent.opacity(held ? 0.42 : 0.2), radius: held ? 16 : 12, x: 0, y: 6)
       .scaleEffect(picked ? 0.955 : 1)
       Spacer().frame(height: 10)
       Text(notebook.title).font(TaliType.titleMedium).foregroundStyle(c.ink).lineLimit(1).padding(.leading, 2)

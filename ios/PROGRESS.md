@@ -15,6 +15,17 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 6 Dec 2026, midday: the hold, carrying and gliding glass (branch `ios-liquid-glass`, built in CI)
+
+The owner's next list, after trying the morning's build:
+- **The hold's mark is on the cover only**: a notebook held shows its cover outlined in the accent with a stronger glow (`NotebookCard(held:)`), not a ring round the whole card and its title.
+- **Sliding along the hold menu**, as iOS's own menus did: with the finger still down from the hold, moving onto the menu lights the row (or colour) under it, the highlight gliding between rows, with a tick each time; lifting there chooses it (`MenuSlide`, `slideRow` in `HoldMenu.swift`; the list's own long press tells it where the finger is). Carrying starts only once the finger leaves the held card and isn't on the menu.
+- **A folder carried from the side menu is the whole folder tile**, as in the library, not its text row.
+- **After a carry, a toast**: "“Name” moved to Folder" with *Tap to undo* (the adding pill's `offer`, 5 s; tapping moves it back). New strings `n_moved_to_n`, `tap_to_undo` in all six languages.
+- **Gliding selectors are glass**: in the Glass style (the library and its cards), every gliding highlight without a ring (segmented choices such as orientation, theme and style, the paper picker, the side menu, the hold menu's rows) is a lens of Liquid Glass gliding on the same springs, tinted with the option's fill (`GlidePaint.glassLens`). Ringed ones (Settings' colour families) and the notebook keep the drawn highlight.
+- Not done: dragging along a segmented control to choose (as iOS's own does); it would change what a touch does there, so it waits for the owner.
+- Checked: built in CI; screenshots and the hold-and-carry test in the full run. Not tried on a device.
+
 ## 6 Dec 2026, morning: the owner's changes to the Glass experiment (branch `ios-liquid-glass`, built in CI)
 
 - **Glass is the library's only.** A notebook is as on master in every style: its files are master's again, and

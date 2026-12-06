@@ -11,12 +11,42 @@ final class AddingModel {
     var busy: Bool
     var failed = false
     var added: String?
+    /// A second, quieter line ("Tap to undo") when tapping the pill does something.
+    var detail: String?
   }
 
   private(set) var state: State?
   @ObservationIgnored private var job: Task<Void, Never>?
+  /// What tapping the pill does, while [state] has a [State.detail] saying so.
+  @ObservationIgnored private(set) var onTap: (() -> Void)?
 
-  func dismiss() { state = nil }
+  func dismiss() {
+    state = nil
+    onTap = nil
+  }
+
+  /// A message with something to do on a tap (a notebook moved: tap to undo), gone after a few seconds.
+  func offer(_ words: String, detail: String, onTap: @escaping () -> Void) {
+    guard job == nil else { return }
+    let shown = State(words: words, busy: false, detail: detail)
+    self.onTap = onTap
+    withAnimation(.easeOut(duration: 0.2)) { state = shown }
+    Task {
+      try? await Task.sleep(for: .seconds(5))
+      if state == shown {
+        withAnimation(.easeOut(duration: 0.16)) { state = nil }
+        self.onTap = nil
+      }
+    }
+  }
+
+  /// The pill was tapped: does what it offered, once.
+  func tapped() {
+    guard let action = onTap else { return }
+    onTap = nil
+    withAnimation(.easeOut(duration: 0.16)) { state = nil }
+    action()
+  }
 
   /// A short message in the pill (her notebook restored): gone after a few seconds.
   func say(_ words: String) {
@@ -108,8 +138,11 @@ struct AddingPill: View {
           Image(systemName: a.failed ? "exclamationmark.circle" : (a.busy ? "arrow.down.circle" : "checkmark.circle"))
             .font(.system(size: 18)).foregroundStyle(a.failed ? c.danger : c.accent)
           Spacer().frame(width: 10)
-          Text(a.words).font(TaliType.labelLarge).foregroundStyle(a.failed ? c.danger : c.ink).lineLimit(2)
-            .accessibilityIdentifier("adding-words")
+          VStack(alignment: .leading, spacing: 1) {
+            Text(a.words).font(TaliType.labelLarge).foregroundStyle(a.failed ? c.danger : c.ink).lineLimit(2)
+              .accessibilityIdentifier("adding-words")
+            if let detail = a.detail { Text(detail).font(TaliType.bodySmall).foregroundStyle(c.accent) }
+          }
           Spacer().frame(width: 8)
           if let id = a.added {
             Button(L("open")) {
@@ -131,6 +164,10 @@ struct AddingPill: View {
         .padding(.leading, 18).padding(.trailing, 8).padding(.vertical, 8)
         .frame(minHeight: 40)
         .cloudSurface(radius: 20)
+        // A tap does what the pill offers (undo a move).
+        .contentShape(Rectangle())
+        .onTapGesture { adding.tapped() }
+        .accessibilityAddTraits(a.detail != nil ? .isButton : [])
         .frame(maxWidth: 560)
         .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 24)).animation(Ease.outStrong(duration: 0.26)), removal: .opacity.animation(.easeOut(duration: 0.16))))
       }
