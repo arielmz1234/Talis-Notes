@@ -2,9 +2,10 @@ import PencilKit
 import TaliCore
 import UIKit
 
-/// *Finger hold picks up objects* (the ⋯ menu, off at first; Android's `armPickHold`, the owner,
-/// 6 Dec 2026): a finger held still on a shape, a picture or a text box picks it up as a lasso tap
-/// does, with any tool but the lasso (which already does). Never handwriting or anything painted
+/// Finger hold picks up objects (Android's `armPickHold`, the owner, 6 Dec 2026; always on since
+/// 1.0.72, no longer in the ⋯ menu): a finger held still on a shape, a picture or a text box picks it
+/// up as a lasso tap does, with any tool but the lasso (which already does). Where the finger draws
+/// (an iPhone, or *Draw with finger*), it works with a pen too, and the dot it had started is dropped. Never handwriting or anything painted
 /// (area fills, a PDF's pages), and never something locked. Guarded against a resting palm like the
 /// hold that unlocks: one fingertip-sized touch with no pencil at work just before, that doesn't
 /// move, doesn't grow (a palm rolling down) and isn't joined by another finger; the system's own
@@ -35,8 +36,10 @@ extension NoteCanvas.Coordinator {
   }
 
   private func holdsToPick(_ t: UITouch) -> Bool {
-    guard parent.settings.fingerPicksUp, parent.tool != .lasso else { return false }
-    guard t.type == .direct, !draws(t), !parent.viewOnly, textEdit.view == nil, claim(t) == nil, t.majorRadius <= Self.palmRadius else { return false }
+    guard parent.tool != .lasso else { return false }
+    // A drawing finger: with a pen only (the shapes, fill and eraser tools do their own thing with it).
+    if draws(t), case .pen = parent.tool {} else if draws(t) { return false }
+    guard t.type == .direct, !parent.viewOnly, textEdit.view == nil, claim(t) == nil, t.majorRadius <= Self.palmRadius else { return false }
     if let pencil = lasso.lock.lastPencilAt, Date().timeIntervalSince(pencil) < Self.pencilNearby { return false }
     return objectAt(worldPoint(of: t)) != nil
   }
@@ -87,6 +90,24 @@ extension NoteCanvas.Coordinator {
     freePage()
   }
 
+  /// A drawing finger's dot (or line) under the hold isn't kept, and the paste hold doesn't follow.
+  private func dropFingerInk() {
+    guard let canvas else { return }
+    if case .trace = own.mode { hold.dropSince = own.began.addingTimeInterval(-0.2) }
+    if case .straight = own.mode { hold.dropSince = own.began.addingTimeInterval(-0.2) }
+    own.mode = nil
+    own.samples = []
+    clearLive()
+    if canvas.drawingGestureRecognizer.isEnabled {
+      canvas.drawingGestureRecognizer.isEnabled = false
+      canvas.drawingGestureRecognizer.isEnabled = true
+    }
+    if let paste = lasso.hold, paste.isEnabled {
+      paste.isEnabled = false
+      paste.isEnabled = true
+    }
+  }
+
   private func cancelPickHold() {
     lasso.lock.pickTimer?.invalidate()
     lasso.lock.pickTimer = nil
@@ -101,6 +122,7 @@ extension NoteCanvas.Coordinator {
     if let pencil = lasso.lock.lastPencilAt, Date().timeIntervalSince(pencil) < Self.pencilNearby { return }
     guard let item = objectAt(Pt(lasso.lock.pickAt) / zoom), item.id == target else { return }
     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    dropFingerInk()
     // The finger lifting afterwards isn't a tap, and moving it carries what it picked up instead of
     // sliding the page.
     lasso.lock.unlockedAt = Date()

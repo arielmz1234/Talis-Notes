@@ -15,6 +15,14 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 6 Dec 2026, evening: finger hold for good, and the side menu's carry (branch `ios-liquid-glass`, built in CI)
+
+- **Finger hold picks up objects is always on** (the owner liked it): the ⋯ menu's row and `fingerPicksUp` are gone (the `holdPick` icon stays unused). Android the same (1.0.72).
+- **It works where the finger draws** (the owner's iPhone: it did nothing there, because the hold was only armed for a finger that doesn't draw): `holdsToPick` now also takes a drawing finger with a pen tool, and when the hold fires `dropFingerInk()` drops what the finger started (own ink's trace or straight line via `hold.dropSince`, a PencilKit stroke by switching its recogniser off and on, the paste hold likewise).
+- **A folder carried from the side menu is that row's size**: the copy is the row itself (`CarriedFolderRow`: glyph, name, count), not a folder tile.
+- **Side-menu folders answer a carried card like folder tiles**: lit with an accent wash and outline and lifted a little (`HeldLook(target:)` scales to 1.03 on a spring).
+- Checked: built in CI. Not tried on a device; Android's half was checked on the emulator at phone size.
+
 ## 6 Dec 2026, afternoon: glass in the notebook again, and finger hold picks up (branch `ios-liquid-glass`, built in CI)
 
 - **The notebook is glassy again** in the Glass style (the owner: since Glass is a style of its own in Settings, the notebook should have it too). The overnight notebook changes are back (`git checkout b47deb4 -- App/Sources/Notebook`): toolbars, panels, cards and the ⋯ menu are Liquid Glass (`menuCardSurface` is back in `Glass.swift`), and no longer `glassHere = false`, so the gliding selectors there are glass lenses too. Cloudy and Minimal keep the drawn notebook. The Settings hint says so in all six languages.

@@ -195,8 +195,12 @@ struct LibraryView: View {
       }
     case .folder(let id):
       if let f = lib.folder(id) {
-        // From the grid or the side menu alike, the whole folder tile.
-        FolderTile(folder: f, count: lib.count(in: f.id), inner: lib.folders.filter { $0.parentId == f.id }.count)
+        if carry.fromSidebar {
+          // From the side menu: that row, as it looks there, on a card of its own.
+          CarriedFolderRow(folder: f, count: lib.count(in: f.id, deep: true))
+        } else {
+          FolderTile(folder: f, count: lib.count(in: f.id), inner: lib.folders.filter { $0.parentId == f.id }.count)
+        }
       }
     }
   }
@@ -1322,5 +1326,26 @@ struct EmptyFolder: View {
     .multilineTextAlignment(.center)
     .frame(maxWidth: .infinity)
     .padding(.top, 60)
+  }
+}
+
+/// A side-menu folder row being carried: the row as it looks there (glyph, name, count), on a card.
+private struct CarriedFolderRow: View {
+  var folder: Folder
+  var count: Int
+  @Environment(\.tali) private var c
+
+  var body: some View {
+    HStack(spacing: 0) {
+      FolderGlyph(open: false).fill(Color(argb: folder.color), style: FillStyle(eoFill: true)).frame(width: 20, height: 20)
+      Spacer().frame(width: 12)
+      Text(folder.name).font(TaliType.titleSmall).foregroundStyle(c.ink).lineLimit(1)
+      Spacer(minLength: 4)
+      Text("\(count)").font(TaliType.labelMedium).foregroundStyle(c.inkFaint)
+    }
+    .padding(.horizontal, 12)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(c.surface))
+    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(c.accent.opacity(0.35), lineWidth: 1))
   }
 }

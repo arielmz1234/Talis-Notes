@@ -75,10 +75,9 @@ final class LibraryCarry {
   func start(_ item: LibraryDrag.Item, at p: CGPoint, card: CGRect, fromSidebar: Bool) {
     self.fromSidebar = fromSidebar
     if fromSidebar {
-      // A side-menu row is carried as the whole folder tile, as in the library, but as wide as the
-      // row it came from (a library-sized tile spilled out of the iPhone's drawer), a little taller,
-      // and held where the finger took the row.
-      size = CGSize(width: card.width, height: max(card.height, 60))
+      // A side-menu row is carried as that row, exactly its size (the owner: even a row-wide tile
+      // looked big there), held where the finger took it.
+      size = card.size
       grab = CGSize(width: card.midX - p.x, height: card.midY - p.y)
     } else {
       grab = CGSize(width: card.midX - p.x, height: card.midY - p.y)
@@ -145,6 +144,14 @@ struct HeldLook: ViewModifier {
   func body(content: Content) -> some View {
     let on = held || target
     content
+      // Something carried over it: an accent wash under the outline, as a lit folder tile shows.
+      .background {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+          .fill(c.accent.opacity(target ? 0.14 : 0))
+          .allowsHitTesting(false)
+      }
+      .scaleEffect(target ? 1.03 : 1)
+      .animation(.spring(response: 0.28, dampingFraction: 0.7), value: target)
       .overlay {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
           .strokeBorder(c.accent, lineWidth: on ? 3 : 0)
