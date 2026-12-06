@@ -62,6 +62,13 @@ final class MenuSlide {
     return all.insetBy(dx: -10, dy: -10).contains(p)
   }
 
+  /// Whether [p] has gone well off the menu: a finger that slid onto it and on past it carries the card.
+  func leftMenu(_ p: CGPoint) -> Bool {
+    guard !rows.isEmpty else { return false }
+    let all = rows.values.reduce(CGRect.null) { $0.union($1.frame) }
+    return !all.insetBy(dx: -40, dy: -40).contains(p)
+  }
+
   func slide(to p: CGPoint) {
     let now = rows.first { $0.value.frame.contains(p) }?.key
     guard now != lit else { return }
@@ -400,6 +407,15 @@ private struct HoldInstaller: UIViewRepresentable {
         let p = g.location(in: nil)
         if carrying {
           carry?.move(to: p)
+        } else if sliding, MenuSlide.shared.leftMenu(p), let id = heldCard, let item = carries(id), let carry, let spots, let local = spots.frame(of: id) {
+          // Slid onto the menu and on, well past it (the menu can sit between the card and a
+          // folder): the card is carried after all.
+          sliding = false
+          MenuSlide.shared.clear()
+          carrying = true
+          onCarry()
+          carry.start(item, at: heldAt, card: convert(local, to: nil), fromSidebar: fromSidebar)
+          carry.move(to: p)
         } else if sliding || MenuSlide.shared.onMenu(p) {
           // Onto the menu: the row under the finger lights up, as in iOS's own menus.
           sliding = true
