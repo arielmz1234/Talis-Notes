@@ -1433,6 +1433,7 @@ private fun NotebookCard(
       val beside = menuBeside()
       DropdownMenu(expanded = menu, onDismissRequest = { menu = false; moving = false }, offset = beside, shape = RoundedCornerShape(16.dp), containerColor = c.surface, modifier = Modifier.holdMenu(ring)) {
         if (!moving) {
+          HoldMenuColumns(actions = {
           HoldMenuItem("nb1", ring, text = { Text(stringResource(R.string.select)) }, leadingIcon = { Icon(Icons.Outlined.CheckCircle, null) }, onClick = { menu = false; onPick() })
           HoldMenuItem("nb2", ring, 
             text = { Text(if (starred) stringResource(R.string.remove_star) else stringResource(R.string.star)) },
@@ -1446,6 +1447,7 @@ private fun NotebookCard(
             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, null) },
             onClick = { moving = true },
           )
+          }, side = {
           // Only a notebook has a cover (its spine).
           if (!document) {
             CoverSwatches(current = nb.cover, menuRing = ring) {
@@ -1455,6 +1457,7 @@ private fun NotebookCard(
           }
           HorizontalDivider(color = c.line)
           HoldMenuItem("nb6", ring, text = { Text(stringResource(R.string.delete), color = c.danger) }, leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.Trash, null, tint = c.danger) }, onClick = { menu = false; onDelete() })
+          })
         } else {
           Text(stringResource(R.string.move_to), style = MaterialTheme.typography.labelSmall, color = c.inkFaint, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
           HoldMenuItem("nb7", ring, 
@@ -1586,6 +1589,7 @@ private fun FolderMenu(
   val c = Tali.colors
   val ring = rememberSlidingSelection()
   DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, offset = offset, shape = RoundedCornerShape(16.dp), containerColor = c.surface, modifier = Modifier.holdMenu(ring)) {
+    HoldMenuColumns(actions = {
     if (onSelect != null) {
       HoldMenuItem("f1", ring, text = { Text(stringResource(R.string.select)) }, leadingIcon = { Icon(Icons.Outlined.CheckCircle, null) }, onClick = {
         onDismiss()
@@ -1604,6 +1608,7 @@ private fun FolderMenu(
       onDismiss()
       onMove()
     })
+    }, side = {
     CoverSwatches(current = f.color, menuRing = ring) {
       onRecolor(it)
       onDismiss()
@@ -1612,6 +1617,7 @@ private fun FolderMenu(
     HoldMenuItem("f5", ring, text = { Text(stringResource(R.string.delete_folder), color = c.danger) }, leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.Trash, null, tint = c.danger) }, onClick = {
       onDismiss()
       onDelete()
+    })
     })
   }
 }
@@ -2044,6 +2050,22 @@ internal fun androidx.compose.foundation.layout.BoxScope.menuBeside(): androidx.
   Box(Modifier.matchParentSize().onSizeChanged { size = it })
   if (upright || size == androidx.compose.ui.unit.IntSize.Zero) return androidx.compose.ui.unit.DpOffset(0.dp, 0.dp)
   return with(LocalDensity.current) { androidx.compose.ui.unit.DpOffset(size.width.toDp() + 8.dp, -size.height.toDp()) }
+}
+
+/** A hold menu's actions with its colours and Delete under them, or, on a short screen (a phone on
+ *  its side), beside them in a second column, so the whole menu shows (it was cut off and scrolled). */
+@Composable
+internal fun HoldMenuColumns(actions: @Composable () -> Unit, side: @Composable () -> Unit) {
+  val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < SHORT_DP
+  if (!short) {
+    Column { actions(); side() }
+    return
+  }
+  Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+    Column(Modifier.width(230.dp)) { actions() }
+    Box(Modifier.fillMaxHeight().padding(vertical = 8.dp).width(1.dp).background(Tali.colors.line))
+    Column(Modifier.width(300.dp)) { side() }
+  }
 }
 
 /** Under this height (dp, a phone on its side) the library's heading slides away as the notebooks scroll. */
