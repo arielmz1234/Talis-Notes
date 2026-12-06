@@ -43,12 +43,25 @@ final class MenuSlide {
   private(set) var lit: String?
 
   private struct Row {
-    var frame: CGRect
+    /// Read through UIKit when asked (in the window's coordinates, as the finger is): SwiftUI's
+    /// global frames didn't match the window's on a device held sideways.
+    weak var view: UIView?
+    var fallback: CGRect
     var action: () -> Void
+    var frame: CGRect {
+      guard let view, view.window != nil else { return fallback }
+      return view.convert(view.bounds, to: nil)
+    }
   }
   @ObservationIgnored private var rows: [String: Row] = [:]
 
-  func place(_ id: String, frame: CGRect, action: @escaping () -> Void) { rows[id] = Row(frame: frame, action: action) }
+  func place(_ id: String, frame: CGRect, action: @escaping () -> Void) {
+    rows[id] = Row(view: rows[id]?.view, fallback: frame, action: action)
+  }
+
+  func attach(_ id: String, view: UIView) {
+    if rows[id] != nil { rows[id]?.view = view } else { rows[id] = Row(view: view, fallback: .null, action: {}) }
+  }
 
   func remove(_ id: String) {
     rows[id] = nil
@@ -103,8 +116,25 @@ private struct SlideRow: ViewModifier {
   func body(content: Content) -> some View {
     let placed = content
       .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { MenuSlide.shared.place(id, frame: $0, action: action) }
+      .background(SlideRowProbe(id: id))
       .onDisappear { MenuSlide.shared.remove(id) }
     if let group { placed.slidingOption(id, in: group) } else { placed }
+  }
+}
+
+/// A plain UIKit view behind a hold menu's row, so `MenuSlide` can ask UIKit where the row is.
+private struct SlideRowProbe: UIViewRepresentable {
+  let id: String
+
+  func makeUIView(context: Context) -> UIView {
+    let v = UIView()
+    v.isUserInteractionEnabled = false
+    return v
+  }
+
+  func updateUIView(_ v: UIView, context: Context) {
+    let id = id
+    DispatchQueue.main.async { MenuSlide.shared.attach(id, view: v) }
   }
 }
 

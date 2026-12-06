@@ -230,7 +230,7 @@ struct Sidebar: View {
   }
 
   private func pick(_ s: Shelf) {
-    lib.shelf = s
+    lib.go(s)
     onPicked()
   }
 

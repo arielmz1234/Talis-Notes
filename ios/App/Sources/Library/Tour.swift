@@ -21,6 +21,7 @@ struct TourCard: View {
         TourStep(title: L("tour_hold_title"), body: L("tour_hold_body"), picture: AnyView(HoldPicture())),
         TourStep(title: L("tour_subjects_title"), body: L("tour_subjects_body"), picture: AnyView(StackPicture())),
         TourStep(title: L("tour_lasso_title"), body: L("tour_lasso_body"), picture: AnyView(LassoPicture())),
+        TourStep(title: L("tour_fingerhold_title"), body: L("tour_fingerhold_body"), picture: AnyView(FingerHoldPicture())),
         TourStep(title: L("tour_voice_title"), body: L("tour_voice_body"), picture: AnyView(VoicePicture())),
         TourStep(title: L("tour_pencil_title"), body: L("tour_pencil_body"), picture: AnyView(PencilPicture())),
         TourStep(title: L("tour_backup_title"), body: L("tour_backup_body_ios"), picture: AnyView(BackupPicture())),
@@ -361,6 +362,77 @@ private struct LassoPicture: View {
         if paste > 0 {
           let p = CGPoint(x: w * 0.2, y: h * 0.18)
           ctx.fill(Path(roundedRect: CGRect(x: p.x - 28, y: p.y - 12, width: 56, height: 24), cornerRadius: 12), with: .color(c.accent.opacity(paste)))
+        }
+      }
+    }
+  }
+}
+
+/// Finger hold picks up: a fingertip lands on a box and holds (a ring fills), the box is picked up
+/// (dashed frame, dots and its menu, as the lasso shows), the finger carries it with the menu out of
+/// the way, and lifts: the menu comes back. Same timings as Android's `FingerHoldPicture`.
+private struct FingerHoldPicture: View {
+  @Environment(\.tali) private var c
+  var body: some View {
+    Loop(seconds: 4.8, still: 0.45) { t in
+      Canvas { ctx, size in
+        let w = size.width, h = size.height
+        // The whole scene fades in and out at the loop's ends, so the box's jump back isn't seen.
+        let scene = phase(t, 0, 0.05) * (1 - phase(t, 0.95, 1))
+        let carry = ease(phase(t, 0.5, 0.76))
+        let bw: CGFloat = 74, bh: CGFloat = 52
+        let box = CGRect(x: w * 0.3 - bw / 2 + w * 0.26 * carry, y: h * 0.52 - bh / 2 + h * 0.1 * carry, width: bw, height: bh)
+        // A little dotted paper.
+        var y: CGFloat = 18
+        while y < h {
+          var x: CGFloat = 18
+          while x < w {
+            ctx.fill(circle(CGPoint(x: x, y: y), 1.4), with: .color(c.line.opacity(scene)))
+            x += 22
+          }
+          y += 22
+        }
+        let shape = Path(roundedRect: box, cornerRadius: 4)
+        ctx.fill(shape, with: .color(c.accent.opacity(0.16 * scene)))
+        ctx.stroke(shape, with: .color(c.ink.opacity(scene)), lineWidth: 2.6)
+        let held = phase(t, 0.16, 0.36)
+        let picked = t >= 0.36
+        // Picked up and still: frame, dots and menu; while carried they step aside; back once let go.
+        let shown: Double =
+          !picked ? 0 : t < 0.5 ? ease(phase(t, 0.36, 0.42)) : t < 0.8 ? 1 - phase(t, 0.5, 0.54) : ease(phase(t, 0.8, 0.86))
+        let pop = 1 + 0.05 * (1 - ease(phase(t, 0.36, 0.44)))
+        if shown > 0 {
+          let pad = 8 * pop
+          let f = box.insetBy(dx: -pad, dy: -pad)
+          let a = shown * scene
+          ctx.stroke(Path(roundedRect: f, cornerRadius: 6), with: .color(c.accent.opacity(a)), style: StrokeStyle(lineWidth: 1.6, dash: [6, 4]))
+          for p in [CGPoint(x: f.midX, y: f.minY), CGPoint(x: f.maxX, y: f.midY), CGPoint(x: f.midX, y: f.maxY), CGPoint(x: f.minX, y: f.midY)] {
+            ctx.fill(circle(p, 4.5), with: .color(.white.opacity(a)))
+            ctx.stroke(circle(p, 4.5), with: .color(c.accent.opacity(a)), lineWidth: 1.6)
+          }
+          // The menu: a small pill above, with its buttons.
+          let mw: CGFloat = 92, mh: CGFloat = 26
+          let m = CGRect(x: f.midX - mw / 2, y: f.minY - mh - 10 + 4 * (1 - shown), width: mw, height: mh)
+          ctx.fill(Path(roundedRect: m.offsetBy(dx: 0, dy: 2), cornerRadius: mh / 2), with: .color(c.ink.opacity(0.10 * a)))
+          ctx.fill(Path(roundedRect: m, cornerRadius: mh / 2), with: .color(c.surface.opacity(a)))
+          ctx.stroke(Path(roundedRect: m, cornerRadius: mh / 2), with: .color(c.line.opacity(a)), lineWidth: 1)
+          for k in 0..<4 {
+            let r = CGRect(x: m.minX + mw * (0.2 + CGFloat(k) * 0.2) - 5, y: m.midY - 5, width: 10, height: 10)
+            ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(c.inkMuted.opacity(a)))
+          }
+        }
+        // The fingertip: lands, holds (its ring fills), carries, lifts.
+        let down = ease(phase(t, 0.08, 0.16)) * (1 - phase(t, 0.78, 0.84))
+        if down > 0 {
+          let tip = CGPoint(x: box.midX + 6, y: box.midY + 10)
+          let r = 15 * (1.25 - 0.25 * down)
+          ctx.fill(circle(tip, r), with: .color(c.ink.opacity(0.16 * down * scene)))
+          ctx.stroke(circle(tip, r), with: .color(c.ink.opacity(0.32 * down * scene)), lineWidth: 1.4)
+          if held > 0 && !picked {
+            var ring = Path()
+            ring.addArc(center: tip, radius: r + 5, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * held), clockwise: false)
+            ctx.stroke(ring, with: .color(c.accent.opacity(scene)), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+          }
         }
       }
     }

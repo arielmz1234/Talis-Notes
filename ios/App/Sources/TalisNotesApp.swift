@@ -8,6 +8,14 @@ struct TalisNotesApp: App {
   init() {
     CrashLog.shared.install()
     SlideFonts.setUp()
+    // Glass is the look on iPad and iPhone (the owner, 6 Dec 2026): once, a device that had picked
+    // Cloudy or Minimal before is put on Glass; what she picks in Settings after that stays.
+    let d = UserDefaults.standard
+    if !d.bool(forKey: "glassByDefault") {
+      d.set(true, forKey: GlassLook.key)
+      d.set(false, forKey: "minimal")
+      d.set(true, forKey: "glassByDefault")
+    }
   }
 
   var body: some Scene {
@@ -107,6 +115,8 @@ struct RootView: View {
           .transition(.opacity)
       }
     }
+    // The edge swipe back to the shelf she was on before, while the library is on screen.
+    .background(EdgeBack(enabled: open == nil && lib.canGoBack) { withAnimation(.easeInOut(duration: 0.25)) { _ = lib.back() } })
     .overlay(alignment: .bottom) { OpeningPill(text: incoming.opening) }
     .onOpenURL { url in
       incoming.open(url, into: lib) { n in

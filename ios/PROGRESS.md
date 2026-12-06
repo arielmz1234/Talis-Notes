@@ -15,6 +15,15 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 6 Dec 2026, night: sideways carrying, back swipe, Glass by default, tour card (branch `ios-liquid-glass`, built in CI)
+
+- **Carrying in the library held sideways** (iPhone and iPad): the copy moved as if the device were upright, because SwiftUI's `.global` frame didn't match the window's coordinates that `location(in: nil)` gives. The copy is placed through a UIKit view at the carry layer's corner (`CarryAnchor`), and the hold menu's rows are measured by their own UIKit views (`SlideRowProbe`, `MenuSlide.attach`).
+- **Back to the previous library place**: `Library.go` records the shelf she leaves, `back()` returns to the last one that still exists; a swipe in from the leading edge does it (`EdgeBack`, RTL-aware, only on the library with somewhere to go). Android's Back the same.
+- **Glass is the default style**: once for everyone, Glass is switched on (`glassByDefault`), so a saved Cloudy or Minimal from before becomes Glass; she can still pick another in Settings. Glass needs iOS 26; before that it looks like Cloudy.
+- **Tour step *Hold to pick up*** after the lasso (`FingerHoldPicture`), as on Android.
+- **CI**: the ipad11 eraser tests save their pictures into the screenshots (`TEST_RUNNER_SHOT_DIR`), to see why `testPreciseEraser` differs by 11,604 pixels in every full run since 3 Dec.
+- Checked: built in CI. Not tried on a device.
+
 ## 6 Dec 2026, evening: finger hold for good, and the side menu's carry (branch `ios-liquid-glass`, built in CI)
 
 - **Finger hold picks up objects is always on** (the owner liked it): the ⋯ menu's row and `fingerPicksUp` are gone (the `holdPick` icon stays unused). Android the same (1.0.72).

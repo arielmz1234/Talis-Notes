@@ -172,7 +172,9 @@ jobs:
           dev=$(sh scripts/sim.sh "iPad Pro 13" iPad)
           xcrun simctl boot "$dev" || true
           xcrun simctl bootstatus "$dev" -b > /dev/null
-          xcodebuild test-without-building -project TalisNotes.xcodeproj -scheme TalisNotes -destination "id=$dev" -derivedDataPath build/dd -only-testing:TalisNotesTests 2>&1 | grep -E "error:|ERASE |Executed"
+          # The pictures each erase test compares go with the screenshots (TEST_RUNNER_ hands SHOT_DIR to the tests).
+          mkdir -p shots
+          TEST_RUNNER_SHOT_DIR="$PWD/shots" xcodebuild test-without-building -project TalisNotes.xcodeproj -scheme TalisNotes -destination "id=$dev" -derivedDataPath build/dd -only-testing:TalisNotesTests 2>&1 | grep -E "error:|ERASE |Executed"
 
       - uses: actions/upload-artifact@v4
         if: always()

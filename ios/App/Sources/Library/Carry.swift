@@ -169,21 +169,51 @@ struct CarryLayer<Card: View>: View {
   var carry: LibraryCarry
   @ViewBuilder var card: (LibraryDrag.Item) -> Card
 
+  @State private var anchor = CarryAnchor()
+
   var body: some View {
-    GeometryReader { geo in
+    ZStack(alignment: .topLeading) {
+      AnchorView(anchor: anchor)
       if let item = carry.item {
-        let origin = geo.frame(in: .global).origin
+        // The finger is in the window's coordinates (UIKit's); turned into this layer's own by UIKit
+        // too. SwiftUI's global space didn't match the window's on a phone or iPad held sideways,
+        // so the copy moved as if the device were upright (the owner, 6 Dec 2026).
+        let p = anchor.local(CGPoint(x: carry.at.x + carry.grab.width, y: carry.at.y + carry.grab.height))
         card(item)
           .frame(width: carry.size.width, height: carry.size.height)
           .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
-          .position(x: carry.at.x + carry.grab.width - origin.x, y: carry.at.y + carry.grab.height - origin.y)
+          .position(x: p.x, y: p.y)
           .transition(.opacity)
           .allowsHitTesting(false)
       }
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .ignoresSafeArea()
     .allowsHitTesting(false)
   }
+}
+
+/// A plain UIKit view at the carry layer's top-left, to turn window points into the layer's own.
+final class CarryAnchor {
+  weak var view: UIView?
+
+  func local(_ p: CGPoint) -> CGPoint {
+    guard let view, view.window != nil else { return p }
+    return view.convert(p, from: nil)
+  }
+}
+
+private struct AnchorView: UIViewRepresentable {
+  var anchor: CarryAnchor
+
+  func makeUIView(context: Context) -> UIView {
+    let v = UIView()
+    v.isUserInteractionEnabled = false
+    anchor.view = v
+    return v
+  }
+
+  func updateUIView(_ v: UIView, context: Context) { anchor.view = v }
 }
 
 extension View {

@@ -71,22 +71,6 @@
     "ar": "زجاج Liquid Glass من Apple في المكتبة وفي الدفاتر، فوق السماء والغيوم.",
     "he": "ה-Liquid Glass של Apple בספרייה ובמחברות, מעל השמיים והעננים."
   },
-  "n_moved_to_n": {
-    "en": "“%1$@” moved to %2$@",
-    "es": "«%1$@» se movió a %2$@",
-    "fr": "« %1$@ » déplacé dans %2$@",
-    "pt-BR": "“%1$@” movido para %2$@",
-    "ar": "نُقل «%1$@» إلى %2$@",
-    "he": "\"%1$@\" הועבר אל %2$@"
-  },
-  "tap_to_undo": {
-    "en": "Tap to undo",
-    "es": "Toca para deshacer",
-    "fr": "Touchez pour annuler",
-    "pt-BR": "Toque para desfazer",
-    "ar": "انقر للتراجع",
-    "he": "הקשה לביטול"
-  },
   "finger_hold_picks_up": {
     "en": "Finger hold picks up objects",
     "es": "Mantener el dedo selecciona objetos",

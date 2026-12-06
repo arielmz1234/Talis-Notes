@@ -634,7 +634,7 @@ struct LibraryView: View {
       // Inside a folder within a folder: the way back up, one tap per level.
       let path = Array(FolderTree.path(to: lib.openFolder?.id, in: lib.folders).dropLast())
       if !path.isEmpty {
-        Breadcrumb(path: path) { id in lib.shelf = id.map(Shelf.folder) ?? .all }
+        Breadcrumb(path: path) { id in lib.go(id.map(Shelf.folder) ?? .all) }
         Spacer().frame(height: 4)
       }
       Text(headingText).modifier(HeadingSize(size: phone && picking ? 34 : 52)).foregroundStyle(c.ink)
@@ -767,7 +767,7 @@ struct LibraryView: View {
                 picked: picked?.contains(key) == true)
                 .onTapGesture {
                   if HoldTracker.takeHold() { return }
-                  if let chosen = picked { togglePick(key, in: chosen) } else { lib.shelf = .folder(f.id) }
+                  if let chosen = picked { togglePick(key, in: chosen) } else { lib.go(.folder(f.id)) }
                 }
                 // Its menu as a notebook's: the tile is marked as picked where it is while its menu
                 // is open (no lift, no dimming), and moved on it's carried. The hold is the list's own.

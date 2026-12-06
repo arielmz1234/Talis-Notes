@@ -19,6 +19,42 @@ final class Library {
   private(set) var trash: [NotebookMeta] = []
   private(set) var folders: [Folder] = []
   var shelf: Shelf = .all
+  /// The shelves she opened before this one, for going back (the owner, 6 Dec 2026: the edge swipe
+  /// goes to where she was, as Android's Back does). Places she was sent out of (a folder deleted,
+  /// Recently deleted emptied) are set straight, not remembered.
+  private var visited: [Shelf] = []
+  private(set) var canGoBack = false
+
+  /// Opens [place], remembering where she was.
+  func go(_ place: Shelf) {
+    guard place != shelf else { return }
+    visited.append(shelf)
+    if visited.count > 40 { visited.removeFirst() }
+    canGoBack = true
+    shelf = place
+  }
+
+  /// Back to the last shelf she was on that's still there: true if there was one.
+  @discardableResult
+  func back() -> Bool {
+    while let place = visited.popLast() {
+      if place != shelf && exists(place) {
+        shelf = place
+        canGoBack = !visited.isEmpty
+        return true
+      }
+    }
+    canGoBack = false
+    return false
+  }
+
+  private func exists(_ place: Shelf) -> Bool {
+    switch place {
+    case .all, .starred, .allFolders: return true
+    case .trash: return !trash.isEmpty
+    case .folder(let id): return folder(id) != nil
+    }
+  }
   var search = ""
   var sort: LibrarySort {
     didSet { UserDefaults.standard.set(sort.rawValue, forKey: "librarySort") }
@@ -216,7 +252,7 @@ final class Library {
       position: (folders.map(\.position).max() ?? -1) + 1, parentId: parent, created: nowMillis())
     try? db.insert(f)
     reload()
-    if parent == nil { shelf = .folder(f.id) }
+    if parent == nil { go(.folder(f.id)) }
     return f
   }
 

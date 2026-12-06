@@ -1026,334 +1026,6 @@
         }
       }
     },
-    "delete_n_folders": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete %1$@ folders?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Eliminar %1$@ carpetas?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimer %1$@ dossiers ?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Excluir %1$@ pastas?"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "حذف %1$@ مجلدات؟"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "למחוק %1$@ תיקיות?"
-          }
-        }
-      }
-    },
-    "delete_n_items": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete %1$@ items?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Eliminar %1$@ elementos?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimer %1$@ éléments ?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Excluir %1$@ itens?"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "حذف %1$@ عناصر؟"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "למחוק %1$@ פריטים?"
-          }
-        }
-      }
-    },
-    "finger_hold_picks_up": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Finger hold picks up objects"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mantener el dedo selecciona objetos"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maintenir le doigt sélectionne les objets"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segurar com o dedo seleciona objetos"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الضغط المطوّل بالإصبع يحدد العناصر"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "החזקה באצבע בוחרת פריטים"
-          }
-        }
-      }
-    },
-    "folder_goes_with_everything_in_it": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Everything inside is deleted too: its notebooks and the folders in it. The notebooks move to Recently deleted, where you can bring them back for %1$@ days."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "También se borra todo lo que contiene: sus cuadernos y las carpetas de dentro. Los cuadernos pasan a Eliminados recientemente, donde puedes recuperarlos durante %1$@ días."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tout ce qu'il contient est supprimé aussi : ses carnets et les dossiers à l'intérieur. Les carnets passent dans Supprimés récemment, où vous pouvez les récupérer pendant %1$@ jours."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tudo o que está dentro também é excluído: os cadernos e as pastas. Os cadernos vão para Excluídos recentemente, onde você pode recuperá-los por %1$@ dias."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يُحذف كل ما بداخله أيضًا: دفاتره والمجلدات التي فيه. تنتقل الدفاتر إلى «المحذوفة مؤخرًا»، حيث يمكنك استعادتها خلال %1$@ يومًا."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "כל מה שבפנים נמחק גם הוא: המחברות והתיקיות שבתוכה. המחברות יעברו ל\"נמחקו לאחרונה\", ואפשר יהיה להחזיר אותן במשך %1$@ ימים."
-          }
-        }
-      }
-    },
-    "all_folders": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All folders"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todas las carpetas"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tous les dossiers"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todas as pastas"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "كل المجلدات"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "כל התיקיות"
-          }
-        }
-      }
-    },
-    "one_folder_count": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 folder"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 carpeta"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 dossier"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 pasta"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مجلد واحد"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "תיקייה אחת"
-          }
-        }
-      }
-    },
-    "n_folders_count": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ folders"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ carpetas"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ dossiers"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ pastas"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ مجلدات"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ תיקיות"
-          }
-        }
-      }
-    },
-    "n_restored": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "“%1$@” restored"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "«%1$@» restaurado"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "« %1$@ » restauré"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "“%1$@” restaurado"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تمت استعادة «%1$@»"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "\"%1$@\" שוחזר"
-          }
-        }
-      }
-    },
     "added_n_pages_write_right_on": {
       "extractionState": "manual",
       "localizations": {
@@ -1637,6 +1309,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "מוסיף שקופיות… %1$@ מתוך %2$@"
+          }
+        }
+      }
+    },
+    "all_folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All folders"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las carpetas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous les dossiers"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas as pastas"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كل المجلدات"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כל התיקיות"
           }
         }
       }
@@ -3732,47 +3445,6 @@
         }
       }
     },
-    "cam_flip": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switch camera"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cambiar de cámara"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Changer de caméra"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trocar câmera"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تبديل الكاميرا"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "החלפת מצלמה"
-          }
-        }
-      }
-    },
     "cam_flash": {
       "extractionState": "manual",
       "localizations": {
@@ -3810,6 +3482,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "פלאש"
+          }
+        }
+      }
+    },
+    "cam_flip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch camera"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar de cámara"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer de caméra"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trocar câmera"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تبديل الكاميرا"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "החלפת מצלמה"
           }
         }
       }
@@ -6684,6 +6397,88 @@
         }
       }
     },
+    "delete_n_folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %1$@ folders?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar %1$@ carpetas?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer %1$@ dossiers ?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir %1$@ pastas?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف %1$@ مجلدات؟"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "למחוק %1$@ תיקיות?"
+          }
+        }
+      }
+    },
+    "delete_n_items": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %1$@ items?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar %1$@ elementos?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer %1$@ éléments ?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir %1$@ itens?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف %1$@ عناصر؟"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "למחוק %1$@ פריטים?"
+          }
+        }
+      }
+    },
     "delete_n_notebooks": {
       "extractionState": "manual",
       "localizations": {
@@ -7869,6 +7664,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "מצייר"
+          }
+        }
+      }
+    },
+    "drop_to_move_here": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop to move here"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suelta para mover aquí"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déposez pour déplacer ici"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solte para mover aqui"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أفلت للنقل هنا"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שחרר כדי להעביר לכאן"
           }
         }
       }
@@ -9900,7 +9736,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touchez le micro dans la barre d\\'outils pour enregistrer. Touchez OK pour réécouter, puis Ajouter le place à côté de la page. Touchez un mémo pour l\\'écouter, maintenez-le et glissez-le vers le haut ou le bas, ou donnez-lui un titre."
+            "value": "Touchez le micro dans la barre d'outils pour enregistrer. Touchez OK pour réécouter, puis Ajouter le place à côté de la page. Touchez un mémo pour l'écouter, maintenez-le et glissez-le vers le haut ou le bas, ou donnez-lui un titre."
           }
         },
         "pt-BR": {
@@ -10052,37 +9888,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scribble back and forth over writing with a pen and it goes, no eraser needed. Turn it on in the eraser’s settings: tap the eraser, then tap it again."
+            "value": "Turn on Scribble to delete in the eraser's panel. Then scribble back and forth over writing with the pen, and it goes with the scribble. Undo brings it back."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Garabatea de un lado a otro sobre lo escrito con un bolígrafo y desaparece, sin borrador. Actívalo en los ajustes del borrador: toca el borrador y vuelve a tocarlo."
+            "value": "Activa Garabatear para borrar en el panel de la goma. Luego garabatea de un lado a otro sobre lo escrito con el bolígrafo y se borra junto con el garabato. Deshacer lo recupera."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gribouillez d’avant en arrière sur l’écriture avec un stylo et elle disparaît, sans gomme. Activez-le dans les réglages de la gomme : touchez la gomme, puis touchez-la à nouveau."
+            "value": "Activez Gribouiller pour effacer dans le panneau de la gomme. Gribouillez ensuite d'avant en arrière sur l'écriture avec le stylo : elle s'efface avec le gribouillis. Annuler la fait revenir."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rabisque de um lado para o outro sobre a escrita com uma caneta e ela some, sem borracha. Ative nos ajustes da borracha: toque na borracha e toque de novo."
+            "value": "Ative Rabiscar para apagar no painel da borracha. Depois rabisque de um lado para o outro sobre a escrita com a caneta, e ela some junto com o rabisco. Desfazer traz de volta."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اخربش ذهابًا وإيابًا فوق الكتابة بالقلم فتختفي، دون ممحاة. فعّلها من إعدادات الممحاة: انقر على الممحاة ثم انقر عليها مرة أخرى."
+            "value": "فعّل «الخربشة للحذف» في لوحة الممحاة. ثم اخربش ذهابًا وإيابًا فوق الكتابة بالقلم، فتُحذف مع الخربشة. التراجع يعيدها."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "מקשקשים הלוך ושוב על הכתב עם עט והוא נמחק, בלי מחק. מפעילים את זה בהגדרות המחק: מקישים על המחק ואז מקישים עליו שוב."
+            "value": "מפעילים את \"קשקוש למחיקה\" בחלונית המחק. אחר כך מקשקשים עם העט הלוך ושוב על הכתב, והוא נמחק יחד עם הקשקוש. ביטול מחזיר אותו."
           }
         }
       }
@@ -10146,7 +9982,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L\\'outil Formes propose des lignes, des flèches, des courbes, des cercles, des rectangles, des triangles, des étoiles et plus encore. Touchez Plus de formes pour des formes par matière : ingénierie, informatique, droit, santé, économie, design et d\\'autres. Mettez une étoile à une matière pour garder ses formes dans le panneau."
+            "value": "L'outil Formes propose des lignes, des flèches, des courbes, des cercles, des rectangles, des triangles, des étoiles et plus encore. Touchez Plus de formes pour des formes par matière : ingénierie, informatique, droit, santé, économie, design et d'autres. Mettez une étoile à une matière pour garder ses formes dans le panneau."
           }
         },
         "pt-BR": {
@@ -10743,6 +10579,47 @@
         }
       }
     },
+    "finger_hold_picks_up": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finger hold picks up objects"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantener el dedo selecciona objetos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenir le doigt sélectionne les objets"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segurar com o dedo seleciona objetos"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الضغط المطوّل بالإصبع يحدد العناصر"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "החזקה באצבע בוחרת פריטים"
+          }
+        }
+      }
+    },
     "first_tools": {
       "extractionState": "manual",
       "localizations": {
@@ -10903,6 +10780,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "תיקייה"
+          }
+        }
+      }
+    },
+    "folder_goes_with_everything_in_it": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything inside is deleted too: its notebooks and the folders in it. The notebooks move to Recently deleted, where you can bring them back for %1$@ days."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También se borra todo lo que contiene: sus cuadernos y las carpetas de dentro. Los cuadernos pasan a Eliminados recientemente, donde puedes recuperarlos durante %1$@ días."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout ce qu'il contient est supprimé aussi : ses carnets et les dossiers à l'intérieur. Les carnets passent dans Supprimés récemment, où vous pouvez les récupérer pendant %1$@ jours."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo o que está dentro também é excluído: os cadernos e as pastas. Os cadernos vão para Excluídos recentemente, onde você pode recuperá-los por %1$@ dias."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُحذف كل ما بداخله أيضًا: دفاتره والمجلدات التي فيه. تنتقل الدفاتر إلى «المحذوفة مؤخرًا»، حيث يمكنك استعادتها خلال %1$@ يومًا."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כל מה שבפנים נמחק גם הוא: המחברות והתיקיות שבתוכה. המחברות יעברו ל\"נמחקו לאחרונה\", ואפשר יהיה להחזיר אותן במשך %1$@ ימים."
           }
         }
       }
@@ -14966,6 +14884,47 @@
         }
       }
     },
+    "n_folders_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ folders"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ carpetas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ dossiers"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ pastas"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ مجلدات"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ תיקיות"
+          }
+        }
+      }
+    },
     "n_h_ago": {
       "extractionState": "manual",
       "localizations": {
@@ -15249,6 +15208,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ מ״מ"
+          }
+        }
+      }
+    },
+    "n_moved_to_n": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” moved to %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%1$@» se movió a %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %1$@ » déplacé dans %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” movido para %2$@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نُقل «%1$@» إلى %2$@"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "\"%1$@\" הועבר אל %2$@"
           }
         }
       }
@@ -15782,6 +15782,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ תמונות"
+          }
+        }
+      }
+    },
+    "n_restored": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” restored"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%1$@» restaurado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %1$@ » restauré"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” restaurado"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمت استعادة «%1$@»"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "\"%1$@\" שוחזר"
           }
         }
       }
@@ -17299,6 +17340,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "בטאבלט הזה"
+          }
+        }
+      }
+    },
+    "one_folder_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 folder"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 carpeta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 dossier"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 pasta"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مجلد واحد"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "תיקייה אחת"
           }
         }
       }
@@ -25052,6 +25134,88 @@
         }
       }
     },
+    "style_glass": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glass"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cristal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verre"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vidro"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زجاج"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "זכוכית"
+          }
+        }
+      }
+    },
+    "style_glass_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple's Liquid Glass in the library and in notebooks, over the sky and clouds."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Liquid Glass de Apple en la biblioteca y en los cuadernos, sobre el cielo y las nubes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le Liquid Glass d'Apple dans la bibliothèque et les carnets, au-dessus du ciel et des nuages."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Liquid Glass da Apple na biblioteca e nos cadernos, sobre o céu e as nuvens."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زجاج Liquid Glass من Apple في المكتبة وفي الدفاتر، فوق السماء والغيوم."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ה-Liquid Glass של Apple בספרייה ובמחברות, מעל השמיים והעננים."
+          }
+        }
+      }
+    },
     "subject_business": {
       "extractionState": "manual",
       "localizations": {
@@ -30593,37 +30757,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": " · tap a page to look closer, hold and drag to move it"
+            "value": " · tap a page to look closer, hold to select it, hold and drag to move it"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": " · toca una página para verla de cerca, mantenla pulsada y arrástrala para moverla"
+            "value": " · toca una página para verla de cerca, mantenla pulsada para seleccionarla, o mantenla y arrástrala para moverla"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": " · touchez une page pour la voir de près, maintenez-la et faites-la glisser pour la déplacer"
+            "value": " · touchez une page pour la voir de près, maintenez-la pour la sélectionner, ou maintenez-la et faites-la glisser pour la déplacer"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": " · toque numa página para ver de perto, toque e segure e arraste para movê-la"
+            "value": " · toque numa página para ver de perto, toque e segure para selecioná-la, ou segure e arraste para movê-la"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": " · اضغط على صفحة لتراها عن قرب، واضغط عليها مطولًا واسحبها لنقلها"
+            "value": " · اضغط على صفحة لتراها عن قرب، واضغط عليها مطولًا لتحديدها، واضغط مطولًا واسحبها لنقلها"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": " · הקשה על עמוד מגדילה, לחיצה ארוכה וגרירה מזיזה אותו"
+            "value": " · הקשה על עמוד מגדילה, לחיצה ארוכה בוחרת אותו, לחיצה ארוכה וגרירה מזיזה אותו"
           }
         }
       }
@@ -30788,6 +30952,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "הקשה על הכוכב שומרת אותן בלוח הצורות"
+          }
+        }
+      }
+    },
+    "tap_to_undo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to undo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca para deshacer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touchez pour annuler"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque para desfazer"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انقر للتراجع"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הקשה לביטול"
           }
         }
       }
@@ -32924,6 +33129,88 @@
         }
       }
     },
+    "tour_fingerhold_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold a finger still on a shape, picture or text box to pick it up. Keep holding and move to carry it, or lift to see its menu."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén un dedo quieto sobre una forma, una imagen o un cuadro de texto para tomarlo. Sin soltar, muévelo para llevarlo, o levanta el dedo para ver su menú."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gardez un doigt immobile sur une forme, une image ou une zone de texte pour la saisir. Sans lever le doigt, déplacez-le pour l'emporter, ou levez-le pour voir son menu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segure um dedo parado sobre uma forma, imagem ou caixa de texto para pegá-la. Sem soltar, mova para levá-la, ou solte para ver o menu."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ضع إصبعك ثابتًا على شكل أو صورة أو مربع نص لالتقاطه. واصل الضغط وحرّك إصبعك لنقله، أو ارفعه لترى قائمته."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מחזיקים אצבע במקום על צורה, תמונה או תיבת טקסט כדי להרים אותה. ממשיכים להחזיק ומזיזים כדי להעביר אותה, או מרימים את האצבע כדי לראות את התפריט שלה."
+          }
+        }
+      }
+    },
+    "tour_fingerhold_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold to pick up"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén para tomarlo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenez pour saisir"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segure para pegar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط مطولًا للالتقاط"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "החזקה להרמה"
+          }
+        }
+      }
+    },
     "tour_hold_body": {
       "extractionState": "manual",
       "localizations": {
@@ -33270,7 +33557,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoutez des pages au fil de l\\'eau"
+            "value": "Ajoutez des pages au fil de l'eau"
           }
         },
         "pt-BR": {
@@ -35134,211 +35421,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ת עד א"
-          }
-        }
-      }
-    },
-    "style_glass": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glass"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cristal"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verre"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vidro"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "زجاج"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "זכוכית"
-          }
-        }
-      }
-    },
-    "drop_to_move_here": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Drop to move here"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suelta para mover aquí"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Déposez pour déplacer ici"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solte para mover aqui"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أفلت للنقل هنا"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "שחרר כדי להעביר לכאן"
-          }
-        }
-      }
-    },
-    "style_glass_hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple's Liquid Glass in the library and in notebooks, over the sky and clouds."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El Liquid Glass de Apple en la biblioteca y en los cuadernos, sobre el cielo y las nubes."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le Liquid Glass d'Apple dans la bibliothèque et les carnets, au-dessus du ciel et des nuages."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Liquid Glass da Apple na biblioteca e nos cadernos, sobre o céu e as nuvens."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "زجاج Liquid Glass من Apple في المكتبة وفي الدفاتر، فوق السماء والغيوم."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ה-Liquid Glass של Apple בספרייה ובמחברות, מעל השמיים והעננים."
-          }
-        }
-      }
-    },
-    "n_moved_to_n": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "“%1$@” moved to %2$@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "«%1$@» se movió a %2$@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "« %1$@ » déplacé dans %2$@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "“%1$@” movido para %2$@"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "نُقل «%1$@» إلى %2$@"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "\"%1$@\" הועבר אל %2$@"
-          }
-        }
-      }
-    },
-    "tap_to_undo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap to undo"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toca para deshacer"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Touchez pour annuler"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toque para desfazer"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "انقر للتراجع"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "הקשה לביטול"
           }
         }
       }
