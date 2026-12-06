@@ -106,6 +106,17 @@ class LibraryHold {
     return kotlin.math.hypot(dx, dy)
   }
 
+  /** Whether the finger, gone from [from] to [to], is heading for the open menu (within 45° of it). */
+  fun headingForMenu(from: Offset, to: Offset): Boolean {
+    val r = menuArea ?: return false
+    val near = Offset(from.x.coerceIn(r.left, r.right), from.y.coerceIn(r.top, r.bottom))
+    val d = near - from
+    val v = to - from
+    val len = d.getDistance() * v.getDistance()
+    if (len == 0f) return true
+    return (d.x * v.x + d.y * v.y) / len > 0.707f
+  }
+
   fun slide(screen: Offset) {
     val now = rows.entries.firstOrNull { it.value.first.contains(screen) }?.key
     if (now != lit) {
@@ -137,17 +148,20 @@ class LibraryHold {
     private set
   var over by mutableStateOf<DropTarget?>(null)
     private set
-  private val targets = HashMap<DropTarget, Rect>()
+  /** Every spot that takes drops, by its own key: a folder is both a tile and a side-menu row, and
+   *  keyed by the folder alone the row's place overwrote the tile's (dropping on a folder tile
+   *  failed on tablets, where the side menu shows). */
+  private val targets = HashMap<Any, Pair<DropTarget, Rect>>()
   /** Whether [HoldItem] may go to [DropTarget] (not into itself, not where it already is). */
   var accepts: (HoldItem, DropTarget) -> Boolean = { _, _ -> true }
   var onDrop: (HoldItem, DropTarget) -> Unit = { _, _ -> }
 
-  fun placeTarget(target: DropTarget, rect: Rect) {
-    targets[target] = rect
+  fun placeTarget(spot: Any, target: DropTarget, rect: Rect) {
+    targets[spot] = target to rect
   }
 
-  fun dropTarget(target: DropTarget) {
-    targets.remove(target)
+  fun dropTarget(spot: Any) {
+    targets.remove(spot)
   }
 
   fun start(what: HoldItem, finger: Offset, card: Rect) {
@@ -163,7 +177,7 @@ class LibraryHold {
     at = finger
     val what = item ?: return
     // Visible targets only: a list clips a row scrolled away to nothing.
-    val now = targets.entries.firstOrNull { (t, r) -> r.width > 0f && r.height > 0f && r.contains(finger) && accepts(what, t) }?.key
+    val now = targets.values.firstOrNull { (t, r) -> r.width > 0f && r.height > 0f && r.contains(finger) && accepts(what, t) }?.first
     if (now != over) {
       over = now
       if (now != null) haptic?.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -225,8 +239,10 @@ fun Modifier.dropSpot(target: DropTarget): Modifier = composed {
   if (hold == null) {
     this
   } else {
-    DisposableEffect(hold, target) { onDispose { hold.dropTarget(target) } }
-    this.onGloballyPositioned { hold.placeTarget(target, it.boundsInWindow()) }
+    val spot = remember { Any() }
+    val now by rememberUpdatedState(target)
+    DisposableEffect(hold) { onDispose { hold.dropTarget(spot) } }
+    this.onGloballyPositioned { hold.placeTarget(spot, now, it.boundsInWindow()) }
   }
 }
 
@@ -246,7 +262,6 @@ fun Modifier.holdToCarry(item: HoldItem?, menuOpen: () -> Boolean, closeMenu: ()
     val close by rememberUpdatedState(closeMenu)
     val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val carryAfter = with(LocalDensity.current) { 20.dp.toPx() }
-    val slack = with(LocalDensity.current) { 6.dp.toPx() }
     val leave = with(LocalDensity.current) { 40.dp.toPx() }
     this.onGloballyPositioned { place[0] = it }
       .drawWithContent {
@@ -259,7 +274,6 @@ fun Modifier.holdToCarry(item: HoldItem?, menuOpen: () -> Boolean, closeMenu: ()
           // 0: waiting for the menu, 1: sliding on it, 2: carrying.
           var mode = 0
           var start: Offset? = null
-          var startGap = 0f
           try {
             while (true) {
               val ev = awaitPointerEvent(PointerEventPass.Initial)
@@ -282,12 +296,13 @@ fun Modifier.holdToCarry(item: HoldItem?, menuOpen: () -> Boolean, closeMenu: ()
                 0 -> {
                   val gap = hold.gapToMenu(screen)
                   if (gap != null) {
-                    val from = start ?: screen.also { start = it; startGap = gap }
+                    val from = start ?: screen.also { start = it }
                     if (gap <= 0f) {
                       mode = 1
                       hold.slide(screen)
-                    } else if ((screen - from).getDistance() > carryAfter && gap >= startGap - slack) {
-                      // Moving away from the menu, not towards it: carry the card.
+                    } else if ((screen - from).getDistance() > carryAfter && !hold.headingForMenu(from, screen)) {
+                      // Moving on, not towards the menu: carry the card (to a folder above, below or
+                      // beside it; the menu opens beside the card on a tablet).
                       mode = 2
                       close()
                       hold.start(item, c.localToWindow(change.position), Rect(c.positionInWindow(), c.size.toSize()))

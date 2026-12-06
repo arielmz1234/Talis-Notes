@@ -81,6 +81,7 @@ private val steps =
     TourStep(R.string.tour_hold_title, R.string.tour_hold_body) { HoldPicture(it) },
     TourStep(R.string.tour_subjects_title, R.string.tour_subjects_body) { StackPicture(it) },
     TourStep(R.string.tour_lasso_title, R.string.tour_lasso_body) { LassoPicture(it) },
+    TourStep(R.string.tour_fingerhold_title, R.string.tour_fingerhold_body) { FingerHoldPicture(it) },
     TourStep(R.string.tour_voice_title, R.string.tour_voice_body) { VoicePicture(it) },
     TourStep(R.string.tour_spen_title, R.string.tour_spen_body) { EraserPicture(it) },
     TourStep(R.string.tour_backup_title, R.string.tour_backup_body) { BackupPicture(it) },
@@ -425,6 +426,78 @@ private fun LassoPicture(modifier: Modifier) {
     if (paste > 0f) {
       val p = Offset(w * 0.2f, h * 0.18f)
       drawRoundRect(c.accent.copy(alpha = paste), Offset(p.x - 28.dp.toPx(), p.y - 12.dp.toPx()), Size(56.dp.toPx(), 24.dp.toPx()), CornerRadius(12.dp.toPx()))
+    }
+  }
+}
+
+/**
+ * Finger hold picks up: a fingertip lands on a box and holds (a ring fills), the box is picked up
+ * (dashed frame, dots and its menu, as the lasso shows), the finger carries it with the menu out of
+ * the way, and lifts: the menu comes back. Same timings as the iPad's `FingerHoldPicture`.
+ */
+@Composable
+private fun FingerHoldPicture(modifier: Modifier) {
+  val c = Tali.colors
+  val t = loop(4800)
+  Canvas(modifier) {
+    val w = size.width
+    val h = size.height
+    val dp = 1.dp.toPx()
+    // The whole scene fades in and out at the loop's ends, so the box's jump back isn't seen.
+    val scene = phase(t, 0f, 0.05f) * (1f - phase(t, 0.95f, 1f))
+    val carry = ease(phase(t, 0.5f, 0.76f))
+    val shift = Offset(w * 0.26f * carry, h * 0.1f * carry)
+    val bw = 74 * dp
+    val bh = 52 * dp
+    val box = Offset(w * 0.3f - bw / 2, h * 0.52f - bh / 2) + shift
+    val mid = box + Offset(bw / 2, bh / 2)
+    // A little dotted paper.
+    var y = 18 * dp
+    while (y < h) {
+      var x = 18 * dp
+      while (x < w) {
+        drawCircle(c.line.copy(alpha = scene), 1.4f * dp, Offset(x, y))
+        x += 22 * dp
+      }
+      y += 22 * dp
+    }
+    // The box: a shape with a soft fill.
+    drawRoundRect(c.accent.copy(alpha = 0.16f * scene), box, Size(bw, bh), CornerRadius(4 * dp))
+    drawRoundRect(c.ink.copy(alpha = scene), box, Size(bw, bh), CornerRadius(4 * dp), style = Stroke(2.6f * dp))
+    val held = phase(t, 0.16f, 0.36f)
+    val picked = t >= 0.36f
+    // Picked up and still: frame, dots and menu; while carried they step aside; back once let go.
+    val shown = if (!picked) 0f else if (t < 0.5f) ease(phase(t, 0.36f, 0.42f)) else if (t < 0.8f) 1f - phase(t, 0.5f, 0.54f) else ease(phase(t, 0.8f, 0.86f))
+    val pop = 1f + 0.05f * (1f - ease(phase(t, 0.36f, 0.44f)))
+    if (shown > 0f) {
+      val pad = 8 * dp * pop
+      val fl = box.x - pad
+      val ft = box.y - pad
+      val fw = bw + pad * 2
+      val fh = bh + pad * 2
+      val a = shown * scene
+      drawRoundRect(c.accent.copy(alpha = a), Offset(fl, ft), Size(fw, fh), CornerRadius(6 * dp), style = Stroke(1.6f * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 4 * dp))))
+      listOf(Offset(fl + fw / 2, ft), Offset(fl + fw, ft + fh / 2), Offset(fl + fw / 2, ft + fh), Offset(fl, ft + fh / 2)).forEach {
+        drawCircle(Color.White.copy(alpha = a), 4.5f * dp, it)
+        drawCircle(c.accent.copy(alpha = a), 4.5f * dp, it, style = Stroke(1.6f * dp))
+      }
+      // The menu: a small pill above, with its buttons.
+      val mw = 92 * dp
+      val mh = 26 * dp
+      val mo = Offset(fl + fw / 2 - mw / 2, ft - mh - 10 * dp + 4 * dp * (1f - shown))
+      drawRoundRect(c.ink.copy(alpha = 0.10f * a), mo + Offset(0f, 2 * dp), Size(mw, mh), CornerRadius(mh / 2))
+      drawRoundRect(c.surface.copy(alpha = a), mo, Size(mw, mh), CornerRadius(mh / 2))
+      drawRoundRect(c.line.copy(alpha = a), mo, Size(mw, mh), CornerRadius(mh / 2), style = Stroke(1 * dp))
+      for (k in 0 until 4) drawRoundRect(c.inkMuted.copy(alpha = a), mo + Offset(mw * (0.2f + k * 0.2f) - 5 * dp, mh / 2 - 5 * dp), Size(10 * dp, 10 * dp), CornerRadius(3 * dp))
+    }
+    // The fingertip: lands, holds (its ring fills), carries, lifts.
+    val down = ease(phase(t, 0.08f, 0.16f)) * (1f - phase(t, 0.78f, 0.84f))
+    if (down > 0f) {
+      val tip = mid + Offset(6 * dp, 10 * dp)
+      val r = 15 * dp * (1.25f - 0.25f * down)
+      drawCircle(c.ink.copy(alpha = 0.16f * down * scene), r, tip)
+      drawCircle(c.ink.copy(alpha = 0.32f * down * scene), r, tip, style = Stroke(1.4f * dp))
+      if (held > 0f && !picked) drawArc(c.accent.copy(alpha = scene), -90f, 360f * held, false, Offset(tip.x - r - 5 * dp, tip.y - r - 5 * dp), Size((r + 5 * dp) * 2, (r + 5 * dp) * 2), style = Stroke(3 * dp, cap = StrokeCap.Round))
     }
   }
 }

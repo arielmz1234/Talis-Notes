@@ -720,6 +720,8 @@
     <string name="tour_subjects_body">The Shapes tool has the basics, and shapes for every subject: engineering, law, health, economics and more. Star yours to keep them close. Their dots change what they are: pull a stack longer and it gets more cells.</string>
     <string name="tour_lasso_title">Pick up anything</string>
     <string name="tour_lasso_body">Circle anything with the lasso to move, resize, recolour, lock or copy it. Once something is copied, hold the pen anywhere to paste it.</string>
+    <string name="tour_fingerhold_title">Hold to pick up</string>
+    <string name="tour_fingerhold_body">Hold a finger still on a shape, picture or text box to pick it up. Keep holding and move to carry it, or lift to see its menu.</string>
     <string name="tour_voice_title">Lectures and slides</string>
     <string name="tour_voice_body">Record a voice memo right beside your notes with the mic. Open a PDF from any app to look through it, or save it and write on the slides.</string>
     <string name="tour_spen_title">S Pen tricks</string>

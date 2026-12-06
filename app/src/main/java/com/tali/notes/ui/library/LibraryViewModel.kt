@@ -25,6 +25,45 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
   /** null shows every notebook; otherwise the id of the open folder, [STARRED] or [TRASH]. */
   val selectedFolder = MutableStateFlow<String?>(null)
 
+  /**
+   * The places she opened before this one (folders, All notebooks, Starred, Recently deleted…), for
+   * the system's Back (the owner, 6 Dec 2026): Back goes to where she was, like a browser. Places she
+   * was sent out of (a folder deleted, Recently deleted emptied) are set straight, not remembered.
+   */
+  private val visited = ArrayDeque<String?>()
+  val canGoBack = MutableStateFlow(false)
+
+  /** Opens [place] (null = All notebooks), remembering where she was. */
+  fun go(place: String?) {
+    val now = selectedFolder.value
+    if (place == now) return
+    visited.addLast(now)
+    while (visited.size > MAX_VISITED) visited.removeFirst()
+    canGoBack.value = true
+    selectedFolder.value = place
+  }
+
+  /** Back to the last place she was that's still there: true if there was one. */
+  fun back(): Boolean {
+    while (visited.isNotEmpty()) {
+      val place = visited.removeLast()
+      if (place != selectedFolder.value && placeExists(place)) {
+        selectedFolder.value = place
+        canGoBack.value = visited.isNotEmpty()
+        return true
+      }
+    }
+    canGoBack.value = false
+    return false
+  }
+
+  private fun placeExists(place: String?): Boolean =
+    when (place) {
+      null, STARRED, ALL_FOLDERS -> true
+      TRASH -> trash.value.isNotEmpty()
+      else -> folders.value.any { it.id == place }
+    }
+
   val folders: StateFlow<List<Folder>> = repo.folders
 
   val allNotebooks: StateFlow<List<NotebookMeta>> = repo.notebooks
@@ -128,6 +167,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
 
   companion object {
     /** The "folder" id that shows Recently deleted. */
+    private const val MAX_VISITED = 40
     const val TRASH = "trash"
 
     /** The "folder" id that shows the starred notebooks. */
@@ -273,7 +313,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     viewModelScope.launch {
       val color = chosen ?: parentId?.let { p -> folders.value.firstOrNull { it.id == p }?.color } ?: COVER_COLORS[folders.value.size % COVER_COLORS.size]
       val folder = repo.createFolder(name.ifBlank { freeFolderName(parentId) }, color, parentId)
-      if (parentId == null) selectedFolder.value = folder.id
+      if (parentId == null) go(folder.id)
     }
   }
 

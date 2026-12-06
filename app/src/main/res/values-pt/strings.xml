@@ -720,6 +720,8 @@
     <string name="tour_subjects_body">A ferramenta Formas tem o básico e formas para cada matéria: engenharia, direito, saúde, economia e mais. Marque a sua com estrela para deixá-la à mão. Os pontos mudam o que elas são: estique uma pilha e ela ganha mais células.</string>
     <string name="tour_lasso_title">Pegue qualquer coisa</string>
     <string name="tour_lasso_body">Circule qualquer coisa com o laço para mover, redimensionar, mudar a cor, travar ou copiar. Depois de copiar, segure a caneta em qualquer lugar para colar.</string>
+    <string name="tour_fingerhold_title">Segure para pegar</string>
+    <string name="tour_fingerhold_body">Segure um dedo parado sobre uma forma, imagem ou caixa de texto para pegá-la. Sem soltar, mova para levá-la, ou solte para ver o menu.</string>
     <string name="tour_voice_title">Aulas e slides</string>
     <string name="tour_voice_body">Grave uma nota de voz bem ao lado das suas anotações com o microfone. Abra um PDF de qualquer app para dar uma olhada, ou salve e escreva nos slides.</string>
     <string name="tour_spen_title">Truques da S Pen</string>

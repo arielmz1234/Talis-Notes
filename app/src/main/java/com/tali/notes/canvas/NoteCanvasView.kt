@@ -1652,7 +1652,11 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     return items to Affine.scaleAround(anchor, s / scalePreviewAt)
   }
 
-  private fun isDraggingSelection() = mode == Mode.MOVE_SELECTION || mode == Mode.SCALE_SELECTION || mode == Mode.ROTATE_SELECTION
+  private fun isDraggingSelection() = carrying() || mode == Mode.SCALE_SELECTION || mode == Mode.ROTATE_SELECTION
+
+  /** Moving a selection: not while a finger hold has just picked it up and is still (`pickCarryWaits`),
+   *  when it shows its dots, chips and menu as if picked up with the lasso. */
+  private fun carrying() = mode == Mode.MOVE_SELECTION && !pickCarryWaits
 
   // ---- Fill ----
 
@@ -1896,7 +1900,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   }
 
   private fun drawRotateHandle(canvas: Canvas, r: RectF) {
-    if (!canRotateSelection() || mode == Mode.MOVE_SELECTION || mode == Mode.SCALE_SELECTION || mode == Mode.HANDLE_DRAG) return
+    if (!canRotateSelection() || carrying() || mode == Mode.SCALE_SELECTION || mode == Mode.HANDLE_DRAG) return
     val h = rotateHandle(r)
     canvas.drawLine(h.x, r.bottom, h.x, h.y - 6.5f * density, selectionPaint)
     drawHandle(canvas, h.x, h.y, 6.5f)
@@ -1918,7 +1922,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       // The shape's own dots move its corners; add the rotate handle and the resize chip.
       val r = screenRect(b, Affine.IDENTITY).apply { inset(-pad, -pad) }
       drawRotateHandle(canvas, r)
-      if (mode != Mode.HANDLE_DRAG && mode != Mode.MOVE_SELECTION) {
+      if (mode != Mode.HANDLE_DRAG && !carrying()) {
         drawResizeChip(canvas, resizeChip(r))
         drawMoveChip(canvas, moveChip(r))
       }
@@ -1933,10 +1937,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     // Snap to the pixel grid so all four dashed edges look equally crisp.
     r.set(Math.round(r.left) + 0.5f, Math.round(r.top) + 0.5f, Math.round(r.right) + 0.5f, Math.round(r.bottom) + 0.5f)
     canvas.drawRoundRect(r, 6f * density, 6f * density, selectionPaint)
-    if (mode != Mode.MOVE_SELECTION) drawResizeChip(canvas, resizeChip(r))
-    if (mode != Mode.MOVE_SELECTION && mode != Mode.SCALE_SELECTION) drawMoveChip(canvas, moveChip(r))
+    if (!carrying()) drawResizeChip(canvas, resizeChip(r))
+    if (!carrying() && mode != Mode.SCALE_SELECTION) drawMoveChip(canvas, moveChip(r))
     drawRotateHandle(canvas, r)
-    if (mode != Mode.MOVE_SELECTION && mode != Mode.SCALE_SELECTION && mode != Mode.ROTATE_SELECTION) drawLineJoint(canvas)
+    if (!carrying() && mode != Mode.SCALE_SELECTION && mode != Mode.ROTATE_SELECTION) drawLineJoint(canvas)
   }
 
   /** The turning selection: its outline follows the rotation, with the angle shown above it. */
@@ -2765,7 +2769,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       Mode.MOVE_SELECTION -> {
         if (pickCarryWaits) {
           if (hypot(e.getX(idx) - pickAt.x, e.getY(idx) - pickAt.y) < touchSlop) return
+          // Moving on: the menu, dots and chips step aside while it's carried, as for any move.
           pickCarryWaits = false
+          tiles.hidden = selection.map { it.id }.toSet()
+          host.onSelectionChanged(null)
         }
         moveSelectionTo(world(e, idx))
         dragScreen = Pt(e.getX(idx), e.getY(idx))
@@ -5885,11 +5892,11 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     softSelection = false
     dragStart = camera.toWorld(pickAt.x, pickAt.y)
     dragTransform = Affine.IDENTITY
-    tiles.hidden = selection.map { it.id }.toSet()
     startMoveSnap()
+    // Until the finger moves on it shows as picked up (dots, chips and its menu, like the lasso's),
+    // so she can see it took; moving on hides them and carries it (the owner, 6 Dec 2026).
     pickCarryWaits = true
     mode = Mode.MOVE_SELECTION
-    host.onSelectionChanged(null)
     invalidate()
   }
 

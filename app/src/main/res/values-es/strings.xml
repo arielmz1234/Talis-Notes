@@ -720,6 +720,8 @@
     <string name="tour_subjects_body">La herramienta Formas tiene lo básico y formas para cada materia: ingeniería, derecho, salud, economía y más. Marca la tuya con estrella para tenerla a mano. Sus puntos cambian lo que son: alarga una pila y gana más celdas.</string>
     <string name="tour_lasso_title">Selecciona lo que sea</string>
     <string name="tour_lasso_body">Rodea cualquier cosa con el lazo para moverla, cambiar su tamaño o color, bloquearla o copiarla. Cuando hayas copiado algo, mantén el lápiz en cualquier sitio para pegarlo.</string>
+    <string name="tour_fingerhold_title">Mantén para tomarlo</string>
+    <string name="tour_fingerhold_body">Mantén un dedo quieto sobre una forma, una imagen o un cuadro de texto para tomarlo. Sin soltar, muévelo para llevarlo, o levanta el dedo para ver su menú.</string>
     <string name="tour_voice_title">Clases y diapositivas</string>
     <string name="tour_voice_body">Graba una nota de voz justo al lado de tus apuntes con el micrófono. Abre un PDF desde cualquier app para mirarlo, o guárdalo y escribe sobre las diapositivas.</string>
     <string name="tour_spen_title">Trucos del S Pen</string>

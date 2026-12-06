@@ -136,6 +136,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -326,6 +327,10 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   val pickedNotebooks = picked.orEmpty().filterNot { it.startsWith(PICKED_FOLDER) }
   // Changing folder or opening Recently deleted ends picking (and so does unticking the last one).
   LaunchedEffect(selected) { picked = null }
+  // Back goes to the place she was before (a folder, All notebooks, Starred…); the handlers after
+  // this one (picking, the drawer) come first.
+  val canGoBack by vm.canGoBack.collectAsState()
+  androidx.activity.compose.BackHandler(enabled = canGoBack) { vm.back() }
   androidx.activity.compose.BackHandler(enabled = picked != null) { picked = null }
   // Leave Recently deleted once it's empty.
   LaunchedEffect(inTrash, trash.isEmpty()) { if (inTrash && trash.isEmpty()) vm.selectedFolder.value = null }
@@ -369,7 +374,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       selected = selected,
       collapsed = collapsed,
       onFold = { id -> collapsed = if (id in collapsed) collapsed - id else collapsed + id },
-      onSelect = { vm.selectedFolder.value = it; drawer = false },
+      onSelect = { vm.go(it); drawer = false },
       onNewFolder = { newFolder = NewFolderRequest(it) },
       onRenameFolder = { renamingFolder = it },
       onRecolorFolder = vm::recolorFolder,
@@ -444,7 +449,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
           // Inside a folder within a folder: the way back up, one tap per level.
           val path = folderPath(folders, currentFolder?.id).dropLast(1)
           if (path.isNotEmpty()) {
-            Breadcrumb(path, onSelect = { vm.selectedFolder.value = it })
+            Breadcrumb(path, onSelect = { vm.go(it) })
             Spacer(Modifier.height(4.dp))
           }
           com.tali.notes.ui.components.FitText(if (inTrash) stringResource(R.string.recently_deleted) else if (inStarred) stringResource(R.string.starred_notebooks) else if (inAllFolders) stringResource(R.string.all_folders) else currentFolder?.name ?: stringResource(R.string.all_notebooks), style = MaterialTheme.typography.displayLarge, color = c.ink, modifier = Modifier.shrunk { title })
@@ -628,7 +633,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                   picking = picked != null,
                   picked = picked?.contains(key) == true,
                   onPick = { picked = (picked ?: emptySet()).let { if (key in it) it - key else it + key }.takeIf { it.isNotEmpty() } },
-                  onOpen = { vm.selectedFolder.value = f.id },
+                  onOpen = { vm.go(f.id) },
                   onNewFolder = { newFolder = NewFolderRequest(f.id) },
                   onRename = { renamingFolder = f },
                   onRecolor = { vm.recolorFolder(f.id, it) },
@@ -1049,6 +1054,7 @@ private fun Sidebar(
           FolderMenu(
             f,
             expanded = menu,
+            offset = menuBeside(),
             onDismiss = { menu = false },
             onNewFolder = { onNewFolder(f.id) },
             onRename = { onRenameFolder(f) },
@@ -1424,7 +1430,8 @@ private fun NotebookCard(
           if (picked) Icon(Icons.Outlined.Check, stringResource(R.string.picked), tint = Color.White, modifier = Modifier.size(18.dp))
         }
       }
-      DropdownMenu(expanded = menu, onDismissRequest = { menu = false; moving = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surface, modifier = Modifier.holdMenu(ring)) {
+      val beside = menuBeside()
+      DropdownMenu(expanded = menu, onDismissRequest = { menu = false; moving = false }, offset = beside, shape = RoundedCornerShape(16.dp), containerColor = c.surface, modifier = Modifier.holdMenu(ring)) {
         if (!moving) {
           HoldMenuItem("nb1", ring, text = { Text(stringResource(R.string.select)) }, leadingIcon = { Icon(Icons.Outlined.CheckCircle, null) }, onClick = { menu = false; onPick() })
           HoldMenuItem("nb2", ring, 
@@ -1574,10 +1581,11 @@ private fun FolderMenu(
   onDelete: () -> Unit,
   /** Starts picking with this folder picked, as a notebook's hold menu does (where folders can be picked). */
   onSelect: (() -> Unit)? = null,
+  offset: androidx.compose.ui.unit.DpOffset = androidx.compose.ui.unit.DpOffset(0.dp, 0.dp),
 ) {
   val c = Tali.colors
   val ring = rememberSlidingSelection()
-  DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(16.dp), containerColor = c.surface, modifier = Modifier.holdMenu(ring)) {
+  DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, offset = offset, shape = RoundedCornerShape(16.dp), containerColor = c.surface, modifier = Modifier.holdMenu(ring)) {
     if (onSelect != null) {
       HoldMenuItem("f1", ring, text = { Text(stringResource(R.string.select)) }, leadingIcon = { Icon(Icons.Outlined.CheckCircle, null) }, onClick = {
         onDismiss()
@@ -2030,6 +2038,21 @@ private const val PICKED_FOLDER = "folder:"
 
 /** Narrower than this (a phone): the folders become a drawer. */
 internal const val PHONE_DP = 600
+
+/**
+ * Where a hold menu opens on a tablet: beside what was held (its top lined up with it), not over the
+ * folders above or below it, so moving the held finger towards a folder carries the card there (it
+ * slid onto the menu and chose a row instead, the owner, 6 Dec 2026). On a phone, as before. Call it
+ * in the Box the menu is anchored to: an invisible sizer measures that Box.
+ */
+@Composable
+internal fun androidx.compose.foundation.layout.BoxScope.menuBeside(): androidx.compose.ui.unit.DpOffset {
+  val phone = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < PHONE_DP
+  var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+  Box(Modifier.matchParentSize().onSizeChanged { size = it })
+  if (phone || size == androidx.compose.ui.unit.IntSize.Zero) return androidx.compose.ui.unit.DpOffset(0.dp, 0.dp)
+  return with(LocalDensity.current) { androidx.compose.ui.unit.DpOffset(size.width.toDp() + 8.dp, -size.height.toDp()) }
+}
 
 /** Under this height (dp, a phone on its side) the library's heading slides away as the notebooks scroll. */
 internal const val SHORT_DP = 500

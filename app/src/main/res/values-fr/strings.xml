@@ -720,6 +720,8 @@
     <string name="tour_subjects_body">L\'outil Formes contient l\'essentiel, et des formes pour chaque matière : ingénierie, droit, santé, économie et plus. Mettez une étoile à la vôtre pour l\'avoir sous la main. Leurs points changent ce qu\'elles sont : allongez une pile et elle gagne des cases.</string>
     <string name="tour_lasso_title">Prenez n\'importe quoi</string>
     <string name="tour_lasso_body">Entourez n\'importe quoi au lasso pour le déplacer, le redimensionner, changer sa couleur, le verrouiller ou le copier. Une fois copié, maintenez le stylet n\'importe où pour coller.</string>
+    <string name="tour_fingerhold_title">Maintenez pour saisir</string>
+    <string name="tour_fingerhold_body">Gardez un doigt immobile sur une forme, une image ou une zone de texte pour la saisir. Sans lever le doigt, déplacez-le pour l\'emporter, ou levez-le pour voir son menu.</string>
     <string name="tour_voice_title">Cours et diapositives</string>
     <string name="tour_voice_body">Enregistrez un mémo vocal juste à côté de vos notes avec le micro. Ouvrez un PDF depuis n\'importe quelle appli pour le parcourir, ou enregistrez-le et écrivez sur les diapositives.</string>
     <string name="tour_spen_title">Astuces S Pen</string>

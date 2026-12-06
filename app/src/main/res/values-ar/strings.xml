@@ -720,6 +720,8 @@
     <string name="tour_subjects_body">في أداة الأشكال الأساسيات، وأشكال لكل مادة: الهندسة والقانون والصحة والاقتصاد وغيرها. ضع نجمة على مادتك لتبقى قريبة. نقاطها تغيّر ما هي عليه: اسحب المكدس لتطويله فيكسب خانات أكثر.</string>
     <string name="tour_lasso_title">حدّد أي شيء</string>
     <string name="tour_lasso_body">أحِط بأي شيء باللاسو لنقله أو تغيير حجمه أو لونه أو قفله أو نسخه. بعد النسخ، اضغط مطولًا بالقلم في أي مكان للصق.</string>
+    <string name="tour_fingerhold_title">اضغط مطولًا للالتقاط</string>
+    <string name="tour_fingerhold_body">ضع إصبعك ثابتًا على شكل أو صورة أو مربع نص لالتقاطه. واصل الضغط وحرّك إصبعك لنقله، أو ارفعه لترى قائمته.</string>
     <string name="tour_voice_title">المحاضرات والشرائح</string>
     <string name="tour_voice_body">سجّل مذكرة صوتية بجانب ملاحظاتك مباشرة بالميكروفون. افتح ملف PDF من أي تطبيق لتصفّحه، أو احفظه واكتب على الشرائح.</string>
     <string name="tour_spen_title">حيل S Pen</string>
