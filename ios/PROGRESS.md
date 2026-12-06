@@ -15,6 +15,20 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 7 Dec 2026, later: Google Drive quicker both ways; smoother scrolling with something picked up
+
+- The owner tried it on an iPhone and iPad: a new notebook took a while to reach the other device.
+  Now (`CloudBackup.Wait`): a second after a notebook closes, 3 s after any change in the library
+  (`Library.reload`: made, deleted, moved, renamed, folders), 30 s after she stops writing in a
+  notebook left open (`CloudBackup.wrote`, from the canvas's `touch`), and at once when the app is
+  left. The other device looks for changes when it comes to the front and every 30 s while it's on
+  screen (`CloudBackup.watching`), at most every 10 s. A backup already due sooner keeps its time.
+  Android still waits 5 s and looks only on opening.
+- Backup messages that are under way hop their dots (`WorkingText`, Android's).
+- Scrolling with the selection menu open re-built the menu every frame (its place is published each
+  frame). `SelectionMenu` is `Equatable` (info, width, folded/open) and used with `.equatable()`, so
+  only its offset changes while the page scrolls. Not measured on a device.
+
 ## 7 Dec 2026: Google Drive backup, as Android's (branch `ios-google-drive`, built in CI)
 
 - **What she gets** (the same as Android's `DriveBackup`, into the same "Tali's Notes" folder and the

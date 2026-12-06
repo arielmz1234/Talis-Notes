@@ -257,7 +257,10 @@ struct SelectionMenuLayer: View {
         .accessibilityElement().accessibilityLabel(info.rotatable ? L("drag_to_move_corner_dot_to") : L("drag_to_move_corner_dot_to_2"))
         .accessibilityIdentifier("selection-frame")
         .allowsHitTesting(false)
+      // Equatable: while the page scrolls only its place changes, so its buttons (and their glass)
+      // aren't built again every frame, which made scrolling with something picked up stutter.
       SelectionMenu(info: info, maxWidth: geo.size.width - 2 * gap, more: $more, onSaveShape: onSaveShape, onCrop: onCrop, onCommand: onCommand)
+        .equatable()
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .frame(width: width, alignment: .leading)
         .offset(x: x, y: y)
@@ -300,6 +303,14 @@ struct HintPill: View {
       .padding(.horizontal, 18).padding(.vertical, 11)
       .cloudSurface(radius: 20, crown: .center, shadowDepth: 5)
       .transition(.opacity.combined(with: .offset(y: 10)))
+  }
+}
+
+/// The menu is the same while only its place changes (its closures write to the notebook screen's
+/// state, which stays the same).
+extension SelectionMenu: Equatable {
+  nonisolated static func == (a: SelectionMenu, b: SelectionMenu) -> Bool {
+    MainActor.assumeIsolated { a.info == b.info && a.maxWidth == b.maxWidth && a.more == b.more }
   }
 }
 

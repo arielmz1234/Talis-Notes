@@ -527,8 +527,8 @@ struct NotebookView: View {
     .onDisappear {
       memos.leave()
       CloudBackup.setOpen(nil)
-      // Closed: back up what changed in it, a few seconds later.
-      CloudBackup.backupSoon()
+      // Closed: back up what changed in it straight away.
+      CloudBackup.backupSoon(after: CloudBackup.Wait.closed)
     }
     .onChange(of: scenePhase) { _, phase in if phase == .background { memos.leave() } }
     .onChange(of: pens) { _, new in PenStore.save(new) }

@@ -139,12 +139,14 @@ struct RootView: View {
       DispatchQueue.main.async { Appearance.apply(themeMode) }
     }
     .onChange(of: themeMode) { _, mode in Appearance.apply(mode) }
-    // Google Drive (Android's `syncSoon` on start and `backupSoon` on stop): catch up when she comes
-    // back, back up what changed when she leaves.
+    // Google Drive: catch up when she comes back and while the app is on screen, back up what
+    // changed when she leaves.
     .onChange(of: scenePhase, initial: true) { _, phase in
       switch phase {
-      case .active: CloudBackup.syncSoon()
-      case .background: CloudBackup.leaving()
+      case .active: CloudBackup.watching(true)
+      case .background:
+        CloudBackup.watching(false)
+        CloudBackup.leaving()
       default: break
       }
     }

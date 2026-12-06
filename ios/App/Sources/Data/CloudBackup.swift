@@ -49,11 +49,13 @@ protocol CloudDestination: AnyObject {
 /// - One file per notebook, one for her settings and folders, and (if she wants) a PDF beside each
 ///   notebook (`CloudPlan`). Only notebooks that changed since this device last sent them go up again;
 ///   a notebook erased here for good has its files moved to the trash.
-/// - Backs up a few seconds after a notebook is closed, something is added, or the app is left (iOS
-///   gives a backgrounded app a little time to finish it); never on every stroke.
-/// - Catches up when the app comes back (at most once a minute): notebooks another device backed up
-///   that are newer there, or new here, are merged in (never the one open on screen), and settings and
-///   folders another device changed. Quiet: no sign-in page, nothing shown if it can't be reached.
+/// - Backs up a second after a notebook is closed, a few seconds after anything changes in the
+///   library, half a minute after she stops writing in a notebook left open, and at once when the app
+///   is left (iOS gives a backgrounded app a little time to finish it); never on every stroke (`Wait`).
+/// - Catches up when the app comes back and every half minute while it's on screen: notebooks another
+///   device backed up that are newer there, or new here, are merged in (never the one open on screen),
+///   and settings and folders another device changed. Quiet: no sign-in page, nothing shown if it
+///   can't be reached.
 /// - Restoring merges, as every restore does: nothing here is deleted or replaced by an older copy.
 @MainActor @Observable
 final class CloudBackup {
@@ -100,6 +102,8 @@ final class CloudBackup {
   /// Everything that talks to the cloud runs one after another.
   @ObservationIgnored private var chain: Task<Void, Never>?
   @ObservationIgnored private var soon: Task<Void, Never>?
+  @ObservationIgnored private var soonAt: Date?
+  @ObservationIgnored private var idle: Task<Void, Never>?
   @ObservationIgnored private var syncing = false
   @ObservationIgnored private var retryDelay: Double = 60
 
@@ -120,9 +124,54 @@ final class CloudBackup {
 
   static func setLibrary(_ lib: Library) { for b in all { b.library = lib } }
   static func setOpen(_ id: String?) { for b in all { b.openNotebook = id } }
-  static func backupSoon(after seconds: Double = 5) { for b in all { b.backupSoon(after: seconds) } }
+  static func backupSoon(after seconds: Double = Wait.change) { for b in all { b.backupSoon(after: seconds) } }
   static func leaving() { for b in all { b.backupLeaving() } }
   static func syncSoon() { for b in all { b.syncSoon() } }
+
+  /// How long things wait (the owner, 7 Dec 2026: changes should reach the other device as soon as
+  /// she's done, so these are shorter than Android's 5 s and once a minute).
+  enum Wait {
+    /// After a change in the library (new, deleted, moved, renamed, a folder): a burst becomes one upload.
+    static let change: Double = 3
+    /// After closing a notebook.
+    static let closed: Double = 1
+    /// While writing in a notebook that stays open: once she has stopped for this long.
+    static let writing: Double = 30
+    /// While the app is on screen: how often it looks for what another device sent.
+    static let look: Double = 30
+    /// The least time between two looks (coming back to the app looks at once unless it just did).
+    static let lookGap: Int64 = 10_000
+  }
+
+  /// Something was written in the open notebook: backs up once she has stopped for a while.
+  static func wrote() {
+    for b in all where b.enabled {
+      b.idle?.cancel()
+      b.idle = Task { @MainActor in
+        try? await Task.sleep(for: .seconds(Wait.writing))
+        if Task.isCancelled { return }
+        b.backupSoon(after: 0)
+      }
+    }
+  }
+
+  /// While the app is on screen, looks every half minute for what another device sent, so an iPad
+  /// left open shows the iPhone's notebook without being closed and opened again.
+  static func watching(_ on: Bool) {
+    watcher?.cancel()
+    watcher = nil
+    guard on else { return }
+    syncSoon()
+    watcher = Task { @MainActor in
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .seconds(Wait.look))
+        if Task.isCancelled { return }
+        syncSoon()
+      }
+    }
+  }
+
+  private static var watcher: Task<Void, Never>?
 
   // MARK: What she does
 
@@ -135,6 +184,7 @@ final class CloudBackup {
 
   func turnOff() {
     soon?.cancel()
+    soonAt = nil
     setEnabled(false)
     note(nil)
   }
@@ -174,13 +224,18 @@ final class CloudBackup {
 
   // MARK: By itself
 
-  /// Backs up [seconds] later (a burst of changes becomes one upload), when something changed.
-  func backupSoon(after seconds: Double = 5) {
+  /// Backs up [seconds] later (a burst of changes becomes one upload), when something changed. A
+  /// backup already due sooner keeps its time.
+  func backupSoon(after seconds: Double = Wait.change) {
     guard enabled else { return }
+    let at = Date().addingTimeInterval(seconds)
+    if let due = soonAt, due <= at { return }
     soon?.cancel()
+    soonAt = at
     soon = Task { @MainActor in
       try? await Task.sleep(for: .seconds(seconds))
       if Task.isCancelled { return }
+      self.soonAt = nil
       await self.runQuietly()
     }
   }
@@ -189,6 +244,8 @@ final class CloudBackup {
   func backupLeaving() {
     guard enabled, let lib = library, hasWork(lib) else { return }
     soon?.cancel()
+    soonAt = nil
+    idle?.cancel()
     let task = BackgroundTask()
     task.id = UIApplication.shared.beginBackgroundTask(withName: "Backup \(destination.key)") { task.end() }
     Task { @MainActor in
@@ -199,7 +256,7 @@ final class CloudBackup {
 
   /// Catches up (another device may have backed up since): when the app opens or comes back.
   func syncSoon() {
-    guard enabled, !syncing, nowMillis() - Int64(store.double(forKey: k("SyncedAt"))) >= 60_000 else { return }
+    guard enabled, !syncing, nowMillis() - Int64(store.double(forKey: k("SyncedAt"))) >= Wait.lookGap else { return }
     syncing = true
     Task { @MainActor in
       defer { self.syncing = false }
@@ -212,7 +269,7 @@ final class CloudBackup {
         if !self.transient(error), !(error is NeedsUser) { CrashLog.shared.recovered(error) }
       }
       // Anything changed here while away goes up too.
-      self.backupSoon(after: 2)
+      self.backupSoon(after: 1)
     }
   }
 

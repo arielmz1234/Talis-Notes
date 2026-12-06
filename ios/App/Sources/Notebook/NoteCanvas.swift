@@ -1410,6 +1410,8 @@ struct NoteCanvas: UIViewRepresentable {
       let w = DispatchWorkItem { try? db.run("UPDATE notebooks SET updated=? WHERE id=?", [.int(nowMillis()), .text(id)]) }
       saveWork = w
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: w)
+      // Left open: onto Google Drive once she has stopped writing for a while.
+      CloudBackup.wrote()
     }
 
     func saveNow() {

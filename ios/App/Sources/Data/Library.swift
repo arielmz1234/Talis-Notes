@@ -104,6 +104,9 @@ final class Library {
     trash = all.filter { $0.deleted != nil }.sorted { ($0.deleted ?? 0) > ($1.deleted ?? 0) }
     folders = (try? db.folders()) ?? []
     if shelf == .trash && trash.isEmpty { shelf = .all }
+    // Something changed in the library (made, deleted, moved, renamed, a folder): onto Google Drive
+    // in a few seconds. Nothing is sent if nothing changed.
+    CloudBackup.backupSoon()
   }
 
   /// What the main area shows for the current shelf, search and sort.
