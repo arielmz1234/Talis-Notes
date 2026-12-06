@@ -174,17 +174,19 @@ struct SkyClouds: View {
   var width: CGFloat
   /// A phone on its side, where the top-left cloud would sit on ☰.
   var clearOfMenu = false
+  /// The tablet's side menu is a glass panel: no cloud behind it (refracted, it smeared into a blob).
+  var clearOfSidebar = false
 
   var body: some View {
     ZStack(alignment: .topLeading) {
       if width >= 1100 {
-        DriftingCloud(width: 96, variant: 1, drift: 5, period: 23, alpha: 0.55).offset(x: 196, y: 104)
+        if !clearOfSidebar { DriftingCloud(width: 96, variant: 1, drift: 5, period: 23, alpha: 0.55).offset(x: 196, y: 104) }
         DriftingCloud(width: 84, variant: 2, drift: 4, period: 26, alpha: 0.5).offset(x: width - 196 - 84, y: 118)
-        DriftingCloud(width: 190, variant: 2, drift: 8, period: 14).offset(x: -24, y: 18)
+        if !clearOfSidebar { DriftingCloud(width: 190, variant: 2, drift: 8, period: 14).offset(x: -24, y: 18) }
         DriftingCloud(width: 230, variant: 1, drift: 12, period: 17).offset(x: 300, y: 8)
         DriftingCloud(width: 260, variant: 0, drift: 14, period: 20).offset(x: width / 2 - 130 + 170, y: 12)
         DriftingCloud(width: 170, variant: 2, drift: 8, period: 12).offset(x: width - 20 - 170, y: 26)
-        Sparkle(size: 11).offset(x: 230, y: 40)
+        Sparkle(size: 11).offset(x: clearOfSidebar ? 560 : 230, y: 40)
         Sparkle(size: 13).offset(x: width / 2 - 60, y: 26)
         Sparkle(size: 9, opacity: 0.85).offset(x: width - 230, y: 76)
       } else if width < Layout.phoneWidth {
@@ -195,11 +197,11 @@ struct SkyClouds: View {
         DriftingCloud(width: 90, variant: 1, drift: 5, period: 23, alpha: 0.55).offset(x: width * 0.46, y: 38 + width * 0.29)
         Sparkle(size: 11).offset(x: width * 0.4, y: 116)
       } else {
-        DriftingCloud(width: 90, variant: 1, drift: 5, period: 23, alpha: 0.55).offset(x: 170, y: 110)
-        if !clearOfMenu { DriftingCloud(width: 180, variant: 2, drift: 8, period: 14).offset(x: -24, y: 18) }
+        DriftingCloud(width: 90, variant: 1, drift: 5, period: 23, alpha: 0.55).offset(x: clearOfSidebar ? 300 : 170, y: 110)
+        if !clearOfMenu && !clearOfSidebar { DriftingCloud(width: 180, variant: 2, drift: 8, period: 14).offset(x: -24, y: 18) }
         DriftingCloud(width: 230, variant: 0, drift: 12, period: 19).offset(x: width * 0.36, y: 10)
         DriftingCloud(width: 160, variant: 2, drift: 8, period: 12).offset(x: width - 16 - 160, y: 30)
-        Sparkle(size: 11).offset(x: 214, y: 42)
+        Sparkle(size: 11).offset(x: clearOfSidebar ? 320 : 214, y: 42)
         Sparkle(size: 9, opacity: 0.85).offset(x: width - 190, y: 96)
       }
     }

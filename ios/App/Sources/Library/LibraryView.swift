@@ -86,7 +86,9 @@ struct LibraryView: View {
             SkyBand(height: 360)
             // On a short screen the clouds ride in the list, behind the heading (`main`): back here,
             // the list covering the whole screen took every tap and they couldn't be burst.
-            if !short { SkyClouds(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing) }
+            if !short {
+              SkyClouds(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing, clearOfSidebar: !phone && glass && GlassLook.available)
+            }
           }
           .ignoresSafeArea()
         }
