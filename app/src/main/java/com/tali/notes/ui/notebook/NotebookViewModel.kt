@@ -612,7 +612,6 @@ class NotebookViewModel(app: Application, val notebookId: String) : AndroidViewM
   fun setFillOpacity(opacity: Float) = store.update { it.copy(fillOpacity = opacity.coerceIn(0.15f, 1f)) }
 
   fun setSmartUndo(on: Boolean) = store.update { it.copy(smartUndo = on) }
-  fun setFingerPicksUp(on: Boolean) = store.update { it.copy(fingerPicksUp = on) }
 
   fun setHideNavBar(on: Boolean) = store.update { it.copy(hideNavBar = on) }
 

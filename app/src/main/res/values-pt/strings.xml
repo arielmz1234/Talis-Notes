@@ -624,7 +624,6 @@
     <string name="tali_s_notes_closed_unexpectedly_last">O Tali\'s Notes fechou inesperadamente da última vez</string>
     <string name="tali_s_notes_crash_report">Relatório de erro do Tali\'s Notes</string>
     <string name="tap_2_fingers_to_undo_3">Toque com 2 dedos para desfazer, com 3 para refazer</string>
-    <string name="finger_hold_picks_up">Segurar com o dedo seleciona objetos</string>
     <string name="tap_a_filled_shape_or_area">Toque numa forma ou área preenchida para tirar o preenchimento.</string>
     <string name="tap_a_filled_shape_or_area_2">Toque numa forma ou área preenchida para tirar o preenchimento</string>
     <string name="tap_a_notebook_to_bring_it">Toque num caderno para recuperá-lo</string>

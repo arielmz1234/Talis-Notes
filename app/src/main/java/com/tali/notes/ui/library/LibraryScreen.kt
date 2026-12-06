@@ -1195,12 +1195,18 @@ private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int?, sel
   // A card carried over it (a folder, or All notebooks) outlines it.
   val over = drop != null && LocalLibraryHold.current?.over == drop
   val edge by animateColorAsState(if (over) c.accent else c.accent.copy(alpha = 0f), tween(160), label = "dropEdge")
+  val lift by animateFloatAsState(if (over) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "dropLift")
   Row(
     Modifier.slidingOption(nav, key, wash)
       .then(if (drop != null) Modifier.dropSpot(drop) else Modifier)
+      .graphicsLayer {
+        scaleX = 1f + 0.03f * lift
+        scaleY = 1f + 0.03f * lift
+      }
       .fillMaxWidth()
       .height(NAV_ROW)
       .clip(RoundedCornerShape(14.dp))
+      .background(c.accent.copy(alpha = 0.14f * lift))
       .border(2.dp, edge, RoundedCornerShape(14.dp))
       .combinedClickable(interactionSource = null, indication = null, role = Role.Tab, onClick = onClick, onLongClick = onLongClick)
       .padding(start = 12.dp, end = if (trailing != null) 4.dp else 12.dp),

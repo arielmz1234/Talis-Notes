@@ -443,7 +443,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   // Fingers
   private var fingerStart = Pt.ZERO
   private var fingerDownTime = 0L
-  /** The shape, picture or text box a finger is being held on to pick it up (`fingerPicksUp`), or null. */
+  /** The shape, picture or text box a finger is being held on to pick it up, or null. */
   private var pickTarget: CanvasItem? = null
   /** The held finger's contact size when it landed: a palm rolling down onto the screen grows. */
   private var pickMajor = 0f
@@ -451,6 +451,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   private var pickPointer = -1
   /** A pick by holding is carried only once the finger really moves (a still finger jitters). */
   private var pickCarryWaits = false
+  /** Where the finger held to pick something up landed (on the screen). */
+  private var pickAt = Pt.ZERO
   private var lastFocusX = 0f
   private var lastFocusY = 0f
   private var lastSpan = 0f
@@ -2603,6 +2605,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       return
     }
     if (effective != Tool.ERASER && effective != Tool.LASER) armPasteHold(screen, p)
+    if (drawIsFinger && effective != Tool.ERASER && effective != Tool.LASER && e.pointerCount == 1) armPickHold(e)
     when (effective) {
       Tool.PEN -> if (settings.activeSlot.straight) startStraight(p) else {
         startInk(e, idx, p, d)
@@ -2720,6 +2723,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val idx = e.findPointerIndex(drawPointer)
     if (idx < 0) return
     if (hypot(e.getX(idx) - pasteHoldAt.x, e.getY(idx) - pasteHoldAt.y) > touchSlop) removeCallbacks(pasteHold)
+    if (pickTarget != null && mode != Mode.MOVE_SELECTION && pickHoldBroken(e)) {
+      removeCallbacks(pickHold)
+      pickTarget = null
+    }
     when (mode) {
       Mode.INK -> {
         val se = smoother.smooth(e, idx, MotionEvent.ACTION_MOVE)
@@ -2757,7 +2764,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       }
       Mode.MOVE_SELECTION -> {
         if (pickCarryWaits) {
-          if (hypot(e.getX(idx) - fingerStart.x, e.getY(idx) - fingerStart.y) < touchSlop) return
+          if (hypot(e.getX(idx) - pickAt.x, e.getY(idx) - pickAt.y) < touchSlop) return
           pickCarryWaits = false
         }
         moveSelectionTo(world(e, idx))
@@ -5818,19 +5825,23 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   }
 
   /**
-   * *Pick up with a finger hold* (the ⋯ menu, off at first): a finger held still for [PICK_HOLD_MS] on
-   * a shape, picture or text box (never handwriting or anything painted) picks it up as a lasso tap
-   * does, with any tool. Guarded like the hold that unlocks: one fingertip-sized touch (a palm is much
+   * A finger held still for [PICK_HOLD_MS] on a shape, picture or text box (never handwriting or
+   * anything painted) picks it up as a lasso tap does, with any tool but the lasso (always on since
+   * 1.0.72). Where the finger draws (a phone, or *Draw with finger*), whatever it had started there,
+   * a dot of ink or a shape, is dropped when the hold comes, as for hold-to-paste. Guarded like the hold that unlocks: one fingertip-sized touch (a palm is much
    * larger) with no S Pen touching or hovering in the last moment, that doesn't move, doesn't grow
    * (a palm rolling down), isn't joined by another finger and isn't cancelled by the system's palm
    * rejection; any of those calls it off.
    */
   private fun armPickHold(e: MotionEvent) {
-    if (!settings.fingerPicksUp || tool == Tool.LASSO) return
+    removeCallbacks(pickHold)
+    pickTarget = null
+    if (viewOnly || tool == Tool.LASSO) return
     if (e.pointerCount != 1 || e.getToolType(0) != MotionEvent.TOOL_TYPE_FINGER || !fingertip(e)) return
     if (SystemClock.uptimeMillis() - lastPenAt < PEN_NEARBY_MS) return
     val item = objectAt(camera.toWorld(e.x, e.y)) ?: return
     pickTarget = item
+    pickAt = Pt(e.x, e.y)
     pickMajor = e.getTouchMajor(0)
     pickPointer = e.getPointerId(0)
     postDelayed(pickHold, PICK_HOLD_MS)
@@ -5839,10 +5850,25 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   private val pickHold = Runnable {
     val target = pickTarget
     pickTarget = null
-    if (target == null || mode != Mode.FINGER_PENDING || maxPointers != 1) return@Runnable
+    if (target == null) return@Runnable
     if (SystemClock.uptimeMillis() - lastPenAt < PEN_NEARBY_MS) return@Runnable
-    val item = objectAt(camera.toWorld(fingerStart.x, fingerStart.y)) ?: return@Runnable
+    val item = objectAt(camera.toWorld(pickAt.x, pickAt.y)) ?: return@Runnable
     if (item.id != target.id) return@Runnable
+    when (mode) {
+      Mode.FINGER_PENDING -> if (maxPointers != 1) return@Runnable
+      // The finger draws here: what it had started is dropped.
+      Mode.INK, Mode.SHAPE_CREATE, Mode.FILL_TAP, Mode.STRAIGHT -> {
+        if (!drawIsFinger) return@Runnable
+        if (mode == Mode.INK) dropStroke(null)
+        strokePoints.clear()
+        lassoPoints.clear()
+        shapePreview = null
+        straightPreview = null
+        removeCallbacks(pasteHold)
+        stopHolds()
+      }
+      else -> return@Runnable
+    }
     longPressed = true
     performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
     selectGroup(item)
@@ -5857,7 +5883,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     drawIsFinger = true
     eraserOverride = false
     softSelection = false
-    dragStart = camera.toWorld(fingerStart.x, fingerStart.y)
+    dragStart = camera.toWorld(pickAt.x, pickAt.y)
     dragTransform = Affine.IDENTITY
     tiles.hidden = selection.map { it.id }.toSet()
     startMoveSnap()
@@ -5869,7 +5895,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
   /** Whether the held finger in [e] has stopped looking like a fingertip held still. */
   private fun pickHoldBroken(e: MotionEvent): Boolean {
-    if (e.pointerCount > 1 || !fingertip(e) || hypot(e.x - fingerStart.x, e.y - fingerStart.y) > touchSlop / 2) return true
+    if (e.pointerCount > 1 || !fingertip(e) || hypot(e.x - pickAt.x, e.y - pickAt.y) > touchSlop / 2) return true
     return pickMajor > 0f && e.getTouchMajor(0) > pickMajor * PICK_GROWTH
   }
 
@@ -6748,7 +6774,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     private const val PEN_NEARBY_MS = 1500L
     private const val HIT_RADIUS_DP = 10f
     private const val MULTI_TAP_MS = 300L
-    /** How long a finger is held still on a shape, picture or text box to pick it up (`fingerPicksUp`). */
+    /** How long a finger is held still on a shape, picture or text box to pick it up. */
     private const val PICK_HOLD_MS = 500L
     /** A held finger whose contact grows past this share of its first size is a palm settling, not a finger. */
     private const val PICK_GROWTH = 1.5f

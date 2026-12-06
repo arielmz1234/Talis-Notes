@@ -765,8 +765,6 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
               onPageGuides = vm::setPageGuides,
               smartUndo = settings.smartUndo,
               onSmartUndo = vm::setSmartUndo,
-              fingerPicksUp = settings.fingerPicksUp,
-              onFingerPicksUp = vm::setFingerPicksUp,
               inkBetweenPages = settings.inkBetweenPages,
               onInkBetweenPages = vm::setInkBetweenPages,
               lockedCount = { holder.view?.lockedCount() ?: 0 },
@@ -1483,8 +1481,6 @@ private fun MoreMenu(
   onPageGuides: (Boolean) -> Unit,
   smartUndo: Boolean,
   onSmartUndo: (Boolean) -> Unit,
-  fingerPicksUp: Boolean,
-  onFingerPicksUp: (Boolean) -> Unit,
   inkBetweenPages: Boolean,
   onInkBetweenPages: (Boolean) -> Unit,
   lockedCount: () -> Int,
@@ -1550,7 +1546,6 @@ private fun MoreMenu(
           )
         }
         MenuSwitchRow(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.tap_2_fingers_to_undo_3), smartUndo) { onSmartUndo(!smartUndo) }
-        MenuSwitchRow(TaliIcons.HoldPick, stringResource(R.string.finger_hold_picks_up), fingerPicksUp) { onFingerPicksUp(!fingerPicksUp) }
         if (paged) MenuSwitchRow(com.tali.notes.ui.components.TaliIcons.WriteBetweenPages, stringResource(R.string.write_between_pages), inkBetweenPages) { onInkBetweenPages(!inkBetweenPages) }
         else MenuSwitchRow(Icons.Outlined.Description, stringResource(R.string.a4_page_guides), pageGuides) { onPageGuides(!pageGuides) }
         MenuSwitchRow(Icons.Outlined.Fullscreen, stringResource(R.string.full_screen), hideNavBar) { onHideNavBar(!hideNavBar) }
