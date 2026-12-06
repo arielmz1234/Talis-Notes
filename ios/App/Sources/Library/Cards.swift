@@ -105,8 +105,11 @@ struct Sidebar: View {
         Spacer().frame(height: 12)
       } else {
         ScrollViewReader { scroller in
-          ScrollView { folderStack }
+          // Room round the rows inside the list's own edges (taken back outside, so nothing moves): a
+          // folder lit under a carried card grows a little, and the list cut its sides off.
+          ScrollView { folderStack.padding(.horizontal, 10).padding(.vertical, 6) }
             .scrollIndicators(.hidden)
+            .padding(.horizontal, -10).padding(.vertical, -6)
             .slidingClip(in: nav)
             // Opening a folded folder brings what's in it onto the screen; a new folder comes into view too.
             .onChange(of: collapsed) { old, now in
@@ -195,11 +198,7 @@ struct Sidebar: View {
     .modifier(HeldLook(held: holdingFolder == f.id, carried: carry?.item == .folder(f.id), target: carry?.over == .folder(f.id), radius: 14))
     .holdSpot(f.id, in: holdSpots)
     .popover(isPresented: Binding(get: { holdingFolder == f.id }, set: { if !$0, holdingFolder == f.id { holdingFolder = nil } })) {
-      HoldMenu {
-        FolderHoldMenu(
-          folder: f, onNewFolder: { fromMenu { onNewFolder(f.id) } }, onRename: { fromMenu { onRenameFolder(f) } },
-          onMove: { fromMenu { onMoveFolder(f) } }, onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { fromMenu { onDeleteFolder(f) } })
-      }
+      HoldMenu { folderMenu(f, .actions) } side: { folderMenu(f, .side) }
       .environment(\.tali, c)
     }
     .puffBox(leaving: vanishing.contains(f.id), appearing: fresh.contains(f.id))
@@ -208,6 +207,13 @@ struct Sidebar: View {
 
   @Environment(\.layoutDirection) private var direction
   private var rtl: Bool { direction == .rightToLeft }
+
+  private func folderMenu(_ f: Folder, _ part: FolderHoldMenu.Part) -> FolderHoldMenu {
+    FolderHoldMenu(
+      part: part,
+      folder: f, onNewFolder: { fromMenu { onNewFolder(f.id) } }, onRename: { fromMenu { onRenameFolder(f) } },
+      onMove: { fromMenu { onMoveFolder(f) } }, onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { fromMenu { onDeleteFolder(f) } })
+  }
 
   /// Closes the hold menu, then does [action] once it has gone.
   private func fromMenu(_ action: @escaping () -> Void) {

@@ -139,6 +139,9 @@ struct Breadcrumb: View {
 
 /// A folder's menu in the app's own hold card (the folder tiles' and the sidebar's).
 struct FolderHoldMenu: View {
+  /// Which part: the actions, or the colours and Delete (under them, or beside them when short).
+  enum Part { case actions, side }
+  var part: Part = .actions
   var folder: Folder
   var onNewFolder: () -> Void
   var onRename: () -> Void
@@ -150,13 +153,17 @@ struct FolderHoldMenu: View {
   @Environment(\.tali) private var c
 
   var body: some View {
-    if let onSelect { HoldMenuRow(icon: "checkmark.circle", label: L("select"), action: onSelect) }
-    HoldMenuRow(icon: "folder.badge.plus", label: L("new_folder_inside"), action: onNewFolder)
-    HoldMenuRow(icon: "pencil", label: L("rename"), action: onRename)
-    HoldMenuRow(icon: "folder", label: L("move_to_2"), action: onMove).accessibilityIdentifier("menu-move-folder")
-    HoldMenuColours(current: folder.color, onPick: onRecolor)
-    Divider().overlay(c.line).padding(.vertical, 4)
-    HoldMenuRow(icon: "trash", label: L("delete_folder"), warning: true, action: onDelete).accessibilityIdentifier("menu-delete-folder")
+    switch part {
+    case .actions:
+      if let onSelect { HoldMenuRow(icon: "checkmark.circle", label: L("select"), action: onSelect) }
+      HoldMenuRow(icon: "folder.badge.plus", label: L("new_folder_inside"), action: onNewFolder)
+      HoldMenuRow(icon: "pencil", label: L("rename"), action: onRename)
+      HoldMenuRow(icon: "folder", label: L("move_to_2"), action: onMove).accessibilityIdentifier("menu-move-folder")
+    case .side:
+      HoldMenuColours(current: folder.color, onPick: onRecolor)
+      Divider().overlay(c.line).padding(.vertical, 4)
+      HoldMenuRow(icon: "trash", label: L("delete_folder"), warning: true, action: onDelete).accessibilityIdentifier("menu-delete-folder")
+    }
   }
 }
 

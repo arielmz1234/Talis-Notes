@@ -774,7 +774,7 @@ struct LibraryView: View {
                 .modifier(HeldLook(held: holdingFolder == f.id, carried: carry.item == .folder(f.id), target: carry.over == .folder(f.id)))
                 .holdSpot("folder:" + f.id, in: holdSpots)
                 .popover(isPresented: Binding(get: { holdingFolder == f.id }, set: { if !$0, holdingFolder == f.id { holdingFolder = nil } })) {
-                  HoldMenu { folderMenu(f) }.environment(\.tali, c)
+                  HoldMenu { folderMenu(f) } side: { folderMenu(f, side: true) }.environment(\.tali, c)
                 }
                 .puffBox(leaving: vanishing.contains(f.id) || leavingGrid.contains(f.id), appearing: fresh.contains(f.id), arriving: arrives(f.id))
             }
@@ -806,7 +806,7 @@ struct LibraryView: View {
               .modifier(HeldLook(held: false, carried: carry.item == .notebook(n.id)))
               .holdSpot(n.id, in: holdSpots)
               .popover(isPresented: holdBinding(n.id)) {
-                HoldMenu { menu(for: n) }.environment(\.tali, c)
+                HoldMenu { menu(for: n) } side: { menuSide(for: n) }.environment(\.tali, c)
               }
               .puffBox(leaving: vanishing.contains(n.id) || leavingGrid.contains(n.id), arriving: arrives(n.id))
             }
@@ -886,8 +886,9 @@ struct LibraryView: View {
   }
 
   /// A folder tile's hold menu (the same as its menu in the sidebar).
-  @ViewBuilder private func folderMenu(_ f: Folder) -> some View {
+  @ViewBuilder private func folderMenu(_ f: Folder, side: Bool = false) -> some View {
     FolderHoldMenu(
+      part: side ? .side : .actions,
       folder: f, onNewFolder: { fromFolderMenu { show(.newFolder(parent: f.id)) } }, onRename: { fromFolderMenu { show(.renameFolder(f)) } },
       onMove: { fromFolderMenu { show(.moveFolder(f)) } }, onRecolor: { lib.recolorFolder(f.id, $0) }, onDelete: { fromFolderMenu { show(.deleteFolder(f)) } },
       onSelect: { fromFolderMenu { withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { picked = ["folder:" + f.id] } } })
@@ -915,10 +916,16 @@ struct LibraryView: View {
     HoldMenuRow(icon: "doc.on.doc", label: L("duplicate")) { fromMenu { lib.duplicate(n.id) } }
     HoldMenuRow(icon: "folder", label: L("move_to_folder")) { withAnimation(.easeOut(duration: 0.16)) { movingFrom = n.id } }
     .accessibilityLabel(L("move_to_folder"))
-    // Only a notebook has a cover (its spine).
-    if n.kind == .notebook { HoldMenuColours(current: n.cover) { lib.setCover(n.id, $0) } }
-    Divider().overlay(c.line).padding(.vertical, 4)
-    HoldMenuRow(icon: "trash", label: L("delete"), warning: true) { fromMenu { show(.delete(n)) } }
+  }
+
+  /// The colours and Delete: under the rows, or beside them where the screen is short.
+  @ViewBuilder private func menuSide(for n: NotebookMeta) -> some View {
+    if movingFrom != n.id {
+      // Only a notebook has a cover (its spine).
+      if n.kind == .notebook { HoldMenuColours(current: n.cover) { lib.setCover(n.id, $0) } }
+      Divider().overlay(c.line).padding(.vertical, 4)
+      HoldMenuRow(icon: "trash", label: L("delete"), warning: true) { fromMenu { show(.delete(n)) } }
+    }
   }
 
   /// Glides in from the left side (the right one in Hebrew and Arabic) and out again. Laid out left to right, so the slide has one direction to work out.

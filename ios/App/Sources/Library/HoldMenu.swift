@@ -4,31 +4,68 @@ import TaliCore
 /// A notebook's hold menu (Android's card menu): the app's own small card beside the notebook,
 /// instead of the system's, which dimmed the screen and lifted a second copy of the card over the first.
 /// In the Glass style it sits on iOS's own glass popover.
-struct HoldMenu<Content: View>: View {
+struct HoldMenu<Content: View, Side: View>: View {
   @ViewBuilder var content: Content
+  /// What goes beside [content] when there isn't room for one column (the colours and Delete).
+  @ViewBuilder var side: Side
   @Environment(\.tali) private var c
   /// The highlight that glides from row to row as the finger slides along the menu (`MenuSlide`).
   @Namespace private var glide
 
+  init(@ViewBuilder content: () -> Content, @ViewBuilder side: () -> Side) {
+    self.content = content()
+    self.side = side()
+  }
+
   var body: some View {
-    // Scrolls when there isn't room for all of it (a phone, a card halfway up): its first and last
-    // rows were cut off.
+    // The menu is never cut off (the owner, 6 Dec 2026: an iPhone on its side showed half of it,
+    // scrolled): one column if it fits, else two side by side, else two with tighter rows. Scrolling
+    // is only the last resort.
     ViewThatFits(in: .vertical) {
-      rows
-      ScrollView { rows }
+      column(dense: false).frame(width: 280)
+      if Side.self != EmptyView.self {
+        wide(dense: false)
+        wide(dense: true)
+      }
+      column(dense: true).frame(width: 280)
+      ScrollView { column(dense: true) }.frame(width: 280)
     }
-    .frame(width: 280)
     .environment(\.tali, c)
     .presentationCompactAdaptation(.popover)
     .popoverSurface(c.surface)
   }
 
-  private var rows: some View {
-    VStack(alignment: .leading, spacing: 0) { content }
-      .padding(.horizontal, 8).padding(.vertical, 8)
+  private func column(dense: Bool) -> some View {
+    VStack(alignment: .leading, spacing: 0) { content; side }
+      .padding(.horizontal, 8).padding(.vertical, dense ? 4 : 8)
+      .environment(\.holdMenuDense, dense)
       .environment(\.holdMenuGroup, glide)
       .slidingHighlight(glide, selected: MenuSlide.shared.lit.map { AnyHashable($0) }, fill: .color(c.accentSoft), corner: 12)
   }
+
+  private func wide(dense: Bool) -> some View {
+    HStack(alignment: .top, spacing: 8) {
+      VStack(alignment: .leading, spacing: 0) { content }.frame(width: 240)
+      Rectangle().fill(c.line).frame(width: 1).padding(.vertical, 6)
+      VStack(alignment: .leading, spacing: 0) { side }.frame(width: 272)
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    .padding(.horizontal, 8).padding(.vertical, dense ? 4 : 8)
+    .environment(\.holdMenuDense, dense)
+    .environment(\.holdMenuGroup, glide)
+    .slidingHighlight(glide, selected: MenuSlide.shared.lit.map { AnyHashable($0) }, fill: .color(c.accentSoft), corner: 12)
+  }
+}
+
+extension HoldMenu where Side == EmptyView {
+  init(@ViewBuilder content: () -> Content) {
+    self.init(content: content, side: { EmptyView() })
+  }
+}
+
+extension EnvironmentValues {
+  /// A hold menu laid out tight to fit a short screen: its rows are lower.
+  @Entry var holdMenuDense = false
 }
 
 /// Sliding along a hold menu with the finger still down from the hold, as iOS's own menus do: the
@@ -163,6 +200,7 @@ struct HoldMenuRow: View {
   var warning = false
   var action: () -> Void
   @Environment(\.tali) private var c
+  @Environment(\.holdMenuDense) private var dense
 
   var body: some View {
     Button(action: action) {
@@ -171,7 +209,7 @@ struct HoldMenuRow: View {
         Text(label).font(TaliType.bodyMedium).foregroundStyle(warning ? c.danger : c.ink).lineLimit(1)
         Spacer(minLength: 0)
       }
-      .padding(.horizontal, 8).frame(minHeight: 42).contentShape(Rectangle())
+      .padding(.horizontal, 8).frame(minHeight: dense ? 34 : 42).contentShape(Rectangle())
     }
     .buttonStyle(HoldRowButtonStyle())
     .slideRow(label, action: action)

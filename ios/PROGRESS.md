@@ -15,6 +15,13 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 6 Dec 2026, later: hold menus never cut off, side-menu highlight not clipped (branch `ios-liquid-glass`, built in CI)
+
+- `HoldMenu(content:side:)` (HoldMenu.swift): the notebook's and folder's hold menus are split into actions and a side part (cover colours, Delete). `ViewThatFits(in: .vertical)` tries the full column, the two parts side by side, the same denser (`holdMenuDense`: 34 pt rows), a dense column, then a scrolling column. On an iPhone held sideways the menu showed cut off at the bottom.
+- `FolderHoldMenu(part:)` (`.actions` / `.side`); `LibraryView.menuSide(for:)` holds the notebook's colours and Delete.
+- The side menu's ScrollView (Cards.swift) has 10 pt inner padding, taken back with negative outer padding, so a folder row lit by a carried card isn't cut at its sides.
+- Android got the same two-column hold menu on short screens (1.0.75).
+
 ## 6 Dec 2026, late night: sideways carry found, hold menus never choose under a still finger (branch `ios-liquid-glass`, built in CI)
 
 - **Carrying held sideways, the real cause** (the owner's video: down moved the copy left, up moved it right): the finger, the cards, the hold menu's rows and the drop spots were read against `nil` ("the window"), which on his iPhone and iPad held sideways gave the upright screen's coordinates. Everything in the library carry now uses the view's own window (`location(in: window)`, `convert(_, from: view.window)`). The owner confirmed it works. The earlier tries (a UIKit anchor, then a picture of the card in the window) are gone; the copy is drawn as before.
