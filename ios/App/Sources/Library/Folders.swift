@@ -191,12 +191,12 @@ struct FolderTile: View {
     .padding(.horizontal, 16)
     .frame(height: 76)
     .background(
-      RoundedRectangle(cornerRadius: 18).fill(c.surface)
+      // The shadow from the tile's plain shape (as a notebook card's), not from its words and glyph.
+      RoundedRectangle(cornerRadius: 18).fill(c.surface).shadow(color: c.accent.opacity(0.16), radius: 8, y: 4)
         .overlay(RoundedRectangle(cornerRadius: 18).fill(LinearGradient(colors: [tint.opacity(0.22), tint.opacity(0.06)], startPoint: .leading, endPoint: .trailing)))
         .overlay(RoundedRectangle(cornerRadius: 18).fill(c.accent.opacity(picked ? 0.14 : 0)))
     )
     .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(picked ? c.accent : c.line, lineWidth: picked ? 3 : 1))
-    .shadow(color: c.accent.opacity(0.16), radius: 8, y: 4)
     .animation(Ease.outStrong(duration: 0.18), value: picked)
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)

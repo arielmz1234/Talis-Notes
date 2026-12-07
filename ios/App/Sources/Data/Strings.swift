@@ -5,9 +5,12 @@ func L(_ key: String) -> String {
   String(localized: String.LocalizationValue(key))
 }
 
-/// A string with placeholders (%1$@, %2$@…), filled in with [args] shown as text.
+/// A string with placeholders (%1$@, %2$@…), filled in with [args] shown as text. Every arg goes in
+/// as text, so a whole-number placeholder (%1$lld, from Android's %1$d) is read as text too: given
+/// text, %lld printed the text's address ("-5717056548585648272 updated").
 func L(_ key: String, _ args: any CustomStringConvertible...) -> String {
-  String(format: L(key), arguments: args.map { "\($0)" as NSString })
+  let format = L(key).replacingOccurrences(of: #"%(\d+\$)?l{0,2}[du]"#, with: "%$1@", options: .regularExpression)
+  return String(format: format, arguments: args.map { "\($0)" as NSString })
 }
 
 /// Names the app makes up are English in every language, as on Android (`english()`).

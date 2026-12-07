@@ -15,6 +15,17 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 8 Dec 2026: the Drive message's number, and smoother scrolling while picking
+
+- "Up to date with Google Drive: -5717056548585648272 updated" (the owner's iPhone, after a notebook
+  came in from his iPad): `L(key, args)` hands every argument over as text, but the string's
+  placeholder was `%1$lld` (Android's `%1$d`), so it printed the text's address. `L` now reads
+  whole-number placeholders as text placeholders. (`cam_save_n` and `file_size_1f_mb` format their
+  numbers directly and were right.)
+- Scrolling the library while picking dropped frames on the iPad: each card's shadow was worked out
+  from everything on it, and picking added a check circle with its own shadow to every card. The
+  card's and the folder tile's shadows now come from their plain shapes, and the check circle has none.
+
 ## 7 Dec 2026, evening: Backups is shorter, and has *On this device*
 
 - Google Drive's and Backup file's explanations fold under *How it works* with a small arrow

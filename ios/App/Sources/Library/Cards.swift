@@ -411,6 +411,11 @@ struct NotebookCard: View {
       .clipShape(shape)
       .overlay(shape.stroke(picked || held ? c.accent : c.line, lineWidth: picked || held ? 2.5 : 1))
       .animation(.easeOut(duration: 0.16), value: held)
+      // The card's shadow comes from its plain shape, not from everything drawn on it: a shadow
+      // worked out from the whole cover (picture, spine, check circle, star) was drawn again every
+      // frame of a scroll, and picking (a check circle with its own shadow on each card) dropped
+      // frames on the owner's iPad (7 Dec 2026).
+      .background(shape.fill(c.paper).shadow(color: c.accent.opacity(0.2), radius: 12, x: 0, y: 6))
       .overlay(alignment: .topTrailing) {
         if picking {
           ZStack {
@@ -419,7 +424,6 @@ struct NotebookCard: View {
             if picked { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(.white) }
           }
           .frame(width: 28, height: 28)
-          .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
           .padding(10)
           .transition(.scale(scale: 0.7).combined(with: .opacity))
         }
@@ -434,7 +438,6 @@ struct NotebookCard: View {
         }
       }
       .animation(.spring(response: 0.3, dampingFraction: 0.5), value: starred)
-      .shadow(color: c.accent.opacity(0.2), radius: 12, x: 0, y: 6)
       .scaleEffect(picked ? 0.955 : 1)
       Spacer().frame(height: 10)
       Text(notebook.title).font(TaliType.titleMedium).foregroundStyle(c.ink).lineLimit(1).padding(.leading, 2)
