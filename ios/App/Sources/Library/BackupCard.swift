@@ -117,6 +117,7 @@ struct BackupCard: View {
         }
       }
       .padding(18)
+      .frame(maxWidth: .infinity, alignment: .leading)
       .background(RoundedRectangle(cornerRadius: 20).fill(c.sunken.opacity(0.6)))
       if let status {
         WorkingText(status, font: TaliFont.body(15, .semibold), color: c.accent).transition(.opacity)
