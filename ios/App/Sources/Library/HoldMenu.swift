@@ -47,7 +47,7 @@ struct HoldMenu<Content: View, Side: View>: View {
     .modifier(InWindowRoom())
     .environment(\.tali, c)
     .presentationCompactAdaptation(.popover)
-    .popoverSurface(c.surface)
+    .popoverSurface(c.surface, dark: c.isDark)
   }
 
   private func column(dense: Bool) -> some View {
@@ -226,16 +226,23 @@ private struct SlideRowProbe: UIViewRepresentable {
 /// A popover's own background: left to the system (Liquid Glass) in the Glass style.
 struct PopoverBackground: ViewModifier {
   var surface: Color
+  var dark: Bool
   @AppStorage(GlassLook.key) private var glass = true
   @Environment(\.glassHere) private var glassHere
   func body(content: Content) -> some View {
-    if glass && glassHere && GlassLook.available { content } else { content.presentationBackground(surface) }
+    // The popover takes the light or dark of the colours inside it (PopoverTint): in a notebook in
+    // dark mode the bars are light, and Quick open's glass came out dark grey under their dark words
+    // and pale grey dates (the owner, 8 Dec 2026).
+    Group {
+      if glass && glassHere && GlassLook.available { content } else { content.presentationBackground(surface) }
+    }
+    .background(PopoverTint(color: UIColor(surface), dark: dark).frame(width: 0, height: 0))
   }
 }
 
 extension View {
   /// The popover's background: the system's glass in the Glass style, else [surface].
-  func popoverSurface(_ surface: Color) -> some View { modifier(PopoverBackground(surface: surface)) }
+  func popoverSurface(_ surface: Color, dark: Bool) -> some View { modifier(PopoverBackground(surface: surface, dark: dark)) }
 }
 
 /// One action in a hold menu: an icon and its name; a warning one in red.
