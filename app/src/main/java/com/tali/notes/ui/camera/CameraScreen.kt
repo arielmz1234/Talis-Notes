@@ -255,6 +255,9 @@ private fun CameraBody(onClose: () -> Unit, onSave: (List<Uri>) -> Unit) {
     }
   }
   androidx.activity.compose.BackHandler(onBack = ::back)
+  // The front camera's screen flash (see CameraPart), drawn over everything here, so it fades away
+  // over the picture just taken rather than vanishing under it.
+  val glow = remember { Animatable(0f) }
 
   Box(
     Modifier.fillMaxSize()
@@ -268,6 +271,7 @@ private fun CameraBody(onClose: () -> Unit, onSave: (List<Uri>) -> Unit) {
   ) {
     CameraPart(
       pages = pages,
+      glow = glow,
       onClose = ::back,
       onTaken = { s ->
         shot = s
@@ -294,6 +298,8 @@ private fun CameraBody(onClose: () -> Unit, onSave: (List<Uri>) -> Unit) {
         )
       }
     }
+    // The screen flash, over everything (the buttons too): a warm white that lights a face kindly.
+    if (glow.value > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = glow.value }.background(Color(0xFFFFFBF3)))
   }
   if (discarding) {
     // A question is a card like any other: it follows the language's direction, unlike the camera.
@@ -318,6 +324,7 @@ private fun CameraBody(onClose: () -> Unit, onSave: (List<Uri>) -> Unit) {
 @Composable
 private fun CameraPart(
   pages: List<Taken>,
+  glow: Animatable<Float, *>,
   onClose: () -> Unit,
   onTaken: (Shot) -> Unit,
   onSave: () -> Unit,
@@ -376,12 +383,56 @@ private fun CameraPart(
   val sound = remember { MediaActionSound().apply { load(MediaActionSound.SHUTTER_CLICK) } }
   DisposableEffect(Unit) { onDispose { sound.release() } }
   var flash by remember { mutableStateOf(ImageCapture.FLASH_MODE_OFF) }
+  // A front camera with no lamp: its flash is the screen (the owner, 9 Dec 2026). Just on or off.
+  // CameraX asks for it as the picture is taken (`FLASH_MODE_SCREEN`), and our [ScreenFlash] answers:
+  // the whole camera window comes up a soft warm white at full brightness ([glow]), holds while the
+  // camera sets its exposure to the new light and takes the picture, then fades away and the
+  // brightness goes back to where it was.
+  var screenFlash by remember { mutableStateOf(false) }
+  val cameraWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+  DisposableEffect(cameraWindow) {
+    var was: Float? = null
+    fun bright(on: Boolean) {
+      val w = cameraWindow ?: return
+      val a = w.attributes
+      if (on) {
+        if (was == null) was = a.screenBrightness
+        a.screenBrightness = 1f
+      } else {
+        a.screenBrightness = was ?: android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        was = null
+      }
+      w.attributes = a
+    }
+    capture.screenFlash =
+      object : ImageCapture.ScreenFlash {
+        override fun apply(expirationTimeMillis: Long, listener: ImageCapture.ScreenFlashListener) {
+          scope.launch {
+            bright(true)
+            glow.animateTo(1f, tween(160, easing = EaseOutStrong))
+            // The camera needs a moment in the new light (its exposure follows it).
+            delay(260)
+            listener.onCompleted()
+          }
+        }
+
+        override fun clear() {
+          scope.launch {
+            bright(false)
+            glow.animateTo(0f, tween(420, easing = EaseOutStrong))
+          }
+        }
+      }
+    onDispose {
+      capture.screenFlash = null
+      bright(false)
+    }
+  }
   // Flipping, as the iPad's own camera does it: the last frame freezes blurred and turns over like a
   // card (dark behind it), the other camera comes on underneath, and the frozen frame fades away once
-  // its picture shows; the button gives a half turn meanwhile.
+  // its picture shows. The button itself stays still (the owner, 9 Dec 2026).
   val veil = remember { Animatable(0f) }
   val turn = remember { Animatable(0f) }
-  val spin = remember { Animatable(0f) }
   var flipping by remember { mutableStateOf(false) }
   // The last frame before flipping, held blurred while the cameras swap (the preview goes black meanwhile).
   var still by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -391,7 +442,6 @@ private fun CameraPart(
     val old = camera
     still = runCatching { preview.bitmap?.asImageBitmap() }.getOrNull()
     scope.launch {
-      launch { spin.animateTo(spin.targetValue + 180f, tween(380, easing = EaseOutStrong)) }
       veil.snapTo(1f)
       turn.snapTo(0f)
       front = !front
@@ -413,12 +463,23 @@ private fun CameraPart(
   fun take() {
     if (taking || flipping || camera == null) return
     taking = true
+    val lamp = camera?.cameraInfo?.hasFlashUnit() == true
     runCatching { sound.play(MediaActionSound.SHUTTER_CLICK) }
-    scope.launch {
-      blink.snapTo(0.7f)
-      blink.animateTo(0f, tween(260))
+    // The screen flash is its own white; no blink on top of it.
+    if (lamp || !(front && screenFlash)) {
+      scope.launch {
+        blink.snapTo(0.7f)
+        blink.animateTo(0f, tween(260))
+      }
     }
-    capture.flashMode = flash
+    val wanted =
+      when {
+        lamp -> flash
+        front && screenFlash -> ImageCapture.FLASH_MODE_SCREEN
+        else -> ImageCapture.FLASH_MODE_OFF
+      }
+    // A camera that refuses the screen flash takes the picture without it rather than not at all.
+    runCatching { capture.flashMode = wanted }.onFailure { capture.flashMode = ImageCapture.FLASH_MODE_OFF }
     // Turned for the way the screen is now, so the picture comes out the way she sees it.
     val held = preview.display?.rotation ?: Surface.ROTATION_0
     capture.targetRotation = held
@@ -537,9 +598,14 @@ private fun CameraPart(
             }
         }
       }
+    } else if (front && camera != null) {
+      // A front camera with no lamp: the screen is its flash. A back camera with none has no button.
+      Box(edge.align(Alignment.TopEnd)) {
+        RoundButton(if (screenFlash) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff, stringResource(R.string.cam_flash)) { screenFlash = !screenFlash }
+      }
     }
     val flipSlot: @Composable () -> Unit = {
-      if (canFlip) Box(Modifier.graphicsLayer { rotationZ = spin.value }) { RoundButton(Icons.Outlined.Cameraswitch, stringResource(R.string.cam_flip), onClick = ::flip) }
+      if (canFlip) RoundButton(Icons.Outlined.Cameraswitch, stringResource(R.string.cam_flip), onClick = ::flip)
     }
     val saveSlot: @Composable () -> Unit = {
       AnimatedVisibility(pages.isNotEmpty(), enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut() + scaleOut(targetScale = 0.9f)) {

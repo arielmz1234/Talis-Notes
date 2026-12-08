@@ -4374,8 +4374,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
   /**
    * Mirrors the selection in place, left to right ([horizontal]) or upside down, around its middle
-   * (one undo step). Writing, shapes and area fills flip; pictures and text move to their mirrored
-   * places but keep facing the right way.
+   * (one undo step). Writing, shapes and pictures (area fills with their outline too) flip; text
+   * moves to its mirrored place but keeps reading the right way.
    */
   fun mirrorSelection(horizontal: Boolean) {
     val d = doc ?: return
@@ -4386,11 +4386,13 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val mirrored = sel.map { item ->
       when (item) {
         is ImageItem, is TextItem -> {
+          if (item is ImageItem && item.pdfPage) return@map item
           val c = item.bounds.center
           val to = m.apply(c)
           val moved = item.transformed(Affine.translate(to.x - c.x, to.y - c.y))
-          // An area fill flips with its outline; other pictures and text keep facing the right way.
-          if (moved is ImageItem && isAreaFill(moved)) moved.flipped(horizontal) else moved
+          // Pictures flip; text keeps reading the right way. Pictures used to keep facing the right
+          // way, so one picked up alone didn't change (the owner, 9 Dec 2026).
+          if (moved is ImageItem) moved.flipped(horizontal) else moved
         }
         else -> item.transformed(m)
       }
@@ -4957,7 +4959,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   /** The rest of a touch that ended cropping (or landed beside the frame) goes nowhere. */
   private var cropSwallow = false
 
-  private fun croppable(item: ImageItem) = !item.pdfPage && !isAreaFill(item) && !item.flipX && !item.flipY && !item.locked
+  /** Mirrored pictures can be cropped too: the crop is kept in the picture's own pixels ([ImageItem.facing]). */
+  private fun croppable(item: ImageItem) = !item.pdfPage && !isAreaFill(item) && !item.locked
 
   /**
    * Crop the picture picked up. Its whole shows round a frame with marks at the corners and sides;
@@ -4997,7 +5000,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       val f = c.frame
       val part = Rect((f.left - w.left) / w.width, (f.top - w.top) / w.height, (f.right - w.left) / w.width, (f.bottom - w.top) / w.height)
       val all = part.left < 0.002f && part.top < 0.002f && part.right > 0.998f && part.bottom > 0.998f
-      val cropped = now.cropped(if (all) null else part, if (all) w else f)
+      // The frame is on the page as the picture is seen; the crop is kept in its own pixels.
+      val cropped = now.cropped(if (all) null else now.facing(part), if (all) w else f)
       if (keep && (cropped.rect != now.rect || cropped.crop != now.crop)) {
         d.commit(Change(listOf(now), listOf(cropped)))
         selectSingle(cropped)
@@ -5117,7 +5121,13 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val whole = screenRect(c.whole, Affine.IDENTITY)
     val f = screenRect(c.frame, Affine.IDENTITY)
     val bmp = images.peek(c.item.file)
-    if (bmp != null) canvas.drawBitmap(bmp, null, whole, cropImagePaint) else images.request(c.item.file)
+    if (bmp != null) {
+      // A mirrored picture shows mirrored while it's cropped too.
+      canvas.save()
+      canvas.scale(if (c.item.flipX) -1f else 1f, if (c.item.flipY) -1f else 1f, whole.centerX(), whole.centerY())
+      canvas.drawBitmap(bmp, null, whole, cropImagePaint)
+      canvas.restore()
+    } else images.request(c.item.file)
     canvas.save()
     canvas.clipOutRect(f)
     canvas.drawRect(whole, cropShade)

@@ -211,13 +211,24 @@ class ImageItem(
   /** Mirrored in place (an area fill flipping with its outline). */
   fun flipped(horizontal: Boolean) = ImageItem(id, z, file, rect, pdfPage, front, locked, walls, if (horizontal) !flipX else flipX, if (horizontal) flipY else !flipY, crop)
 
+  /**
+   * [part] of the picture (fractions) as it's seen on the page, or the other way round: a crop is
+   * kept in the picture's own pixels, and a mirrored picture shows its right side on the left.
+   */
+  fun facing(part: Rect): Rect {
+    var r = part
+    if (flipX) r = Rect(1f - part.right, r.top, 1f - part.left, r.bottom)
+    if (flipY) r = Rect(r.left, 1f - part.bottom, r.right, 1f - part.top)
+    return r
+  }
+
   /** Cropped to [part] of the whole picture (fractions, see [crop]), shown in [shown] on the page. */
   fun cropped(part: Rect?, shown: Rect) = ImageItem(id, z, file, shown, pdfPage, front, locked, walls, flipX, flipY, part)
 
   /** Where the whole picture would sit on the page, uncropped. */
   val whole: Rect
     get() {
-      val c = crop ?: return rect
+      val c = crop?.let(::facing) ?: return rect
       val w = rect.width / c.width.coerceAtLeast(0.001f)
       val h = rect.height / c.height.coerceAtLeast(0.001f)
       val left = rect.left - c.left * w
