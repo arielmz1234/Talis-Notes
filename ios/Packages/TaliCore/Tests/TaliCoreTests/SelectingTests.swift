@@ -76,11 +76,16 @@ struct PictureSelectingTests {
     #expect(pic.transformed(.scaleAround(Pt(50, 25), -1, 1)).rect == Rect(0, 0, 100, 50))
   }
 
-  @Test func mirroredAPictureMovesButOnlyAFillFlips() {
+  @Test func mirroredAPictureMovesAndFlipsLikeAFill() {
     // Mirrored left to right about x = 200.
     let m = Affine.scaleAround(Pt(200, 0), -1, 1)
     let moved = pic.mirrored(m, horizontal: true)
-    #expect(moved.rect == Rect(300, 0, 400, 50) && !moved.flipX)
+    #expect(moved.rect == Rect(300, 0, 400, 50) && moved.flipX && !moved.flipY)
+    let upside = pic.mirrored(.scaleAround(Pt(0, 100), 1, -1), horizontal: false)
+    #expect(upside.flipY && !upside.flipX)
+    var page = pic
+    page.pdfPage = true
+    #expect(page.mirrored(m, horizontal: true) == page, "a PDF page stays as it is")
     var fill = pic
     fill.file = "fill-ff000000-abc.png"
     let flipped = fill.mirrored(m, horizontal: true)

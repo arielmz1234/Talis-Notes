@@ -121,7 +121,7 @@ struct SelectionMenu: View {
       // Material's flip-to-front and flip-to-back, as on Android.
       materialIcon(.flipToFront, L("bring_to_front")) { onCommand(.arrangeSelection(true)) }.accessibilityIdentifier("selection-front")
       materialIcon(.flipToBack, L("send_to_back")) { onCommand(.arrangeSelection(false)) }.accessibilityIdentifier("selection-back")
-      // Writing and shapes flip; pictures and text keep facing the right way.
+      // Writing, shapes and pictures flip; text keeps reading the right way.
       drawnIcon(.mirrorLeftRight, L("mirror_left_to_right")) { onCommand(.mirrorSelection(true)) }.accessibilityIdentifier("selection-mirror-h")
       drawnIcon(.mirrorUpsideDown, L("mirror_upside_down")) { onCommand(.mirrorSelection(false)) }.accessibilityIdentifier("selection-mirror-v")
       // Locked things stay put: the lasso, taps and the eraser leave them alone.

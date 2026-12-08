@@ -36,13 +36,28 @@ struct CropTests {
     #expect(reopened.finished.crop == nil && reopened.finished.rect == pic.rect)
   }
 
-  @Test func pdfPagesAndMirroredPicturesArentCropped() {
+  @Test func pdfPagesArentCroppedButMirroredPicturesAre() {
     var p = pic
     #expect(CropEdit.croppable(p))
     p.pdfPage = true
     #expect(!CropEdit.croppable(p))
     p.pdfPage = false
     p.flipX = true
-    #expect(!CropEdit.croppable(p))
+    #expect(CropEdit.croppable(p))
+  }
+
+  @Test func aMirroredPictureKeepsItsCropInItsOwnPixels() {
+    var p = pic
+    p.flipX = true
+    var c = CropEdit(p)
+    // The right three quarters as seen on the page are the left three quarters of its own pixels.
+    c.frame = Rect(200, 100, 500, 250)
+    let done = c.finished
+    #expect(done.rect == Rect(200, 100, 500, 250))
+    #expect(done.crop == Rect(0, 0, 0.75, 0.5))
+    #expect(done.whole == pic.rect)
+    // Mirrored back, the same pixels show on the left.
+    let back = done.mirrored(.scaleAround(done.rect.center, -1, 1), horizontal: true)
+    #expect(!back.flipX && back.crop == done.crop && back.whole == Rect(200, 100, 600, 400))
   }
 }

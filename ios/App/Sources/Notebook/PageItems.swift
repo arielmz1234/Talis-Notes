@@ -332,7 +332,7 @@ extension NoteCanvas.Coordinator {
     }
     // The same file shown the same way keeps the picture already decoded.
     func image(for p: PictureRow) -> CGImage? {
-      (before[p.id] ?? old.first { $0.row.file == p.file }).flatMap { $0.row.file == p.file && $0.row.crop == p.crop ? $0.image : nil }
+      (before[p.id] ?? old.first { $0.row.file == p.file }).flatMap { $0.row.file == p.file && $0.row.crop == p.crop && $0.row.flipX == p.flipX && $0.row.flipY == p.flipY ? $0.image : nil }
     }
     let placedNow = new.compactMap { p in image(for: p).map { PlacedPicture(row: p, image: $0) } ?? placed(p) }
     pages.pages.under.pictures = placedNow

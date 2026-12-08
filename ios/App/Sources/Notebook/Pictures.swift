@@ -32,9 +32,24 @@ func pictureImage(_ p: PictureRow, pixelsPerUnit: CGFloat?, cap: CGFloat? = nil)
     let side = CGFloat(max(whole.width, whole.height)) * pixelsPerUnit
     opts[kCGImageSourceThumbnailMaxPixelSize] = max(min(side, cap ?? side), 1)
   }
-  guard let image = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
-  guard let c = p.crop else { return image }
-  let w = CGFloat(image.width), h = CGFloat(image.height)
-  let part = CGRect(x: CGFloat(c.left) * w, y: CGFloat(c.top) * h, width: CGFloat(c.width) * w, height: CGFloat(c.height) * h).integral
-  return image.cropping(to: part) ?? image
+  guard var image = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
+  if let c = p.crop {
+    let w = CGFloat(image.width), h = CGFloat(image.height)
+    let part = CGRect(x: CGFloat(c.left) * w, y: CGFloat(c.top) * h, width: CGFloat(c.width) * w, height: CGFloat(c.height) * h).integral
+    image = image.cropping(to: part) ?? image
+  }
+  return p.flipX || p.flipY ? flipped(image, x: p.flipX, y: p.flipY) ?? image : image
+}
+
+/// [image] mirrored left to right ([x]) and/or upside down ([y]): a picture mirrored with Mirror.
+/// Done once here, so the page, the eraser's patches and the export all show it the same way.
+private func flipped(_ image: CGImage, x: Bool, y: Bool) -> CGImage? {
+  let w = image.width, h = image.height
+  let space = image.colorSpace ?? CGColorSpaceCreateDeviceRGB()
+  guard let cg = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: space.model == .rgb ? space : CGColorSpaceCreateDeviceRGB(),
+    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+  cg.translateBy(x: x ? CGFloat(w) : 0, y: y ? CGFloat(h) : 0)
+  cg.scaleBy(x: x ? -1 : 1, y: y ? -1 : 1)
+  cg.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+  return cg.makeImage()
 }

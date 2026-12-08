@@ -44,12 +44,12 @@ enum PdfQuality: CaseIterable {
 enum ExportPicture {
   static func of(_ p: PictureRow, _ quality: PdfQuality) -> CGImage? {
     let file = p.file.contains("/") ? nil : try? Data(contentsOf: AppFiles.folders.images.appendingPathComponent(p.file))
-    let original = p.crop == nil ? file.flatMap(untouched) : nil
+    let original = p.crop == nil && !p.flipX && !p.flipY ? file.flatMap(untouched) : nil
     if quality == .best, let original { return original }
     guard let image = pictureImage(p, pixelsPerUnit: quality.picturePixelsPerUnit) else { return nil }
     guard let data = packed(image, quality) else { return image }
     // Never bigger than the picture it was made from.
-    if p.crop == nil, let file, data.count >= file.count { return original ?? pictureImage(p, pixelsPerUnit: nil) }
+    if p.crop == nil, !p.flipX, !p.flipY, let file, data.count >= file.count { return original ?? pictureImage(p, pixelsPerUnit: nil) }
     return jpeg(data) ?? image
   }
 

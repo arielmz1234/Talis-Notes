@@ -217,6 +217,27 @@ final class ScreenshotTests: ShotCase {
     XCTAssertTrue(missed.isEmpty, "taps on back missed: \(missed)")
   }
 
+  /// Quick open in a notebook in dark mode, in the Glass style: the menu takes the bars' light look
+  /// (its glass came out murky grey under dark words before, the owner, 8 Dec 2026).
+  func testQuickOpenInTheDark() {
+    continueAfterFailure = true
+    guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+    XCUIDevice.shared.orientation = .landscapeLeft
+    let app = launch(["-dark"])
+    settle()
+    app.buttons["add"].firstMatch.tap()
+    settle()
+    if app.buttons["add-notebook"].firstMatch.waitForExistence(timeout: 3) { app.buttons["add-notebook"].firstMatch.tap() }
+    XCTAssertTrue(app.buttons["create"].firstMatch.waitForExistence(timeout: 4))
+    app.buttons["create"].firstMatch.tap()
+    settle()
+    let open = app.descendants(matching: .any)["quick-open"].firstMatch
+    XCTAssertTrue(open.waitForExistence(timeout: 3), "quick open shows")
+    open.tap()
+    settle()
+    shot("q1-quick-open-dark")
+  }
+
   func testNotebookNameOnTheToolbarRow() {
     continueAfterFailure = true
     guard UIDevice.current.userInterfaceIdiom == .pad else { return }

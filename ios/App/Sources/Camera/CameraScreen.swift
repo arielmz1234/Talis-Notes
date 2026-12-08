@@ -134,9 +134,10 @@ private struct CameraPart: View {
   @State private var focus: (at: CGPoint, start: Date)?
   @State private var blink = 0.0
   @State private var zoomAtPinch: CGFloat = 1
-  /// Flipping (`LiveCamera.flipAnimated`): the button gives a half turn meanwhile.
-  @State private var spin = 0.0
+  /// Flipping (`LiveCamera.flipAnimated`). The button itself stays still (the owner, 9 Dec 2026).
   @State private var flipping = false
+  /// Our screen flash (`flashWithScreen`), 0 to 1.
+  @State private var glow = 0.0
 
   var body: some View {
     GeometryReader { geo in
@@ -168,8 +169,13 @@ private struct CameraPart: View {
           HStack {
             RoundButton(icon: "xmark", label: L("close"), action: onClose)
             Spacer()
+            // A camera with its own flash (a lamp, or iOS's own screen flash on a front camera), or a
+            // front camera without one, which gets ours: the screen lit white (the owner, 9 Dec 2026).
+            // A back camera with no flash at all (an iPad Air's) has no button.
             if camera.hasFlash {
               RoundButton(icon: camera.flash.icon, label: L("cam_flash")) { camera.flash = camera.flash.next }
+            } else if camera.screenFlash {
+              RoundButton(icon: camera.flash == .off ? "bolt.slash" : "bolt", label: L("cam_flash")) { camera.flash = camera.flash == .off ? .on : .off }
             }
           }
           Spacer()
@@ -206,6 +212,8 @@ private struct CameraPart: View {
         }
       }
     }
+    // Our screen flash, over everything (the buttons too): a warm white that lights a face kindly.
+    .overlay { Color(red: 1, green: 0.985, blue: 0.955).opacity(glow).ignoresSafeArea().allowsHitTesting(false) }
     .onAppear { if !ProcessInfo.processInfo.arguments.contains("-cameraPicture") { camera.start() } }
     .onDisappear { camera.stop() }
   }
@@ -213,7 +221,6 @@ private struct CameraPart: View {
   @ViewBuilder private var flipSlot: some View {
     if camera.canFlip {
       RoundButton(icon: "arrow.triangle.2.circlepath.camera", label: L("cam_flip"), action: flip)
-        .rotationEffect(.degrees(spin))
         .accessibilityIdentifier("camera-flip")
     } else {
       Color.clear.frame(width: 52, height: 52)
@@ -229,16 +236,37 @@ private struct CameraPart: View {
   private func flip() {
     guard !flipping, !camera.taking else { return }
     flipping = true
-    withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.38)) { spin += 180 }
     camera.flipAnimated { flipping = false }
   }
 
   private func take() {
-    guard !flipping else { return }
+    guard !flipping, !camera.taking, glow == 0 else { return }
+    if camera.screenFlash, camera.flash != .off {
+      flashWithScreen()
+      return
+    }
     blink = 0.7
     withAnimation(.easeOut(duration: 0.26)) { blink = 0 }
     camera.take { image, held in
       if let image { onTaken(Shot(image, held: held)) }
+    }
+  }
+
+  /// The front camera's flash when it has none of its own: the whole screen comes up a soft warm
+  /// white at full brightness, holds while the camera sets its exposure to it and takes the picture,
+  /// then fades away and the brightness goes back to where it was.
+  private func flashWithScreen() {
+    let screen = (UIApplication.shared.connectedScenes.first { $0 is UIWindowScene } as? UIWindowScene)?.screen
+    let was = screen?.brightness
+    withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.16)) { glow = 1 }
+    screen?.brightness = 1
+    // The camera needs a moment in the new light before the picture (its exposure follows it).
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) {
+      camera.take { image, held in
+        withAnimation(.easeOut(duration: 0.32)) { glow = 0 }
+        if let was { screen?.brightness = was }
+        if let image { onTaken(Shot(image, held: held)) }
+      }
     }
   }
 }
@@ -259,6 +287,8 @@ final class LiveCamera {
   private(set) var state = State.starting
   private(set) var taking = false
   private(set) var hasFlash = false
+  /// A front camera without a flash of its own: the screen is its flash (`CameraScreen.flashWithScreen`).
+  var screenFlash: Bool { front && !hasFlash && state == .running }
   /// The front camera is in use (the flip button, shown when there are both).
   private(set) var front = false
   private(set) var canFlip = false

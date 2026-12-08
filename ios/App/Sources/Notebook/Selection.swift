@@ -532,8 +532,8 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
   }
 
   /// Mirrors what's picked up around its own middle, left to right or upside down (one undo step).
-  /// Writing, shapes and area fills flip; pictures and text move to their mirrored places but keep
-  /// facing the right way.
+  /// Writing, shapes, pictures and area fills flip; text moves to its mirrored place but keeps
+  /// reading the right way.
   func mirrorSelection(horizontal: Bool) {
     guard let b = lasso.bounds else { return }
     let m = Affine.scaleAround(Pt(Float(b.midX), Float(b.midY)), horizontal ? -1 : 1, horizontal ? 1 : -1)

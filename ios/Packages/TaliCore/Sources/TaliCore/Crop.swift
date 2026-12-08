@@ -50,9 +50,10 @@ public struct CropEdit: Equatable, Sendable {
     let w = whole, f = frame
     let part = Rect((f.left - w.left) / w.width, (f.top - w.top) / w.height, (f.right - w.left) / w.width, (f.bottom - w.top) / w.height)
     let all = part.left < 0.002 && part.top < 0.002 && part.right > 0.998 && part.bottom > 0.998
-    return picture.cropped(all ? nil : part, shown: all ? w : f)
+    // The frame is on the page as the picture is seen; the crop is kept in its own pixels.
+    return picture.cropped(all ? nil : picture.facing(part), shown: all ? w : f)
   }
 
-  /// Pictures that can be cropped: not a PDF's page, an area fill, mirrored or locked.
-  public static func croppable(_ p: PictureRow) -> Bool { !p.pdfPage && p.walls.isEmpty && !p.file.hasPrefix("fill-") && !p.flipX && !p.flipY && !p.locked }
+  /// Pictures that can be cropped: not a PDF's page, an area fill or locked. Mirrored ones can.
+  public static func croppable(_ p: PictureRow) -> Bool { !p.pdfPage && p.walls.isEmpty && !p.file.hasPrefix("fill-") && !p.locked }
 }

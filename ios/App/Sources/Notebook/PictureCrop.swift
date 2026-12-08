@@ -42,7 +42,12 @@ final class CropModel {
     edit = CropEdit(p)
   }
 
-  func reset() { edit?.frame = edit?.whole ?? Rect(0, 0, 0, 0) }
+  /// Read first, then written: `edit?.frame = edit?.whole` read `edit` while already writing it, which
+  /// Swift stops as a simultaneous access (Reset crashed the app, the owner, 9 Dec 2026).
+  func reset() {
+    guard let whole = edit?.whole else { return }
+    edit?.frame = whole
+  }
 
   func finish(keep: Bool) {
     guard let e = edit else { return }

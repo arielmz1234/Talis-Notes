@@ -134,12 +134,13 @@ extension PictureRow {
     return p
   }
 
-  /// Mirrored with a selection by [m]: it moves to its mirrored place and keeps facing the right
-  /// way, unless it's an area fill, which flips with its outline.
+  /// Mirrored with a selection by [m]: it moves to its mirrored place and flips, pictures and area
+  /// fills alike (pictures used to keep facing the right way, so one picked up alone didn't change;
+  /// the owner wants them mirrored, 9 Dec 2026). A PDF page never moves.
   public func mirrored(_ m: Affine, horizontal: Bool) -> PictureRow {
+    if pdfPage { return self }
     let c = rect.center, to = m.apply(c)
-    let moved = transformed(.translate(to.x - c.x, to.y - c.y))
-    return isFill ? moved.flipped(horizontal: horizontal) : moved
+    return transformed(.translate(to.x - c.x, to.y - c.y)).flipped(horizontal: horizontal)
   }
 
   /// Among the writing by its place in the stack ([on]), or behind all of it like paper.

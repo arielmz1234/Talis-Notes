@@ -15,6 +15,23 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 9 Dec 2026: Mirror flips pictures, crop Reset, the camera's flip and flash
+
+- **Reset while cropping crashed** (the owner's report: `swift_beginAccess` abort): `edit?.frame = edit?.whole` read
+  `edit` while already writing it. `CropModel.reset` reads first, then writes.
+- **Mirror flips pictures** (a picture picked up alone didn't change: pictures only moved). `PictureRow.mirrored`
+  flips every picture but a PDF page; `pictureImage` flips the decoded image, so the page, the eraser's
+  patches and the export show it the same way; a flipped picture isn't reused unflipped (`setPictures`) and
+  never goes into a PDF as its untouched file.
+- **Mirrored pictures can be cropped**: the crop stays in the picture's own pixels (`PictureRow.facing`, `whole`,
+  `CropEdit.finished`). `CropTests`, `SelectingTests` updated.
+- **Camera**: the flip button no longer turns. A front camera with no flash of its own (iOS gives most a screen
+  flash itself) flashes with our own: the screen comes up a soft warm white at full brightness, holds 0.42 s
+  for the exposure, takes the picture and fades (`flashWithScreen`). A back camera with no flash (an iPad Air's)
+  has no button, as before.
+- New screenshot `q1-quick-open-dark` (`ScreenshotTests.testQuickOpenInTheDark`).
+- Checked: built and core-tested in CI only; not run. Android got the same (its item 126).
+
 ## 8 Dec 2026, late: Quick open's glass in dark mode
 
 - **Quick open in Glass, dark mode, looked murky** (the owner's photo): its words take the bars' colours, which

@@ -72,12 +72,21 @@ public struct PictureRow: Sendable, Equatable {
 
   /// Where the whole picture would sit on the page, uncropped.
   public var whole: Rect {
-    guard let c = crop else { return rect }
+    guard let c = crop.map(facing) else { return rect }
     let w = rect.width / max(c.width, 0.001)
     let h = rect.height / max(c.height, 0.001)
     let left = rect.left - c.left * w
     let top = rect.top - c.top * h
     return Rect(left, top, left + w, top + h)
+  }
+
+  /// [part] of the picture (fractions) as it's seen on the page, or the other way round: a crop is
+  /// stored in the picture's own pixels, and a mirrored picture shows its right side on the left.
+  public func facing(_ part: Rect) -> Rect {
+    var r = part
+    if flipX { r = Rect(1 - part.right, r.top, 1 - part.left, r.bottom) }
+    if flipY { r = Rect(r.left, 1 - part.bottom, r.right, 1 - part.top) }
+    return r
   }
 
   /// Cropped to [part] of the whole picture, shown in [shown] on the page.
