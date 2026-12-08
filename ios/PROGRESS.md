@@ -15,6 +15,15 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 8 Dec 2026, late: Quick open's glass in dark mode
+
+- **Quick open in Glass, dark mode, looked murky** (the owner's photo): its words take the bars' colours, which
+  are light in a notebook in dark mode (dark words, pale grey dates), but the popover's glass took the app's
+  dark mode and came out dark grey under them. Every popover (`popoverSurface(_:dark:)`: Quick open, the hold
+  menus, pen colours, the toolbar's, ⋯) now sets its light or dark from the colours inside it through
+  `PopoverTint`, as the ⋯ menu already did.
+- Checked: built in CI only; not run.
+
 ## 8 Dec 2026, night: Hebrew and Arabic fixes, folder colours, and the page gliding with the strip
 
 From the owner's photos and videos on a newer iPad, in Hebrew:
