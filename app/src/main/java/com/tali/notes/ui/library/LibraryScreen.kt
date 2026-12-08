@@ -1227,7 +1227,7 @@ internal fun NameColourDialog(
         SectionLabel(stringResource(R.string.colour))
         Spacer(Modifier.height(6.dp))
       }
-      Box(Modifier.offset(x = (-12).dp)) { CoverSwatches(current = color!!) { color = it } }
+      CoverSwatches(current = color!!) { color = it }
     }
     Spacer(Modifier.height(if (short) 8.dp else 22.dp))
     ButtonRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
@@ -1298,14 +1298,30 @@ private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int?, sel
 private fun CoverSwatches(current: Int, onPick: (Int) -> Unit) {
   val c = Tali.colors
   val ring = rememberSlidingSelection()
-  androidx.compose.foundation.layout.FlowRow(
-    Modifier.padding(horizontal = 12.dp, vertical = 6.dp).slidingHighlight(ring, current, SolidColor(c.ink), corner = 100.dp, ring = 2.dp, above = true),
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-    maxItemsInEachRow = 9,
-  ) {
-    com.tali.notes.data.PICK_COLORS.forEach { col ->
-      Box(Modifier.slidingOption(ring, col).size(26.dp).clip(CircleShape).background(Color(col)).clickable(interactionSource = null, indication = null, role = Role.RadioButton) { onPick(col) })
+  val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.roundToPx() }
+  // Across the whole width: one row if they fit with 8 dp between, else as few rows as they need,
+  // shared out evenly (17 = 9 + 8), each spread from edge to edge and lined up in columns. With 9 to
+  // a row from the start, the colours stopped halfway across and carried on underneath (the owner,
+  // 8 Dec 2026).
+  androidx.compose.ui.layout.Layout(
+    content = {
+      com.tali.notes.data.PICK_COLORS.forEach { col ->
+        Box(Modifier.slidingOption(ring, col).size(26.dp).clip(CircleShape).background(Color(col)).clickable(interactionSource = null, indication = null, role = Role.RadioButton) { onPick(col) })
+      }
+    },
+    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).slidingHighlight(ring, current, SolidColor(c.ink), corner = 100.dp, ring = 2.dp, above = true),
+  ) { measurables, constraints ->
+    val items = measurables.map { it.measure(androidx.compose.ui.unit.Constraints()) }
+    val n = items.size
+    val item = items.firstOrNull()?.width ?: 0
+    val itemH = items.firstOrNull()?.height ?: 0
+    val width = if (constraints.hasBoundedWidth) constraints.maxWidth else n * item + (n - 1) * gap
+    val fit = ((width + gap) / (item + gap).coerceAtLeast(1)).coerceAtLeast(1)
+    val rows = if (n == 0) 0 else (n + fit - 1) / fit
+    val perRow = if (rows == 0) 1 else (n + rows - 1) / rows
+    val step = if (perRow > 1) (width - perRow * item).coerceAtLeast(0).toFloat() / (perRow - 1) + item else 0f
+    layout(width, rows * itemH + (rows - 1).coerceAtLeast(0) * gap) {
+      items.forEachIndexed { i, p -> p.placeRelative(kotlin.math.round(i % perRow * step).toInt(), i / perRow * (itemH + gap)) }
     }
   }
 }

@@ -6396,8 +6396,12 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   var leftInset = 0f
     private set
 
+  /** The room the strip is to have; [leftInset] is the room now, gliding there. */
+  private var insetTarget = 0f
+
   fun setLeftInset(px: Float, refit: Boolean, glide: Boolean = true) {
-    if (px == leftInset && !refit) return
+    if (px == insetTarget && !refit) return
+    insetTarget = px
     if (width == 0 || height == 0) {
       leftInset = px
       if (refit) doOnLayout { goToPage(currentPage(), glide) }
@@ -6406,8 +6410,15 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val page = pages.getOrNull(currentPage())
     // Showing the page whole (not zoomed in on part of it): it's fitted again to the new room.
     val wasFitted = page != null && camera.zoom <= (pageView(page, 0.94f, whole = false)?.zoom ?: 0f) * 1.12f
+    val from = leftInset
+    cameraAnimator?.cancel()
     leftInset = px
-    if (refit && wasFitted) goToPage(currentPage(), glide)
+    // The room itself glides from the old to the new with the camera: set at once, the page was
+    // centred in the new room on the first frame (clampCamera) and jumped there before the glide
+    // began (the owner's video, 8 Dec 2026).
+    val insetFrom = if (glide && from != px) from else null
+    if (refit && wasFitted) goToPage(currentPage(), glide, insetFrom)
+    else if (insetFrom != null) animateCamera(camera.viewport(), insetFrom)
   }
 
   /**
@@ -6535,11 +6546,11 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   }
 
   /** Glides to a page, fitting its width to the screen (beside the slide strip) with the top just under the toolbar. */
-  fun goToPage(index: Int, glide: Boolean = true) {
+  fun goToPage(index: Int, glide: Boolean = true, insetFrom: Float? = null) {
     val r = pages.getOrNull(index) ?: return
     val v = pageView(r, 0.9f) ?: return
     if (glide) {
-      animateCamera(v)
+      animateCamera(v, insetFrom)
       return
     }
     stopFling()
@@ -6551,23 +6562,52 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
   private var cameraAnimator: android.animation.ValueAnimator? = null
 
-  private fun animateCamera(target: Viewport) {
+  /** Glides the camera to [target]; with [insetFrom], the strip's room glides from there to [leftInset] too. */
+  private fun animateCamera(target: Viewport, insetFrom: Float? = null) {
     stopFling()
     cameraAnimator?.cancel()
     val from = camera.viewport()
+    val insetTo = insetTarget
+    if (insetFrom != null) leftInset = insetFrom
+    // Timed by its own clock, which moves on at most two frames' worth at a time: when the screen
+    // stalls as the glide starts (hiding the bars, going full screen), it carries on from where it
+    // was afterwards instead of leaping most of the way in one frame.
+    val ease = android.view.animation.DecelerateInterpolator(1.6f)
+    var elapsed = 0L
+    var last = -1L
+    var done = false
     cameraAnimator =
       android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-        duration = 320
-        interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+        duration = 10_000
+        interpolator = android.view.animation.LinearInterpolator()
         addUpdateListener {
-          val t = it.animatedValue as Float
+          if (done) return@addUpdateListener
+          val now = it.currentPlayTime
+          if (last >= 0) elapsed += (now - last).coerceIn(0L, 34L)
+          last = now
+          val raw = (elapsed / 320f).coerceAtMost(1f)
+          val t = ease.getInterpolation(raw)
           // Interpolate zoom geometrically so the glide feels even at every scale.
           val zoom = from.zoom * Math.pow((target.zoom / from.zoom).toDouble(), t.toDouble()).toFloat()
+          if (insetFrom != null) leftInset = insetFrom + (insetTo - insetFrom) * t
           camera.set(Viewport(from.x + (target.x - from.x) * t, from.y + (target.y - from.y) * t, zoom))
           afterCameraMove()
+          if (raw >= 1f) {
+            done = true
+            it.end()
+          }
         }
         addListener(object : android.animation.AnimatorListenerAdapter() {
-          override fun onAnimationEnd(animation: android.animation.Animator) = settleCamera()
+          // Cancelled (another glide, a finger) or done, the room is the new one.
+          override fun onAnimationCancel(animation: android.animation.Animator) {
+            done = true
+            leftInset = insetTarget
+          }
+
+          override fun onAnimationEnd(animation: android.animation.Animator) {
+            leftInset = insetTarget
+            settleCamera()
+          }
         })
         start()
       }

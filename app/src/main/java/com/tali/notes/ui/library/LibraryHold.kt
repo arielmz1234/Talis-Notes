@@ -6,7 +6,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
@@ -352,9 +353,11 @@ fun CarryLayer() {
   val origin = remember { arrayOf(Offset.Zero) }
   val density = LocalDensity.current
   val pad = with(density) { 8.dp.toPx() }
-  Box(Modifier.fillMaxSize().onGloballyPositioned { origin[0] = it.positionInWindow() }) {
+  // Window points count from the left: placed from the top-left whatever the reading direction,
+  // or in Hebrew and Arabic the copy moved the mirrored way to the finger (the owner, 8 Dec 2026).
+  Box(Modifier.fillMaxSize().onGloballyPositioned { origin[0] = it.positionInWindow() }, contentAlignment = AbsoluteAlignment.TopLeft) {
     Box(
-      Modifier.offset {
+      Modifier.absoluteOffset {
           IntOffset((hold.at.x + hold.grab.x - origin[0].x - pad).roundToInt(), (hold.at.y + hold.grab.y - origin[0].y - pad).roundToInt())
         }
         .graphicsLayer {

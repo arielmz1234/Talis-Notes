@@ -69,7 +69,8 @@ fun relativeTime(millis: Long): String {
     diff < DateUtils.HOUR_IN_MILLIS -> tr(R.string.n_min_ago, diff / DateUtils.MINUTE_IN_MILLIS)
     diff < DateUtils.DAY_IN_MILLIS -> tr(R.string.n_h_ago, diff / DateUtils.HOUR_IN_MILLIS)
     diff < 2 * DateUtils.DAY_IN_MILLIS -> tr(R.string.yesterday)
-    else -> DateUtils.formatDateTime(null, millis, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR)
+    // In the app's language, not the device's (the owner, 8 Dec 2026).
+    else -> com.tali.notes.appLocale().let { java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(it, "dMMM"), it) }.format(java.util.Date(millis))
   }
 }
 

@@ -893,7 +893,9 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     val roomNow = if (stripShown || (stripComing && !stripArrived)) stripRoom else 0f
     LaunchedEffect(roomNow, holder.view, viewing) {
       val view = holder.view ?: return@LaunchedEffect
-      val glide = stripGlide || (fitViewing != null && fitViewing != viewing)
+      // Once the strip has arrived, the eye hiding or showing it glides the page over too (it jumped,
+      // the owner's video, 8 Dec 2026).
+      val glide = stripGlide || stripArrived || (fitViewing != null && fitViewing != viewing)
       fitViewing = viewing
       stripGlide = false
       view.setLeftInset(roomNow, refit = true, glide = glide)
