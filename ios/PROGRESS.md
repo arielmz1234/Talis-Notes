@@ -15,6 +15,35 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 8 Dec 2026, night: Hebrew and Arabic fixes, folder colours, and the page gliding with the strip
+
+From the owner's photos and videos on a newer iPad, in Hebrew:
+- **The Glass style's gliding highlight went to the mirrored option** (Settings' Theme, the paper
+  picker, the side menu, the colour families; Cloudy was fine). The option's place is read in
+  left-to-right coordinates and the Glass lens is placed with `.position`, which counts from the
+  right in Hebrew and Arabic; the Cloudy style draws in a `Canvas`, which never flips. The highlight's
+  layer is now laid out left to right (`SlidingSelection`).
+- **Carrying a card in the library moved the copy the mirrored way** (it landed where the finger
+  was, but travelled the wrong way): the same `.position` in `CarryLayer`, now left to right, with
+  the card itself keeping the reading direction.
+- **The library's date follows the app's language**, not the device's (`appLocale` in
+  `Strings.swift`; the heading's date and cards' "Edited 3 Dec").
+- **The folder and Edit cards' colours fill the line** (`SpreadRows` in `Segmented.swift`): as few
+  rows as they need, shared out evenly (17 = 9 + 8), each spread edge to edge and lined up in
+  columns. Before, 9 to a row stopped halfway across and carried on underneath. The new-notebook
+  card's colours use it too (one row there, as before).
+- **The page glides when the eye hides or shows the slide strip** (slides, PDFs, pictures; the
+  owner's video: the page snapped somewhere else, then moved). The zoom was animated in a UIView
+  block while the page's tiles are placed with actions off, so the page jumped to its end at once
+  under the moving writing. `glideCamera` (`NoteCanvas.swift`) moves zoom and scroll together frame
+  by frame, the page's corner sliding on screen from where it is; Whole page uses it too. Its clock
+  skips at most two frames, so a stall as the bars leave doesn't make it leap. A finger stops it.
+- Android got the same (carry, date, colours, glide).
+
+Not run here (no Mac): built in CI. To check on the iPad: Settings' Theme and paper picker in Glass
+and Hebrew, carrying a card in Hebrew, the date with the app in English on a Hebrew iPad, a new
+folder's colours, and the eye on a slides item (and Whole page).
+
 ## 8 Dec 2026: the Drive message's number, and smoother scrolling while picking
 
 - "Up to date with Google Drive: -5717056548585648272 updated" (the owner's iPhone, after a notebook

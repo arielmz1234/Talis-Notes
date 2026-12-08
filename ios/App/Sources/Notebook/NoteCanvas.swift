@@ -1091,29 +1091,50 @@ struct NoteCanvas: UIViewRepresentable {
       let r = CGRect(layout.rect(target))
       let tall = canvas.bounds.height - parent.topClearance - 24
       let z = min(max(min((room - 48) / r.width, tall / r.height), canvas.minimumZoomScale), canvas.maximumZoomScale)
-      UIView.animate(withDuration: 0.34, delay: 0, options: [.curveEaseInOut, .allowUserInteraction, .beginFromCurrentState]) {
-        canvas.setZoomScale(z, animated: false)
-        self.updateContent()
-        let top = -canvas.contentInset.top
-        let bottom = max(top, canvas.contentSize.height + canvas.contentInset.bottom - canvas.bounds.height)
-        let y = r.minY * z - self.parent.topClearance - max(0, (tall - r.height * z) / 2)
-        canvas.setContentOffset(CGPoint(x: -canvas.contentInset.left, y: min(max(y, top), bottom)), animated: false)
-      }
+      let ins = insets(at: z)
+      let top = -ins.top
+      let bottom = max(top, (pages?.worldSize.height ?? 0) * z + ins.bottom - canvas.bounds.height)
+      let y = r.minY * z - parent.topClearance - max(0, (tall - r.height * z) / 2)
+      glideCamera(to: z, offset: CGPoint(x: -ins.left, y: min(max(y, top), bottom)), anchor: r.origin, duration: 0.34, easeInOut: true)
     }
+
+    /// Zoom and scroll moving together, frame by frame: the page's corner [anchor] (world units)
+    /// slides on screen from where it is to where [offset] at [zoom] puts it. A UIView animation of
+    /// the zoom moved the writing while the page under it jumped to its end at once (the tiles are
+    /// placed with actions off), so hiding the toolbars and the slide strip made the page jump (the
+    /// owner's video, 8 Dec 2026).
+    func glideCamera(to zoom: CGFloat, offset: CGPoint, anchor: CGPoint, duration: Double, easeInOut: Bool = false) {
+      guard let canvas else { return }
+      cameraGlide?.stop()
+      let z0 = canvas.zoomScale
+      let s0 = CGPoint(x: anchor.x * z0 - canvas.contentOffset.x, y: anchor.y * z0 - canvas.contentOffset.y)
+      let s1 = CGPoint(x: anchor.x * zoom - offset.x, y: anchor.y * zoom - offset.y)
+      let g = CameraGlide(duration: duration) { [weak self] p in
+        guard let self, let canvas = self.canvas else { return }
+        let e = CGFloat(easeInOut ? Ease.cubic(0.42, 0, 0.58, 1, p) : Ease.cubic(0.23, 1, 0.32, 1, p))
+        let z = z0 + (zoom - z0) * e
+        if abs(canvas.zoomScale - z) > 0.00001 { canvas.setZoomScale(z, animated: false) }
+        let s = CGPoint(x: s0.x + (s1.x - s0.x) * e, y: s0.y + (s1.y - s0.y) * e)
+        canvas.setContentOffset(CGPoint(x: anchor.x * z - s.x, y: anchor.y * z - s.y), animated: false)
+      }
+      cameraGlide = g
+      g.start()
+    }
+
+    /// The camera glide running now, if any; a finger on the page stops it where it is.
+    var cameraGlide: CameraGlide?
 
     /// The strip opened or closed: pages centre in the new room, and fit it again unless she zoomed by hand.
     func insetChanged() {
       guard let canvas, pages != nil else { return }
+      let z0 = max(canvas.zoomScale, 0.01)
+      let target = min(max(layout.indexAt(Float((canvas.contentOffset.y + canvas.bounds.height / 2) / z0)), 0), max(pageCount - 1, 0))
+      let r = CGRect(layout.rect(target))
       updateContent()
       guard paged, !zoomedByHand else { return }
-      let z = max(canvas.zoomScale, 0.01)
-      let target = min(max(layout.indexAt(Float((canvas.contentOffset.y + canvas.bounds.height / 2) / z)), 0), max(pageCount - 1, 0))
-      UIView.animate(withDuration: 0.28, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
-        canvas.setZoomScale(self.pageFit(self.pages?.worldSize.width ?? 1), animated: false)
-        self.updateContent()
-        let r = self.layout.rect(target)
-        canvas.setContentOffset(CGPoint(x: -canvas.contentInset.left, y: CGFloat(r.top) * canvas.zoomScale - canvas.contentInset.top), animated: false)
-      }
+      let z = pageFit(pages?.worldSize.width ?? 1)
+      let ins = insets(at: z)
+      glideCamera(to: z, offset: CGPoint(x: -ins.left, y: r.minY * z - ins.top), anchor: r.origin, duration: 0.3)
     }
 
     /// She pinched: the first fit doesn't come back over it.
@@ -1123,6 +1144,7 @@ struct NoteCanvas: UIViewRepresentable {
     var firstPlacing = false
 
     func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) {
+      if scrollView.isTracking || scrollView.pinchGestureRecognizer?.state == .began { cameraGlide?.stop() }
       if scrollView.isTracking || scrollView.isZoomBouncing || scrollView.pinchGestureRecognizer?.state == .began { zoomedByHand = true }
     }
 
@@ -1162,8 +1184,15 @@ struct NoteCanvas: UIViewRepresentable {
     }
 
     private func centre() {
-      guard let canvas, let pages else { return }
-      let w = pages.worldSize.width * canvas.zoomScale
+      guard let canvas else { return }
+      let want = insets(at: canvas.zoomScale)
+      if canvas.contentInset != want { canvas.contentInset = want }
+    }
+
+    /// The canvas's insets at zoom [z]: the page centred in the room beside the slide strip.
+    func insets(at z: CGFloat) -> UIEdgeInsets {
+      guard let pages else { return canvas?.contentInset ?? .zero }
+      let w = pages.worldSize.width * z
       // Centred in the room beside the slide strip (all of it when there's none).
       let side = max((room - w) / 2, 16)
       // A little room is always left under the last page (Android's `REST_DP`); pulling opens more.
@@ -1175,8 +1204,7 @@ struct NoteCanvas: UIViewRepresentable {
       let memoRoom = paged ? CGFloat(MemoRow.edge) + MemoSize.button / 2 + MemoSize.gap : 0
       let left = memoSides.contains(MemoRow.left) ? max(side, memoRoom) : side
       let right = memoSides.contains(MemoRow.right) ? max(side, memoRoom) : side
-      let insets = UIEdgeInsets(top: parent.topClearance, left: left + parent.leftInset, bottom: CGFloat(PagePull.rest) + typing, right: right)
-      if canvas.contentInset != insets { canvas.contentInset = insets }
+      return UIEdgeInsets(top: parent.topClearance, left: left + parent.leftInset, bottom: CGFloat(PagePull.rest) + typing, right: right)
     }
 
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
@@ -1483,4 +1511,52 @@ enum Slot<Ready, Source> {
   case later(Source)
 
   var ready: Ready? { if case .ready(let r) = self { r } else { nil } }
+}
+
+/// Runs [step] with the time gone, 0 to 1, every frame for [duration] seconds. Its clock moves on
+/// at most two frames' worth at a time, so a stall as it starts (the bars and strip leaving) doesn't
+/// make it leap most of the way in one frame.
+@MainActor
+final class CameraGlide {
+  private let duration: Double
+  private let step: (Double) -> Void
+  private var link: CADisplayLink?
+  private var last: CFTimeInterval = 0
+  private var elapsed: Double = 0
+
+  init(duration: Double, step: @escaping (Double) -> Void) {
+    self.duration = duration
+    self.step = step
+  }
+
+  func start() {
+    last = CACurrentMediaTime()
+    elapsed = 0
+    let l = CADisplayLink(target: GlideTicker(self), selector: #selector(GlideTicker.tick(_:)))
+    l.add(to: .main, forMode: .common)
+    link = l
+  }
+
+  func stop() {
+    link?.invalidate()
+    link = nil
+  }
+
+  fileprivate func tick() -> Bool {
+    guard link != nil else { return false }
+    let now = CACurrentMediaTime()
+    elapsed += min(max(now - last, 0), 1.0 / 30)
+    last = now
+    let p = min(elapsed / max(duration, 0.001), 1)
+    step(p)
+    if p >= 1 { stop() }
+    return link != nil
+  }
+}
+
+/// CADisplayLink holds its target strongly; this keeps it from holding the glide.
+private final class GlideTicker: NSObject {
+  weak var glide: CameraGlide?
+  init(_ glide: CameraGlide) { self.glide = glide }
+  @MainActor @objc func tick(_ link: CADisplayLink) { if glide?.tick() != true { link.invalidate() } }
 }

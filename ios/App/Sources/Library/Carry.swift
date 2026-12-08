@@ -170,6 +170,7 @@ struct CarryLayer<Card: View>: View {
   @ViewBuilder var card: (LibraryDrag.Item) -> Card
 
   @State private var anchor = CarryAnchor()
+  @Environment(\.layoutDirection) private var direction
 
   var body: some View {
     ZStack(alignment: .topLeading) {
@@ -180,6 +181,7 @@ struct CarryLayer<Card: View>: View {
         // so the copy moved as if the device were upright (the owner, 6 Dec 2026).
         let p = anchor.local(CGPoint(x: carry.at.x + carry.grab.width, y: carry.at.y + carry.grab.height))
         card(item)
+          .environment(\.layoutDirection, direction)
           .frame(width: carry.size.width, height: carry.size.height)
           .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
           .position(x: p.x, y: p.y)
@@ -188,6 +190,9 @@ struct CarryLayer<Card: View>: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    // UIKit's points count from the left; in Hebrew or Arabic `.position` counts from the right,
+    // so the copy moved the mirrored way to the finger (the owner, 8 Dec 2026).
+    .environment(\.layoutDirection, .leftToRight)
     .ignoresSafeArea()
     .allowsHitTesting(false)
   }

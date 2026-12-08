@@ -720,7 +720,7 @@ struct LibraryView: View {
     }
   }
 
-  private var today: String { Date().formatted(Date.FormatStyle().weekday(.wide).day().month(.wide)) }
+  private var today: String { Date().formatted(Date.FormatStyle().weekday(.wide).day().month(.wide).locale(appLocale)) }
 
   /// "4 notebooks · Monday, 9 November" (or how long Recently deleted keeps things).
   private var countLine: String {

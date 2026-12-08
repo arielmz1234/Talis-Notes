@@ -44,16 +44,14 @@ struct Segmented<T: Hashable>: View {
 /// between them (Android's `CoverSwatches`).
 struct CoverSwatches: View {
   var current: UInt32
+  /// The least room between two swatches; a row spreads them wider to reach both ends.
   var spacing: CGFloat = 8
-  /// At most this many in a row (Android's `maxItemsInEachRow`); otherwise as many as fit.
-  var perRow: Int? = nil
   var onPick: (UInt32) -> Void
   @Environment(\.tali) private var c
   @Namespace private var ring
 
   var body: some View {
-    let columns = perRow.map { Array(repeating: GridItem(.fixed(26), spacing: spacing), count: $0) } ?? [GridItem(.adaptive(minimum: 26, maximum: 26), spacing: spacing)]
-    LazyVGrid(columns: columns, alignment: .leading, spacing: spacing) {
+    SpreadRows(minGap: spacing, rowGap: spacing) {
       ForEach(Covers.all, id: \.self) { col in
         Circle().fill(Color(argb: col)).frame(width: 26, height: 26)
           .slidingOption(col, in: ring)
@@ -67,6 +65,43 @@ struct CoverSwatches: View {
     // slides up mid-animation; on their own the swatches animated there while the ring, placed from
     // where they'd end up, followed a beat behind (the owner, 1 Dec 2026).
     .geometryGroup()
+  }
+}
+
+/// Same-sized items (the cover colours) across the whole width: one row if they fit with [minGap]
+/// between them, else as few rows as they need, shared out evenly (17 = 9 + 8), each row spread from
+/// edge to edge and lined up in columns. With 9 to a row from the start, the folder card's colours
+/// stopped halfway across and carried on underneath (the owner, 8 Dec 2026).
+struct SpreadRows: SwiftUI.Layout {
+  var minGap: CGFloat
+  var rowGap: CGFloat
+
+  private func plan(_ width: CGFloat?, _ subviews: Subviews) -> (perRow: Int, item: CGSize, gap: CGFloat) {
+    let n = subviews.count
+    guard n > 0 else { return (1, .zero, 0) }
+    let item = subviews[0].sizeThatFits(.unspecified)
+    guard let width, width.isFinite else { return (n, item, minGap) }
+    let fit = max(1, Int((width + minGap) / (item.width + minGap)))
+    let rows = (n + fit - 1) / fit
+    let perRow = (n + rows - 1) / rows
+    let gap = perRow > 1 ? max((width - CGFloat(perRow) * item.width) / CGFloat(perRow - 1), 0) : 0
+    return (perRow, item, gap)
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let p = plan(proposal.width, subviews)
+    let rows = subviews.isEmpty ? 0 : (subviews.count + p.perRow - 1) / p.perRow
+    let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? CGFloat(p.perRow) * p.item.width + CGFloat(p.perRow - 1) * p.gap
+    return CGSize(width: width, height: CGFloat(rows) * p.item.height + CGFloat(max(rows - 1, 0)) * rowGap)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    let p = plan(bounds.width, subviews)
+    for (i, v) in subviews.enumerated() {
+      let x = bounds.minX + CGFloat(i % p.perRow) * (p.item.width + p.gap)
+      let y = bounds.minY + CGFloat(i / p.perRow) * (p.item.height + rowGap)
+      v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(p.item))
+    }
   }
 }
 

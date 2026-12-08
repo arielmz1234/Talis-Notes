@@ -5,6 +5,12 @@ func L(_ key: String) -> String {
   String(localized: String.LocalizationValue(key))
 }
 
+/// The app's own language as a locale, for dates (Android's `appLocale()`): `Locale.current` can
+/// keep the device's language when the app's is set apart, so an English app showed a Hebrew date.
+var appLocale: Locale {
+  Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+}
+
 /// A string with placeholders (%1$@, %2$@…), filled in with [args] shown as text. Every arg goes in
 /// as text, so a whole-number placeholder (%1$lld, from Android's %1$d) is read as text too: given
 /// text, %lld printed the text's address ("-5717056548585648272 updated").

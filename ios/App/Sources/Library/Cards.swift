@@ -504,7 +504,7 @@ func relativeTime(_ millis: Int64) -> String {
   if diff < hour { return L("n_min_ago", diff / minute) }
   if diff < day { return L("n_h_ago", diff / hour) }
   if diff < 2 * day { return L("yesterday") }
-  return Date(timeIntervalSince1970: TimeInterval(millis) / 1000).formatted(.dateTime.day().month(.abbreviated))
+  return Date(timeIntervalSince1970: TimeInterval(millis) / 1000).formatted(.dateTime.day().month(.abbreviated).locale(appLocale))
 }
 
 /// Presses in a little, quickly.

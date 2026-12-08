@@ -220,6 +220,7 @@ extension NoteCanvas.Coordinator {
   }
 
   func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+    cameraGlide?.stop()
     pageChrome.zoomAtDown = scrollView.zoomScale
     // Only a pull that starts at the end of the notebook can open space for a new page.
     // Not while typing: the room left for the keyboard under the page isn't a pull.

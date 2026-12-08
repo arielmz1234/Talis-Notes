@@ -94,6 +94,10 @@ private struct SlidingHighlight: ViewModifier {
           glide.go(t, reduceMotion: reduceMotion)
         }
     }
+    // The option's place is read in plain left-to-right coordinates, so it's placed the same way:
+    // in Hebrew or Arabic, `.position` counts from the right, and the Glass style's lens went to
+    // the mirrored option (the Cloudy style's Canvas never flips). The owner, 8 Dec 2026.
+    .environment(\.layoutDirection, .leftToRight)
     .allowsHitTesting(false)
   }
 }

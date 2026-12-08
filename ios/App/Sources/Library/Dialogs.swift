@@ -128,7 +128,7 @@ struct NameColourCard: View {
           SectionLabel(text: L("colour"))
           Spacer().frame(height: 6)
         }
-        CoverSwatches(current: color, perRow: 9) { col in withAnimation(.easeOut(duration: 0.2)) { picked = col } }.padding(.vertical, 6)
+        CoverSwatches(current: color) { col in withAnimation(.easeOut(duration: 0.2)) { picked = col } }.padding(.vertical, 6)
       }
       Spacer().frame(height: short ? 8 : 22)
       CardButtons {
