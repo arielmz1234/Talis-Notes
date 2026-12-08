@@ -6511,17 +6511,30 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   fun convertToPages() {
     val d = doc ?: return
     val content = d.contentBounds()
-    if (content != null && (content.left < 0f || content.right > pageLayout.width || content.top < 0f)) {
-      val dx =
-        if (content.width <= pageLayout.width - 2 * PAGE_MARGIN) (pageLayout.width - content.width) / 2f - content.left
-        else PAGE_MARGIN - content.left
-      val dy = if (content.top < PAGE_MARGIN) PAGE_MARGIN - content.top else 0f
-      val all = d.all.toList()
-      val shift = Affine.translate(dx, dy)
-      d.commit(Change(all, all.map { it.transformed(shift) }))
+    fun lay() {
+      setPages(pageLayout.needed(d.contentBounds()))
+      showPageWidth(currentPage().coerceAtMost((pageCount ?: 1) - 1))
     }
-    setPages(pageLayout.needed(d.contentBounds()))
-    showPageWidth(currentPage().coerceAtMost((pageCount ?: 1) - 1))
+    if (content == null || (content.left >= 0f && content.right <= pageLayout.width && content.top >= 0f)) return lay()
+    val dx =
+      if (content.width <= pageLayout.width - 2 * PAGE_MARGIN) (pageLayout.width - content.width) / 2f - content.left
+      else PAGE_MARGIN - content.left
+    val dy = if (content.top < PAGE_MARGIN) PAGE_MARGIN - content.top else 0f
+    val all = d.all.toList()
+    val shift = Affine.translate(dx, dy)
+    // Moving everything rebuilds every stroke: on the main thread, a big endless canvas froze the
+    // app until Android offered to close it (an ANR from a OnePlus tablet, 1.0.61, 3 Dec 2026).
+    // The strokes are moved in the background and the change made here once they're ready; anything
+    // erased or changed meanwhile is left as it is.
+    fillWorker.execute {
+      val moved = runCatching { all.map { it to it.transformed(shift) } }.getOrNull() ?: return@execute
+      post {
+        if (doc !== d) return@post
+        val still = moved.filter { (old, _) -> d[old.id] === old }
+        if (still.isNotEmpty()) d.commit(Change(still.map { it.first }, still.map { it.second }))
+        lay()
+      }
+    }
   }
 
   /** Where the view is in the whole notebook, for the side scroller (world units). */
