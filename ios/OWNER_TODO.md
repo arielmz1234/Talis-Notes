@@ -23,11 +23,53 @@ Every green CI run makes an unsigned app file.
 
 With a free Apple ID, iCloud can't be switched on. The app will say so in Backups, and Google Drive and backup files still work.
 
-## 2. Later: Apple Developer account ($99/year), when you want TestFlight or the App Store
+## 2. Now (9 Dec 2026): Apple Developer account, TestFlight, then the App Store
 
-Not needed yet. When you have it, I'll need: the Team ID, an App Store Connect API key (Issuer ID,
-Key ID, the .p8 file) added as GitHub secrets, the bundle id `com.tali.notes` registered, and an
-iCloud container `iCloud.com.tali.notes`. I'll write the exact steps when we get there.
+The plan: the first App Store version goes out without iCloud; iCloud comes a few days later as an
+update. The iCloud parts below are set up now so the update needs no more account work.
+
+**A. Enrol** ($99 a year, approval usually within 48 hours)
+1. Easiest: the **Apple Developer** app on the iPhone or iPad › sign in › *Enroll Now* (it scans your
+   ID and pays through the App Store). Or on the web: developer.apple.com/programs/enroll.
+2. Enrol as an **Individual** (your legal name shows as the seller). The Apple ID needs two-factor
+   authentication on.
+
+**B. Once approved** (developer.apple.com › Account)
+1. *Membership details*: copy the **Team ID** (10 characters).
+2. *Certificates, Identifiers & Profiles* › *Identifiers* › filter (top right) **iCloud Containers** ›
+   **+** › description "Tali's Notes", identifier `iCloud.com.tali.notes`.
+3. *Identifiers* › filter **App IDs** › **+** › App IDs › App › description "Tali's Notes", Explicit
+   bundle ID `com.tali.notes`. Under Capabilities tick **iCloud** (*Include CloudKit support*), save,
+   then open it again › iCloud › *Edit* › tick `iCloud.com.tali.notes` › save.
+
+**C. App Store Connect** (appstoreconnect.apple.com)
+1. *Apps* › **+** › *New App*: iOS, name "Tali's Notes: Note-Taking App" (or another if taken),
+   primary language English (U.S.), bundle ID `com.tali.notes`, SKU `talisnotes`, Full Access.
+2. *Users and Access* › *Integrations* › *App Store Connect API* › *Team Keys* › **+**: name "GitHub CI",
+   access **Admin** (CI needs it to make its own signing certificate and profiles). Copy the
+   **Issuer ID** (above the list) and the **Key ID**, and **Download** the `.p8` file (only once!).
+   Keep the .p8 somewhere safe, like the Android keystore; never in git or chat.
+
+**D. GitHub secrets** (github.com/arielmz1234/Talis-Notes › Settings › Secrets and variables ›
+Actions › *New repository secret*), four of them:
+- `APPLE_TEAM_ID`: the Team ID
+- `ASC_ISSUER_ID`: the Issuer ID
+- `ASC_KEY_ID`: the Key ID
+- `ASC_KEY_P8`: open the .p8 in Notepad and paste its whole text, BEGIN and END lines included
+
+**E. Upload a build**: Actions › iOS › *Run workflow* › tick **testflight** › Run. About 15 min, then
+Apple processes it for 5-30 min and it shows in App Store Connect › TestFlight. Tell Claude if the
+job fails: the first run may need a fix. Then in TestFlight: *Internal Testing* › **+** group › add
+yourself (and Tali, as a user in *Users and Access*), and install with the TestFlight app.
+
+**F. Before sending it for review** (App Store Connect › the app):
+- *App Privacy*: privacy policy URL https://talisnotes.github.io/privacy.html; data collection: **No,
+  we do not collect data** (notes stay on the device; backups go only to the user's own Google Drive).
+- *App Information*: category Productivity (second: Education); age rating questionnaire (all "No" → 4+).
+- *Pricing and Availability*: Free, all countries.
+- The version page: screenshots (13-inch iPad and 6.9-inch iPhone; Claude can make them from the CI
+  screenshot runs), description, keywords, support URL (https://talisnotes.github.io), the build from
+  TestFlight, then *Add for Review* › *Submit*.
 
 ## 3. Done (7 Dec 2026): Google Drive on iPhone and iPad
 

@@ -15,6 +15,23 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 9 Dec 2026, evening: ready for TestFlight and the App Store
+
+The owner is enrolling in the Apple Developer Program. Plan: the first App Store version without
+iCloud, then iCloud as an update a few days later (the App ID and container are set up now, see
+`OWNER_TODO.md` §2).
+- `App/Resources/PrivacyInfo.xcprivacy`: Apple's privacy manifest (no tracking, nothing collected;
+  required-reason APIs: UserDefaults CA92.1, file timestamps C617.1 for CrashLog).
+- Version 1.0.0 (`MARKETING_VERSION`; was 0.1.0).
+- CI job *Upload to TestFlight* (`testflight` input of *Run workflow*): archive with automatic signing
+  through an App Store Connect API key (`-allowProvisioningUpdates`, Admin key), export with
+  `destination: upload`, build number `run_number.run_attempt`. Secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`,
+  `ASC_ISSUER_ID`, `ASC_KEY_P8`. The check and .ipa jobs are skipped on such a run.
+- **Not checked**: the job can't run until the secrets exist; its first run may need fixing
+  (signing on a fresh runner is the likely spot: if xcodebuild can't make a development certificate,
+  archive unsigned and let the export's cloud signing sign it, or keep a distribution .p12 as a secret).
+- iCloud still off; next: the `iCloud.com.tali.notes` entitlement and an `ICloudDestination` (line ~132).
+
 ## 9 Dec 2026: Mirror flips pictures, crop Reset, the camera's flip and flash
 
 - **Reset while cropping crashed** (the owner's report: `swift_beginAccess` abort): `edit?.frame = edit?.whole` read
