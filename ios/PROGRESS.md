@@ -15,6 +15,16 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 9 Dec 2026, night: a pinch zooms a third less
+
+The owner (comparing with Samsung Notes): a pinch zoomed too much. Like Android 1.0.83, a pinch now
+zooms by the fingers' spread to the power `ZoomResist.pinchRate` (0.67): twice as far apart is
+1.59x. Pages used UIScrollView's own pinch, which can't be slowed, so pages now zoom with our pinch
+(`endlessPinched` in `Endless.swift`, no resistance on pages) and glide back inside the pages
+after (`settleInside`, as the scroll view bounced back); `PagePullGate` now stops our pinch during
+a pull. Core test `aPinchTakesTwoThirdsOfTheSpread`. Built in CI only; the feel, zooming near the
+top and end of a notebook, and the pull for a new page need trying on a device.
+
 ## 9 Dec 2026, evening: ready for TestFlight and the App Store
 
 The owner is enrolling in the Apple Developer Program. Plan: the first App Store version without

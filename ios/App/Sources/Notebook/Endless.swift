@@ -35,10 +35,11 @@ extension NoteCanvas.Coordinator {
 
   var leastZoom: CGFloat { paged ? Self.pagesLeastZoom : Self.endlessLeastZoom }
 
-  /// On an endless canvas the notebook zooms itself (Android's camera): the scroll view's own pinch
-  /// is off and this one sets the zoom and the place. Changing the zoom from inside the scroll view's
-  /// pinch fought it: a small pinch out jumped down and to the right, to 24%, and her writing was
-  /// gone (the owner's video, 25 Nov 2026). Pages keep the scroll view's pinch.
+  /// The notebook zooms itself (Android's camera): the scroll view's own pinch is off and this one
+  /// sets the zoom and the place. Changing the zoom from inside the scroll view's pinch fought it: a
+  /// small pinch out jumped down and to the right, to 24%, and her writing was gone (the owner's
+  /// video, 25 Nov 2026). Since 9 Dec 2026 pages use it too, so a pinch zooms a third less than the
+  /// fingers' spread (`ZoomResist.fingers`, like Android), which the scroll view's pinch can't do.
   func installEndlessPinch(on v: UIScrollView) {
     let pinch = UIPinchGestureRecognizer(target: self, action: #selector(endlessPinched(_:)))
     pinch.delegate = self
@@ -48,37 +49,39 @@ extension NoteCanvas.Coordinator {
     applyPinchMode()
   }
 
-  /// Which pinch zooms: the scroll view's for pages, this one for an endless canvas.
+  /// Our pinch zooms, never the scroll view's.
   func applyPinchMode() {
     guard let canvas else { return }
     // The limit first: setting it turns the scroll view's pinch back on.
     canvas.minimumZoomScale = leastZoom
-    canvas.pinchGestureRecognizer?.isEnabled = paged
-    endlessPinch.recognizer?.isEnabled = !paged
-    (canvas as? NoteCanvasView)?.ownPinchAllowed = { [weak self] in self?.paged ?? true }
+    canvas.pinchGestureRecognizer?.isEnabled = false
+    endlessPinch.recognizer?.isEnabled = true
+    (canvas as? NoteCanvasView)?.ownPinchAllowed = { false }
   }
 
-  /// The pinch on an endless canvas (Android's `PinchResist` with its own camera). Out, the zoom
+  /// The pinch (Android's `PinchResist` with its own camera). On an endless canvas, out, the zoom
   /// carries on along the resistance; in, it follows the fingers (`ZoomResist.pinched`), measured from
   /// how far apart they are against where it was last taken from. The page under the fingers' middle
   /// stays under it, so moving the fingers together moves the page too. A finger lifting or landing,
-  /// or the zoom held at its closest, takes the measure again from there, so nothing jumps.
+  /// or the zoom held at its closest, takes the measure again from there, so nothing jumps. Pages
+  /// have no resistance (only the scroll view's limits), and settle back inside the pages after.
   @objc func endlessPinched(_ g: UIPinchGestureRecognizer) {
-    guard let canvas, !paged else { return }
+    guard let canvas else { return }
     switch g.state {
     case .began:
       // The scroll view's own drag lets go: this pinch moves the page itself.
       canvas.panGestureRecognizer.isEnabled = false
       canvas.panGestureRecognizer.isEnabled = true
       zoomedByHand = true
+      cameraGlide?.stop()
       let room = (width: Float(canvas.bounds.width - 32), height: Float(canvas.bounds.height - parent.topClearance - 40))
-      endlessPinch.free = CGFloat(ZoomResist.freeAt(ZoomResist.free(content: contentBounds, room: room), zoomNow: Float(canvas.zoomScale)))
+      endlessPinch.free = paged ? 0 : CGFloat(ZoomResist.freeAt(ZoomResist.free(content: contentBounds, room: room), zoomNow: Float(canvas.zoomScale)))
       anchorPinch(g)
     case .changed:
       guard g.numberOfTouches >= 2 else { return }
       if g.numberOfTouches != endlessPinch.touches { return anchorPinch(g) }
-      let ratio = g.scale / max(endlessPinch.scale, 0.0001)
-      let asked = CGFloat(ZoomResist.pinched(startZoom: Float(endlessPinch.zoom), free: Float(endlessPinch.free), ratio: Float(ratio)))
+      let ratio = ZoomResist.fingers(Float(g.scale / max(endlessPinch.scale, 0.0001)))
+      let asked = paged ? endlessPinch.zoom * CGFloat(ratio) : CGFloat(ZoomResist.pinched(startZoom: Float(endlessPinch.zoom), free: Float(endlessPinch.free), ratio: ratio))
       let want = min(max(asked, canvas.minimumZoomScale), canvas.maximumZoomScale)
       let mid = g.location(in: canvas)
       let onScreen = CGPoint(x: mid.x - canvas.contentOffset.x, y: mid.y - canvas.contentOffset.y)
@@ -90,8 +93,22 @@ extension NoteCanvas.Coordinator {
     case .ended, .cancelled, .failed:
       updateContent()
       makeRoom()
+      if paged { settleInside() }
     default: break
     }
+  }
+
+  /// After a pinch on pages: glides back inside the scrollable area, as the scroll view's own pinch
+  /// bounced back (zoomed out, the page centred; past the top or the end, back to it).
+  private func settleInside() {
+    guard let canvas else { return }
+    let inset = canvas.adjustedContentInset
+    let minX = -inset.left, minY = -inset.top
+    let maxX = max(minX, canvas.contentSize.width + inset.right - canvas.bounds.width)
+    let maxY = max(minY, canvas.contentSize.height + inset.bottom - canvas.bounds.height)
+    let o = canvas.contentOffset
+    let to = CGPoint(x: min(max(o.x, minX), maxX), y: min(max(o.y, minY), maxY))
+    if abs(to.x - o.x) > 0.5 || abs(to.y - o.y) > 0.5 { canvas.setContentOffset(to, animated: true) }
   }
 
   /// Takes the pinch's measure from here: the zoom now, the fingers' scale and count, and the point

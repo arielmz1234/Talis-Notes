@@ -14,6 +14,14 @@ public enum ZoomResist {
   /// How many times further out than [free] zooming can ever go.
   public static let reach: Float = 2.5
 
+  /// How much of the fingers' spread a pinch takes, in steps of zoom (Android's `PINCH_RATE`): 0.67,
+  /// so fingers twice as far apart zoom 1.59x, not 2x. The owner, 9 Dec 2026: Samsung Notes zooms
+  /// about a third less per pinch, which feels calmer. Pages and endless canvases alike.
+  public static let pinchRate: Float = 0.67
+
+  /// The zoom change for fingers [ratio] times as far apart as before.
+  public static func fingers(_ ratio: Float) -> Float { ratio > 0 ? powf(ratio, pinchRate) : ratio }
+
   /// The zoom to show when the fingers ask for [raw].
   public static func resisted(_ raw: Float, free: Float) -> Float {
     guard raw > 0, free > 0, raw < free else { return raw }

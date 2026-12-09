@@ -65,4 +65,12 @@ struct ZoomResistTests {
     let f = ZoomResist.free(content: Rect(0, 0, 3952, 952), room: (1000, 700))
     #expect(abs(f - 0.25) < 0.001)
   }
+
+  @Test func aPinchTakesTwoThirdsOfTheSpread() {
+    #expect(abs(ZoomResist.fingers(2) - 1.5911) < 0.001)
+    #expect(abs(ZoomResist.fingers(0.5) - 0.6285) < 0.001)
+    #expect(ZoomResist.fingers(1) == 1)
+    // Step by step it adds up to the same as at once.
+    #expect(abs(ZoomResist.fingers(1.5) * ZoomResist.fingers(4.0 / 3.0) - ZoomResist.fingers(2)) < 0.0001)
+  }
 }

@@ -120,7 +120,7 @@ struct PageChromeState {
 /// Two fingers sliding up from the notebook's end: a pull for a new page, not a pinch. Writing with a
 /// finger, two fingers move the page, and they never stay exactly as far apart as they landed: the
 /// pinch zoomed a little, and zooming ends a pull, so no page could be added on a phone (the owner,
-/// 4 Dec 2026). The scroll view's pinch waits for this to fail: it does at once when the fingers
+/// 4 Dec 2026). The pinch waits for this to fail: it does at once when the fingers
 /// spread, close, or go any other way; when they slide up together it takes the touch, and the page
 /// only scrolls.
 final class PagePullGate: UIGestureRecognizer {
@@ -164,7 +164,7 @@ final class PagePullGate: UIGestureRecognizer {
       state = .began
       // Off until they lift: only told to wait, it still woke up as the fingers drifted, and the
       // page stopped partway through the pull.
-      if let pinch = (view as? UIScrollView)?.pinchGestureRecognizer, pinch.isEnabled {
+      if let pinch = zoomPinch, pinch.isEnabled {
         pinch.isEnabled = false
         stopped = pinch
       }
@@ -189,11 +189,16 @@ final class PagePullGate: UIGestureRecognizer {
     super.reset()
   }
 
-  // Only the scroll view's pinch minds it; the scroll itself carries on.
+  /// The pinch that zooms the notebook (our own, Endless.swift; the scroll view's is off).
+  private var zoomPinch: UIGestureRecognizer? {
+    view?.gestureRecognizers?.first { $0 is UIPinchGestureRecognizer && $0 !== (view as? UIScrollView)?.pinchGestureRecognizer }
+  }
+
+  // Only the pinch minds it; the scroll itself carries on.
   override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
   override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
   override func shouldBeRequiredToFail(by other: UIGestureRecognizer) -> Bool {
-    other === (view as? UIScrollView)?.pinchGestureRecognizer
+    other is UIPinchGestureRecognizer
   }
 }
 
