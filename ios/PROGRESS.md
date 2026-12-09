@@ -15,6 +15,17 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 10 Dec 2026: a folder carried into the folder on screen glides into place
+
+- The owner: a folder carried from the side menu and let go beside a tile in the grid arrived on
+  the new-folder mist, as if just made. Now `moveFolder(carried: true)` from a drop, when the
+  folder lands in the place shown (the open folder, or All folders for the top level), skips the
+  arrival puff: the tile glides from where the carried copy was let go (`LibraryCarry.landedAt`,
+  the copy's middle in the window) into its slot (`landsFrom` in `Carry.swift`: a UIKit probe reads
+  its window frame, it's hidden until then, then a spring from that offset; mirrored for RTL), above
+  its neighbours, which make way. Moved anywhere else it still arrives on a puff there. Same on
+  Android (item 133). Built in CI; not run on a device.
+
 ## 9 Dec 2026, night: deleted folders stay deleted; folders in any order
 
 - **A deleted folder stays deleted** (Tali: folders deleted on one device came back). Every notebook

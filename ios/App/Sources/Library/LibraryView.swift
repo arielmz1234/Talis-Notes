@@ -73,6 +73,8 @@ struct LibraryView: View {
   /// Notebooks and folders moved into a folder, by where they went: they arrive on a puff when it's opened.
   @State private var arrived: [String: String] = [:]
   @State private var fresh: Set<String> = []
+  /// A folder carried into the folder on screen, and where its copy was let go (in the window).
+  @State private var landing: (id: String, at: CGPoint)?
   @State private var knownFolders: Set<String>?
   @AppStorage("minimal") private var minimal = false
   @AppStorage(GlassLook.key) private var glass = true
@@ -276,7 +278,7 @@ struct LibraryView: View {
       guard let f = lib.folder(id) else { return false }
       let from = f.parentId
       let wasAt = folders(in: from).firstIndex { $0.id == id }
-      moveFolder(f, to: target.folderId, at: besideIndex(f, target))
+      moveFolder(f, to: target.folderId, at: besideIndex(f, target), carried: true)
       // Only moving it along among the same folders needs no undo: it's in plain sight.
       if from != target.folderId {
         adding.offer(L("n_moved_to_n", f.name, place), detail: L("tap_to_undo")) {
@@ -421,10 +423,19 @@ struct LibraryView: View {
 
   /// Moves a folder: out of the folder on screen (or out of the top level, in All folders) its tile
   /// puffs away (it stays in the sidebar's tree); where it went, it arrives on a puff.
-  private func moveFolder(_ f: Folder, to target: String?, at index: Int? = nil) {
+  private func moveFolder(_ f: Folder, to target: String?, at index: Int? = nil, carried: Bool = false) {
     if f.parentId == target {
       // Only its place among the folders beside it: the tiles glide there.
       if let index { withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { lib.moveFolder(f.id, to: target, at: index) } }
+      return
+    }
+    // Carried into the folder on screen (from the side menu), it's already in sight: it glides from
+    // where it was let go into its place, and the others make way.
+    let intoScreen: Bool
+    if case .folder(let here) = lib.shelf { intoScreen = target == here } else { intoScreen = lib.shelf == .allFolders && target == nil }
+    if carried && intoScreen {
+      landing = (f.id, carry.landedAt)
+      withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { lib.moveFolder(f.id, to: target, at: index) }
       return
     }
     // Moved to the top level, it arrives on a puff in All folders.
@@ -880,6 +891,7 @@ struct LibraryView: View {
                   HoldMenu { folderMenu(f) } side: { folderMenu(f, side: true) }.environment(\.tali, c)
                 }
                 .puffBox(leaving: vanishing.contains(f.id) || leavingGrid.contains(f.id), appearing: fresh.contains(f.id), arriving: arrives(f.id))
+                .landsFrom(landing?.id == f.id ? landing?.at : nil) { if landing?.id == f.id { landing = nil } }
             }
             NewFolderTile { show(.newFolder(parent: open?.id)) }
           } header: {

@@ -55,6 +55,9 @@ final class LibraryCarry {
   /// From the finger to the card's middle, and the card's size, when it was picked up.
   private(set) var grab: CGSize = .zero
   private(set) var size: CGSize = .zero
+  /// The carried copy's middle when it was last let go, in the window: a folder carried into the
+  /// folder on screen glides from there into its place (`landsFrom`).
+  @ObservationIgnored private(set) var landedAt: CGPoint = .zero
   /// The drop target under the finger, lit up.
   private(set) var over: DropTarget?
   /// Where a carried folder let go now would land beside another, in the window: a line.
@@ -138,6 +141,7 @@ final class LibraryCarry {
   func end(at p: CGPoint?) {
     guard let item else { return }
     if let p { move(to: p) }
+    landedAt = CGPoint(x: at.x + grab.width, y: at.y + grab.height)
     let moved = over.map { onDrop(item, $0) } ?? false
     if moved { UINotificationFeedbackGenerator().notificationOccurred(.success) }
     withAnimation(.easeOut(duration: moved ? 0.14 : 0.2)) {
@@ -324,4 +328,81 @@ private struct CarrySpot: UIViewRepresentable {
   }
 
   func updateUIView(_ v: UIView, context: Context) { carry?.register(v, as: target) }
+}
+
+extension View {
+  /// A tile just carried into the place on screen glides from where its carried copy was let go
+  /// ([from], the copy's middle in the window) into its slot, above its neighbours, instead of
+  /// arriving on a puff of mist as if it were new (the owner, 10 Dec 2026: a folder carried from the
+  /// side menu into the folder shown beside it). [done] runs once it has landed.
+  func landsFrom(_ from: CGPoint?, done: @escaping () -> Void) -> some View {
+    modifier(LandsFrom(from: from, done: done))
+  }
+}
+
+private struct LandsFrom: ViewModifier {
+  var from: CGPoint?
+  var done: () -> Void
+  @State private var shift: CGSize = .zero
+  @State private var placed = false
+  @Environment(\.layoutDirection) private var direction
+
+  func body(content: Content) -> some View {
+    content
+      .offset(shift)
+      // Hidden for the frame or two before its place in the window is known, so it never shows in
+      // its slot first.
+      .opacity(from != nil && !placed ? 0 : 1)
+      .zIndex(from != nil ? 1 : 0)
+      .background(WindowFrameProbe { frame in land(frame) })
+  }
+
+  private func land(_ frame: CGRect) {
+    guard let from, !placed, frame.width > 0 else { return }
+    // Offsets mirror in Hebrew and Arabic; window points count from the left.
+    let dx = (from.x - frame.midX) * (direction == .rightToLeft ? -1 : 1)
+    var still = Transaction()
+    still.disablesAnimations = true
+    withTransaction(still) {
+      shift = CGSize(width: dx, height: from.y - frame.midY)
+      placed = true
+    }
+    DispatchQueue.main.async {
+      withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { shift = .zero }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { done() }
+    }
+  }
+}
+
+/// Reports its own frame in the window (UIKit's coordinates, right whichever way the device is held).
+private struct WindowFrameProbe: UIViewRepresentable {
+  var report: (CGRect) -> Void
+
+  func makeUIView(context: Context) -> Probe {
+    let v = Probe()
+    v.isUserInteractionEnabled = false
+    v.report = report
+    return v
+  }
+
+  func updateUIView(_ v: Probe, context: Context) {
+    v.report = report
+    v.setNeedsLayout()
+  }
+
+  final class Probe: UIView {
+    var report: ((CGRect) -> Void)?
+
+    override func layoutSubviews() {
+      super.layoutSubviews()
+      guard window != nil else { return }
+      let r = convert(bounds, to: nil)
+      DispatchQueue.main.async { [weak self] in self?.report?(r) }
+    }
+
+    override func didMoveToWindow() {
+      super.didMoveToWindow()
+      setNeedsLayout()
+    }
+  }
 }
