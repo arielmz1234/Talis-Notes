@@ -73,6 +73,10 @@ answers, review notes) is in [`appstore/LISTING.md`](appstore/LISTING.md), scree
   screenshot runs), description, keywords, support URL (https://talisnotes.github.io), the build from
   TestFlight, then *Add for Review* › *Submit*.
 
+**G. After the App Store launch**: update every place that says the app is Android-only (the
+website's hero, description, About and badges, the Play text, README, and anywhere outside the repo
+you've written about it). Claude will remind you and can do the website.
+
 ## 3. Done (7 Dec 2026): Google Drive on iPhone and iPad
 
 The iOS OAuth client "iPad and iPhone" is made in the Google Cloud project (bundle id `com.tali.notes`)
