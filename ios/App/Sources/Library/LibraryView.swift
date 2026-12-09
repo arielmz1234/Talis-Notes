@@ -37,6 +37,8 @@ struct LibraryView: View {
   @State private var addCardOpen = false
   /// The last run's crash report, offered once under the heading.
   @State private var crashReport = CrashLog.shared.pendingReport()
+  /// Which item's PDF closed the app, said in the crash banner (see `PdfGuard`).
+  @State private var pdfNote: String?
   /// The + menu's File: the system file picker, then what was picked becomes an item of its own.
   @State private var importing = false
   /// The + menu's Photo: the system photo picker (up to 30, as on Android).
@@ -77,6 +79,19 @@ struct LibraryView: View {
   @AppStorage("tourSeen") private var tourSeen = false
   /// Nothing backed up yet: the banner offering Google Drive (Android's `BackupBanner`).
   @State private var nudge = false
+
+  /// What the crash banner says when a PDF closed the app: the item it's in (one still in the library
+  /// first), or the file's name if it was being added.
+  private func unreadablePdfNote() -> String? {
+    guard let found = PdfGuard.found else { return nil }
+    if let name = found.adding { return L("pdf_unreadable_adding", name) }
+    let books = ((try? lib.db.notebooks()) ?? []).filter { !$0.draft }.sorted { ($0.deleted == nil ? 0 : 1) < ($1.deleted == nil ? 0 : 1) }
+    for n in books {
+      let rows = (try? lib.db.items(of: n.id)) ?? []
+      if rows.contains(where: { PictureRow($0)?.pdfSource?.pdf == found.pdf }) { return L("pdf_unreadable_in", n.title) }
+    }
+    return L("pdf_unreadable")
+  }
 
   var body: some View {
     page
@@ -646,15 +661,20 @@ struct LibraryView: View {
       if let report = crashReport {
         Spacer().frame(height: 16)
         CrashBanner(
+          note: pdfNote,
           onSend: {
             CrashReportSender.send(report)
             CrashLog.shared.dismiss()
+            PdfGuard.forget()
             withAnimation(.easeOut(duration: 0.2)) { crashReport = nil }
           },
           onDismiss: {
             CrashLog.shared.dismiss()
+            PdfGuard.forget()
             withAnimation(.easeOut(duration: 0.2)) { crashReport = nil }
-          })
+          }
+        )
+        .task { pdfNote = unreadablePdfNote() }
       }
       // Nothing backed up yet: a nudge to connect Google Drive (Android's `BackupBanner`).
       if nudge && lib.shelf != .trash && picked == nil {

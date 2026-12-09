@@ -5,6 +5,8 @@ import UIKit
 /// After an unexpected close, under the heading (Android's `CrashBanner`): the notebooks are safe,
 /// and the report can go to the developer in one tap.
 struct CrashBanner: View {
+  /// Said instead of "your notebooks are saved" when a PDF was to blame (see `PdfGuard`).
+  var note: String?
   var onSend: () -> Void
   var onDismiss: () -> Void
   @Environment(\.tali) private var c
@@ -13,7 +15,7 @@ struct CrashBanner: View {
     HStack(spacing: 4) {
       VStack(alignment: .leading, spacing: 2) {
         Text(L("tali_s_notes_closed_unexpectedly_last")).font(TaliType.titleSmall).foregroundStyle(c.ink)
-        Text(L("your_notebooks_are_saved_sending_the")).font(TaliType.bodySmall).foregroundStyle(c.inkMuted)
+        Text(note ?? L("your_notebooks_are_saved_sending_the")).font(TaliType.bodySmall).foregroundStyle(c.inkMuted)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       Button(action: onDismiss) {

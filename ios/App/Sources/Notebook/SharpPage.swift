@@ -19,6 +19,8 @@ final class SharpPage: @unchecked Sendable {
   }
 
   private let page: PDFPage
+  /// The PDF's id (`pdf-<id>.pdf`).
+  private let pdf: String
   /// Which PDF and page it is, for the pictures kept of it.
   let name: String
   /// The page's picture made on import, in the images folder.
@@ -46,15 +48,18 @@ final class SharpPage: @unchecked Sendable {
     return c
   }
 
-  private init(_ page: PDFPage, name: String, file: String) {
+  private init(_ page: PDFPage, pdf: String, name: String, file: String) {
     self.page = page
+    self.pdf = pdf
     self.name = name
     self.file = file
   }
 
-  /// The page a picture item shows, when it's an imported PDF page whose PDF is here.
+  /// The page a picture item shows, when it's an imported PDF page whose PDF is here and can be read
+  /// (one that crashed iOS's PDF reader is shown from its pictures only, see `PdfGuard`).
   static func of(_ row: ItemRow) -> (id: String, rect: CGRect, page: SharpPage)? {
     guard let p = PictureRow(row), p.crop == nil, let (id, index) = p.pdfSource, p.rect.width > 0, p.rect.height > 0 else { return nil }
+    if PdfGuard.isBad(id) { return nil }
     pagesLock.lock()
     defer { pagesLock.unlock() }
     if let had = known[p.file] { return (row.id, CGRect(p.rect), had) }
@@ -69,7 +74,7 @@ final class SharpPage: @unchecked Sendable {
       doc = d
     }
     guard let page = doc.page(at: index) else { return nil }
-    let sharp = SharpPage(page, name: "\(id)#\(index)", file: p.file)
+    let sharp = SharpPage(page, pdf: id, name: "\(id)#\(index)", file: p.file)
     known[p.file] = sharp
     return (row.id, CGRect(p.rect), sharp)
   }
@@ -183,7 +188,7 @@ final class SharpPage: @unchecked Sendable {
     let s = rect.width / w
     cg.translateBy(x: rect.minX, y: rect.maxY)
     cg.scaleBy(x: s, y: -s)
-    page.draw(with: .mediaBox, to: cg)
+    PdfGuard.reading(pdf) { page.draw(with: .mediaBox, to: cg) }
     cg.restoreGState()
   }
 }

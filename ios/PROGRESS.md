@@ -15,6 +15,27 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 9 Dec 2026, late: a PDF that crashes iOS is read only once
+
+A friend's sideloaded copy closed at every backup (crash reports: SIGSEGV inside CoreGraphics'
+`CGPDFScannerScan` under PDFKit's page drawing, on a Swift task). The PDF also crashed Apple Notes:
+a broken (or malicious) PDF hitting a bug in iOS 27.2.1's own PDF reader. With *Also keep a PDF of
+each notebook* on, every backup drew each imported PDF from its file (`CloudBackup.makePdf`, Export
+at Balanced), so it crashed every time. Turning that switch off stopped it.
+
+`Data/PdfGuard.swift`: a crash in Apple's reader can't be caught, so before a PDF's pages are read
+(`SharpPage.draw` with its own lines: export, backup PDFs, zooming in, previews; and the page pictures
+made on import, `Library.renderPDF`) a note naming the PDF is written to `PdfReading/`, removed when
+done. `CrashLog.collectLastRun` hands what the last run left to `PdfGuard.collectLastRun`: if it ended
+with a signal whose backtrace has PDFKit or CoreGraphics in it, or closed on screen with nothing to
+say why, the PDF is added to `unreadablePdfs` (UserDefaults) and never read again: `SharpPage.of`
+gives nil, so its pages show, export and back up from the pictures made on import. One that crashed
+while being added has its files removed. The crash banner says which item (`pdf_unreadable_in`,
+`pdf_unreadable`, `pdf_unreadable_adding`, iOS-only strings in `tools/ios_strings.json`, six
+languages), and the report gets a RECOVERED line naming the PDF. `AppTests/PdfGuardTests`. Built
+and tested in CI only; a real crashing PDF wasn't tried (the friend's file isn't here). The Android
+app reads PDFs with `PdfRenderer` in the same process and could get the same guard.
+
 ## 9 Dec 2026, night: a pinch zooms a third less
 
 The owner (comparing with Samsung Notes): a pinch zoomed too much. Like Android 1.0.83, a pinch now

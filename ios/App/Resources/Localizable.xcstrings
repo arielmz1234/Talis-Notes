@@ -19558,6 +19558,129 @@
         }
       }
     },
+    "pdf_unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It closed while reading a PDF. That PDF now shows from its page pictures, so it can't close the app again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se cerró al leer un PDF. Ese PDF ahora se muestra con las imágenes de sus páginas, así que no volverá a cerrar la app."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'app s'est fermée en lisant un PDF. Ce PDF s'affiche désormais à partir des images de ses pages et ne fermera plus l'app."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele fechou ao ler um PDF. Agora esse PDF aparece pelas imagens das páginas, então não vai fechar o app de novo."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُغلق أثناء قراءة ملف PDF. يظهر هذا الملف الآن من صور صفحاته، فلن يغلق التطبيق مرة أخرى."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "האפליקציה נסגרה בזמן קריאת PDF. מעכשיו ה-PDF הזה מוצג מתמונות העמודים שלו, כך שהוא לא יסגור את האפליקציה שוב."
+          }
+        }
+      }
+    },
+    "pdf_unreadable_adding": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It closed while adding “%1$@”: iOS can't read that PDF. Your notebooks are saved."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se cerró al añadir “%1$@”: iOS no puede leer ese PDF. Tus cuadernos están guardados."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'app s'est fermée en ajoutant « %1$@ » : iOS ne peut pas lire ce PDF. Vos carnets sont enregistrés."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele fechou ao adicionar “%1$@”: o iOS não consegue ler esse PDF. Seus cadernos estão salvos."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُغلق أثناء إضافة \"%1$@\": لا يستطيع iOS قراءة ملف PDF هذا. دفاترك محفوظة."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "האפליקציה נסגרה בזמן הוספת \"%1$@\": ‏iOS לא יכול לקרוא את ה-PDF הזה. המחברות שלך שמורות."
+          }
+        }
+      }
+    },
+    "pdf_unreadable_in": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It closed while reading the PDF in “%1$@”. That PDF now shows from its page pictures, so it can't close the app again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se cerró al leer el PDF de “%1$@”. Ese PDF ahora se muestra con las imágenes de sus páginas, así que no volverá a cerrar la app."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'app s'est fermée en lisant le PDF de « %1$@ ». Ce PDF s'affiche désormais à partir des images de ses pages et ne fermera plus l'app."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele fechou ao ler o PDF em “%1$@”. Agora esse PDF aparece pelas imagens das páginas, então não vai fechar o app de novo."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُغلق أثناء قراءة ملف PDF في \"%1$@\". يظهر هذا الملف الآن من صور صفحاته، فلن يغلق التطبيق مرة أخرى."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "האפליקציה נסגרה בזמן קריאת ה-PDF שב\"%1$@\". מעכשיו ה-PDF הזה מוצג מתמונות העמודים שלו, כך שהוא לא יסגור את האפליקציה שוב."
+          }
+        }
+      }
+    },
     "pdfs_from_other_apps": {
       "extractionState": "manual",
       "localizations": {

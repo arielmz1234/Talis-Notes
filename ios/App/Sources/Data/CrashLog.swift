@@ -69,8 +69,12 @@ final class CrashLog: NSObject, MXMetricManagerSubscriber, @unchecked Sendable {
   private func collectLastRun() {
     let fm = FileManager.default
     var caught = false
+    // Whether a PDF being read can be to blame: a crash inside Apple's PDF reader, or a close nothing
+    // explained (a huge PDF can run it out of memory).
+    var pdfBlamed = false
     if let text = try? String(contentsOf: signalFile, encoding: .utf8), !text.isEmpty {
       caught = true
+      pdfBlamed = text.contains("PDFKit") || text.contains("CoreGraphics")
       // "SIGNAL <number> <seconds since 1970>" and then the backtrace.
       let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
       let parts = lines.first?.split(separator: " ") ?? []
@@ -85,8 +89,11 @@ final class CrashLog: NSObject, MXMetricManagerSubscriber, @unchecked Sendable {
       if !caught {
         write(header(fatal: true, at: when) + "\nExit: closed while on screen (frozen until iOS closed it, out of memory, or a crash nothing else saw)\n", fatal: true)
       }
+      if !caught { pdfBlamed = true }
       try? fm.removeItem(at: onScreenFile)
     }
+    // A PDF being read when it ended is never read again (see `PdfGuard`).
+    PdfGuard.collectLastRun(crashed: pdfBlamed)
   }
 
   fileprivate func cameOnScreen() {

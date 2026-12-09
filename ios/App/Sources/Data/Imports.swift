@@ -54,7 +54,7 @@ extension Library {
       guard w > 0, h > 0 else { continue }
       let scale = min(Self.pdfRenderWidth / w, Self.pdfRenderMaxSide / max(w, h))
       let size = CGSize(width: max((w * scale).rounded(), 1), height: max((h * scale).rounded(), 1))
-      let picture = page.thumbnail(of: size, for: .mediaBox)
+      let picture = PdfGuard.reading(pdfId, adding: url.lastPathComponent) { page.thumbnail(of: size, for: .mediaBox) }
       let name = kept ? PictureRow.pdfPageFile(pdf: pdfId, page: i, unique: newId()) : "\(newId()).jpg"
       guard let jpeg = Self.onWhite(picture).jpegData(compressionQuality: 0.88) else { continue }
       try? jpeg.write(to: images.appendingPathComponent(name))
