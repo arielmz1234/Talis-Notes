@@ -103,6 +103,15 @@ val COVER_COLORS =
 class NotesRepository(private val context: Context) {
   private val db = NotesDb(context)
 
+  /**
+   * Folders deleted on this device, never brought back by a merge (Drive's catch-up, a restore):
+   * every notebook file and settings file on Drive carries the folders as they were, and another
+   * device (her phone) still has them, so a deleted folder kept coming back (Tali, 9 Dec 2026).
+   */
+  private val goneFolders = context.getSharedPreferences("deleted_folders", Context.MODE_PRIVATE)
+
+  private fun deletedFolderIds(): Set<String> = goneFolders.all.keys
+
   /** Every database write goes through one thread so edits land in order. */
   private val writer = Dispatchers.IO.limitedParallelism(1)
   private val scope = CoroutineScope(SupervisorJob() + writer)
@@ -416,6 +425,7 @@ class NotesRepository(private val context: Context) {
           w.delete("folders", "id=?", arrayOf(f))
         }
         w.setTransactionSuccessful()
+        goneFolders.edit().apply { for (f in gone) putLong(f, now) }.apply()
       } finally {
         w.endTransaction()
       }
@@ -798,6 +808,14 @@ class NotesRepository(private val context: Context) {
               arrayOf(id),
             )
             w.execSQL("INSERT OR REPLACE INTO main.items SELECT * FROM bk.items WHERE notebook_id = ?", arrayOf(id))
+          }
+          // Folders deleted here stay deleted: what was inside them from the backup lands outside.
+          for (chunk in deletedFolderIds().chunked(400)) {
+            val marks = chunk.joinToString(",") { "?" }
+            val ids = chunk.toTypedArray<Any>()
+            w.execSQL("DELETE FROM main.folders WHERE id IN ($marks)", ids)
+            w.execSQL("UPDATE main.folders SET parent_id = NULL WHERE parent_id IN ($marks)", ids)
+            w.execSQL("UPDATE main.notebooks SET folder_id = NULL WHERE folder_id IN ($marks)", ids)
           }
           w.setTransactionSuccessful()
         } finally {
