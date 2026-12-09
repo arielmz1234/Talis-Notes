@@ -73,7 +73,23 @@ sealed interface DropTarget {
   }
 
   data class Folder(override val folderId: String) : DropTarget
+
+  /**
+   * A carried folder let go by the edge of another: it takes that folder's place among the folders
+   * beside it (in [parentId]), just before or [after] it. The middle of a folder still puts it inside.
+   */
+  data class Beside(val neighbour: String, val after: Boolean, val parentId: String?) : DropTarget {
+    override val folderId: String?
+      get() = parentId
+  }
 }
+
+/** Which edges of a folder's drop spot set a carried folder beside it: none, top and bottom (a row
+ *  in the side menu), or start and end (a tile in the grid). */
+enum class DropEdges { NONE, ROW, TILE }
+
+/** A spot that takes drops, where it is on screen, and what its edges do. */
+private class Spot(val target: DropTarget, val rect: Rect, val edges: DropEdges, val parentId: String?, val after: Boolean, val rtl: Boolean, val gap: Float)
 
 /** The library's one hold: the open menu's rows, and what's being carried. */
 @Stable
@@ -152,14 +168,19 @@ class LibraryHold {
   /** Every spot that takes drops, by its own key: a folder is both a tile and a side-menu row, and
    *  keyed by the folder alone the row's place overwrote the tile's (dropping on a folder tile
    *  failed on tablets, where the side menu shows). */
-  private val targets = HashMap<Any, Pair<DropTarget, Rect>>()
+  private val targets = HashMap<Any, Spot>()
   /** Whether [HoldItem] may go to [DropTarget] (not into itself, not where it already is). */
   var accepts: (HoldItem, DropTarget) -> Boolean = { _, _ -> true }
   var onDrop: (HoldItem, DropTarget) -> Unit = { _, _ -> }
 
-  fun placeTarget(spot: Any, target: DropTarget, rect: Rect) {
-    targets[spot] = target to rect
+  fun placeTarget(spot: Any, target: DropTarget, rect: Rect, edges: DropEdges = DropEdges.NONE, parentId: String? = null, after: Boolean = true, rtl: Boolean = false, gap: Float = 0f) {
+    targets[spot] = Spot(target, rect, edges, parentId, after, rtl, gap)
   }
+
+  /** Where a carried folder let go now would land beside another: a line in window coordinates,
+   *  drawn over the carried copy (which would hide it: the finger is right by it). */
+  var line by mutableStateOf<Pair<Offset, Offset>?>(null)
+    private set
 
   fun dropTarget(spot: Any) {
     targets.remove(spot)
@@ -178,10 +199,43 @@ class LibraryHold {
     at = finger
     val what = item ?: return
     // Visible targets only: a list clips a row scrolled away to nothing.
-    val now = targets.values.firstOrNull { (t, r) -> r.width > 0f && r.height > 0f && r.contains(finger) && accepts(what, t) }?.first
+    val hit = targets.values.firstNotNullOfOrNull { s -> if (s.rect.width > 0f && s.rect.height > 0f && s.rect.contains(finger)) aim(what, s, finger)?.let { s to it } else null }
+    val now = hit?.second
+    line = hit?.let { (s, t) -> (t as? DropTarget.Beside)?.let { lineFor(s, it) } }
     if (now != over) {
       over = now
       if (now != null) haptic?.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+  }
+
+  /** What [what] let go at [finger] on [s] would do, if it's allowed. A folder by a folder's edge goes
+   *  beside it; anywhere else on a spot, inside it. Nothing where going beside would change nothing. */
+  private fun aim(what: HoldItem, s: Spot, finger: Offset): DropTarget? {
+    val t = s.target
+    if (what is HoldItem.Folder && t is DropTarget.Folder && s.edges != DropEdges.NONE) {
+      val along =
+        if (s.edges == DropEdges.ROW) (finger.y - s.rect.top) / s.rect.height
+        else ((finger.x - s.rect.left) / s.rect.width).let { if (s.rtl) 1f - it else it }
+      val edge = if (s.edges == DropEdges.ROW) ROW_EDGE else TILE_EDGE
+      val beside =
+        when {
+          along < edge -> DropTarget.Beside(t.folderId, after = false, parentId = s.parentId)
+          along > 1f - edge && s.after -> DropTarget.Beside(t.folderId, after = true, parentId = s.parentId)
+          else -> null
+        }
+      if (beside != null) return beside.takeIf { accepts(what, it) }
+    }
+    return t.takeIf { accepts(what, it) }
+  }
+
+  private fun lineFor(s: Spot, b: DropTarget.Beside): Pair<Offset, Offset> {
+    val r = s.rect
+    return if (s.edges == DropEdges.ROW) {
+      val y = if (b.after) r.bottom else r.top
+      Offset(r.left + s.gap, y) to Offset(r.right - s.gap, y)
+    } else {
+      val x = if (b.after != s.rtl) r.right + s.gap else r.left - s.gap
+      Offset(x, r.top + r.height * 0.1f) to Offset(x, r.bottom - r.height * 0.1f)
     }
   }
 
@@ -192,11 +246,17 @@ class LibraryHold {
     item = null
     image = null
     over = null
+    line = null
     if (what != null && target != null) onDrop(what, target)
   }
 }
 
 val LocalLibraryHold = staticCompositionLocalOf<LibraryHold?> { null }
+
+/** The share of a side-menu row at its top and at its bottom, and of a folder tile at either side,
+ *  where a carried folder goes beside it rather than into it. */
+private const val ROW_EDGE = 0.3f
+private const val TILE_EDGE = 0.25f
 
 private fun LayoutCoordinates.screenRect(): Rect = Rect(positionOnScreen(), size.toSize())
 
@@ -234,16 +294,24 @@ fun HoldMenuItem(
   DropdownMenuItem(text = text, onClick = onClick, leadingIcon = leadingIcon, modifier = Modifier.holdRow(ring, key, onClick).then(modifier))
 }
 
-/** A folder (or All notebooks) that carried cards can be dropped on. */
-fun Modifier.dropSpot(target: DropTarget): Modifier = composed {
+/**
+ * A folder (or All notebooks) that carried cards can be dropped on. With [edges], a folder carried to
+ * its edge goes beside it, among the folders in [parentId] ([after]: also past its far edge; a side-menu
+ * row with its folders unfolded under it takes only its top, its bottom being where they start), shown
+ * by a line ([gap]: a tile's line sits that far outside it, half the space to the next; a row's is
+ * inset that much at its ends).
+ */
+fun Modifier.dropSpot(target: DropTarget, edges: DropEdges = DropEdges.NONE, parentId: String? = null, after: Boolean = true, gap: androidx.compose.ui.unit.Dp = 8.dp): Modifier = composed {
   val hold = LocalLibraryHold.current
   if (hold == null) {
     this
   } else {
     val spot = remember { Any() }
     val now by rememberUpdatedState(target)
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val gapPx = with(LocalDensity.current) { gap.toPx() }
     DisposableEffect(hold) { onDispose { hold.dropTarget(spot) } }
-    this.onGloballyPositioned { hold.placeTarget(spot, now, it.boundsInWindow()) }
+    this.onGloballyPositioned { hold.placeTarget(spot, now, it.boundsInWindow(), edges, parentId, after, rtl, gapPx) }
   }
 }
 
@@ -369,6 +437,30 @@ fun CarryLayer() {
         .padding(8.dp)
     ) {
       Image(image, null, Modifier.size(with(density) { image.width.toDp() }, with(density) { image.height.toDp() }))
+    }
+    // Where a carried folder would land beside another: an accent line with a dot at its start.
+    val line = hold.line
+    val last = remember { arrayOfNulls<Pair<Offset, Offset>>(1) }
+    if (line != null) last[0] = line
+    val shown by androidx.compose.animation.core.animateFloatAsState(if (line != null) 1f else 0f, androidx.compose.animation.core.tween(140), label = "besideLine")
+    val accent = c.accent
+    // Above the copy, whose shadow's elevation lifts it over anything drawn flat; no shadow of its own.
+    androidx.compose.foundation.Canvas(
+      Modifier.fillMaxSize().graphicsLayer {
+        shadowElevation = 20.dp.toPx()
+        ambientShadowColor = androidx.compose.ui.graphics.Color.Transparent
+        spotShadowColor = androidx.compose.ui.graphics.Color.Transparent
+      }
+    ) {
+      val (a, b) = last[0] ?: return@Canvas
+      if (shown <= 0f) return@Canvas
+      val from = a - origin[0]
+      val to = from + (b - a) * shown
+      val halo = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f * shown)
+      drawLine(halo, from, to, 7.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+      drawCircle(halo, 7.dp.toPx(), from)
+      drawLine(accent.copy(alpha = shown), from, to, 3.5.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+      drawCircle(accent.copy(alpha = shown), 4.5.dp.toPx(), from)
     }
   }
 }

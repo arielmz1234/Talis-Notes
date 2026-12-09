@@ -320,10 +320,11 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
   /** The colour a new folder in [parentId] starts with: its parent's, or the next cover colour. */
   fun nextFolderColor(parentId: String?): Int = parentId?.let { p -> folders.value.firstOrNull { it.id == p }?.color } ?: COVER_COLORS[folders.value.size % COVER_COLORS.size]
 
-  /** Moves a folder into [parentId]; a folder can't go inside itself or one of its own folders. */
-  fun moveFolder(id: String, parentId: String?) {
+  /** Moves a folder into [parentId] (at [index] among the folders there, else after them); a folder
+   *  can't go inside itself or one of its own folders. */
+  fun moveFolder(id: String, parentId: String?, index: Int? = null) {
     if (parentId != null && (parentId == id || parentId in descendants(folders.value, id))) return
-    repo.moveFolder(id, parentId)
+    repo.moveFolder(id, parentId, index)
   }
 
   fun renameFolder(id: String, name: String) = repo.renameFolder(id, name.ifBlank { tr(R.string.folder) })

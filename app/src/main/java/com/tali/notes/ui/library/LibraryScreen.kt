@@ -278,14 +278,29 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     if (folder != null) arrived = arrived + (id to folder)
     if (currentFolder != null && folder != currentFolder.id) vanish(id, gridOnly = true) { vm.moveToFolder(id, folder) } else vm.moveToFolder(id, folder)
   }
-  fun moveFolderTo(f: Folder, parent: String?) {
-    if (f.parentId == parent) return
+  fun moveFolderTo(f: Folder, parent: String?, index: Int? = null) {
+    if (f.parentId == parent) {
+      // Only its place among the folders beside it.
+      if (index != null) vm.moveFolder(f.id, parent, index)
+      return
+    }
     // Moved to the top level, it arrives on a puff in All folders.
     arrived = arrived + (f.id to (parent ?: LibraryViewModel.ALL_FOLDERS))
     // Moved out of the folder on screen (or out of the top level, in All folders), its tile puffs
     // away; it stays in the sidebar's tree.
     val leaves = (currentFolder != null && f.parentId == currentFolder.id && parent != currentFolder.id) || (inAllFolders && f.parentId == null && parent != null)
-    if (leaves) vanish(f.id, gridOnly = true) { vm.moveFolder(f.id, parent) } else vm.moveFolder(f.id, parent)
+    if (leaves) vanish(f.id, gridOnly = true) { vm.moveFolder(f.id, parent, index) } else vm.moveFolder(f.id, parent, index)
+  }
+  // The folders in [parent], in their order.
+  fun foldersIn(parent: String?) = folders.filter { f -> (f.parentId?.takeIf { p -> folders.any { it.id == p } }) == parent }
+  // Where a folder let go beside another lands among the folders there; null if that's where it is.
+  fun besideIndex(f: Folder, to: DropTarget.Beside): Int? {
+    val others = foldersIn(to.parentId).filter { it.id != f.id }
+    val n = others.indexOfFirst { it.id == to.neighbour }
+    if (n < 0) return null
+    val at = n + if (to.after) 1 else 0
+    if (f.parentId == to.parentId && foldersIn(to.parentId).indexOfFirst { it.id == f.id } == at) return null
+    return at
   }
   // Holding a card and moving on: slide through its menu, or carry it to a folder (`LibraryHold.kt`).
   val hold = remember { LibraryHold() }
@@ -296,7 +311,8 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       is HoldItem.Folder ->
         folders.firstOrNull { it.id == item.id }?.let { f ->
           val into = to.folderId
-          into != f.parentId && into != f.id && (into == null || into !in descendants(folders, f.id))
+          val allowed = into != f.id && (into == null || into !in descendants(folders, f.id))
+          if (to is DropTarget.Beside) allowed && to.neighbour != f.id && besideIndex(f, to) != null else allowed && into != f.parentId
         } == true
     }
   }
@@ -310,8 +326,10 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       }
       is HoldItem.Folder -> folders.firstOrNull { it.id == item.id }?.let { f ->
         val from = f.parentId
-        moveFolderTo(f, to.folderId)
-        vm.offerUndo(com.tali.notes.later(R.string.n_moved_to_n, f.name, place)) { vm.moveFolder(f.id, from) }
+        val wasAt = foldersIn(from).indexOfFirst { it.id == f.id }
+        moveFolderTo(f, to.folderId, (to as? DropTarget.Beside)?.let { besideIndex(f, it) })
+        // Only moving it along among the same folders needs no undo: it's in plain sight.
+        if (from != to.folderId) vm.offerUndo(com.tali.notes.later(R.string.n_moved_to_n, f.name, place)) { vm.moveFolder(f.id, from, wasAt) }
       }
     }
   }
@@ -647,7 +665,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
             if ((currentFolder != null || inAllFolders) && !inTrash && query.isBlank()) {
               item(key = "folders-label", span = { GridItemSpan(maxLineSpan) }) { SectionLabel(stringResource(R.string.folders)) }
               items(subfolders, key = { "folder-" + it.id }) { f ->
-                PuffBox(leaving = f.id in vanishing || f.id in leavingGrid, appearing = f.id in freshFolders || arrived[f.id] == selected) {
+                PuffBox(leaving = f.id in vanishing || f.id in leavingGrid, appearing = f.id in freshFolders || arrived[f.id] == selected, modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)) {
                 val key = folderPick(f.id)
                 FolderTile(
                   f,
@@ -1060,6 +1078,10 @@ private fun Sidebar(
         Box(Modifier.graphicsLayer { alpha = if (carried) 0.35f else 1f }.holdToCarry(HoldItem.Folder(f.id), { menu }, { menu = false })) {
           NavRow(
             drop = DropTarget.Folder(f.id),
+            dropEdges = DropEdges.ROW,
+            dropParent = f.parentId?.takeIf { p -> folders.any { it.id == p } },
+            // Unfolded, the folders inside it start right under it, so its bottom edge puts it inside.
+            dropAfter = !(hasChildren && expanded),
             wash = folderWash(Color(f.color)),
             icon = {
               Icon(if (lit == f.id) Icons.Outlined.FolderOpen else Icons.Outlined.Folder, null, tint = Color(f.color), modifier = Modifier.size(20.dp))
@@ -1283,7 +1305,7 @@ private val NAV_ROW = 44.dp
 private const val ALL_NOTEBOOKS = "\u0000all"
 
 @Composable
-private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int?, selected: Boolean, nav: SlidingSelection, key: Any, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, wash: Brush? = null, drop: DropTarget? = null) {
+private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int?, selected: Boolean, nav: SlidingSelection, key: Any, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, wash: Brush? = null, drop: DropTarget? = null, dropEdges: DropEdges = DropEdges.NONE, dropParent: String? = null, dropAfter: Boolean = true) {
   val c = Tali.colors
   val ink by animateColorAsState(if (selected) c.ink else c.inkMuted, tween(220), label = "navInk")
   // A card carried over it (a folder, or All notebooks) outlines it.
@@ -1292,7 +1314,7 @@ private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int?, sel
   val lift by animateFloatAsState(if (over) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "dropLift")
   Row(
     Modifier.slidingOption(nav, key, wash)
-      .then(if (drop != null) Modifier.dropSpot(drop) else Modifier)
+      .then(if (drop != null) Modifier.dropSpot(drop, dropEdges, dropParent, dropAfter) else Modifier)
       .graphicsLayer {
         scaleX = 1f + 0.03f * lift
         scaleY = 1f + 0.03f * lift
@@ -1745,7 +1767,7 @@ private fun FolderTile(
   val tint = Color(f.color)
   val count = notebooks.count { it.folderId == f.id }
   val inner = folders.count { it.parentId == f.id }
-  Box(Modifier.graphicsLayer { alpha = fade }.holdToCarry(if (picking) null else HoldItem.Folder(f.id), { menu }, { menu = false }).dropSpot(DropTarget.Folder(f.id))) {
+  Box(Modifier.graphicsLayer { alpha = fade }.holdToCarry(if (picking) null else HoldItem.Folder(f.id), { menu }, { menu = false }).dropSpot(DropTarget.Folder(f.id), DropEdges.TILE, parentId = f.parentId?.takeIf { p -> folders.any { it.id == p } }, gap = 12.dp)) {
     Row(
       Modifier.scale(scale)
         .fillMaxWidth()

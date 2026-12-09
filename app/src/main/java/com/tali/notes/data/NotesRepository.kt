@@ -386,19 +386,34 @@ class NotesRepository(private val context: Context) {
 
   fun recolorFolder(id: String, color: Int) = updateFolder(id) { put("color", color) }
 
-  /** Moves a folder into another folder, or to the top level with null. */
-  fun moveFolder(id: String, parentId: String?) {
+  /**
+   * Moves a folder into another folder, or to the top level with null: to place [index] among the
+   * folders there (the others renumbered in their order), or, moved in from elsewhere, after them.
+   */
+  fun moveFolder(id: String, parentId: String?, index: Int? = null) {
     scope.launch {
-      val name = db.readableDatabase.rawQuery("SELECT name FROM folders WHERE id=?", arrayOf(id)).use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: return@launch
-      db.writableDatabase.update(
-        "folders",
-        ContentValues().apply {
-          put("parent_id", parentId)
-          put("name", freeFolderName(name, parentId, except = id))
-        },
-        "id=?",
-        arrayOf(id),
-      )
+      val w = db.writableDatabase
+      val (name, from) = w.rawQuery("SELECT name, parent_id FROM folders WHERE id=?", arrayOf(id)).use { c -> if (c.moveToFirst()) c.getString(0) to (if (c.isNull(1)) null else c.getString(1)) else null } ?: return@launch
+      val others = w.rawQuery("SELECT id FROM folders WHERE IFNULL(parent_id, '') = ? AND id != ? ORDER BY position, created", arrayOf(parentId ?: "", id)).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+      val at = index ?: if (from != parentId) others.size else null
+      w.beginTransaction()
+      try {
+        w.update(
+          "folders",
+          ContentValues().apply {
+            put("parent_id", parentId)
+            put("name", freeFolderName(name, parentId, except = id))
+          },
+          "id=?",
+          arrayOf(id),
+        )
+        if (at != null) {
+          others.toMutableList().apply { add(at.coerceIn(0, size), id) }.forEachIndexed { i, f -> w.update("folders", ContentValues().apply { put("position", i) }, "id=?", arrayOf(f)) }
+        }
+        w.setTransactionSuccessful()
+      } finally {
+        w.endTransaction()
+      }
       reload()
     }
   }
