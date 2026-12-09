@@ -426,8 +426,8 @@ final class CloudBackup {
 
   /// Merges one backup file into the library (off the main thread), then any settings it carries.
   private func merge(_ data: Data, into lib: Library) async throws -> MergeResult {
-    let db = lib.db, folders = AppFiles.folders
-    let (result, settings) = try await Task.detached { try BackupArchive.restore(data, into: db, folders: folders) }.value
+    let db = lib.db, folders = AppFiles.folders, gone = Library.deletedFolders
+    let (result, settings) = try await Task.detached { try BackupArchive.restore(data, into: db, folders: folders, deletedFolders: gone) }.value
     if let settings { AppFiles.mergeSettings(settings) }
     return result
   }

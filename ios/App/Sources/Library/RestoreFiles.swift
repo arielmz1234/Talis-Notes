@@ -7,7 +7,7 @@ import TaliCore
 enum RestoreFiles {
   /// [urls]: picked files (security-scoped). [failed]: some file couldn't be read as a backup.
   @MainActor static func restore(_ urls: [URL], into lib: Library) async -> (result: MergeResult, failed: Bool) {
-    let db = lib.db, folders = AppFiles.folders
+    let db = lib.db, folders = AppFiles.folders, gone = Library.deletedFolders
     let (total, failed, settings) = await Task.detached { () -> (MergeResult, Bool, [String]) in
       var total = MergeResult()
       var failed = false
@@ -18,7 +18,7 @@ enum RestoreFiles {
         let open = url.startAccessingSecurityScopedResource()
         defer { if open { url.stopAccessingSecurityScopedResource() } }
         do {
-          let (r, s) = try BackupArchive.restore(try Data(contentsOf: url), into: db, folders: folders)
+          let (r, s) = try BackupArchive.restore(try Data(contentsOf: url), into: db, folders: folders, deletedFolders: gone)
           total.added += r.added
           total.updated += r.updated
           total.kept += r.kept

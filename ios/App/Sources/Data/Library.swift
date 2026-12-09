@@ -295,8 +295,17 @@ final class Library {
   func deleteFolder(_ id: String) {
     // Everything in it goes too, as on Android; the notebooks to Recently deleted.
     leaveFolder(id)
+    let gone = [id] + FolderTree.descendants(of: id, in: folders)
     try? db.deleteFolder(id, at: nowMillis())
+    // Remembered, so a merge (Drive's catch-up, a restore) never brings them back.
+    Library.deletedFolders.formUnion(gone)
     reload()
+  }
+
+  /// Folders deleted on this device (as Android's `deleted_folders`).
+  nonisolated static var deletedFolders: Set<String> {
+    get { Set(UserDefaults.standard.stringArray(forKey: "deletedFolders") ?? []) }
+    set { UserDefaults.standard.set(Array(newValue), forKey: "deletedFolders") }
   }
 
   /// Numbers any notebooks and folders that share a name with an older one in the same place (at

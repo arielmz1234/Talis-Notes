@@ -14,8 +14,9 @@ extension NotesDb {
   /// Merges the notebooks database at [path] into this one, as Android's `mergeFrom`: folders are
   /// added if new; a notebook is added if new here or replaces this one if the backup's copy was
   /// edited later; nothing here is deleted or overwritten with an older copy. Backups from older
-  /// schemas work (missing columns get their defaults).
-  public func merge(from path: String) throws -> MergeResult {
+  /// schemas work (missing columns get their defaults). Folders in [deletedFolders] (deleted on this
+  /// device) stay deleted: what was inside them lands outside.
+  public func merge(from path: String, deletedFolders: Set<String> = []) throws -> MergeResult {
     try exec("ATTACH DATABASE '\(path.replacingOccurrences(of: "'", with: "''"))' AS bk")
     defer { try? exec("DETACH DATABASE bk") }
     let nbCols = Set(try query("PRAGMA bk.table_info(notebooks)", []) { $0.text(1) ?? "" })
@@ -61,6 +62,13 @@ extension NotesDb {
           "INSERT OR REPLACE INTO main.items (id,notebook_id,z,kind,pen,color,size,payload,l,t,r,b) SELECT id,notebook_id,z,kind,pen,color,size,payload,l,t,r,b FROM bk.items WHERE notebook_id = ?",
           [.text(id)])
         result.changed.insert(id)
+      }
+      // Every notebook file and settings file on Drive carries the folders as they were, and another
+      // device may still have them, so a deleted folder kept coming back (Tali, 9 Dec 2026).
+      for id in deletedFolders {
+        try run("DELETE FROM main.folders WHERE id = ?", [.text(id)])
+        try run("UPDATE main.folders SET parent_id = NULL WHERE parent_id = ?", [.text(id)])
+        try run("UPDATE main.notebooks SET folder_id = NULL WHERE folder_id = ?", [.text(id)])
       }
       try exec("COMMIT")
     } catch {
@@ -249,7 +257,7 @@ public enum BackupArchive {
   }
 
   /// Restores [zip] by merging into [db]. Returns the merge and the backup's settings.json, if any.
-  public static func restore(_ zip: Data, into db: NotesDb, folders: Folders) throws -> (MergeResult, String?) {
+  public static func restore(_ zip: Data, into db: NotesDb, folders: Folders, deletedFolders: Set<String> = []) throws -> (MergeResult, String?) {
     let fm = FileManager.default
     let z: Zip.Reader
     do { z = try Zip.Reader(zip) } catch { throw Failure.notABackup }
@@ -283,7 +291,7 @@ public enum BackupArchive {
         thumbs[base] = e
       }
     }
-    let result = try db.merge(from: dbURL.path)
+    let result = try db.merge(from: dbURL.path, deletedFolders: deletedFolders)
     for (name, e) in thumbs where result.changed.contains((name as NSString).deletingPathExtension) {
       try? z.read(e).write(to: folders.thumbs.appendingPathComponent(name))
     }

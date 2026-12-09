@@ -20,6 +20,23 @@ struct BackupTests {
     ItemRow(id: id, z: 1, kind: 0, pen: "FINELINER", color: -1, size: 2.4, payload: InkCodecTests.androidStroke, l: 0, t: 0, r: 1, b: 1)
   }
 
+  /// A folder deleted here stays deleted when a backup that still has it is merged (Tali, 9 Dec 2026).
+  @Test func aDeletedFolderIsNotBroughtBack() throws {
+    let here = folders()
+    let db = try NotesDb(path: ":memory:")
+    try db.insert(Folder(id: "f", name: "Statics", color: 1, position: 0))
+    try db.insert(Folder(id: "g", name: "Week 1", color: 1, position: 0, parentId: "f"))
+    try db.insert(Folder(id: "k", name: "Dynamics", color: 1, position: 1))
+    try db.insert(notebook("a", "Beams", updated: 10, folder: "g"))
+    let zip = try BackupArchive.write(db: db, settingsJSON: nil, folders: here, now: 1)
+
+    let other = try NotesDb(path: ":memory:")
+    try other.insert(Folder(id: "k", name: "Dynamics", color: 1, position: 1))
+    _ = try BackupArchive.restore(zip, into: other, folders: folders(), deletedFolders: ["f", "g"])
+    #expect(try other.folders().map(\.id) == ["k"])
+    #expect(try other.notebooks().first?.folderId == nil)
+  }
+
   @Test func aBackupRestoresIntoAnotherDevice() throws {
     let here = folders()
     let db = try NotesDb(path: ":memory:")
