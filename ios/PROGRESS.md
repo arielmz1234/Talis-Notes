@@ -30,6 +30,11 @@ iCloud, then iCloud as an update a few days later (the App ID and container are 
 - **Not checked**: the job can't run until the secrets exist; its first run may need fixing
   (signing on a fresh runner is the likely spot: if xcodebuild can't make a development certificate,
   archive unsigned and let the export's cloud signing sign it, or keep a distribution .p12 as a secret).
+- Later the same evening: `appstore/LISTING.md` (every App Store Connect field, Apple's twin of
+  `play/README.md`); the privacy policy covers iPad and iPhone (`site/privacy.html`, also pushed to
+  `talisnotes/talisnotes.github.io`); a *store_shots* option of *Run workflow* (job *App Store
+  screenshots*: ScreenshotTests on the 13-inch iPad and a 6.9-inch iPhone (`iphonemax` in
+  `ci-shots.sh`, iPhone 17/16 Pro Max), light and dark, status bar at 9:41 via `STORE=1`).
 - iCloud still off; next: the `iCloud.com.tali.notes` entitlement and an `ICloudDestination` (line ~132).
 
 ## 9 Dec 2026: Mirror flips pictures, crop Reset, the camera's flip and flash

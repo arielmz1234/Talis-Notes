@@ -11,13 +11,22 @@ iphone=$(sh scripts/sim.sh "iPhone 16" iPhone)
 ipad11=$(sh scripts/sim.sh "iPad Air 11" none)
 [ -n "$ipad11" ] || ipad11=$(sh scripts/sim.sh "iPad Pro 11" none)
 [ -n "$ipad11" ] || ipad11=$ipad
-xcrun simctl list devices | grep -E "$ipad|$iphone|$ipad11"
+# The App Store's 6.9-inch iPhone size (1320 × 2868), only asked for by the store screenshots.
+iphonemax=""
+case "$*" in *iphonemax*)
+  iphonemax=$(sh scripts/sim.sh "iPhone 17 Pro Max" none)
+  [ -n "$iphonemax" ] || iphonemax=$(sh scripts/sim.sh "iPhone 16 Pro Max" none)
+  [ -n "$iphonemax" ] || iphonemax=$iphone;;
+esac
+xcrun simctl list devices | grep -E "$ipad|$iphone|$ipad11${iphonemax:+|$iphonemax}"
 for run in "$@"; do
   set -- $run
-  dev=$ipad; [ "$1" = iphone ] && dev=$iphone; [ "$1" = ipad11 ] && dev=$ipad11
+  dev=$ipad; [ "$1" = iphone ] && dev=$iphone; [ "$1" = ipad11 ] && dev=$ipad11; [ "$1" = iphonemax ] && dev=$iphonemax
   # Boot fully first: a cold boot inside the first test timed out the app's launch.
   xcrun simctl boot "$dev" 2>/dev/null || true
   xcrun simctl bootstatus "$dev" -b > /dev/null
+  # App Store screenshots get Apple's tidy status bar (9:41, full battery and signal).
+  [ "$STORE" = 1 ] && xcrun simctl status_bar "$dev" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
   only=""
   [ "$5" = all ] || for c in $(echo "$5" | tr ',' ' '); do only="$only -only-testing:TalisNotesUITests/$c"; done
   lang=$4; [ "$lang" = - ] && lang=""

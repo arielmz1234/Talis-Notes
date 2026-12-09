@@ -34,6 +34,10 @@ on:
         description: Build signed and upload to TestFlight (needs the Apple secrets, see ios/OWNER_TODO.md)
         type: boolean
         default: false
+      store_shots:
+        description: App Store screenshots (13-inch iPad and 6.9-inch iPhone, light and dark, 9:41 status bar)
+        type: boolean
+        default: false
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -49,7 +53,7 @@ env:
 jobs:
   check:
     name: Core tests, build, iPad screenshots
-    if: inputs.ipa_only != true && inputs.testflight != true
+    if: inputs.ipa_only != true && inputs.testflight != true && inputs.store_shots != true
     runs-on: macos-26
     timeout-minutes: 40
     steps:
@@ -88,7 +92,7 @@ jobs:
 
   ipa:
     name: Unsigned .ipa
-    if: inputs.testflight != true
+    if: inputs.testflight != true && inputs.store_shots != true
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -197,6 +201,41 @@ jobs:
       - name: Remove the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/asc"
+
+  # Screenshots at the sizes App Store Connect takes (13-inch iPad 2064 × 2752, 6.9-inch iPhone
+  # 1320 × 2868), with Apple's tidy status bar, only when asked: Run workflow with "store_shots".
+  store-shots:
+    name: App Store screenshots
+    if: inputs.store_shots == true
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate project
+        run: |
+          brew install xcodegen >/dev/null
+          xcodegen generate
+
+      - name: Build for testing
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project TalisNotes.xcodeproj -scheme TalisNotes             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd             CODE_SIGNING_ALLOWED=NO > build-log.txt 2>&1 || { grep -E "error:" build-log.txt | sort -u | head -100; tail -30 build-log.txt; exit 1; }
+
+      - name: Screenshots
+        env:
+          STORE: '1'
+        run: sh scripts/ci-shots.sh "ipad store-ipad 0 - ScreenshotTests" "ipad store-ipad-dark 1 - ScreenshotTests" "iphonemax store-iphone 0 - ScreenshotTests" "iphonemax store-iphone-dark 1 - ScreenshotTests"
+
+      - name: Sizes
+        run: for f in shots/store-*.png; do echo "$(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/{printf "%s ", $2}') $f"; done | head -80
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: store-screenshots
+          path: ios/shots/
+          if-no-files-found: warn
 
   # The full UI suite, only when asked (see the top). It's split across jobs, each building for
   # itself. Every iPad class runs in the light; the dark, Hebrew and iPhone runs take the

@@ -62,8 +62,10 @@ Apple processes it for 5-30 min and it shows in App Store Connect › TestFlight
 job fails: the first run may need a fix. Then in TestFlight: *Internal Testing* › **+** group › add
 yourself (and Tali, as a user in *Users and Access*), and install with the TestFlight app.
 
-**F. Before sending it for review** (App Store Connect › the app):
-- *App Privacy*: privacy policy URL https://talisnotes.github.io/privacy.html; data collection: **No,
+**F. Before sending it for review**: every field to paste (name, description, keywords, privacy
+answers, review notes) is in [`appstore/LISTING.md`](appstore/LISTING.md), screenshots in
+`appstore/screenshots/`. In short (App Store Connect › the app):
+- *App Privacy*: privacy policy URL https://talisnotes.github.io/privacy.html (updated for iPad and iPhone on 9 Dec); data collection: **No,
   we do not collect data** (notes stay on the device; backups go only to the user's own Google Drive).
 - *App Information*: category Productivity (second: Education); age rating questionnaire (all "No" → 4+).
 - *Pricing and Availability*: Free, all countries.
