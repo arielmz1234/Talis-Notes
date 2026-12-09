@@ -108,6 +108,7 @@ struct LibraryView: View {
       .onAppear {
         carry.accepts = { item, target in accepts(item, on: target) }
         carry.onDrop = { item, target in dropped(item, on: target) }
+        carry.parentOf = { id in lib.folder(id)?.parentId.flatMap { p in lib.folder(p) != nil ? p : nil } }
       }
   }
 
@@ -237,9 +238,27 @@ struct LibraryView: View {
       guard let n = lib.notebooks.first(where: { $0.id == id }) else { return false }
       return n.folderId != into
     case .folder(let id):
-      guard let f = lib.folder(id), f.parentId != into else { return false }
-      return FolderTree.canMove(id, into: into, in: lib.folders)
+      guard let f = lib.folder(id) else { return false }
+      if case .beside(let neighbour, _, _) = target {
+        return neighbour != id && FolderTree.canMove(id, into: into, in: lib.folders) && besideIndex(f, target) != nil
+      }
+      return f.parentId != into && FolderTree.canMove(id, into: into, in: lib.folders)
     }
+  }
+
+  /// The folders in [parent] (nil: the top level, with any whose folder is gone), in their order.
+  private func folders(in parent: String?) -> [Folder] {
+    lib.folders.filter { f in f.parentId.flatMap { p in lib.folder(p) != nil ? p : nil } == parent }
+  }
+
+  /// Where a folder let go beside another lands among the folders there; nil if that's where it is.
+  private func besideIndex(_ f: Folder, _ target: DropTarget) -> Int? {
+    guard case .beside(let neighbour, let after, let parent) = target else { return nil }
+    let others = folders(in: parent).filter { $0.id != f.id }
+    guard let n = others.firstIndex(where: { $0.id == neighbour }) else { return nil }
+    let at = n + (after ? 1 : 0)
+    if f.parentId == parent && folders(in: parent).firstIndex(where: { $0.id == f.id }) == at { return nil }
+    return at
   }
 
   /// A notebook or folder carried to [target] moves there.
@@ -256,9 +275,13 @@ struct LibraryView: View {
     case .folder(let id):
       guard let f = lib.folder(id) else { return false }
       let from = f.parentId
-      moveFolder(f, to: target.folderId)
-      adding.offer(L("n_moved_to_n", f.name, place), detail: L("tap_to_undo")) {
-        if let now = lib.folder(id) { moveFolder(now, to: from) }
+      let wasAt = folders(in: from).firstIndex { $0.id == id }
+      moveFolder(f, to: target.folderId, at: besideIndex(f, target))
+      // Only moving it along among the same folders needs no undo: it's in plain sight.
+      if from != target.folderId {
+        adding.offer(L("n_moved_to_n", f.name, place), detail: L("tap_to_undo")) {
+          if let now = lib.folder(id) { moveFolder(now, to: from, at: wasAt) }
+        }
       }
     }
     return true
@@ -398,16 +421,20 @@ struct LibraryView: View {
 
   /// Moves a folder: out of the folder on screen (or out of the top level, in All folders) its tile
   /// puffs away (it stays in the sidebar's tree); where it went, it arrives on a puff.
-  private func moveFolder(_ f: Folder, to target: String?) {
-    if f.parentId == target { return }
+  private func moveFolder(_ f: Folder, to target: String?, at index: Int? = nil) {
+    if f.parentId == target {
+      // Only its place among the folders beside it: the tiles glide there.
+      if let index { withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { lib.moveFolder(f.id, to: target, at: index) } }
+      return
+    }
     // Moved to the top level, it arrives on a puff in All folders.
     arrived[f.id] = target ?? Self.allFoldersKey
     let leaves: Bool
     if case .folder(let here) = lib.shelf { leaves = f.parentId == here && target != here } else { leaves = lib.shelf == .allFolders && f.parentId == nil && target != nil }
     if leaves {
-      vanish(f.id, gridOnly: true) { lib.moveFolder(f.id, to: target) }
+      vanish(f.id, gridOnly: true) { lib.moveFolder(f.id, to: target, at: index) }
     } else {
-      lib.moveFolder(f.id, to: target)
+      lib.moveFolder(f.id, to: target, at: index)
     }
   }
 
@@ -603,6 +630,8 @@ struct LibraryView: View {
                   guard let id = key.base as? String, id.hasPrefix("folder:") else { return nil }
                   return .folder(String(id.dropFirst("folder:".count)))
                 },
+                // A folder carried to a tile's side goes beside it.
+                edges: .tile,
                 onCarry: {
                   holding = nil
                   holdingFolder = nil

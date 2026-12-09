@@ -17,15 +17,30 @@ enum LibraryDrag {
   }
 }
 
-/// Where a carried card is let go: All notebooks (out of any folder) or a folder.
+/// Where a carried card is let go: All notebooks (out of any folder) or a folder; a folder carried to
+/// another folder's edge goes beside it, among the folders in [parent], just before it or [after] it.
 enum DropTarget: Equatable {
   case all
   case folder(String)
+  case beside(String, after: Bool, parent: String?)
 
+  /// The folder it ends up in.
   var folderId: String? {
-    if case .folder(let id) = self { return id }
-    return nil
+    switch self {
+    case .all: return nil
+    case .folder(let id): return id
+    case .beside(_, _, let parent): return parent
+    }
   }
+}
+
+/// Which edges of a list's folders set a carried folder beside them: none, top and bottom (the side
+/// menu's rows), or start and end (the grid's tiles). Android's `DropEdges`.
+enum DropEdges {
+  case none, row, tile
+
+  /// The share of a row at its top and bottom, and of a tile at either side, that goes beside it.
+  var share: CGFloat { self == .row ? 0.3 : 0.25 }
 }
 
 /// The card being carried, shared by the grid and the side menu.
@@ -42,6 +57,14 @@ final class LibraryCarry {
   private(set) var size: CGSize = .zero
   /// The drop target under the finger, lit up.
   private(set) var over: DropTarget?
+  /// Where a carried folder let go now would land beside another, in the window: a line.
+  private(set) var line: Seg?
+  struct Seg: Equatable {
+    var a: CGPoint
+    var b: CGPoint
+  }
+  /// The folder a folder sits in (nil at the top level), for a folder carried beside it.
+  @ObservationIgnored var parentOf: (String) -> String? = { _ in nil }
   /// Lets go of [item] on [target]: true when it moved.
   @ObservationIgnored var onDrop: (LibraryDrag.Item, DropTarget) -> Bool = { _, _ in false }
   /// Whether [item] may go to [target] (not into itself, not where it already is).
@@ -52,6 +75,10 @@ final class LibraryCarry {
     weak var scroll: UIScrollView?
     var spots: HoldSpots
     var target: (AnyHashable) -> DropTarget?
+    var edges: DropEdges
+    /// Whether a card's far edge also goes beside it: not a side-menu row with its folders unfolded
+    /// under it (that's where they start).
+    var afterOK: (AnyHashable) -> Bool
   }
   @ObservationIgnored private var lists: [ObjectIdentifier: Lane] = [:]
   /// Single rows that take drops (All notebooks), each its own view.
@@ -67,8 +94,11 @@ final class LibraryCarry {
   }
 
   /// A list whose cards can take drops: [target] names the drop target a card is, if any.
-  func register(_ view: UIView, scroll: UIScrollView?, spots: HoldSpots, target: @escaping (AnyHashable) -> DropTarget?) {
-    lists[ObjectIdentifier(view)] = Lane(view: view, scroll: scroll, spots: spots, target: target)
+  func register(
+    _ view: UIView, scroll: UIScrollView?, spots: HoldSpots, edges: DropEdges = .none, afterOK: @escaping (AnyHashable) -> Bool = { _ in true },
+    target: @escaping (AnyHashable) -> DropTarget?
+  ) {
+    lists[ObjectIdentifier(view)] = Lane(view: view, scroll: scroll, spots: spots, target: target, edges: edges, afterOK: afterOK)
     lists = lists.filter { $0.value.view != nil }
   }
 
@@ -85,6 +115,7 @@ final class LibraryCarry {
     }
     at = p
     over = nil
+    line = nil
     withAnimation(.easeOut(duration: 0.16)) { self.item = item }
     UIImpactFeedbackGenerator(style: .light).impactOccurred()
   }
@@ -92,9 +123,13 @@ final class LibraryCarry {
   func move(to p: CGPoint) {
     at = p
     guard let item else { return }
-    let now = target(at: p).flatMap { accepts(item, $0) ? $0 : nil }
+    let aim = target(at: p, carrying: item)
+    let now = aim?.0
     if now != over {
-      withAnimation(.spring(response: 0.28, dampingFraction: 0.7)) { over = now }
+      withAnimation(.spring(response: 0.28, dampingFraction: 0.7)) {
+        over = now
+        line = aim?.1
+      }
       if now != nil { UISelectionFeedbackGenerator().selectionChanged() }
     }
   }
@@ -108,21 +143,45 @@ final class LibraryCarry {
     withAnimation(.easeOut(duration: moved ? 0.14 : 0.2)) {
       self.item = nil
       over = nil
+      line = nil
     }
   }
 
-  /// The drop target under [p] (in the window), in whichever list it's over.
-  private func target(at p: CGPoint) -> DropTarget? {
+  /// The drop target under [p] (in the window) that [item] may go to, in whichever list it's over,
+  /// with the line to show when it goes beside a folder. A folder by a folder's edge goes beside it;
+  /// nothing lights where that would change nothing.
+  private func target(at p: CGPoint, carrying item: LibraryDrag.Item) -> (DropTarget, Seg?)? {
     for spot in spots.values {
       guard let view = spot.view, view.window != nil else { continue }
-      if view.bounds.contains(view.convert(p, from: view.window)) { return spot.target }
+      if view.bounds.contains(view.convert(p, from: view.window)) { return accepts(item, spot.target) ? (spot.target, nil) : nil }
     }
     for list in lists.values {
       guard let view = list.view, view.window != nil else { continue }
       // Only where the list shows: a card scrolled out of sight doesn't take drops.
       if let scroll = list.scroll, !scroll.bounds.contains(scroll.convert(p, from: scroll.window)) { continue }
       let local = view.convert(p, from: view.window)
-      if let card = list.spots.card(at: local, allowed: { list.target($0) != nil }), let t = list.target(card) { return t }
+      guard let card = list.spots.card(at: local, allowed: { list.target($0) != nil }), let t = list.target(card) else { continue }
+      if case .folder = item, case .folder(let id) = t, list.edges != .none, let r = list.spots.frame(of: card), r.width > 0, r.height > 0 {
+        let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        var along = list.edges == .row ? (local.y - r.minY) / r.height : (local.x - r.minX) / r.width
+        if list.edges == .tile && rtl { along = 1 - along }
+        let after: Bool? = along < list.edges.share ? false : along > 1 - list.edges.share && list.afterOK(card) ? true : nil
+        if let after {
+          let beside = DropTarget.beside(id, after: after, parent: parentOf(id))
+          guard accepts(item, beside) else { return nil }
+          let a: CGPoint, b: CGPoint
+          if list.edges == .row {
+            let y = after ? r.maxY : r.minY
+            (a, b) = (CGPoint(x: r.minX + 8, y: y), CGPoint(x: r.maxX - 8, y: y))
+          } else {
+            // Half the grid's 24-point gap outside the tile.
+            let x = after != rtl ? r.maxX + 12 : r.minX - 12
+            (a, b) = (CGPoint(x: x, y: r.minY + r.height * 0.1), CGPoint(x: x, y: r.maxY - r.height * 0.1))
+          }
+          return (beside, Seg(a: view.convert(a, to: nil), b: view.convert(b, to: nil)))
+        }
+      }
+      return accepts(item, t) ? (t, nil) : nil
     }
     return nil
   }
@@ -171,6 +230,7 @@ struct CarryLayer<Card: View>: View {
 
   @State private var anchor = CarryAnchor()
   @Environment(\.layoutDirection) private var direction
+  @Environment(\.tali) private var c
 
   var body: some View {
     ZStack(alignment: .topLeading) {
@@ -188,12 +248,39 @@ struct CarryLayer<Card: View>: View {
           .transition(.opacity)
           .allowsHitTesting(false)
       }
+      // Where a carried folder would land beside another: an accent line with a dot at its start,
+      // over the copy (the finger, and so the copy, is right by it).
+      if carry.item != nil, let line = carry.line {
+        BesideLine(from: anchor.local(line.a), to: anchor.local(line.b), color: c.accent)
+          .transition(.opacity)
+      }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     // UIKit's points count from the left; in Hebrew or Arabic `.position` counts from the right,
     // so the copy moved the mirrored way to the finger (the owner, 8 Dec 2026).
     .environment(\.layoutDirection, .leftToRight)
     .ignoresSafeArea()
+    .allowsHitTesting(false)
+  }
+}
+
+private struct BesideLine: View {
+  var from: CGPoint
+  var to: CGPoint
+  var color: Color
+
+  var body: some View {
+    let path = Path { p in
+      p.move(to: from)
+      p.addLine(to: to)
+    }
+    ZStack(alignment: .topLeading) {
+      path.stroke(.white.opacity(0.9), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+      Circle().fill(.white.opacity(0.9)).frame(width: 14, height: 14).position(from)
+      path.stroke(color, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+      Circle().fill(color).frame(width: 9, height: 9).position(from)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .allowsHitTesting(false)
   }
 }

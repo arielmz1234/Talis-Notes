@@ -369,6 +369,7 @@ extension View {
     carry: LibraryCarry? = nil, fromSidebar: Bool = false,
     carries: @escaping (AnyHashable) -> LibraryDrag.Item? = { _ in nil },
     drops: @escaping (AnyHashable) -> DropTarget? = { _ in nil },
+    edges: DropEdges = .none, afterOK: @escaping (AnyHashable) -> Bool = { _ in true },
     onCarry: @escaping () -> Void = {},
     onHold: @escaping (AnyHashable) -> Void
   ) -> some View {
@@ -376,7 +377,8 @@ extension View {
     // the content's coordinate space.
     background(
       HoldInstaller(
-        spots: spots, allowed: allowed, carry: carry, fromSidebar: fromSidebar, carries: carries, drops: drops, onCarry: onCarry, onHold: onHold
+        spots: spots, allowed: allowed, carry: carry, fromSidebar: fromSidebar, carries: carries, drops: drops, edges: edges, afterOK: afterOK,
+        onCarry: onCarry, onHold: onHold
       )
       .allowsHitTesting(false)
     )
@@ -391,6 +393,8 @@ private struct HoldInstaller: UIViewRepresentable {
   var fromSidebar: Bool
   var carries: (AnyHashable) -> LibraryDrag.Item?
   var drops: (AnyHashable) -> DropTarget?
+  var edges: DropEdges
+  var afterOK: (AnyHashable) -> Bool
   var onCarry: () -> Void
   var onHold: (AnyHashable) -> Void
 
@@ -403,6 +407,8 @@ private struct HoldInstaller: UIViewRepresentable {
     v.fromSidebar = fromSidebar
     v.carries = carries
     v.drops = drops
+    v.edges = edges
+    v.afterOK = afterOK
     v.onCarry = onCarry
     v.onHold = onHold
     v.install()
@@ -417,6 +423,8 @@ private struct HoldInstaller: UIViewRepresentable {
     var fromSidebar = false
     var carries: (AnyHashable) -> LibraryDrag.Item? = { _ in nil }
     var drops: (AnyHashable) -> DropTarget? = { _ in nil }
+    var edges = DropEdges.none
+    var afterOK: (AnyHashable) -> Bool = { _ in true }
     var onCarry: () -> Void = {}
     private weak var scroll: UIScrollView?
     /// The card held, where the finger was then (in the window), and whether it's being carried.
@@ -477,7 +485,8 @@ private struct HoldInstaller: UIViewRepresentable {
     func registerDrops() {
       guard let carry, let spots else { return }
       let drops = self.drops
-      carry.register(self, scroll: scroll, spots: spots) { drops($0) }
+      let afterOK = self.afterOK
+      carry.register(self, scroll: scroll, spots: spots, edges: edges, afterOK: { afterOK($0) }) { drops($0) }
     }
 
     @objc private func held(_ g: UILongPressGestureRecognizer) {

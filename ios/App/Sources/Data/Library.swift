@@ -277,12 +277,25 @@ final class Library {
     reload()
   }
 
-  /// Moves a folder into [parent], or to the top level; never inside itself or its own folders.
-  func moveFolder(_ id: String, to parent: String?) {
+  /// Moves a folder into [parent], or to the top level; never inside itself or its own folders. With
+  /// [index] it goes to that place among the folders there (the others renumbered in their order);
+  /// moved in from elsewhere without one, after them (Android's `moveFolder`).
+  func moveFolder(_ id: String, to parent: String?, at index: Int? = nil) {
     guard var f = folder(id), FolderTree.canMove(id, into: parent, in: folders) else { return }
+    let from = f.parentId
+    let others = folders.filter { $0.parentId == parent && $0.id != id }
     f.parentId = parent
     f.name = Names.numbered(f.name, taken: siblingNames(in: parent, except: id))
-    try? db.insert(f)
+    if let at = index ?? (from != parent ? others.count : nil) {
+      var order = others
+      order.insert(f, at: min(max(at, 0), order.count))
+      for (i, var g) in order.enumerated() {
+        g.position = i
+        try? db.insert(g)
+      }
+    } else {
+      try? db.insert(f)
+    }
     reload()
   }
 

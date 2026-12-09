@@ -15,6 +15,25 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 9 Dec 2026, night: deleted folders stay deleted; folders in any order
+
+- **A deleted folder stays deleted** (Tali: folders deleted on one device came back). Every notebook
+  file and the settings file on Drive carry the folder list, and every merge used `INSERT OR IGNORE`,
+  so another device or an older file brought a deleted folder straight back. `Library.deleteFolder`
+  remembers the folders it removes (UserDefaults `deletedFolders`), and `NotesDb.merge(from:
+  deletedFolders:)` removes them again after merging (what was in them lands at the top). Passed in by
+  Drive's catch-up (`CloudBackup.merge`) and restoring files (`RestoreFiles`). Core test
+  `BackupTests.aDeletedFolderIsNotBroughtBack`. Same as Android (item 131).
+- **Folders in any order** (the owner): a folder carried (hold, then move on) to the edge of another
+  goes beside it: the top or bottom 30% of a side-menu row (`DropEdges.row`), the start or end 25% of
+  a folder tile (`.tile`, mirrored in RTL); the middle still puts it inside. An accent line with a dot
+  shows where (`LibraryCarry.line`, drawn by `CarryLayer` over the copy). Beside a folder in another
+  folder moves it there too; a row with its folders unfolded under it has no bottom edge; nothing
+  lights where it would change nothing. `DropTarget.beside(neighbour, after:, parent:)`;
+  `Library.moveFolder(_:to:at:)` renumbers the folders there. Moving along among the same folders
+  gives no undo pill (moving to another folder does, and undo puts it back in its old place). Same
+  as Android (item 132, checked there on the emulator). Here: compiled in CI only, not run.
+
 ## 9 Dec 2026, late: a PDF that crashes iOS is read only once
 
 A friend's sideloaded copy closed at every backup (crash reports: SIGSEGV inside CoreGraphics'

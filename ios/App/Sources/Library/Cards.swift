@@ -56,6 +56,13 @@ struct Sidebar: View {
       carry: carry, fromSidebar: true,
       carries: { key in (key.base as? String).map { LibraryDrag.Item.folder($0) } },
       drops: { key in (key.base as? String).map { DropTarget.folder($0) } },
+      // A folder carried to a row's top or bottom goes beside it; a row with its folders unfolded
+      // under it has no bottom edge (that's where they start).
+      edges: .row,
+      afterOK: { key in
+        guard let id = key.base as? String else { return true }
+        return !(lib.folders.contains { $0.parentId == id } && !collapsed.contains(id))
+      },
       onCarry: { holdingFolder = nil }
     ) { key in
       guard let id = key.base as? String else { return }
