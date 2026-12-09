@@ -856,4 +856,7 @@
     <string name="n_moved_to_n">“%1$s” movido para %2$s</string>
     <string name="tap_to_undo">Toque para desfazer</string>
     <string name="how_it_works">Como funciona</string>
+    <string name="pdf_unreadable_in">Ele fechou ao ler o PDF em “%1$s”. Agora esse PDF aparece pelas imagens das páginas, então não vai fechar o app de novo.</string>
+    <string name="pdf_unreadable">Ele fechou ao ler um PDF. Agora esse PDF aparece pelas imagens das páginas, então não vai fechar o app de novo.</string>
+    <string name="pdf_unreadable_adding">Ele fechou ao adicionar “%1$s”: este dispositivo não consegue ler esse PDF. Seus cadernos estão salvos.</string>
 </resources>

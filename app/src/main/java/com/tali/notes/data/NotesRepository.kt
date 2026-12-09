@@ -622,39 +622,43 @@ class NotesRepository(private val context: Context) {
   suspend fun importPdf(uri: Uri, onProgress: (done: Int, total: Int) -> Unit): List<ImportedPage> =
     withContext(Dispatchers.IO) {
       val pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: throw PdfImportException(tr(R.string.couldn_t_open_that_file))
-      pfd.use { fd ->
-        val renderer =
-          try {
-            PdfRenderer(fd)
-          } catch (e: SecurityException) {
-            throw PdfImportException(tr(R.string.this_pdf_is_password_protected_remove))
-          } catch (e: java.io.IOException) {
-            throw PdfImportException(tr(R.string.that_file_isn_t_a_pdf))
-          }
-        // The original, kept for sharp zooming; the pictures' names say which PDF and page they are.
-        val pdfId = UUID.randomUUID().toString()
-        val kept =
-          runCatching {
-              context.contentResolver.openInputStream(uri)?.use { input -> com.tali.notes.canvas.SharpPdf.pdfFileFor(imagesDir, pdfId).outputStream().use { input.copyTo(it) } }
-              true
+      // The original, kept for sharp zooming; the pictures' names say which PDF and page they are.
+      val pdfId = UUID.randomUUID().toString()
+      // A PDF that crashes Android's PDF reader is named on the next start, and its files removed (PdfGuard).
+      val fileName = runCatching { com.tali.notes.Incoming.nameOf(context, uri) }.getOrNull() ?: "PDF"
+      com.tali.notes.canvas.PdfGuard.reading(pdfId, adding = fileName) {
+        pfd.use { fd ->
+          val renderer =
+            try {
+              PdfRenderer(fd)
+            } catch (e: SecurityException) {
+              throw PdfImportException(tr(R.string.this_pdf_is_password_protected_remove))
+            } catch (e: java.io.IOException) {
+              throw PdfImportException(tr(R.string.that_file_isn_t_a_pdf))
             }
-            .getOrDefault(false)
-        renderer.use { r ->
-          val count = r.pageCount.coerceAtMost(MAX_PDF_PAGES)
-          List(count) { i ->
-            r.openPage(i).use { page ->
-              // About 190 dpi for an A4 page; long sides are capped so each page stays light in memory.
-              val scale = minOf(PDF_RENDER_WIDTH / page.width.toFloat(), PDF_RENDER_MAX_SIDE / maxOf(page.width, page.height).toFloat())
-              val w = (page.width * scale).toInt().coerceAtLeast(1)
-              val h = (page.height * scale).toInt().coerceAtLeast(1)
-              val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-              bmp.eraseColor(android.graphics.Color.WHITE)
-              page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-              val name = if (kept) com.tali.notes.canvas.SharpPdf.pageFileName(pdfId, i) else UUID.randomUUID().toString() + ".jpg"
-              File(imagesDir, name).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
-              bmp.recycle()
-              onProgress(i + 1, count)
-              ImportedPage(name, page.width.toFloat(), page.height.toFloat())
+          val kept =
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input -> com.tali.notes.canvas.SharpPdf.pdfFileFor(imagesDir, pdfId).outputStream().use { input.copyTo(it) } }
+                true
+              }
+              .getOrDefault(false)
+          renderer.use { r ->
+            val count = r.pageCount.coerceAtMost(MAX_PDF_PAGES)
+            List(count) { i ->
+              r.openPage(i).use { page ->
+                // About 190 dpi for an A4 page; long sides are capped so each page stays light in memory.
+                val scale = minOf(PDF_RENDER_WIDTH / page.width.toFloat(), PDF_RENDER_MAX_SIDE / maxOf(page.width, page.height).toFloat())
+                val w = (page.width * scale).toInt().coerceAtLeast(1)
+                val h = (page.height * scale).toInt().coerceAtLeast(1)
+                val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                bmp.eraseColor(android.graphics.Color.WHITE)
+                page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                val name = if (kept) com.tali.notes.canvas.SharpPdf.pageFileName(pdfId, i) else UUID.randomUUID().toString() + ".jpg"
+                File(imagesDir, name).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                bmp.recycle()
+                onProgress(i + 1, count)
+                ImportedPage(name, page.width.toFloat(), page.height.toFloat())
+              }
             }
           }
         }

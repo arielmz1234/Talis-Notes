@@ -856,4 +856,7 @@
     <string name="n_moved_to_n">“%1$s” moved to %2$s</string>
     <string name="tap_to_undo">Tap to undo</string>
     <string name="how_it_works">How it works</string>
+    <string name="pdf_unreadable_in">It closed while reading the PDF in “%1$s”. That PDF now shows from its page pictures, so it can\'t close the app again.</string>
+    <string name="pdf_unreadable">It closed while reading a PDF. That PDF now shows from its page pictures, so it can\'t close the app again.</string>
+    <string name="pdf_unreadable_adding">It closed while adding “%1$s”: this device can\'t read that PDF. Your notebooks are saved.</string>
 </resources>

@@ -337,6 +337,19 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   LaunchedEffect(inTrash, trash.isEmpty()) { if (inTrash && trash.isEmpty()) vm.selectedFolder.value = null }
   val context = LocalContext.current
   var crashReport by remember { mutableStateOf(CrashLog.pendingReport(context)) }
+  // A PDF that closed the app (PdfGuard): which item it's in (one still in the library first), or the
+  // file's name if it was being added; said in the crash banner.
+  val unreadablePdf by androidx.compose.runtime.produceState<Pair<com.tali.notes.canvas.PdfGuard.Found, String?>?>(null) {
+    val found = com.tali.notes.canvas.PdfGuard.found ?: return@produceState
+    value =
+      found to
+        if (found.adding != null) null
+        else
+          kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val repo = (context.applicationContext as com.tali.notes.TalisApp).repository
+            (repo.notebooks.value + repo.trash.value).firstOrNull { n -> repo.readRows(n.id).any { row -> row.kind == com.tali.notes.data.ItemCodec.KIND_IMAGE && (com.tali.notes.data.ItemCodec.decode(row) as? com.tali.notes.model.ImageItem)?.file?.let(com.tali.notes.canvas.SharpPdf::sourceOf)?.first == found.pdf } }?.title
+          }
+  }
 
   // One continuous sky across the top of the whole screen; the sidebar and notebooks sit below it.
   // Puffs of deleted notebooks and folders drift over everything here (sidebar, sky) without being cut off.
@@ -549,6 +562,14 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       crashReport?.let { report ->
         Spacer(Modifier.height(16.dp))
         CrashBanner(
+          note =
+            unreadablePdf?.let { (found, title) ->
+              when {
+                found.adding != null -> stringResource(R.string.pdf_unreadable_adding, found.adding)
+                title != null -> stringResource(R.string.pdf_unreadable_in, title)
+                else -> stringResource(R.string.pdf_unreadable)
+              }
+            },
           onSend = {
             // Straight into an email to the developer, report filled in: one tap on Send. (Only email
             // apps are offered; with none, the share sheet as a fallback.)
@@ -567,10 +588,12 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
               context.startActivity(Intent.createChooser(send, tr(R.string.send_crash_report)))
             }
             CrashLog.dismiss(context)
+            com.tali.notes.canvas.PdfGuard.forget()
             crashReport = null
           },
           onDismiss = {
             CrashLog.dismiss(context)
+            com.tali.notes.canvas.PdfGuard.forget()
             crashReport = null
           },
         )
@@ -890,7 +913,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
 }
 
 @Composable
-private fun CrashBanner(onSend: () -> Unit, onDismiss: () -> Unit) {
+private fun CrashBanner(note: String?, onSend: () -> Unit, onDismiss: () -> Unit) {
   val c = Tali.colors
   Row(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brush.horizontalGradient(listOf(c.accentSoft, c.blueSoft))).border(1.dp, c.lilac, RoundedCornerShape(16.dp)).padding(horizontal = 18.dp, vertical = 12.dp),
@@ -898,7 +921,7 @@ private fun CrashBanner(onSend: () -> Unit, onDismiss: () -> Unit) {
   ) {
     Column(Modifier.weight(1f)) {
       Text(stringResource(R.string.tali_s_notes_closed_unexpectedly_last), style = MaterialTheme.typography.titleSmall, color = c.ink)
-      Text(stringResource(R.string.your_notebooks_are_saved_sending_the), style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+      Text(note ?: stringResource(R.string.your_notebooks_are_saved_sending_the), style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
     }
     Text(stringResource(R.string.dismiss), style = MaterialTheme.typography.labelLarge, color = c.inkMuted, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onDismiss).padding(10.dp))
     Spacer(Modifier.width(4.dp))

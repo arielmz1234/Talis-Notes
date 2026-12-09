@@ -145,6 +145,12 @@ class PdfSource(private val imagesDir: File) : java.io.Closeable {
   fun render(item: ImageItem, part: Rect = item.rect, k: Float): Bitmap? {
     val (pdfId, index) = SharpPdf.sourceOf(item.file) ?: return null
     if (!SharpPdf.pdfFileFor(imagesDir, pdfId).isFile && SharpPdf.slidesFileFor(imagesDir, pdfId).isFile) return renderSlide(pdfId, index, item, part, k)
+    // One that once crashed Android's PDF reader is shown from its pictures only.
+    if (PdfGuard.isBad(pdfId)) return null
+    return PdfGuard.reading(pdfId) { renderPdf(pdfId, index, item, part, k) }
+  }
+
+  private fun renderPdf(pdfId: String, index: Int, item: ImageItem, part: Rect, k: Float): Bitmap? {
     val renderer = rendererFor(pdfId) ?: return null
     if (index !in 0 until renderer.pageCount) return null
     val w = (part.width * k).toInt().coerceIn(1, MAX_SIDE)

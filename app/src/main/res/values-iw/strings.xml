@@ -857,4 +857,7 @@
     <string name="n_moved_to_n">\"%1$s\" הועבר אל %2$s</string>
     <string name="tap_to_undo">הקשה לביטול</string>
     <string name="how_it_works">איך זה עובד</string>
+    <string name="pdf_unreadable_in">האפליקציה נסגרה בזמן קריאת ה-PDF שב\"%1$s\". מעכשיו ה-PDF הזה מוצג מתמונות העמודים שלו, כך שהוא לא יסגור את האפליקציה שוב.</string>
+    <string name="pdf_unreadable">האפליקציה נסגרה בזמן קריאת PDF. מעכשיו ה-PDF הזה מוצג מתמונות העמודים שלו, כך שהוא לא יסגור את האפליקציה שוב.</string>
+    <string name="pdf_unreadable_adding">האפליקציה נסגרה בזמן הוספת \"%1$s\": המכשיר הזה לא יכול לקרוא את ה-PDF הזה. המחברות שלך שמורות.</string>
 </resources>

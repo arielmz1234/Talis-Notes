@@ -856,4 +856,7 @@
     <string name="n_moved_to_n">نُقل «%1$s» إلى %2$s</string>
     <string name="tap_to_undo">انقر للتراجع</string>
     <string name="how_it_works">كيف يعمل</string>
+    <string name="pdf_unreadable_in">أُغلق أثناء قراءة ملف PDF في \"%1$s\". يظهر هذا الملف الآن من صور صفحاته، فلن يغلق التطبيق مرة أخرى.</string>
+    <string name="pdf_unreadable">أُغلق أثناء قراءة ملف PDF. يظهر هذا الملف الآن من صور صفحاته، فلن يغلق التطبيق مرة أخرى.</string>
+    <string name="pdf_unreadable_adding">أُغلق أثناء إضافة \"%1$s\": لا يستطيع هذا الجهاز قراءة ملف PDF هذا. دفاترك محفوظة.</string>
 </resources>

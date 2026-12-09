@@ -856,4 +856,7 @@
     <string name="n_moved_to_n">« %1$s » déplacé dans %2$s</string>
     <string name="tap_to_undo">Touchez pour annuler</string>
     <string name="how_it_works">Comment ça marche</string>
+    <string name="pdf_unreadable_in">L\'app s\'est fermée en lisant le PDF de « %1$s ». Ce PDF s\'affiche désormais à partir des images de ses pages et ne fermera plus l\'app.</string>
+    <string name="pdf_unreadable">L\'app s\'est fermée en lisant un PDF. Ce PDF s\'affiche désormais à partir des images de ses pages et ne fermera plus l\'app.</string>
+    <string name="pdf_unreadable_adding">L\'app s\'est fermée en ajoutant « %1$s » : cet appareil ne peut pas lire ce PDF. Vos carnets sont enregistrés.</string>
 </resources>

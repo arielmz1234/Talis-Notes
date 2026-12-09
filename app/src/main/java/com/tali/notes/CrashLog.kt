@@ -26,17 +26,27 @@ object CrashLog {
       runCatching { record(error, fatal = true, versionName = versionOf(context)) }
       previous?.uncaughtException(thread, error)
     }
-    runCatching { recordExits(context) }
+    com.tali.notes.canvas.PdfGuard.install(context)
+    val pdfBlamed = runCatching { recordExits(context) }.getOrDefault(false)
+    // A PDF being read when it ended is never read again (see PdfGuard).
+    runCatching {
+      for (f in com.tali.notes.canvas.PdfGuard.collectLastRun(pdfBlamed)) {
+        val what = "Unreadable PDF ${f.pdf}" + (f.adding?.let { " (while adding \"$it\")" } ?: "") + ": shown from its pictures from now on"
+        write(header(false, versionOf(context)) + "\n" + what + "\n", fatal = false)
+      }
+    }
   }
 
   /**
    * Closes the handler above never sees: a crash inside native code (Ink's drawing), the app
    * frozen until Android closed it, or the system killing it while on screen. Android keeps its
-   * own record of why the app ended; those since the last start go into the report.
+   * own record of why the app ended; those since the last start go into the report. Returns whether
+   * a PDF being read can be to blame for the last end: a native crash in Android's PDF reader, or
+   * closed on screen for want of memory (true before Android 11, which keeps no such record).
    */
-  private fun recordExits(context: Context) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-    val am = context.getSystemService(ActivityManager::class.java) ?: return
+  private fun recordExits(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return true
+    val am = context.getSystemService(ActivityManager::class.java) ?: return false
     val seenFile = File(context.filesDir, "exits-seen")
     val now = System.currentTimeMillis()
     // First start with this: the last three days (so crashes from before an update still show).
@@ -44,6 +54,7 @@ object CrashLog {
     val exits = am.getHistoricalProcessExitReasons(context.packageName, 0, 8).filter { it.timestamp > seen }
     seenFile.writeText(now.toString())
     val versionName = versionOf(context)
+    var pdfBlamed = false
     for (e in exits.sortedBy { it.timestamp }) {
       val onScreen = e.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
       val kind =
@@ -55,7 +66,18 @@ object CrashLog {
           ApplicationExitInfo.REASON_LOW_MEMORY -> if (onScreen) "closed for low memory" else null
           ApplicationExitInfo.REASON_SIGNALED -> if (onScreen) "killed by signal ${e.status}" else null
           else -> null
-        } ?: continue
+        }
+      // Only the newest end counts: that's the run the notes were left by.
+      pdfBlamed = false
+      if (kind == null) continue
+      val trace = trace(e)
+      pdfBlamed =
+        when (e.reason) {
+          // The crashed thread only: the other threads' names include "sharp-pdf" whenever a PDF was zoomed.
+          ApplicationExitInfo.REASON_CRASH_NATIVE -> trace == null || trace.substringBefore("Other threads:").contains("pdf", ignoreCase = true)
+          ApplicationExitInfo.REASON_LOW_MEMORY -> true
+          else -> false
+        }
       val body = buildString {
         append("Exit: ").append(kind)
         append(" · status ").append(e.status)
@@ -63,10 +85,11 @@ object CrashLog {
         e.description?.let { append("\nDescription: ").append(it) }
         // The canvas's last downs and ups: action/tool types/buttons/mode/strokes waiting for Ink.
         e.processStateSummary?.let { append("\nLast touches: ").append(String(it)) }
-        trace(e)?.let { append("\n").append(it) }
+        trace?.let { append("\n").append(it) }
       }
       write(header(true, versionName, e.timestamp) + "\n" + body + "\n", fatal = true)
     }
+    return pdfBlamed
   }
 
   /** What Android kept of how it ended: the ANR's thread dump, or the readable text of a native tombstone. */
