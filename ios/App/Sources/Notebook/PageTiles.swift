@@ -110,7 +110,7 @@ final class PageTiles {
   private var keep: Set<Key> = []
   private var shownTarget: Int?
   /// The level the whole notebook is kept at (see `overviewTiles`), for the world it was worked out for.
-  private var overview = Self.overviewMost
+  private var overview = PageTiles.overviewMost
   private var overviewWorld = CGSize.zero
 
   /// Which part of the page these tiles draw (see `TileStack`).
