@@ -188,7 +188,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   }
   private val sharpen = Runnable {
     refreshSharp()
-    if (doc != null && width > 0 && tiles.refreshForScale(visibleWorld(), camera.scale)) invalidate()
+    if (doc != null && width > 0 && tiles.refreshForScale(visibleWorld(), camera.scale, camera.worldToScreen)) invalidate()
   }
 
   init {
@@ -1442,6 +1442,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
   private fun deskIsDark() = android.graphics.Color.luminance(deskColor) < 0.3f
 
+  private val viewNow = FloatArray(9)
+  private val viewDrawn = FloatArray(9)
+
   override fun onDraw(canvas: Canvas) {
     // A picture background loads in the background like any picture; the listener redraws.
     paper.customImage = customPaper?.image?.let { file -> images.peek(file) ?: null.also { images.request(file) } }
@@ -1455,10 +1458,16 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val d = doc ?: return
     val visible = camera.visibleWorld(width, height)
 
+    // However the view moved, its tiles' pictures are rendered in step with the pixels once it settles.
+    camera.worldToScreen.getValues(viewNow)
+    if (!viewNow.contentEquals(viewDrawn)) {
+      viewNow.copyInto(viewDrawn)
+      scheduleSharp()
+    }
     canvas.save()
     canvas.concat(camera.worldToScreen)
     try {
-      tiles.draw(canvas, visible, camera.scale, d)
+      tiles.draw(canvas, visible, camera.scale, camera.worldToScreen, d)
     } catch (t: Throwable) {
       com.tali.notes.CrashLog.recovered(context, t)
       tiles.invalidateAll()
