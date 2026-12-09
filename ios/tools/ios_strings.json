@@ -78,29 +78,5 @@
     "pt-BR": "Segurar com o dedo seleciona objetos",
     "ar": "الضغط المطوّل بالإصبع يحدد العناصر",
     "he": "החזקה באצבע בוחרת פריטים"
-  },
-  "pdf_unreadable_in": {
-    "en": "It closed while reading the PDF in “%1$@”. That PDF now shows from its page pictures, so it can't close the app again.",
-    "es": "Se cerró al leer el PDF de “%1$@”. Ese PDF ahora se muestra con las imágenes de sus páginas, así que no volverá a cerrar la app.",
-    "fr": "L'app s'est fermée en lisant le PDF de « %1$@ ». Ce PDF s'affiche désormais à partir des images de ses pages et ne fermera plus l'app.",
-    "pt-BR": "Ele fechou ao ler o PDF em “%1$@”. Agora esse PDF aparece pelas imagens das páginas, então não vai fechar o app de novo.",
-    "ar": "أُغلق أثناء قراءة ملف PDF في \"%1$@\". يظهر هذا الملف الآن من صور صفحاته، فلن يغلق التطبيق مرة أخرى.",
-    "he": "האפליקציה נסגרה בזמן קריאת ה-PDF שב\"%1$@\". מעכשיו ה-PDF הזה מוצג מתמונות העמודים שלו, כך שהוא לא יסגור את האפליקציה שוב."
-  },
-  "pdf_unreadable": {
-    "en": "It closed while reading a PDF. That PDF now shows from its page pictures, so it can't close the app again.",
-    "es": "Se cerró al leer un PDF. Ese PDF ahora se muestra con las imágenes de sus páginas, así que no volverá a cerrar la app.",
-    "fr": "L'app s'est fermée en lisant un PDF. Ce PDF s'affiche désormais à partir des images de ses pages et ne fermera plus l'app.",
-    "pt-BR": "Ele fechou ao ler um PDF. Agora esse PDF aparece pelas imagens das páginas, então não vai fechar o app de novo.",
-    "ar": "أُغلق أثناء قراءة ملف PDF. يظهر هذا الملف الآن من صور صفحاته، فلن يغلق التطبيق مرة أخرى.",
-    "he": "האפליקציה נסגרה בזמן קריאת PDF. מעכשיו ה-PDF הזה מוצג מתמונות העמודים שלו, כך שהוא לא יסגור את האפליקציה שוב."
-  },
-  "pdf_unreadable_adding": {
-    "en": "It closed while adding “%1$@”: iOS can't read that PDF. Your notebooks are saved.",
-    "es": "Se cerró al añadir “%1$@”: iOS no puede leer ese PDF. Tus cuadernos están guardados.",
-    "fr": "L'app s'est fermée en ajoutant « %1$@ » : iOS ne peut pas lire ce PDF. Vos carnets sont enregistrés.",
-    "pt-BR": "Ele fechou ao adicionar “%1$@”: o iOS não consegue ler esse PDF. Seus cadernos estão salvos.",
-    "ar": "أُغلق أثناء إضافة \"%1$@\": لا يستطيع iOS قراءة ملف PDF هذا. دفاترك محفوظة.",
-    "he": "האפליקציה נסגרה בזמן הוספת \"%1$@\": ‏iOS לא יכול לקרוא את ה-PDF הזה. המחברות שלך שמורות."
   }
 }
