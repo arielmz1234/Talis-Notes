@@ -36,6 +36,18 @@ languages), and the report gets a RECOVERED line naming the PDF. `AppTests/PdfGu
 and tested in CI only; a real crashing PDF wasn't tried (the friend's file isn't here). The Android
 app reads PDFs with `PdfRenderer` in the same process and could get the same guard.
 
+## 9 Dec 2026, night: a fast zoom out never shows the page empty
+
+The owner's video: zoomed in, a quick pinch out showed only the writing near where he'd been for
+about 0.2 s (10 frames); the strokes above, the Hebrew text and the hatching beside it were missing
+and then all popped in. Tiles were kept only round the screen (sharp 0.35 screens round it, a quarter
+as sharp 1.5 screens round it), and a fast zoom out went past both. `PageTiles` now also keeps the
+whole notebook at one coarse level (`overview`: the sharpest level that takes at most 20 tiles, never
+sharper than 1 px a unit; 4 A4 pages = level -1), drawn in the background, never culled, and never
+waited on by a change (`onlyOverview`: redrawn behind and put up when ready). `hideCovered` shows it
+only where nothing sharper is up, so a fast zoom out is soft there for a moment, then the sharp
+tiles replace it together as before. Built in CI only; needs the owner's eye on the iPad.
+
 ## 9 Dec 2026, night: a pinch zooms a third less
 
 The owner (comparing with Samsung Notes): a pinch zoomed too much. Like Android 1.0.83, a pinch now

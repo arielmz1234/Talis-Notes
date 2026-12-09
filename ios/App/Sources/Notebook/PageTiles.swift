@@ -13,6 +13,10 @@ import UIKit
 ///   which then replaces them at once, while the fingers are still on the screen.
 /// - A ring round the screen is drawn ahead at the same sharpness, and a wide area round it at a
 ///   quarter of it, so scrolling and zooming out find something already there.
+/// - Under all of it, the whole notebook at one coarse level (`overview`, about 20 tiles), so a fast
+///   zoom out never shows the page empty past the area drawn ahead: for a moment it's soft there,
+///   then the sharp tiles replace it together (the owner's video, 9 Dec 2026: zoomed in, a quick
+///   pinch out showed only the writing near where she'd been for ~0.2 s, the rest popping in).
 @MainActor
 final class PageTiles {
   /// Each tile is this many pixels square.
@@ -25,6 +29,10 @@ final class PageTiles {
   /// How far round the screen tiles are drawn ahead, in screens on every side.
   static let ahead: CGFloat = 0.35
   static let backstopAhead: CGFloat = 1.5
+  /// The whole notebook is kept at the sharpest level that needs at most this many tiles.
+  static let overviewTiles = 20
+  /// ...and never sharper than this level (1 pixel per world unit).
+  static let overviewMost = 0
   /// A group of new pictures waits at most this long for its last one.
   static let longestWait: TimeInterval = 1.2
 
@@ -101,6 +109,9 @@ final class PageTiles {
   private(set) var target = 0
   private var keep: Set<Key> = []
   private var shownTarget: Int?
+  /// The level the whole notebook is kept at (see `overviewTiles`), for the world it was worked out for.
+  private var overview = Self.overviewMost
+  private var overviewWorld = CGSize.zero
 
   /// Which part of the page these tiles draw (see `TileStack`).
   let layer: PagesLayer.Part
@@ -145,6 +156,22 @@ final class PageTiles {
     return out
   }
 
+  /// The sharpest level at which the whole of [world] takes at most `overviewTiles` tiles.
+  private static func overviewLevel(for world: CGSize) -> Int {
+    var l = overviewMost
+    while l > leastLevel {
+      let s = span(l)
+      if (world.width / s).rounded(.up) * (world.height / s).rounded(.up) <= CGFloat(overviewTiles) { break }
+      l -= 1
+    }
+    return l
+  }
+
+  /// Whether [k] is one of the whole notebook's coarse tiles, and of no other use at this zoom.
+  private func onlyOverview(_ k: Key) -> Bool {
+    k.level == overview && k.level != target && k.level != target - Self.backstopBelow
+  }
+
   /// The level for [pixels] per world unit: never softer than the screen, and kept a while as the
   /// zoom moves back and forth over a step.
   private func level(for pixels: CGFloat) -> Int {
@@ -180,7 +207,12 @@ final class PageTiles {
     let seen = keys(target, in: visible)
     let near = keys(target, in: visible.insetBy(dx: -visible.width * Self.ahead, dy: -visible.height * Self.ahead))
     let wide = keys(backstop, in: visible.insetBy(dx: -visible.width * Self.backstopAhead, dy: -visible.height * Self.backstopAhead))
-    keep = Set(near).union(wide)
+    if world != overviewWorld {
+      overviewWorld = world
+      overview = Self.overviewLevel(for: world)
+    }
+    let whole = keys(overview, in: CGRect(origin: .zero, size: world))
+    keep = Set(near).union(wide).union(whole)
     let version = painter.version
     for k in keep where tiles[k] == nil { tiles[k] = Tile(dirty: version) }
     // Tiles no longer wanted go: those not up at once, those up once they're off screen or a
@@ -233,6 +265,9 @@ final class PageTiles {
       // stayed on the page a second or more (under a highlight, where nothing covers it meanwhile,
       // until the eraser lifted, 1 Dec 2026).
       if onScreenOnly, k.level != target { continue }
+      // The whole notebook's coarse tiles are redrawn in the background and go up when ready: only
+      // seen where nothing sharper is up, they never hold a change back.
+      if onlyOverview(k) { continue }
       if rect(k).intersects(visible), t.attached || k.level == target { waits[k] = version }
     }
     if !waits.isEmpty { addGroup(waits, then: [], reveal: nil) }
@@ -372,7 +407,7 @@ final class PageTiles {
   /// Tiles of other zooms go once the screen is covered at this one (the coarse one round it stays).
   private func cull() {
     let backstop = target - Self.backstopBelow
-    for (k, t) in tiles where t.attached && k.level != target && k.level != backstop {
+    for (k, t) in tiles where t.attached && k.level != target && k.level != backstop && k.level != overview {
       drop(k)
     }
     for l in doomed { l.removeFromSuperlayer() }
