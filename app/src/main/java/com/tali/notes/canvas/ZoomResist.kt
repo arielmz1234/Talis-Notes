@@ -4,6 +4,7 @@ import com.tali.notes.geometry.Rect
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.min
+import kotlin.math.pow
 
 /**
  * Zooming out on an endless canvas meets more and more resistance once everything written fits on
@@ -16,6 +17,16 @@ object ZoomResist {
   /** At most this many times farther out than everything fitting on screen. */
   const val REACH = 2.5f
   private val L = ln(REACH)
+
+  /**
+   * How much of the fingers' spread a pinch takes, in steps of zoom (0.67: fingers twice as far apart
+   * zoom 1.59x, not 2x). The owner, 9 Dec 2026: Samsung Notes zooms about a third less per pinch,
+   * which feels calmer, and one hard pinch doesn't fly from close up to the farthest zoom. Pages too.
+   */
+  const val PINCH_RATE = 0.67f
+
+  /** The zoom change for fingers [ratio] times as far apart as before. */
+  fun fingers(ratio: Float): Float = ratio.toDouble().pow(PINCH_RATE.toDouble()).toFloat()
 
   /** Room kept around the writing (each side) and off the screen across, in dp. */
   const val MARGIN = 24f

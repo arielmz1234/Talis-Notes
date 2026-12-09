@@ -67,4 +67,12 @@ class ZoomResistTest {
     // Above free a pinch follows the fingers both ways.
     assertEquals(0.56f, ZoomResist.pinched(0.8f, free, 0.7f), 1e-5f)
   }
+
+  @Test fun aPinchTakesTwoThirdsOfTheSpread() {
+    assertEquals(1.5911f, ZoomResist.fingers(2f), 1e-3f)
+    assertEquals(0.6285f, ZoomResist.fingers(0.5f), 1e-3f)
+    assertEquals(1f, ZoomResist.fingers(1f), 1e-6f)
+    // Step by step it adds up to the same as at once.
+    assertEquals(ZoomResist.fingers(2f), ZoomResist.fingers(1.5f) * ZoomResist.fingers(4f / 3f), 1e-4f)
+  }
 }

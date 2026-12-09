@@ -6100,7 +6100,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       startSpan = span
     }
 
-    fun shownFor(span: Float) = ZoomResist.pinched(startZoom, free, span / startSpan)
+    fun shownFor(span: Float) = ZoomResist.pinched(startZoom, free, ZoomResist.fingers(span / startSpan))
   }
 
   private var resist: PinchResist? = null
@@ -6164,7 +6164,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
           camera.zoomAround(fx, fy, want / camera.zoom)
           // Held at the closest zoom (or the floor): carry on from there, so pinching back acts at once.
           if (kotlin.math.abs(camera.zoom - want) > want * 1e-3f) r.anchor(camera.zoom, span)
-        } else if (lastSpan > 10f && span > 10f) camera.zoomAround(fx, fy, span / lastSpan)
+        } else if (lastSpan > 10f && span > 10f) camera.zoomAround(fx, fy, ZoomResist.fingers(span / lastSpan))
         // Zooming out shows more below the last page, which isn't pulling: once the fingers zoom, this
         // gesture can't show the add-page sign or add a page (only sliding does).
         if (pulling && kotlin.math.abs(camera.zoom - zoomAtDown) > zoomAtDown * 0.04f) {
