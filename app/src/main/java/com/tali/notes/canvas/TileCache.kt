@@ -33,9 +33,28 @@ class TileCache(private val renderer: ItemRenderer) {
     /** Where between screen pixels its corner was when it was rendered (see [recordLayer]). */
     var phaseX = 0f
     var phaseY = 0f
+
+    /** The view settled: render the picture again exactly in step (and re-record it if far off). */
+    var settle = false
+
+    /** Its writing has been on the GPU once (drawn, or warmed up by [warmAhead]). */
+    var seen = false
+
+    /** How many of its items [warmAhead] has drawn so far. */
+    var warmed = 0
   }
 
   private val tiles = HashMap<Long, Tile>()
+
+  /** Draws tiles about to come into view once, unseen, so the GPU has their writing ([warmAhead]). */
+  private val warm = RenderNode("tile warm-up").apply {
+    setPosition(0, 0, 1, 1)
+    setUseCompositingLayer(true, null)
+  }
+  /** Tiles round the view with nothing in them (forgotten whenever anything changes). */
+  private val emptyAhead = HashSet<Long>()
+  private var lastScale = 0f
+  private val lastVisible = FloatArray(4)
   private var frame = 0L
   private val hint = Matrix()
   private val corner = FloatArray(2)
@@ -63,10 +82,14 @@ class TileCache(private val renderer: ItemRenderer) {
 
   // Tiles record what reaches MARGIN past them, so a change there is theirs too.
   fun invalidate(worldRect: Rect) {
+    emptyAhead.clear()
     forEachKey(worldRect.outset(2f + MARGIN)) { key -> tiles[key]?.dirty = true }
   }
 
-  fun invalidateAll() = tiles.values.forEach { it.dirty = true }
+  fun invalidateAll() {
+    emptyAhead.clear()
+    tiles.values.forEach { it.dirty = true }
+  }
 
   /** Re-records tiles that left out strokes still being built. Returns whether there were any. */
   fun refreshWaiting(): Boolean {
@@ -93,28 +116,73 @@ class TileCache(private val renderer: ItemRenderer) {
       val t = tiles[key] ?: return@forEachKey
       if (t.recordedScale == 0f || t.dirty) return@forEachKey
       val ratio = scale / t.recordedScale
-      if (ratio > 1.1f || ratio < 0.9f) {
-        t.dirty = true
+      val offScale = ratio > 1.1f || ratio < 0.9f
+      if (t.layerScale != 0f && t.layer.hasDisplayList() && (offScale || t.layerScale != scale || offPhase(t, key, worldToScreen))) {
+        // A picture: done a tile a frame (see [draw]), so starting to move again right away is smooth.
+        t.settle = true
         any = true
-      } else if (t.layerScale != 0f && (t.layerScale != scale || offPhase(t, key, worldToScreen))) {
-        t.layerScale = 0f
+      } else if (offScale) {
+        t.dirty = true
         any = true
       }
     }
     return any
   }
 
-  /** Draws visible tiles. The canvas must already be transformed to world coordinates by [worldToScreen]. */
-  fun draw(canvas: Canvas, visible: Rect, scale: Float, worldToScreen: Matrix, doc: Document) {
+  /**
+   * Draws visible tiles. The canvas must already be transformed to world coordinates by
+   * [worldToScreen]. Returns whether some pictures still wait to be rendered again (draw another
+   * frame soon, even if nothing moves).
+   *
+   * While zooming, every picture on screen falls out of step at the same moment (they were all
+   * rendered at the same zoom), and rendering them all in one frame made zooming stutter. So a
+   * picture that can still be shown (a little stretched) is rendered again a few tiles a frame
+   * ([FRAME_ITEMS]), the furthest off first; only a tile with nothing fit to show (new, edited, or
+   * zoomed far past its picture) is done at once.
+   */
+  fun draw(canvas: Canvas, visible: Rect, scale: Float, worldToScreen: Matrix, doc: Document, readyAhead: Boolean = false): Boolean {
     frame++
+    val still = scale == lastScale && lastVisible[0] == visible.left && lastVisible[1] == visible.top &&
+      lastVisible[2] == visible.right && lastVisible[3] == visible.bottom
+    lastScale = scale
+    lastVisible[0] = visible.left
+    lastVisible[1] = visible.top
+    lastVisible[2] = visible.right
+    lastVisible[3] = visible.bottom
     val pictures = layers && scale <= layerMaxScale
+    var due: ArrayList<Pair<Long, Float>>? = null
     forEachKey(visible) { key ->
       val tile = tiles.getOrPut(key) { Tile(RenderNode("tile"), RenderNode("tile picture")) }
+      if (pictures && tile.count >= LAYER_MIN_ITEMS && tile.layerShowable(scale)) {
+        val off = tile.layerOff(scale)
+        if (off > 0f) (due ?: ArrayList<Pair<Long, Float>>().also { due = it }).add(key to off)
+        return@forEachKey
+      }
       // Re-record after big zoom changes so textures and tessellation stay crisp, and when the
       // renderer dropped the recording (it does that to tiles that went off screen for a while).
       if (stale(tile, scale)) record(tile, key, scale, doc)
-      drawTile(canvas, tile, key, scale, worldToScreen, pictures)
+      if (pictures && tile.count >= LAYER_MIN_ITEMS && !tile.layerReady(scale)) recordLayer(tile, key, scale, worldToScreen)
     }
+    // Pictures out of step, a few a frame (before drawing: a tile is drawn by its picture's zoom).
+    var more = false
+    due?.let { list ->
+      list.sortByDescending { it.second }
+      var work = 0
+      for ((key, _) in list) {
+        if (work >= FRAME_ITEMS) {
+          more = true
+          break
+        }
+        val tile = tiles[key] ?: continue
+        val ratio = scale / tile.recordedScale
+        // Re-recording for the zoom waits until the view settles, except zooming far in, where a
+        // stroke's soft edge (sized by the zoom it was recorded at) would look blurry meanwhile.
+        if (if (tile.settle) ratio > 1.1f || ratio < 0.9f else ratio > 2.5f) record(tile, key, scale, doc)
+        recordLayer(tile, key, scale, worldToScreen)
+        work += tile.count
+      }
+    }
+    forEachKey(visible) { key -> drawTile(canvas, tiles[key]!!, key, pictures) }
     // Pictures are only kept for tiles on screen: memory stays about one screen's worth.
     tiles.values.forEach { t ->
       if (t.lastUsed != frame && t.layerScale != 0f) {
@@ -122,7 +190,85 @@ class TileCache(private val renderer: ItemRenderer) {
         t.layerScale = 0f
       }
     }
+    // With nothing else to do and the view still, the writing just out of view is readied.
+    if (!more && still && readyAhead) more = warmAhead(canvas, visible, scale, doc)
     if (tiles.size > MAX_TILES) evict()
+    return more
+  }
+
+  /**
+   * The first time a stroke is drawn, the GPU is handed its shape, which for a page of writing took
+   * long enough that zooming out to see more stuttered the first time (the old way did the same).
+   * So while the view is still, the writing round it ([AHEAD] views on every side, at most
+   * [WARM_TILES] tiles) that the GPU hasn't had yet is drawn once into a 1-pixel picture nobody
+   * sees, nearest first, [WARM_ITEMS] strokes a frame, so a touch never waits long behind it.
+   * Returns whether any is left.
+   */
+  private fun warmAhead(canvas: Canvas, visible: Rect, scale: Float, doc: Document): Boolean {
+    val cx = (visible.left + visible.right) / 2f
+    val cy = (visible.top + visible.bottom) / 2f
+    val vw = visible.right - visible.left
+    val vh = visible.bottom - visible.top
+    // The nearest WARM_TILES all lie within a few tiles of the middle, so look no further.
+    val reach = 6f * SIZE
+    val ahead = Rect(
+      maxOf(visible.left - AHEAD * vw, cx - reach), maxOf(visible.top - AHEAD * vh, cy - reach),
+      minOf(visible.right + AHEAD * vw, cx + reach), minOf(visible.bottom + AHEAD * vh, cy + reach),
+    )
+    // Only the nearest tiles, done or not, so it ends (and doesn't chase tiles the cache lets go).
+    val near = ArrayList<Pair<Long, Float>>()
+    forEachKey(ahead) { key ->
+      val tx = (key shr 32).toInt() * SIZE + SIZE / 2f
+      val ty = key.toInt() * SIZE + SIZE / 2f
+      near += key to ((tx - cx) * (tx - cx) + (ty - cy) * (ty - cy))
+    }
+    near.sortBy { it.second }
+    val todo = near.take(WARM_TILES).filter { (key, _) -> tiles[key]?.seen != true && key !in emptyAhead }
+    if (todo.isEmpty()) return false
+    var work = 0
+    var left = false
+    var drew = false
+    hint.setScale(scale, scale)
+    val c = warm.beginRecording(1, 1)
+    try {
+      // Everything lands inside the picture's one pixel, so every stroke is really drawn.
+      c.scale(1f / (SIZE + 2 * MARGIN), 1f / (SIZE + 2 * MARGIN))
+      for ((key, _) in todo) {
+        if (work >= WARM_ITEMS) {
+          left = true
+          break
+        }
+        val x = (key shr 32).toInt() * SIZE.toFloat() - MARGIN
+        val y = key.toInt() * SIZE.toFloat() - MARGIN
+        val items = doc.intersecting(Rect(x, y, x + SIZE + 2 * MARGIN, y + SIZE + 2 * MARGIN))
+        if (items.isEmpty()) {
+          // Nothing there: nothing to ready, and no tile kept for it.
+          emptyAhead += key
+          continue
+        }
+        val t = tiles.getOrPut(key) { Tile(RenderNode("tile"), RenderNode("tile picture")) }
+        val slice = items.drop(t.warmed).take(WARM_ITEMS - work)
+        c.save()
+        c.translate(-x, -y)
+        renderer.drawAll(c, slice, hint, hidden, deferUnbuilt = true)
+        c.restore()
+        drew = true
+        t.warmed += slice.size
+        t.lastUsed = frame
+        work += slice.size
+        if (t.warmed >= items.size) t.seen = true
+      }
+    } finally {
+      warm.endRecording()
+    }
+    if (drew) {
+      // Drawn where nothing can show: the picture is still rendered, the screen untouched.
+      canvas.save()
+      canvas.clipRect(0f, 0f, 0f, 0f)
+      canvas.drawRenderNode(warm)
+      canvas.restore()
+    }
+    return left
   }
 
   private fun stale(tile: Tile, scale: Float): Boolean {
@@ -136,15 +282,32 @@ class TileCache(private val renderer: ItemRenderer) {
     return off in LAYER_SLACK_LOW..LAYER_SLACK_HIGH && layer.hasDisplayList()
   }
 
-  private fun drawTile(canvas: Canvas, tile: Tile, key: Long, scale: Float, worldToScreen: Matrix, pictures: Boolean) {
+  /** Its picture shows what's there now and can stand in for a few frames at [scale], stretched. */
+  private fun Tile.layerShowable(scale: Float): Boolean {
+    if (layerScale == 0f || dirty || !node.hasDisplayList() || !layer.hasDisplayList()) return false
+    return scale / layerScale in LAYER_STRETCH_LOW..LAYER_STRETCH_HIGH
+  }
+
+  /** How far out of step its picture is (0: fine as it is); the furthest off are rendered first. */
+  private fun Tile.layerOff(scale: Float): Float {
+    val r = scale / layerScale
+    val off = if (r >= 1f) r else 1f / r
+    return when {
+      r !in LAYER_SLACK_LOW..LAYER_SLACK_HIGH -> off
+      settle -> 1f
+      else -> 0f
+    }
+  }
+
+  private fun drawTile(canvas: Canvas, tile: Tile, key: Long, pictures: Boolean) {
     val left = (key shr 32).toInt() * SIZE.toFloat()
     val top = key.toInt() * SIZE.toFloat()
     tile.lastUsed = frame
+    tile.seen = true
     canvas.save()
     canvas.clipRect(left, top, left + SIZE, top + SIZE)
-    if (pictures && tile.count >= LAYER_MIN_ITEMS) {
-      // While zooming, a picture is drawn a little scaled; past that it's rendered again.
-      if (!tile.layerReady(scale)) recordLayer(tile, key, scale, worldToScreen)
+    if (pictures && tile.count >= LAYER_MIN_ITEMS && tile.layerScale != 0f) {
+      // While zooming, a picture is drawn a little scaled until it's rendered again.
       canvas.translate(left - MARGIN, top - MARGIN)
       canvas.scale(1f / tile.layerScale, 1f / tile.layerScale)
       canvas.translate(-tile.phaseX, -tile.phaseY)
@@ -218,6 +381,7 @@ class TileCache(private val renderer: ItemRenderer) {
     tile.layerScale = scale
     tile.phaseX = phaseX
     tile.phaseY = phaseY
+    tile.settle = false
   }
 
   private fun evict() {
@@ -251,8 +415,24 @@ class TileCache(private val renderer: ItemRenderer) {
     private const val LAYER_MIN_ITEMS = 24
 
     /** While zooming, a picture is stretched this far before it's rendered again. */
-    private const val LAYER_SLACK_LOW = 0.87f
-    private const val LAYER_SLACK_HIGH = 1.15f
+    private const val LAYER_SLACK_LOW = 0.8f
+    private const val LAYER_SLACK_HIGH = 1.25f
+
+    /** How far a picture may be stretched, standing in while it waits its turn to be rendered again. */
+    private const val LAYER_STRETCH_LOW = 0.6f
+    private const val LAYER_STRETCH_HIGH = 1.6f
+
+    /** Items rendered again into pictures per frame, at least one tile (a full tile is about 900). */
+    private const val FRAME_ITEMS = 600
+
+    /** Only the nearest this many tiles round the view are readied ahead (the cache keeps 160). */
+    private const val WARM_TILES = 64
+
+    /** Strokes readied per frame by [warmAhead]. */
+    private const val WARM_ITEMS = 150
+
+    /** How far round the view writing is readied, in views (2: what zooming out 5 times shows). */
+    private const val AHEAD = 2f
 
     /** How far between pixels a resting picture may be before it's rendered again in step. */
     private const val PHASE_SLACK = 0.02f

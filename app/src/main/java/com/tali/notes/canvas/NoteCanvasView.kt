@@ -188,7 +188,11 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   }
   private val sharpen = Runnable {
     refreshSharp()
-    if (doc != null && width > 0 && tiles.refreshForScale(visibleWorld(), camera.scale, camera.worldToScreen)) invalidate()
+    // One more frame either way: it renders pictures again in step and readies the writing round the view.
+    if (doc != null && width > 0) {
+      tiles.refreshForScale(visibleWorld(), camera.scale, camera.worldToScreen)
+      invalidate()
+    }
   }
 
   init {
@@ -1467,7 +1471,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     canvas.save()
     canvas.concat(camera.worldToScreen)
     try {
-      tiles.draw(canvas, visible, camera.scale, camera.worldToScreen, d)
+      // Pictures still to be rendered again come a few a frame, so keep the frames coming. With
+      // nothing touching the screen, the writing round the view is readied for zooming out too.
+      if (tiles.draw(canvas, visible, camera.scale, camera.worldToScreen, d, readyAhead = mode == Mode.NONE)) postInvalidateOnAnimation()
     } catch (t: Throwable) {
       com.tali.notes.CrashLog.recovered(context, t)
       tiles.invalidateAll()

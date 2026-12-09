@@ -91,13 +91,16 @@ class ScrollCostTest {
       postScale(scale, scale)
     }
 
-    fun draw(scale: Float, x: Float, y: Float, tiles: TileCache, doc: Document): Long {
+    /** Whether the last frame left pictures to render in later frames. */
+    var more = false
+
+    fun draw(scale: Float, x: Float, y: Float, tiles: TileCache, doc: Document, ahead: Boolean = false): Long {
       val t0 = SystemClock.elapsedRealtimeNanos()
       val c = root.beginRecording()
       c.drawColor(0xFFFFFFFF.toInt())
       val m = matrix(scale, x, y)
       c.concat(m)
-      tiles.draw(c, Rect(x, y, x + w / scale, y + h / scale), scale, m, doc)
+      more = tiles.draw(c, Rect(x, y, x + w / scale, y + h / scale), scale, m, doc, ahead)
       root.endRecording()
       hw.createRenderRequest().setWaitForPresent(true).syncAndDraw()
       val t = SystemClock.elapsedRealtimeNanos() - t0
@@ -109,6 +112,9 @@ class ScrollCostTest {
     fun shot(scale: Float, x: Float, y: Float, tiles: TileCache, doc: Document): Bitmap {
       draw(scale, x, y, tiles, doc)
       tiles.refreshForScale(Rect(x, y, x + w / scale, y + h / scale), scale, matrix(scale, x, y))
+      // As the canvas does: frames keep coming while pictures wait their turn.
+      draw(scale, x, y, tiles, doc)
+      repeat(60) { if (more) draw(scale, x, y, tiles, doc) }
       val c = root.beginRecording()
       c.drawColor(0xFFFFFFFF.toInt())
       val m = matrix(scale, x, y)
@@ -116,7 +122,7 @@ class ScrollCostTest {
       tiles.draw(c, Rect(x, y, x + w / scale, y + h / scale), scale, m, doc)
       root.endRecording()
       hw.createRenderRequest().setWaitForPresent(true).syncAndDraw()
-      val image = reader.acquireLatestImage()!!
+      val image = latest()
       val bmp = Bitmap.wrapHardwareBuffer(image.hardwareBuffer!!, null)!!.copy(Bitmap.Config.ARGB_8888, false)
       image.close()
       return bmp
@@ -131,10 +137,19 @@ class ScrollCostTest {
       tiles.draw(c, Rect(x, y, x + w / scale, y + h / scale), scale, m, doc)
       root.endRecording()
       hw.createRenderRequest().setWaitForPresent(true).syncAndDraw()
-      val image = reader.acquireLatestImage()!!
+      val image = latest()
       val bmp = Bitmap.wrapHardwareBuffer(image.hardwareBuffer!!, null)!!.copy(Bitmap.Config.ARGB_8888, false)
       image.close()
       return bmp
+    }
+
+    /** The frame just drawn (it can reach the reader a moment after the draw returns). */
+    private fun latest(): android.media.Image {
+      repeat(100) {
+        reader.acquireLatestImage()?.let { return it }
+        Thread.sleep(5)
+      }
+      error("no frame")
     }
 
     fun close() {
@@ -233,6 +248,57 @@ class ScrollCostTest {
       report.append("$way: median ${ms(0.5)} p90 ${ms(0.9)} p99 ${ms(0.99)} max ${ms(1.0)} ms, over 16.7 ms: $over of 400\n")
     }
     File(context.getExternalFilesDir(null)!!, "scroll-long.txt").writeText(report.toString())
+  }
+
+  /**
+   * Pinching out from 150% to 30% and back in, slowly and briskly, around a point on the page:
+   * each frame's time, so a frame that renders every picture at once shows as a spike.
+   */
+  @Test
+  fun zoomingOutAndIn() {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    Brushes.init(context.resources)
+    val args = InstrumentationRegistry.getArguments()
+    val low = args.getString("low")?.toFloat() ?: 0.3f
+    val high = args.getString("high")?.toFloat() ?: 1.5f
+    val items = handwriting(args.getString("pages")?.toInt() ?: 3, 2200)
+    val doc = Document(items)
+    items.forEach { (it as InkItem).stroke }
+    val report = StringBuilder("strokes=${items.size}" + "\n")
+    for (step in listOf(1.006f, 1.02f, 1.05f)) for (way in listOf("lists", "pictures", "readied")) {
+      val tiles = TileCache(ItemRenderer(Brushes.renderer(), ImageStore(context.cacheDir)))
+      tiles.layers = way != "lists"
+      val f = Frames(w, h)
+      // The point under the fingers stays put: world (660, 1900) at the screen's middle.
+      fun at(scale: Float) = Pair(660f - w / 2f / scale, 1900f - h / 2f / scale)
+      var scale = high
+      repeat(3) { at(scale).let { (x, y) -> f.draw(scale, x, y, tiles, doc) } }
+      if (way == "readied") {
+        // The view rests a moment first, as after opening, readying what's round it.
+        val (x, y) = at(scale)
+        var n = 0
+        val warmTimes = ArrayList<Long>()
+        do warmTimes += f.draw(scale, x, y, tiles, doc, ahead = true) while (f.more && ++n < 300)
+        report.append("  readied in $n frames: " + warmTimes.joinToString { "%.0f".format(it / 1e6) } + " ms" + "\n")
+      }
+      val times = ArrayList<Long>()
+      var dir = -1
+      while (true) {
+        scale = if (dir < 0) scale / step else scale * step
+        if (scale < low) dir = 1
+        val (x, y) = at(scale)
+        val ft = f.draw(scale, x, y, tiles, doc)
+        times += ft
+        if (ft > 16_700_000) report.append("  slow ${"%.1f".format(ft / 1e6)} ms at ${"%.3f".format(scale)}" + "\n")
+        if (dir > 0 && scale > high) break
+      }
+      f.close()
+      val sorted = times.sorted()
+      fun ms(q: Double) = "%.1f".format(sorted[((sorted.size - 1) * q).toInt()] / 1e6)
+      val over = times.count { it > 16_700_000 }
+      report.append("step $step $way: ${times.size} frames, median ${ms(0.5)} p90 ${ms(0.9)} p99 ${ms(0.99)} max ${ms(1.0)} ms, over 16.7 ms: $over" + "\n")
+    }
+    File(context.getExternalFilesDir(null)!!, "zoom-cost.txt").writeText(report.toString())
   }
 
   /**
