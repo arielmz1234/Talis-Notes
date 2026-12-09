@@ -212,6 +212,8 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   var leavingGrid by remember { mutableStateOf(emptySet<String>()) }
   // Notebooks and folders moved into a folder, by where they went: they arrive on a puff when it's opened.
   var arrived by remember { mutableStateOf(emptyMap<String, String>()) }
+  // A folder carried into the folder on screen, and where it was let go (window coordinates).
+  var landing by remember { mutableStateOf<Pair<String, Offset>?>(null) }
   val puffScope = rememberCoroutineScope()
   fun vanish(id: String, gridOnly: Boolean = false, then: () -> Unit) {
     if (gridOnly) leavingGrid = leavingGrid + id else vanishing = vanishing + id
@@ -278,14 +280,18 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     if (folder != null) arrived = arrived + (id to folder)
     if (currentFolder != null && folder != currentFolder.id) vanish(id, gridOnly = true) { vm.moveToFolder(id, folder) } else vm.moveToFolder(id, folder)
   }
-  fun moveFolderTo(f: Folder, parent: String?, index: Int? = null) {
+  fun moveFolderTo(f: Folder, parent: String?, index: Int? = null, from: Offset? = null) {
     if (f.parentId == parent) {
       // Only its place among the folders beside it.
       if (index != null) vm.moveFolder(f.id, parent, index)
       return
     }
-    // Moved to the top level, it arrives on a puff in All folders.
-    arrived = arrived + (f.id to (parent ?: LibraryViewModel.ALL_FOLDERS))
+    // Carried into the folder on screen (from the side menu): it glides from where it was let go
+    // into its place, as it's already in sight. Anywhere else it arrives on a puff when that folder
+    // is opened (moved to the top level, in All folders).
+    val intoScreen = (currentFolder != null && parent == currentFolder.id) || (inAllFolders && parent == null)
+    if (intoScreen && from != null) landing = f.id to from
+    else arrived = arrived + (f.id to (parent ?: LibraryViewModel.ALL_FOLDERS))
     // Moved out of the folder on screen (or out of the top level, in All folders), its tile puffs
     // away; it stays in the sidebar's tree.
     val leaves = (currentFolder != null && f.parentId == currentFolder.id && parent != currentFolder.id) || (inAllFolders && f.parentId == null && parent != null)
@@ -327,7 +333,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       is HoldItem.Folder -> folders.firstOrNull { it.id == item.id }?.let { f ->
         val from = f.parentId
         val wasAt = foldersIn(from).indexOfFirst { it.id == f.id }
-        moveFolderTo(f, to.folderId, (to as? DropTarget.Beside)?.let { besideIndex(f, it) })
+        moveFolderTo(f, to.folderId, (to as? DropTarget.Beside)?.let { besideIndex(f, it) }, from = hold.landedAt)
         // Only moving it along among the same folders needs no undo: it's in plain sight.
         if (from != to.folderId) vm.offerUndo(com.tali.notes.later(R.string.n_moved_to_n, f.name, place)) { vm.moveFolder(f.id, from, wasAt) }
       }
@@ -665,7 +671,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
             if ((currentFolder != null || inAllFolders) && !inTrash && query.isBlank()) {
               item(key = "folders-label", span = { GridItemSpan(maxLineSpan) }) { SectionLabel(stringResource(R.string.folders)) }
               items(subfolders, key = { "folder-" + it.id }) { f ->
-                PuffBox(leaving = f.id in vanishing || f.id in leavingGrid, appearing = f.id in freshFolders || arrived[f.id] == selected, modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)) {
+                PuffBox(leaving = f.id in vanishing || f.id in leavingGrid, appearing = f.id in freshFolders || arrived[f.id] == selected, modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null).landsFrom(landing?.takeIf { it.first == f.id }?.second) { if (landing?.first == f.id) landing = null }) {
                 val key = folderPick(f.id)
                 FolderTile(
                   f,

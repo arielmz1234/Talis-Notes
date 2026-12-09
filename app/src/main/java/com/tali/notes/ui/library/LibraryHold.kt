@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.tali.notes.theme.Tali
@@ -239,10 +240,16 @@ class LibraryHold {
     }
   }
 
+  /** Where the carried card's top-left corner was when it was last let go (window coordinates): a
+   *  folder landing in the folder on screen glides from there into its place (`landsFrom`). */
+  var landedAt = Offset.Zero
+    private set
+
   /** Lets go: dropped on what's under the finger, or put back. */
   fun end() {
     val what = item
     val target = over
+    landedAt = at + grab
     item = null
     image = null
     over = null
@@ -463,4 +470,34 @@ fun CarryLayer() {
       drawCircle(accent.copy(alpha = shown), 4.5.dp.toPx(), from)
     }
   }
+}
+
+/**
+ * A tile that has just been carried into the place on screen glides from where the carried copy was
+ * let go ([from], window coordinates) into its slot, above its neighbours, instead of arriving on a
+ * puff of mist as if it were new (the owner, 10 Dec 2026: a folder carried from the side menu into the
+ * folder shown beside it). The shift is set as the tile is first placed, before it's drawn, so it
+ * never shows in its slot first. [onDone] runs once it has landed.
+ */
+@Composable
+fun Modifier.landsFrom(from: Offset?, onDone: () -> Unit): Modifier {
+  if (from == null) return this
+  val start = remember(from) { mutableStateOf<Offset?>(null) }
+  val left = remember(from) { androidx.compose.animation.core.Animatable(1f) }
+  val scope = androidx.compose.runtime.rememberCoroutineScope()
+  return this
+    .zIndex(1f)
+    .onGloballyPositioned { c ->
+      if (start.value != null) return@onGloballyPositioned
+      start.value = from - c.positionInWindow()
+      scope.launch {
+        left.animateTo(0f, androidx.compose.animation.core.tween(340, easing = androidx.compose.animation.core.CubicBezierEasing(0.23f, 1f, 0.32f, 1f)))
+        onDone()
+      }
+    }
+    .graphicsLayer {
+      val d = start.value ?: Offset.Zero
+      translationX = d.x * left.value
+      translationY = d.y * left.value
+    }
 }
