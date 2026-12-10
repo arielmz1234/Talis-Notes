@@ -119,6 +119,16 @@ struct RootView: View {
     // The edge swipe back to the shelf she was on before, while the library is on screen.
     .background(EdgeBack(enabled: open == nil && lib.canGoBack) { withAnimation(.easeInOut(duration: 0.25)) { _ = lib.back() } })
     .overlay(alignment: .bottom) { OpeningPill(text: incoming.opening) }
+    .overlay {
+      // A backup opened with the app (Android's restore card): asks, then merges.
+      if let url = incoming.backup {
+        DialogOverlay(onClose: { incoming.dropBackup() }) {
+          ConfirmCard(
+            title: L("restore_this_backup"), message: url.lastPathComponent + "\n\n" + L("nothing_on_this_tablet_is_deleted"), confirm: L("restore"),
+            onClose: { incoming.dropBackup() }, onConfirm: { incoming.restoreBackup(into: lib) })
+        }
+      }
+    }
     .onOpenURL { url in
       incoming.open(url, into: lib) { n in
         lib.noteOpened(n.id)

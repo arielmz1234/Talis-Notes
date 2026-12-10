@@ -1,5 +1,19 @@
 # Progress
 
+## 10 Dec 2026: full iCloud or Google Drive says so; Open With from Files
+
+- The owner's iPhone: iCloud backup with no room left still said *Backed up*. Writing into iCloud always
+  works at once (the system uploads later), so `ICloudFolder.confirmUploads` (a `CloudFolder` step after each
+  backup, nothing for Drive) waits up to 15 s for iCloud to try and throws `full` on
+  `ubiquitousFileNotUploadedDueToQuota`: *Your iCloud is full…* (`icloud_is_full`). A full Google Drive (403
+  "storageQuotaExceeded") says *Your Google Drive is full…* instead of *refused access (403)*, as Android now
+  does. Neither is sent as a crash report.
+- Files' *Open With* didn't list the app for a PDF in iCloud Drive: it lists only apps that open files in
+  place, so `LSSupportsOpeningDocumentsInPlace` is true and `Incoming.open` copies the file at once
+  (security-scoped, coordinated) and reads the copy. Also opens .ppt and PowerPoint templates, and backup
+  .zip files: *Restore this backup?* (`Incoming.backup`, a `ConfirmCard` on the root view), then a merge as
+  Backups › Restore does, the result shown in the pill. Built in CI, not run.
+
 ## 10 Dec 2026: restoring from an empty iCloud said "Google Drive"
 
 - The owner's iPhone: Restore from iCloud with nothing backed up there yet said there was no backup "in this

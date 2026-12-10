@@ -6,11 +6,13 @@ import UniformTypeIdentifiers
 /// PDFs and pictures opened with Tali's Notes from another app (Android's `Incoming` and
 /// `MainNavigation`): each opens as itself, a PDF item or a Picture item on its own pages, never into
 /// a notebook. Until she saves it it's a draft, just for looking, unless *Add them to my notebooks* is
-/// on. Backups opened this way are left alone here.
+/// on. A backup (.zip) asks first, then merges like Backups › Restore (`backup`, shown by the root view).
 @MainActor @Observable
 final class Incoming {
   /// What's happening while the item is made ("Opening the PDF…", "Adding pages… 3 of 12").
   private(set) var opening: String?
+  /// A backup opened with the app, waiting for her to say Restore (a copy of it, in the temporary folder).
+  private(set) var backup: URL?
 
   /// Settings › PDFs from other apps › Add them to my notebooks (off: they open as drafts).
   static var toLibrary: Bool { UserDefaults.standard.bool(forKey: "pdfsToLibrary") }
@@ -25,16 +27,24 @@ final class Incoming {
     [.pdf, .image] + ["org.openxmlformats.presentationml.presentation", "org.openxmlformats.presentationml.slideshow", "com.microsoft.powerpoint.ppt"].compactMap { UTType($0) }
   }
 
-  func open(_ url: URL, into lib: Library, then show: @escaping (NotebookMeta) -> Void) {
-    let type = UTType(filenameExtension: url.pathExtension.lowercased())
+  func open(_ given: URL, into lib: Library, then show: @escaping (NotebookMeta) -> Void) {
+    let type = UTType(filenameExtension: given.pathExtension.lowercased())
     let isPDF = type?.conforms(to: .pdf) == true
-    let isSlides = Self.isPresentation(url)
-    guard isPDF || isSlides || type?.conforms(to: .image) == true else { return }
+    let isSlides = Self.isPresentation(given)
+    let isBackup = type?.conforms(to: .zip) == true
+    guard isPDF || isSlides || isBackup || type?.conforms(to: .image) == true else { return }
+    // Opened in place (Files' Open With, iCloud Drive): only readable while it's opened, so it's
+    // copied now and the copy is what's read.
+    guard let url = Self.copied(given) else { return }
+    if isBackup {
+      backup = url
+      return
+    }
     let draft = !Self.toLibrary
     Task {
       defer {
         opening = nil
-        if url.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: url) }
+        try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
       }
       if isSlides {
         opening = L("opening_presentation")
@@ -53,6 +63,47 @@ final class Incoming {
         if let n = await lib.importPictures([url], draft: draft) { show(n) }
       }
     }
+  }
+
+  /// The backup she opened, merged in (nothing deleted), and what it brought shown for a moment.
+  func restoreBackup(into lib: Library) {
+    guard let url = backup else { return }
+    backup = nil
+    opening = L("restoring")
+    Task {
+      let (summary, failed) = await RestoreFiles.restore([url], into: lib)
+      try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+      opening = failed && summary.added + summary.updated == 0 ? L("couldn_t_open_the_file") : BackupCard.describe(summary)
+      try? await Task.sleep(for: .seconds(2.6))
+      opening = nil
+    }
+  }
+
+  func dropBackup() {
+    if let url = backup { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    backup = nil
+  }
+
+  /// A copy of [url] in a folder of its own in the temporary folder (keeping its name), read while the
+  /// file is opened for us; the original is left where it is, an Inbox copy the system made removed.
+  private static func copied(_ url: URL) -> URL? {
+    let open = url.startAccessingSecurityScopedResource()
+    defer {
+      if open { url.stopAccessingSecurityScopedResource() }
+      if url.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: url) }
+    }
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("opened-\(UUID().uuidString)", isDirectory: true)
+    let out = dir.appendingPathComponent(url.lastPathComponent)
+    var copyError: Error?
+    var err: NSError?
+    // Coordinated: an iCloud file not on the device yet is brought down first.
+    NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &err) { u in
+      do {
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: u, to: out)
+      } catch { copyError = error }
+    }
+    return err == nil && copyError == nil ? out : nil
   }
 }
 

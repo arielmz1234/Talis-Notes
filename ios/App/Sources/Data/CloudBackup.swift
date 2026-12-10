@@ -19,6 +19,13 @@ protocol CloudFolder: Sendable {
   func trash(_ id: String) async throws
   /// A single backup file from before per-notebook backups (only Android's Google Drive had them).
   func oldBackup() async throws -> String?
+  /// After a backup: throws if what was written can't reach the place (iCloud, which uploads by
+  /// itself later, can be full). Uploads that go straight there have nothing to check.
+  func confirmUploads() async throws
+}
+
+extension CloudFolder {
+  func confirmUploads() async throws {}
 }
 
 /// Where a backup goes: how to reach its folder, and how to word what went wrong there.
@@ -294,7 +301,7 @@ final class CloudBackup {
       retryDelay = min(retryDelay * 2, 1800)
       backupSoon(after: wait)
     } catch {
-      CrashLog.shared.recovered(error)
+      if destination.words(for: error) == nil { CrashLog.shared.recovered(error) }
       note(describe(error))
     }
   }
@@ -371,6 +378,7 @@ final class CloudBackup {
     self.sent = sent
     // Android's old single backup file is replaced by these (it stays in the trash for 30 days).
     for r in remote where r.kind == nil && r.name == CloudPlan.oldFileName { try await cloud.trash(r.id) }
+    try await cloud.confirmUploads()
     lastSuccess = nowMillis()
     store.set(Double(lastSuccess), forKey: k("LastSuccess"))
     note(nil)

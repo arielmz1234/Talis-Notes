@@ -174,5 +174,13 @@
     "pt-BR": "Ainda não há nenhum backup neste iCloud. Faça primeiro um backup no seu outro dispositivo e tente de novo.",
     "ar": "لا توجد نسخة احتياطية في iCloud هذا بعد. احفظ نسخة من جهازك الآخر أولاً، ثم حاول مرة أخرى.",
     "he": "עדיין אין גיבוי ב-iCloud הזה. יש לגבות קודם מהמכשיר השני, ואז לנסות שוב."
+  },
+  "icloud_is_full": {
+    "en": "Your iCloud is full. What was backed up stays on this device and goes up once there's room: free up space or get more iCloud storage in Settings.",
+    "es": "Tu iCloud está lleno. Lo copiado se queda en este dispositivo y se subirá cuando haya espacio: libera espacio o consigue más almacenamiento de iCloud en Ajustes.",
+    "fr": "Votre iCloud est plein. Ce qui a été sauvegardé reste sur cet appareil et sera envoyé dès qu'il y aura de la place : libérez de l'espace ou prenez plus de stockage iCloud dans Réglages.",
+    "pt-BR": "Seu iCloud está cheio. O que foi salvo fica neste dispositivo e será enviado quando houver espaço: libere espaço ou consiga mais armazenamento do iCloud em Ajustes.",
+    "ar": "مساحة iCloud ممتلئة. ما نُسخ يبقى على هذا الجهاز ويُرفع عندما تتوفر مساحة: أفرغ بعض المساحة أو احصل على مساحة iCloud أكبر في الإعدادات.",
+    "he": "ה-iCloud שלך מלא. מה שגובה נשאר במכשיר הזה ויעלה כשיהיה מקום: יש לפנות מקום או להוסיף נפח אחסון ב-iCloud בהגדרות."
   }
 }

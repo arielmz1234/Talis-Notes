@@ -14,6 +14,8 @@ struct DriveAPI: Sendable {
     case notFound
     /// 401 or 403: access was taken away, or Drive said no.
     case refused(Int)
+    /// 403 "storageQuotaExceeded": her Google Drive is full.
+    case full
     case status(Int)
     case noSession
   }
@@ -92,15 +94,15 @@ struct DriveAPI: Sendable {
     var meta: [String: Any] = ["name": name, "appProperties": props]
     if existing == nil { meta["parents"] = [folder] }
     start.httpBody = try JSONSerialization.data(withJSONObject: meta)
-    let (_, response) = try await URLSession.shared.data(for: start)
-    try check(response)
+    let (startBody, response) = try await URLSession.shared.data(for: start)
+    try check(response, startBody)
     guard let http = response as? HTTPURLResponse, let where_ = http.value(forHTTPHeaderField: "Location"), let session = URL(string: where_) else { throw Failure.noSession }
     var put = URLRequest(url: session)
     put.httpMethod = "PUT"
     put.timeoutInterval = 120
     put.setValue(mime, forHTTPHeaderField: "Content-Type")
     let (body, done) = try await URLSession.shared.upload(for: put, from: data)
-    try check(done)
+    try check(done, body)
     guard let id = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["id"] as? String else { throw Failure.status(0) }
     return id
   }
@@ -123,7 +125,7 @@ struct DriveAPI: Sendable {
 
   private func send(_ req: URLRequest) async throws -> Data {
     let (data, response) = try await URLSession.shared.data(for: req)
-    try check(response)
+    try check(response, data)
     return data
   }
 
@@ -131,9 +133,10 @@ struct DriveAPI: Sendable {
     (try JSONSerialization.jsonObject(with: try await send(req)) as? [String: Any]) ?? [:]
   }
 
-  private func check(_ response: URLResponse) throws {
+  private func check(_ response: URLResponse, _ body: Data) throws {
     let code = (response as? HTTPURLResponse)?.statusCode ?? 0
     if code == 404 { throw Failure.notFound }
+    if code == 403, String(decoding: body, as: UTF8.self).contains("storageQuotaExceeded") { throw Failure.full }
     if code == 401 || code == 403 { throw Failure.refused(code) }
     if !(200..<300).contains(code) { throw Failure.status(code) }
   }

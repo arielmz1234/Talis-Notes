@@ -12014,6 +12014,47 @@
         }
       }
     },
+    "google_drive_is_full": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Google Drive is full. Free up space or get more storage there, and the backup will carry on."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu Google Drive está lleno. Libera espacio o consigue más almacenamiento, y la copia seguirá."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre Google Drive est plein. Libérez de l'espace ou prenez plus de stockage, et la sauvegarde reprendra."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu Google Drive está cheio. Libere espaço ou consiga mais armazenamento, e o backup continuará."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مساحة Google Drive ممتلئة. أفرغ بعض المساحة أو احصل على مساحة أكبر، وسيتابع النسخ الاحتياطي."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ה-Google Drive שלך מלא. יש לפנות מקום או להוסיף נפח אחסון, והגיבוי ימשיך."
+          }
+        }
+      }
+    },
     "google_drive_refused_access_n": {
       "extractionState": "manual",
       "localizations": {
@@ -12543,6 +12584,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "כל מחברת נשמרת ב-iCloud שלך בזמן העבודה, ומכשירי ה-iPad וה-iPhone האחרים שלך באותו חשבון Apple מקבלים את השינויים תוך דקה. קובצי PDF, אם בחרת לשמור אותם, נמצאים בתיקייה \"Tali's Notes\" ב-iCloud Drive."
+          }
+        }
+      }
+    },
+    "icloud_is_full": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your iCloud is full. What was backed up stays on this device and goes up once there's room: free up space or get more iCloud storage in Settings."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu iCloud está lleno. Lo copiado se queda en este dispositivo y se subirá cuando haya espacio: libera espacio o consigue más almacenamiento de iCloud en Ajustes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre iCloud est plein. Ce qui a été sauvegardé reste sur cet appareil et sera envoyé dès qu'il y aura de la place : libérez de l'espace ou prenez plus de stockage iCloud dans Réglages."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu iCloud está cheio. O que foi salvo fica neste dispositivo e será enviado quando houver espaço: libere espaço ou consiga mais armazenamento do iCloud em Ajustes."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مساحة iCloud ممتلئة. ما نُسخ يبقى على هذا الجهاز ويُرفع عندما تتوفر مساحة: أفرغ بعض المساحة أو احصل على مساحة iCloud أكبر في الإعدادات."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ה-iCloud שלך מלא. מה שגובה נשאר במכשיר הזה ויעלה כשיהיה מקום: יש לפנות מקום או להוסיף נפח אחסון ב-iCloud בהגדרות."
           }
         }
       }

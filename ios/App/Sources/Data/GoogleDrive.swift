@@ -25,6 +25,7 @@ final class GoogleDriveDestination: CloudDestination {
     switch error {
     case GoogleAuth.Failure.needsSignIn: return needsSignIn
     case GoogleAuth.Failure.noToken: return .init(key: "google_didn_t_return_a_token")
+    case DriveAPI.Failure.full: return .init(key: "google_drive_is_full")
     case DriveAPI.Failure.refused(let code): return .init(key: "google_drive_refused_access_n", arg: "\(code)")
     case DriveAPI.Failure.noSession: return .init(key: "google_drive_didn_t_start_the")
     case DriveAPI.Failure.status(let code) where code > 0 && !isTransient(error): return .init(key: "google_drive_error_n", arg: "\(code)")

@@ -20,6 +20,8 @@ final class ICloudDestination: CloudDestination {
     case unavailable
     /// A file wouldn't come down from iCloud in time.
     case download
+    /// iCloud is full: what was backed up stays on the device and goes up once there's room.
+    case full
   }
 
   func folder(interactive: Bool, create: Bool) async throws -> any CloudFolder {
@@ -38,6 +40,7 @@ final class ICloudDestination: CloudDestination {
   func words(for error: Error) -> CloudBackup.Note? {
     switch error {
     case Failure.unavailable: return needsSignIn
+    case Failure.full: return .init(key: "icloud_is_full")
     default: return nil
     }
   }
@@ -134,6 +137,41 @@ struct ICloudFolder: CloudFolder {
 
   /// Only Android's Google Drive had the old single backup file.
   func oldBackup() async throws -> String? { nil }
+
+  /// Writing into iCloud always works at once: the system uploads afterwards, and a full iCloud only
+  /// shows as an error on the files. Waits a little for iCloud to try (up to `uploadWait` seconds, less
+  /// once everything is up) and throws `full` if it said there's no room.
+  func confirmUploads() async throws {
+    let dirs = [data, docs]
+    let deadline = Date().addingTimeInterval(Self.uploadWait)
+    while true {
+      let state = await Task.detached { Self.uploadState(in: dirs) }.value
+      if state.full { throw ICloudDestination.Failure.full }
+      if state.done || Date() > deadline { return }
+      try await Task.sleep(for: .milliseconds(500))
+    }
+  }
+
+  private static let uploadWait: Double = 15
+
+  /// Whether every file is up, and whether iCloud refused one for lack of room.
+  private static func uploadState(in dirs: [URL]) -> (done: Bool, full: Bool) {
+    let keys: [URLResourceKey] = [.ubiquitousItemIsUploadedKey, .ubiquitousItemUploadingErrorKey]
+    var done = true
+    for dir in dirs {
+      let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys)) ?? []
+      for f in files {
+        var u = f
+        u.removeAllCachedResourceValues()
+        guard let v = try? u.resourceValues(forKeys: Set(keys)) else { continue }
+        if let e = v.ubiquitousItemUploadingError, e.code == CocoaError.ubiquitousFileNotUploadedDueToQuota.rawValue {
+          return (false, true)
+        }
+        if v.ubiquitousItemIsUploaded != true { done = false }
+      }
+    }
+    return (done, false)
+  }
 
   // MARK: Files, coordinated with iCloud's own syncing
 
