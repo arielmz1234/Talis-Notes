@@ -3,9 +3,9 @@ import UniformTypeIdentifiers
 import TaliCore
 
 /// The first time the app opens with nothing in it (a new iPad, or the app installed again), as
-/// Android's `WelcomeRestoreCard`: offers to bring every notebook back, from Google Drive (which then
-/// keeps backing up there), from backup files (several at once: the Drive folder holds one per
-/// notebook), or from a whole folder.
+/// Android's `WelcomeRestoreCard`: offers to bring every notebook back, from iCloud or Google Drive
+/// (which then keep backing up there; both recommended), from backup files (several at once: the
+/// Drive folder holds one per notebook), or from a whole folder.
 struct WelcomeRestoreCard: View {
   var onDismiss: () -> Void
   @Environment(Library.self) private var lib
@@ -24,12 +24,18 @@ struct WelcomeRestoreCard: View {
       WorkingText(busy ?? result ?? L("new_tablet_or_the_app_installed"), font: TaliType.bodyMedium, color: busy != nil || result != nil ? c.blue : c.inkMuted)
       if !restored {
         Spacer().frame(height: 18)
-        // Side by side on a tablet; on a phone, one under the other.
+        // Two by two on a tablet (the clouds first); on a phone, one under the other.
         Group {
           if sizeClass == .compact {
-            VStack(spacing: 10) { tiles }
+            VStack(spacing: 10) {
+              clouds
+              files
+            }
           } else {
-            HStack(alignment: .top, spacing: 10) { tiles }
+            VStack(spacing: 10) {
+              HStack(alignment: .top, spacing: 10) { clouds }.fixedSize(horizontal: false, vertical: true)
+              HStack(alignment: .top, spacing: 10) { files }.fixedSize(horizontal: false, vertical: true)
+            }
           }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -55,22 +61,32 @@ struct WelcomeRestoreCard: View {
     }
   }
 
-  @ViewBuilder private var tiles: some View {
+  @ViewBuilder private var clouds: some View {
+    RestoreChoice(icon: "icloud", title: "iCloud", detail: L("icloud_every_notebook"), recommended: true) {
+      restore(from: CloudBackup.icloud, working: L("restoring_from_icloud"), keepsOn: L("icloud_will_keep_backing_up"))
+    }
+    .accessibilityIdentifier("welcome-icloud")
     RestoreChoice(icon: "icloud.and.arrow.down", title: L("google_drive"), detail: L("every_notebook_the_app_backed_up"), recommended: true) {
-      run(L("restoring_from_drive")) {
-        let drive = CloudBackup.drive
-        do {
-          let r = try await drive.restore(turnOn: true)
-          restored = true
-          return BackupCard.describe(r) + L("google_drive_will_keep_backing_up")
-        } catch where drive.isCancel(error) {
-          return nil
-        } catch {
-          return drive.describe(error).text
-        }
-      }
+      restore(from: CloudBackup.drive, working: L("restoring_from_drive"), keepsOn: L("google_drive_will_keep_backing_up"))
     }
     .accessibilityIdentifier("welcome-drive")
+  }
+
+  private func restore(from backup: CloudBackup, working: String, keepsOn: String) {
+    run(working) {
+      do {
+        let r = try await backup.restore(turnOn: true)
+        restored = true
+        return BackupCard.describe(r) + keepsOn
+      } catch where backup.isCancel(error) {
+        return nil
+      } catch {
+        return backup.describe(error).text
+      }
+    }
+  }
+
+  @ViewBuilder private var files: some View {
     RestoreChoice(icon: "doc", title: L("backup_files"), detail: L("pick_one_or_select_several_to")) { pickingFiles = true }
       .accessibilityIdentifier("welcome-files")
     RestoreChoice(icon: "folder", title: L("a_folder"), detail: L("every_backup_in_a_folder_on")) { pickingFolder = true }

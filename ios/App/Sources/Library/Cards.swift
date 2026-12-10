@@ -153,11 +153,13 @@ struct Sidebar: View {
         onBackups()
       } label: {
         HStack(spacing: 8) {
-          // On Google Drive: when it last backed up (Android's sidebar footer).
-          let drive = CloudBackup.drive
+          // On iCloud or Google Drive: when it last backed up (Android's sidebar footer). iCloud's
+          // when it's on, else Drive's.
+          let icloudOn = CloudBackup.icloud.enabled
+          let drive = icloudOn ? CloudBackup.icloud : CloudBackup.drive
           Image(systemName: drive.enabled ? "checkmark.icloud" : "checkmark.circle").font(.system(size: 15)).foregroundStyle(c.blue)
           VStack(alignment: .leading, spacing: 1) {
-            Text(drive.enabled ? L("backed_up_to_google_drive_2") : L("saved_on_this_tablet")).font(TaliType.labelMedium).foregroundStyle(c.inkMuted)
+            Text(icloudOn ? L("backed_up_to_icloud_2") : drive.enabled ? L("backed_up_to_google_drive_2") : L("saved_on_this_tablet")).font(TaliType.labelMedium).foregroundStyle(c.inkMuted)
             WorkingText(backupLine(drive), font: TaliType.bodySmall, color: drive.enabled && drive.error != nil ? c.danger : c.inkFaint)
               .lineLimit(2)
           }

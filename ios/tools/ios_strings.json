@@ -78,5 +78,93 @@
     "pt-BR": "Segurar com o dedo seleciona objetos",
     "ar": "الضغط المطوّل بالإصبع يحدد العناصر",
     "he": "החזקה באצבע בוחרת פריטים"
+  },
+  "icloud_every_notebook": {
+    "en": "Every notebook the app backed up to your iCloud. It keeps backing up there too.",
+    "es": "Todas las libretas que la app guardó en tu iCloud. Y sigue haciendo copias allí.",
+    "fr": "Tous les carnets que l’app a sauvegardés dans votre iCloud. Elle continue d’y sauvegarder.",
+    "pt-BR": "Todos os cadernos que o app salvou no seu iCloud. E continua fazendo backup lá.",
+    "ar": "كل دفتر نسخه التطبيق احتياطيًا إلى iCloud. ويستمر النسخ الاحتياطي إليه.",
+    "he": "כל מחברת שהאפליקציה גיבתה ל-iCloud שלך. והגיבוי לשם ממשיך."
+  },
+  "icloud_how_it_works": {
+    "en": "Each notebook is saved to your iCloud as you work, and your other iPads and iPhones on the same Apple Account bring in the changes within a minute. PDFs, if you keep them, are in the “Tali's Notes” folder in iCloud Drive.",
+    "es": "Cada libreta se guarda en tu iCloud mientras trabajas, y tus otros iPad y iPhone con la misma cuenta de Apple reciben los cambios en un minuto. Los PDF, si los guardas, están en la carpeta “Tali's Notes” de iCloud Drive.",
+    "fr": "Chaque carnet est enregistré dans votre iCloud pendant que vous travaillez, et vos autres iPad et iPhone sur le même compte Apple récupèrent les changements en une minute. Les PDF, si vous les gardez, sont dans le dossier « Tali's Notes » d’iCloud Drive.",
+    "pt-BR": "Cada caderno é salvo no seu iCloud enquanto você trabalha, e seus outros iPads e iPhones na mesma Conta Apple recebem as mudanças em um minuto. Os PDFs, se você os mantiver, ficam na pasta “Tali's Notes” do iCloud Drive.",
+    "ar": "يُحفظ كل دفتر في iCloud أثناء العمل، وتتلقى أجهزة iPad وiPhone الأخرى على حساب Apple نفسه التغييرات خلال دقيقة. ملفات PDF، إن احتفظت بها، موجودة في مجلد \"Tali's Notes\" في iCloud Drive.",
+    "he": "כל מחברת נשמרת ב-iCloud שלך בזמן העבודה, ומכשירי ה-iPad וה-iPhone האחרים שלך באותו חשבון Apple מקבלים את השינויים תוך דקה. קובצי PDF, אם בחרת לשמור אותם, נמצאים בתיקייה \"Tali's Notes\" ב-iCloud Drive."
+  },
+  "backing_up_to_icloud": {
+    "en": "Backing up to iCloud…",
+    "es": "Guardando en iCloud…",
+    "fr": "Sauvegarde dans iCloud…",
+    "pt-BR": "Fazendo backup no iCloud…",
+    "ar": "جارٍ النسخ الاحتياطي إلى iCloud…",
+    "he": "מגבה ל-iCloud…"
+  },
+  "backed_up_to_icloud": {
+    "en": "Backed up to iCloud.",
+    "es": "Copia guardada en iCloud.",
+    "fr": "Sauvegardé dans iCloud.",
+    "pt-BR": "Backup feito no iCloud.",
+    "ar": "تم النسخ الاحتياطي إلى iCloud.",
+    "he": "הגיבוי נשמר ב-iCloud."
+  },
+  "backed_up_to_icloud_2": {
+    "en": "Backed up to iCloud",
+    "es": "Copia en iCloud",
+    "fr": "Sauvegardé dans iCloud",
+    "pt-BR": "Backup no iCloud",
+    "ar": "منسوخ احتياطيًا في iCloud",
+    "he": "מגובה ב-iCloud"
+  },
+  "restore_from_icloud": {
+    "en": "Restore from iCloud",
+    "es": "Restaurar de iCloud",
+    "fr": "Restaurer depuis iCloud",
+    "pt-BR": "Restaurar do iCloud",
+    "ar": "استعادة من iCloud",
+    "he": "שחזור מ-iCloud"
+  },
+  "restoring_from_icloud": {
+    "en": "Restoring from iCloud…",
+    "es": "Restaurando de iCloud…",
+    "fr": "Restauration depuis iCloud…",
+    "pt-BR": "Restaurando do iCloud…",
+    "ar": "جارٍ الاستعادة من iCloud…",
+    "he": "משחזר מ-iCloud…"
+  },
+  "icloud_will_keep_backing_up": {
+    "en": " iCloud will keep backing up from now on.",
+    "es": " iCloud seguirá haciendo copias a partir de ahora.",
+    "fr": " iCloud continuera de sauvegarder désormais.",
+    "pt-BR": " O iCloud vai continuar fazendo backup a partir de agora.",
+    "ar": " سيستمر iCloud في النسخ الاحتياطي من الآن.",
+    "he": " מעכשיו iCloud ימשיך לגבות."
+  },
+  "icloud_is_off": {
+    "en": "iCloud isn't on. Sign in to iCloud in Settings and turn on iCloud Drive.",
+    "es": "iCloud no está activado. Inicia sesión en iCloud en Ajustes y activa iCloud Drive.",
+    "fr": "iCloud n’est pas activé. Connectez-vous à iCloud dans Réglages et activez iCloud Drive.",
+    "pt-BR": "O iCloud não está ativado. Entre no iCloud em Ajustes e ative o iCloud Drive.",
+    "ar": "iCloud غير مفعّل. سجّل الدخول إلى iCloud في الإعدادات وفعّل iCloud Drive.",
+    "he": "iCloud לא פעיל. יש להתחבר ל-iCloud בהגדרות ולהפעיל את iCloud Drive."
+  },
+  "couldn_t_reach_icloud_will": {
+    "en": "Couldn't reach iCloud, will try again",
+    "es": "No se pudo conectar con iCloud, se volverá a intentar",
+    "fr": "Impossible de joindre iCloud, nouvel essai plus tard",
+    "pt-BR": "Não foi possível acessar o iCloud, vamos tentar de novo",
+    "ar": "تعذّر الوصول إلى iCloud، ستتم المحاولة مرة أخرى",
+    "he": "אין חיבור ל-iCloud, ננסה שוב"
+  },
+  "updated_from_icloud_n": {
+    "en": "Up to date with iCloud: %lld updated",
+    "es": "Al día con iCloud: %lld actualizadas",
+    "fr": "À jour avec iCloud : %lld mis à jour",
+    "pt-BR": "Em dia com o iCloud: %lld atualizados",
+    "ar": "محدَّث مع iCloud: تم تحديث %lld",
+    "he": "מעודכן מול iCloud: %lld עודכנו"
   }
 }

@@ -42,9 +42,22 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         INFOPLIST_KEY_CFBundleDisplayName: "Tali's Notes"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    # iCloud backup (`ICloudBackup.swift`): the app's own iCloud space, its Documents folder shown in
+    # iCloud Drive as "Tali's Notes" (the PDFs).
+    entitlements:
+      path: App/TalisNotes.entitlements
+      properties:
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.tali.notes.app]
+        com.apple.developer.icloud-services: [CloudDocuments]
+        com.apple.developer.ubiquity-container-identifiers: [iCloud.com.tali.notes.app]
     info:
       path: App/Info.plist
       properties:
+        NSUbiquitousContainers:
+          iCloud.com.tali.notes.app:
+            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerName: "Tali's Notes"
+            NSUbiquitousContainerSupportedFolderLevels: Any
         CFBundleDisplayName: "Tali's Notes"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"

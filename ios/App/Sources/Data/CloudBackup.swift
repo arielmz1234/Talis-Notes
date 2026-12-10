@@ -5,7 +5,7 @@ import TaliCore
 import UIKit
 
 /// A folder the backup keeps its files in, wherever it is: Google Drive's "Tali's Notes" folder
-/// (`DriveFolder`), and later iCloud Drive's. All it has to do is list, read, write and trash files,
+/// (`DriveFolder`), and the app's own space in iCloud (`ICloudFolder`). All it has to do is list, read, write and trash files,
 /// each with a few properties (`CloudPlan.Key`: what it is, its notebook, when that was edited, which
 /// device sent it); everything else (what to send, what to bring back, merging) is `CloudBackup`'s.
 protocol CloudFolder: Sendable {
@@ -44,7 +44,7 @@ protocol CloudDestination: AnyObject {
 
 /// Backup to a cloud folder, as the Android app does it for Google Drive (`backup/DriveBackup.kt`),
 /// into the same folder and files, so an iPad and an Android tablet read each other's backups.
-/// One of these per destination (`CloudBackup.drive`; iCloud later), each with its own saved state.
+/// One of these per destination (`CloudBackup.drive`, `CloudBackup.icloud`), each with its own saved state.
 ///
 /// - One file per notebook, one for her settings and folders, and (if she wants) a PDF beside each
 ///   notebook (`CloudPlan`). Only notebooks that changed since this device last sent them go up again;
@@ -61,8 +61,12 @@ protocol CloudDestination: AnyObject {
 final class CloudBackup {
   /// Google Drive.
   static let drive = CloudBackup(GoogleDriveDestination())
+  /// iCloud (the Apple Account the device is signed in to).
+  static let icloud = CloudBackup(ICloudDestination())
   /// Every destination, for what all of them share (the library, the notebook on screen, "back up soon").
-  static var all: [CloudBackup] { [drive] }
+  static var all: [CloudBackup] { [icloud, drive] }
+  /// Backing up somewhere by itself (the library's "not backed up" banner goes).
+  static var anyOn: Bool { all.contains(where: \.enabled) }
 
   /// The app's notebooks (set by the root view when the app starts).
   @ObservationIgnored weak var library: Library?

@@ -1,5 +1,36 @@
 # Progress
 
+## 10 Dec 2026: iCloud backup, a finger hold no longer draws while carrying, "may take a while"
+
+- **A finger hold on a text box (or shape, picture) drew while carrying it** (the owner's iPhone video:
+  held on "Hihihi", moved, and a line followed the box). The hold's own drop only covered our ink;
+  PencilKit's stroke had started 0.7 s before the carry, older than the carry's 0.2 s drop window, and
+  the selection's update switched PencilKit's drawing back on. Now `dropTouchInk(began:)`
+  (`HoldToShape.swift`) drops everything the touch wrote since it came down (our ink and PencilKit's,
+  and anything handed in later, through `hold.dropSince`), and PencilKit stays off while a held finger
+  carries (`applyTool`: `!lasso.lock.pickHeld`). The paste hold had the same gap (its comment said
+  the dot was dropped; nothing did it): it uses `dropTouchInk` too. Circle select and scribble already
+  dropped theirs; the unlock hold never takes a writing finger.
+- **iCloud backup** (`Data/ICloudBackup.swift`, `CloudBackup.icloud`, TaliCore `ICloudNames` with
+  `ICloudNamesTests`): the same rules as Google Drive (`CloudBackup`): a file per notebook, a settings
+  file, PDFs if wanted, catching up every half minute and when the app comes back, restore merges.
+  Container `iCloud.com.tali.notes.app` (entitlements and `NSUbiquitousContainers` in `project.yml`).
+  Backups live in `Backups/` (hidden from Files), each file's properties in its name
+  (`n~<notebook>~<updated>~<device>.zip`, `s~…`, PDF markers `p~<notebook>~<pdf name>`), since iCloud
+  keeps no hidden properties; PDFs in `Documents/` = iCloud Drive's "Tali's Notes" folder. Listing
+  asks iCloud (`NSMetadataQuery`, data scope) so a new device sees files it hasn't downloaded; a
+  restore waits up to 20 s for iCloud to say what's there. Reading downloads first
+  (`startDownloadingUbiquitousItem`, up to 3 min). Two devices' files for one notebook: the newest
+  stays (`newestOnly`). Not signed in / iCloud Drive off / sideloaded: "iCloud isn't on…".
+  UI: the welcome card has four tiles, two by two on iPad (iCloud and Google Drive both
+  *Recommended*, then files and folder; stacked on iPhone); Backups has an iCloud section above Google
+  Drive (`CloudSection`, `CloudWords`, the middle now scrolls in `CardBody` if it must); the sidebar
+  footer shows iCloud when it's on; the banner goes when either is on; "Up to date with iCloud: N".
+- **Status lines still working after 10 s** add a quieter line "This can take a few minutes.
+  Everything's fine, it's still working." (`WorkingText`, Android too).
+- **Not checked on a device** (the owner can't test iCloud): built and core-tested in CI only. The
+  TestFlight run tells whether automatic signing can add the iCloud container to the App ID by itself.
+
 ## 10 Dec 2026: bundle ID is com.tali.notes.app
 
 - Apple refused `com.tali.notes` when the owner registered the App ID ("not available": another account holds it,

@@ -2215,6 +2215,88 @@
         }
       }
     },
+    "backed_up_to_icloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backed up to iCloud."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia guardada en iCloud."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sauvegardé dans iCloud."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup feito no iCloud."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم النسخ الاحتياطي إلى iCloud."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הגיבוי נשמר ב-iCloud."
+          }
+        }
+      }
+    },
+    "backed_up_to_icloud_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backed up to iCloud"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia en iCloud"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sauvegardé dans iCloud"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup no iCloud"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "منسوخ احتياطيًا في iCloud"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מגובה ב-iCloud"
+          }
+        }
+      }
+    },
     "backed_up_today": {
       "extractionState": "manual",
       "localizations": {
@@ -2416,6 +2498,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "מגבה ל-Drive…"
+          }
+        }
+      }
+    },
+    "backing_up_to_icloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backing up to iCloud…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardando en iCloud…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sauvegarde dans iCloud…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fazendo backup no iCloud…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ النسخ الاحتياطي إلى iCloud…"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מגבה ל-iCloud…"
           }
         }
       }
@@ -5491,6 +5614,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "אין חיבור ל-Google Drive, ננסה שוב"
+          }
+        }
+      }
+    },
+    "couldn_t_reach_icloud_will": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't reach iCloud, will try again"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo conectar con iCloud, se volverá a intentar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de joindre iCloud, nouvel essai plus tard"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível acessar o iCloud, vamos tentar de novo"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر الوصول إلى iCloud، ستتم المحاولة مرة أخرى"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אין חיבור ל-iCloud, ננסה שוב"
           }
         }
       }
@@ -12297,6 +12461,170 @@
           "stringUnit": {
             "state": "translated",
             "value": "איך זה עובד"
+          }
+        }
+      }
+    },
+    "icloud_every_notebook": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every notebook the app backed up to your iCloud. It keeps backing up there too."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las libretas que la app guardó en tu iCloud. Y sigue haciendo copias allí."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous les carnets que l’app a sauvegardés dans votre iCloud. Elle continue d’y sauvegarder."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos os cadernos que o app salvou no seu iCloud. E continua fazendo backup lá."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كل دفتر نسخه التطبيق احتياطيًا إلى iCloud. ويستمر النسخ الاحتياطي إليه."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כל מחברת שהאפליקציה גיבתה ל-iCloud שלך. והגיבוי לשם ממשיך."
+          }
+        }
+      }
+    },
+    "icloud_how_it_works": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each notebook is saved to your iCloud as you work, and your other iPads and iPhones on the same Apple Account bring in the changes within a minute. PDFs, if you keep them, are in the “Tali's Notes” folder in iCloud Drive."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada libreta se guarda en tu iCloud mientras trabajas, y tus otros iPad y iPhone con la misma cuenta de Apple reciben los cambios en un minuto. Los PDF, si los guardas, están en la carpeta “Tali's Notes” de iCloud Drive."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque carnet est enregistré dans votre iCloud pendant que vous travaillez, et vos autres iPad et iPhone sur le même compte Apple récupèrent les changements en une minute. Les PDF, si vous les gardez, sont dans le dossier « Tali's Notes » d’iCloud Drive."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada caderno é salvo no seu iCloud enquanto você trabalha, e seus outros iPads e iPhones na mesma Conta Apple recebem as mudanças em um minuto. Os PDFs, se você os mantiver, ficam na pasta “Tali's Notes” do iCloud Drive."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُحفظ كل دفتر في iCloud أثناء العمل، وتتلقى أجهزة iPad وiPhone الأخرى على حساب Apple نفسه التغييرات خلال دقيقة. ملفات PDF، إن احتفظت بها، موجودة في مجلد \"Tali's Notes\" في iCloud Drive."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כל מחברת נשמרת ב-iCloud שלך בזמן העבודה, ומכשירי ה-iPad וה-iPhone האחרים שלך באותו חשבון Apple מקבלים את השינויים תוך דקה. קובצי PDF, אם בחרת לשמור אותם, נמצאים בתיקייה \"Tali's Notes\" ב-iCloud Drive."
+          }
+        }
+      }
+    },
+    "icloud_is_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud isn't on. Sign in to iCloud in Settings and turn on iCloud Drive."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud no está activado. Inicia sesión en iCloud en Ajustes y activa iCloud Drive."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud n’est pas activé. Connectez-vous à iCloud dans Réglages et activez iCloud Drive."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O iCloud não está ativado. Entre no iCloud em Ajustes e ative o iCloud Drive."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud غير مفعّل. سجّل الدخول إلى iCloud في الإعدادات وفعّل iCloud Drive."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud לא פעיל. יש להתחבר ל-iCloud בהגדרות ולהפעיל את iCloud Drive."
+          }
+        }
+      }
+    },
+    "icloud_will_keep_backing_up": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " iCloud will keep backing up from now on."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " iCloud seguirá haciendo copias a partir de ahora."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " iCloud continuera de sauvegarder désormais."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " O iCloud vai continuar fazendo backup a partir de agora."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " سيستمر iCloud في النسخ الاحتياطي من الآن."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " מעכשיו iCloud ימשיך לגבות."
           }
         }
       }
@@ -21444,6 +21772,47 @@
         }
       }
     },
+    "restore_from_icloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore from iCloud"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurar de iCloud"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurer depuis iCloud"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurar do iCloud"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استعادة من iCloud"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שחזור מ-iCloud"
+          }
+        }
+      }
+    },
     "restore_this_backup": {
       "extractionState": "manual",
       "localizations": {
@@ -21563,6 +21932,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "משחזר מ-Drive…"
+          }
+        }
+      }
+    },
+    "restoring_from_icloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restoring from iCloud…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurando de iCloud…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restauration depuis iCloud…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurando do iCloud…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ الاستعادة من iCloud…"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "משחזר מ-iCloud…"
           }
         }
       }
@@ -34970,6 +35380,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "מעודכן מול Google Drive: %1$lld עודכנו"
+          }
+        }
+      }
+    },
+    "updated_from_icloud_n": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to date with iCloud: %lld updated"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al día con iCloud: %lld actualizadas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À jour avec iCloud : %lld mis à jour"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em dia com o iCloud: %lld atualizados"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "محدَّث مع iCloud: تم تحديث %lld"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מעודכן מול iCloud: %lld עודכנו"
           }
         }
       }

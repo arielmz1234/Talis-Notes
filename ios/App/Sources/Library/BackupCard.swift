@@ -79,7 +79,7 @@ struct BackupDocument: FileDocument {
 }
 
 /// Backups: save everything into one file, or bring notebooks back from backup files (merging,
-/// never deleting), and Google Drive (`CloudBackup`). iCloud would sit beside Drive as another destination.
+/// never deleting), iCloud and Google Drive (`CloudBackup`).
 struct BackupCard: View {
   var onClose: () -> Void = {}
   @Environment(Library.self) private var lib
@@ -96,6 +96,9 @@ struct BackupCard: View {
         Spacer()
         Button(L("done")) { onClose() }.buttonStyle(QuietButtonStyle()).accessibilityIdentifier("backups-done")
       }
+      // The middle scrolls if a phone hasn't room for all of it; the title and Done stay.
+      CardBody {
+      VStack(alignment: .leading, spacing: 18) {
       // On this device (Android's first card): everything is saved here as it's written.
       HStack(alignment: .top, spacing: 8) {
         Image(systemName: UIDevice.current.userInterfaceIdiom == .phone ? "iphone" : "ipad").font(.system(size: 17)).foregroundStyle(c.blue)
@@ -107,7 +110,8 @@ struct BackupCard: View {
       .padding(18)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(RoundedRectangle(cornerRadius: 20).fill(c.sunken.opacity(0.6)))
-      DriveSection(describe: describe)
+      CloudSection(backup: CloudBackup.icloud, words: .icloud, describe: describe)
+      CloudSection(backup: CloudBackup.drive, words: .drive, describe: describe)
       VStack(alignment: .leading, spacing: 10) {
         Text(L("backup_file")).font(TaliFont.body(17, .semibold)).foregroundStyle(c.ink)
         HowItWorks(texts: [L("everything_in_one_file_notebooks_pictures"), L("restoring_never_deletes_anything_notebooks_from")])
@@ -119,6 +123,8 @@ struct BackupCard: View {
       .padding(18)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(RoundedRectangle(cornerRadius: 20).fill(c.sunken.opacity(0.6)))
+      }
+      }
       if let status {
         WorkingText(status, font: TaliFont.body(15, .semibold), color: c.accent).transition(.opacity)
       }
@@ -183,8 +189,6 @@ struct BackupCard: View {
   }
 }
 
-/// Google Drive in Backups (Android's `DriveCard`): the switch that signs in and backs up by itself,
-/// a PDF beside each notebook, how it went, Back up now and Restore from Drive.
 /// *How it works* and a small arrow (Android's `HowItWorks`): a tap unfolds the explanation under
 /// it and turns the arrow over, so the cards stay short.
 private struct HowItWorks: View {
@@ -219,53 +223,80 @@ private struct HowItWorks: View {
   }
 }
 
-private struct DriveSection: View {
+/// The words a cloud section uses, for iCloud or Google Drive.
+struct CloudWords {
+  var title: String
+  var icon: String
+  var how: String
+  var backingUp: String
+  var backedUp: String
+  var restore: String
+  var restoring: String
+  var switchId: String
+
+  @MainActor static var icloud: CloudWords {
+    CloudWords(
+      title: "iCloud", icon: "icloud", how: L("icloud_how_it_works"), backingUp: L("backing_up_to_icloud"), backedUp: L("backed_up_to_icloud"),
+      restore: L("restore_from_icloud"), restoring: L("restoring_from_icloud"), switchId: "icloud-switch")
+  }
+
+  @MainActor static var drive: CloudWords {
+    CloudWords(
+      title: L("google_drive"), icon: "icloud.and.arrow.up", how: L("backs_up_by_itself_a_couple"), backingUp: L("backing_up_to_drive"),
+      backedUp: L("backed_up_to_google_drive"), restore: L("restore_from_drive"), restoring: L("restoring_from_drive"), switchId: "drive-switch")
+  }
+}
+
+/// iCloud or Google Drive in Backups (Android's `DriveCard`): the switch that signs in and backs up by
+/// itself, a PDF beside each notebook, how it went, Back up now and Restore.
+private struct CloudSection: View {
+  var backup: CloudBackup
+  var words: CloudWords
   var describe: (MergeResult) -> String
   @Environment(\.tali) private var c
   @State private var note: String?
   @State private var busy = false
-  private var drive: CloudBackup { CloudBackup.drive }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
-        Image(systemName: drive.enabled ? "checkmark.icloud" : "icloud.and.arrow.up").font(.system(size: 17)).foregroundStyle(c.blue)
-        Text(L("google_drive")).font(TaliFont.body(17, .semibold)).foregroundStyle(c.ink)
+        Image(systemName: backup.enabled ? "checkmark.icloud" : words.icon).font(.system(size: 17)).foregroundStyle(c.blue)
+        Text(verbatim: words.title).font(TaliFont.body(17, .semibold)).foregroundStyle(c.ink)
       }
-      HowItWorks(texts: [L("backs_up_by_itself_a_couple")])
+      HowItWorks(texts: [words.how])
       ToggleRow(
         label: L("back_up_automatically"),
         on: Binding(
-          get: { drive.enabled },
+          get: { backup.enabled },
           set: { on in
             if on {
-              run(L("backing_up_to_drive")) {
-                try await drive.connect()
-                return L("backed_up_to_google_drive")
+              run(words.backingUp) {
+                try await backup.connect()
+                return words.backedUp
               }
             } else {
-              drive.turnOff()
+              backup.turnOff()
             }
           })
       )
       .disabled(busy)
-      .accessibilityIdentifier("drive-switch")
-      if drive.enabled {
-        ToggleRow(label: L("also_keep_a_pdf_of_each"), on: Binding(get: { drive.pdf }, set: { drive.pdf = $0 }), detail: L("opens_on_any_computer_or_phone"))
+      .accessibilityIdentifier(words.switchId)
+      if backup.enabled {
+        ToggleRow(label: L("also_keep_a_pdf_of_each"), on: Binding(get: { backup.pdf }, set: { backup.pdf = $0 }), detail: L("opens_on_any_computer_or_phone"))
       }
-      WorkingText(line, font: TaliFont.body(13), color: note != nil ? c.blue : drive.error != nil ? c.danger : c.inkFaint)
+      WorkingText(line, font: TaliFont.body(13), color: note != nil ? c.blue : backup.error != nil ? c.danger : c.inkFaint)
       HStack(spacing: 10) {
-        if drive.enabled {
+        if backup.enabled {
           Button(L("back_up_now")) {
-            run(L("backing_up_to_drive")) {
-              try await drive.backUpNow()
-              return L("backed_up_to_google_drive")
+            run(words.backingUp) {
+              try await backup.backUpNow()
+              return words.backedUp
             }
           }
           .buttonStyle(QuietButtonStyle()).disabled(busy)
         }
-        Button(L("restore_from_drive")) {
-          run(L("restoring_from_drive")) { describe(try await drive.restore(turnOn: true)) }
+        Button(words.restore) {
+          run(words.restoring) { describe(try await backup.restore(turnOn: true)) }
         }
         .buttonStyle(QuietButtonStyle()).disabled(busy)
       }
@@ -277,23 +308,23 @@ private struct DriveSection: View {
 
   private var line: String {
     if let note { return note }
-    if drive.running { return L("backing_up_now") }
-    if let e = drive.error { return e }
-    if drive.lastSuccess > 0 { return L("last_backup_n", relativeTime(drive.lastSuccess)) }
+    if backup.running { return L("backing_up_now") }
+    if let e = backup.error { return e }
+    if backup.lastSuccess > 0 { return L("last_backup_n", relativeTime(backup.lastSuccess)) }
     return L("no_backup_yet")
   }
 
-  /// Shows [working] while [job] runs (Google's sign-in first, if needed), then what it said.
+  /// Shows [working] while [job] runs (a sign-in first, if needed), then what it said.
   private func run(_ working: String, _ job: @escaping @MainActor () async throws -> String) {
     busy = true
     note = working
     Task { @MainActor in
       do {
         note = try await job()
-      } catch where drive.isCancel(error) {
+      } catch where backup.isCancel(error) {
         note = nil
       } catch {
-        note = drive.describe(error).text
+        note = backup.describe(error).text
       }
       busy = false
     }

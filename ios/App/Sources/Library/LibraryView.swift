@@ -102,12 +102,18 @@ struct LibraryView: View {
       .environment(\.libraryCarry, carry)
       .onChange(of: lib.notebooks.isEmpty) { _, _ in checkNudge() }
       .onChange(of: CloudBackup.drive.enabled) { _, _ in checkNudge() }
+      .onChange(of: CloudBackup.icloud.enabled) { _, _ in checkNudge() }
       .onChange(of: dialog == nil) { _, _ in checkNudge() }
       // A catch-up with Google Drive brought notebooks in: say so once.
       .onChange(of: CloudBackup.drive.synced) { _, n in
         guard n > 0 else { return }
         adding.say(L("updated_from_drive_n", n))
         CloudBackup.drive.synced = 0
+      }
+      .onChange(of: CloudBackup.icloud.synced) { _, n in
+        guard n > 0 else { return }
+        adding.say(L("updated_from_icloud_n", n))
+        CloudBackup.icloud.synced = 0
       }
       .onAppear {
         carry.accepts = { item, target in accepts(item, on: target) }
@@ -525,7 +531,7 @@ struct LibraryView: View {
 
   /// The backup banner shows while nothing is backed up, there are notebooks, and she hasn't closed it.
   private func checkNudge() {
-    let want = !ProcessInfo.processInfo.arguments.contains("-uitest") && !CloudBackup.drive.enabled && !lib.notebooks.isEmpty
+    let want = !ProcessInfo.processInfo.arguments.contains("-uitest") && !CloudBackup.anyOn && !lib.notebooks.isEmpty
       && !SeenTips.has(BackupBanner.seenId)
     if want && !nudge { withAnimation(.easeOut(duration: 0.22)) { nudge = true } }
     // Backed up some way meanwhile (Drive, a backup file): it goes.
