@@ -61,7 +61,7 @@ jobs:
   check:
     name: Core tests, build, iPad screenshots
     if: inputs.ipa_only != true && inputs.testflight != true && inputs.store_shots != true && inputs.tests == ''
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -106,7 +106,7 @@ jobs:
   ipa:
     name: Unsigned .ipa
     if: inputs.testflight != true && inputs.store_shots != true
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -150,7 +150,7 @@ jobs:
   testflight:
     name: Upload to TestFlight
     if: inputs.testflight == true
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     env:
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -238,7 +238,7 @@ jobs:
   chosen:
     name: Chosen UI tests
     if: inputs.tests != ''
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -281,7 +281,7 @@ jobs:
   store-shots:
     name: App Store screenshots
     if: inputs.store_shots == true
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -327,7 +327,7 @@ jobs:
   full:
     name: ${{ matrix.name }}
     if: inputs.ipa_only != true && (inputs.full == true || contains(github.event.pull_request.labels.*.name, 'full-ci'))
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 75
     strategy:
       fail-fast: false

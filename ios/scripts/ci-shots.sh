@@ -6,7 +6,9 @@
 cd "$(dirname "$0")/.."
 mkdir -p shots
 ipad=$(sh scripts/sim.sh "iPad Pro 13" iPad)
-iphone=$(sh scripts/sim.sh "iPhone 16" iPhone)
+# The newest plain iPhone the Mac has (Xcode 27 has the 17, Xcode 26 the 16).
+iphone=$(sh scripts/sim.sh "iPhone 17" none)
+[ -n "$iphone" ] || iphone=$(sh scripts/sim.sh "iPhone 16" iPhone)
 # An 11-inch iPad, where the top row has the least room (the owner's iPad is an Air 11).
 ipad11=$(sh scripts/sim.sh "iPad Air 11" none)
 [ -n "$ipad11" ] || ipad11=$(sh scripts/sim.sh "iPad Pro 11" none)
@@ -14,7 +16,8 @@ ipad11=$(sh scripts/sim.sh "iPad Air 11" none)
 # The App Store's 6.9-inch iPhone size (1320 × 2868), only asked for by the store screenshots.
 iphonemax=""
 case "$*" in *iphonemax*)
-  iphonemax=$(sh scripts/sim.sh "iPhone 17 Pro Max" none)
+  iphonemax=$(sh scripts/sim.sh "iPhone 18 Pro Max" none)
+  [ -n "$iphonemax" ] || iphonemax=$(sh scripts/sim.sh "iPhone 17 Pro Max" none)
   [ -n "$iphonemax" ] || iphonemax=$(sh scripts/sim.sh "iPhone 16 Pro Max" none)
   [ -n "$iphonemax" ] || iphonemax=$iphone;;
 esac

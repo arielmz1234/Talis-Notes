@@ -115,7 +115,9 @@
 - App Store Connect's new app uses `com.tali.notes.app`. Team ID 69QHMBC76L.
 - First TestFlight upload worked first time (run 209, build 209.1). Apple's ITMS-90725 warning: built with the
   iOS 26.5 SDK; **from April 2027 uploads need Xcode 27 / the iOS 27 SDK**: move the workflow off `macos-26`'s
-  default Xcode before then.
+  default Xcode before then. **Done 10 Dec 2026:** `macos-26` only had Xcode up to 26.6 (build 237 still
+  got the warning), so every job now runs on GitHub's `xcode-27` image (Xcode 27.0-27.2, iOS 27 simulators:
+  iPhone 17 for phone runs, iPhone 18 Pro Max for the 6.9-inch store shots).
 
 ## 10 Dec 2026: placing a text box glides smoothly
 
