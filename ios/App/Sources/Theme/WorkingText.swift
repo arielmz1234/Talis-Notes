@@ -3,7 +3,8 @@ import SwiftUI
 /// A status line (Android's `WorkingText`). While something is under way (the text ends with "…",
 /// like "Backing up…"), the three dots hop one after another in a little wave, so she can see it's
 /// working; when the text changes (to "Backed up." or an error) the new line rises in softly in place
-/// of the old one.
+/// of the old one. Still on the same "…" line after 10 s (a big restore from Drive or iCloud), a
+/// quieter line under it says it can take a while, so she knows nothing is stuck.
 struct WorkingText: View {
   var text: String
   var font: Font
@@ -27,13 +28,38 @@ struct WorkingText: View {
 
   @ViewBuilder private var line: some View {
     if text.hasSuffix("…") {
+      Working(text: text, font: font, color: color)
+    } else {
+      Text(text).font(font).foregroundStyle(color).fixedSize(horizontal: false, vertical: true)
+    }
+  }
+}
+
+/// A line still under way: the words and the hopping dots, and after `slowAfter` seconds on the same
+/// line (it's a new view for each text, `.id(text)`), a quieter line saying it can take a while.
+private struct Working: View {
+  var text: String
+  var font: Font
+  var color: Color
+  @State private var slow = false
+  static let slowAfter: Double = 10
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
       HStack(alignment: .firstTextBaseline, spacing: 0) {
         Text(String(text.dropLast())).font(font).foregroundStyle(color)
         HoppingDots(font: font, color: color)
       }
-      .fixedSize(horizontal: false, vertical: true)
-    } else {
-      Text(text).font(font).foregroundStyle(color).fixedSize(horizontal: false, vertical: true)
+      if slow {
+        Text(L("this_may_take_a_while")).font(font).foregroundStyle(color.opacity(0.75))
+          .transition(.opacity.combined(with: .offset(y: 4)))
+      }
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    .task {
+      try? await Task.sleep(for: .seconds(Self.slowAfter))
+      if Task.isCancelled { return }
+      withAnimation(Ease.outStrong(duration: 0.26)) { slow = true }
     }
   }
 }

@@ -32760,6 +32760,47 @@
         }
       }
     },
+    "this_may_take_a_while": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This can take a few minutes. Everything's fine, it's still working."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede tardar unos minutos. Todo va bien, sigue trabajando."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cela peut prendre quelques minutes. Tout va bien, c’est en cours."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pode levar alguns minutos. Está tudo bem, ainda está trabalhando."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قد يستغرق هذا بضع دقائق. كل شيء على ما يرام، العمل مستمر."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "זה עשוי לקחת כמה דקות. הכול בסדר, זה עדיין עובד."
+          }
+        }
+      }
+    },
     "this_pdf_is_password_protected_remove": {
       "extractionState": "manual",
       "localizations": {
