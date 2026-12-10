@@ -130,7 +130,16 @@ extension NoteCanvas.Coordinator {
     }
   }
 
-  func draws(_ t: UITouch) -> Bool { !parent.viewOnly && (t.type == .pencil || fingersDraw) && !scribbles(t) }
+  func draws(_ t: UITouch) -> Bool { !parent.viewOnly && (t.type == .pencil || fingersDraw) && !scribbles(t) && !onOpenText(t) }
+
+  /// A touch that landed on the open text box or one of its dots and chips: it carries, sizes or
+  /// types in the box, and never writes (the owner's iPad, 10 Dec 2026: with the pen picked and
+  /// *Draw with finger* on, a finger tap opened a text box, and carrying it then drew a line behind it).
+  func onOpenText(_ t: UITouch) -> Bool {
+    guard let box = textEdit.view, let v = t.view else { return false }
+    if v === box || v.isDescendant(of: box) { return true }
+    return textEdit.handles.contains { v === $0 || v.isDescendant(of: $0) }
+  }
 
   // MARK: Where things are
 

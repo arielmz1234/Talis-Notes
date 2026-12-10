@@ -170,6 +170,9 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     let q = g.location(in: canvas)
     let p = CGPoint(x: q.x / canvas.zoomScale, y: q.y / canvas.zoomScale)
     if parent.tool != .lasso, let t = texts.last(where: { !$0.locked && TextLook.frame($0).insetBy(dx: -6, dy: -6).contains(p) }) {
+      // A finger that writes left a dot as it tapped (its ink began with this tap, just now): the tap
+      // opened the box instead, so the dot goes.
+      if fingersDraw, ownInk != nil, Date().timeIntervalSince(own.began) < 0.6 { dropInk(since: own.began.addingTimeInterval(-0.01)) }
       clearSelection()
       editText(t)
       return

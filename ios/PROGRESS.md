@@ -1,5 +1,18 @@
 # Progress
 
+## 10 Dec 2026: carrying an open text box with a drawing finger drew a line
+
+- The owner's iPad (pen picked, *Draw with finger* on): a finger tap opened a text box (picked up,
+  not typing), and dragging it then drew a line behind it. The open box and its dots and chips are
+  views inside the canvas, so the canvas's own ink (which draws every pen) got the same finger as
+  the box's carry gesture. `draws(t)` is now false for a touch that landed on the open box or its
+  handles (`onOpenText`), so own ink, the eraser, the Shapes tool and hold-to-shape all leave it be.
+  The dot the tap itself wrote before opening the box is dropped too (`textTap`). The first fix
+  (the finger hold, below) was right but covered only the hold. Android never had it: a drawing
+  finger's tap writes there, and the open box is a Compose layer above the canvas.
+  `SelectingTests.testHoldingATextBoxWithAPenWritesNothing` does both (hold and carry; tap, then
+  carry the open box) and counts dark pixels along the way.
+
 ## 10 Dec 2026: Backups and Settings scroll when they don't fit
 
 - The owner: Backups ran off the screen and couldn't be scrolled. `CardBody` always took its full
