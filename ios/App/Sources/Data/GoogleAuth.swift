@@ -35,9 +35,6 @@ final class GoogleAuth {
   private var session: ASWebAuthenticationSession?
   private var anchor: AuthAnchor?
 
-  /// Signed in once on this device (a refresh token is kept).
-  var hasAccount: Bool { Keychain.read() != nil }
-
   /// A token for Drive: the one in hand, a fresh one from the kept refresh token, or (when
   /// [interactive]) Google's sign-in page. Without [interactive] it never shows anything.
   func token(interactive: Bool) async throws -> String {

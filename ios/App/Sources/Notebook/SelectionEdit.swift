@@ -296,9 +296,8 @@ extension NoteCanvas.Coordinator {
       lasso.drag = .joint(j, grab: j.at - p, base: rows, share: 1, live: rows)
       startSnap(skipping: lasso.picked)
     }
-    // The pen doesn't write while it edits; should PencilKit hand a stroke in anyway, `sync` drops it.
+    // The pen doesn't write while it edits; should a stroke come in anyway, `sync` drops it.
     lasso.editSince = Date().addingTimeInterval(-0.2)
-    canvas.drawingGestureRecognizer.isEnabled = false
     // Nor does the page scroll under it: with a finger, the scroll view took the touch partway
     // through the move (cancelling it) and scrolled the page (the owner, 30 Nov 2026). On again
     // when it's put down; two fingers still pinch.
@@ -354,7 +353,7 @@ extension NoteCanvas.Coordinator {
   }
 
   func continueDrag(to p: Pt) {
-    guard let canvas, let drag = lasso.drag, let b = lasso.bounds else { return }
+    guard canvas != nil, let drag = lasso.drag, let b = lasso.bounds else { return }
     switch drag {
     case let .move(from):
       // Carried so the point she grabbed is under the pen, locking onto nearby shapes.
@@ -430,7 +429,6 @@ extension NoteCanvas.Coordinator {
     let items = pickedItems
     lasso.drag = nil
     lasso.transform = .identity
-    canvas.drawingGestureRecognizer.isEnabled = inkOn
     let changes: Bool
     switch drag {
     case let .dot(_, _, base, live): changes = !cancelled && live != base

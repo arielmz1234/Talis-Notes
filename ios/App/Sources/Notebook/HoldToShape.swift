@@ -131,7 +131,7 @@ extension NoteCanvas.Coordinator {
   /// Whether this touch writes with the pen (not the eraser or lasso, not a finger that only
   /// scrolls, not a touch that took hold of the selection).
   func writes(_ t: UITouch) -> Bool {
-    guard let canvas, case .pen = parent.tool, canvas.drawingGestureRecognizer.isEnabled || tracesOwnInk else { return false }
+    guard tracesOwnInk else { return false }
     return draws(t) && !dismisses(t) && claim(t) == nil
   }
 
@@ -229,17 +229,10 @@ extension NoteCanvas.Coordinator {
   }
 
   /// A hold that does something else (picks up, offers Paste) took the touch: nothing it wrote is
-  /// kept, whichever way it was being written (our own ink, or PencilKit's stroke, which stops; should
-  /// PencilKit still hand it in, or the finger move on and write more, `sync` drops it, as everything
-  /// begun since [began] until the next touch).
+  /// kept (`sync` drops everything begun since [began] until the next touch).
   func dropTouchInk(began: Date) {
-    guard let canvas else { return }
     dropInk(since: began.addingTimeInterval(-0.05))
     clearLive()
-    if canvas.drawingGestureRecognizer.isEnabled {
-      canvas.drawingGestureRecognizer.isEnabled = false
-      canvas.drawingGestureRecognizer.isEnabled = true
-    }
   }
 
   private func scheduleHold() {
@@ -257,7 +250,7 @@ extension NoteCanvas.Coordinator {
   /// The pen rested mid-stroke: turn the stroke into a clean shape, if it clearly is one.
   private func snapToShape() {
     // Her own shapes and the shapes of the subjects she starred are matched too (not every subject's).
-    guard let canvas, ShapeSettings.holdToShape, hold.live == nil, hold.points.count > 1, hold.screenLength >= Self.holdMinLength,
+    guard canvas != nil, ShapeSettings.holdToShape, hold.live == nil, hold.points.count > 1, hold.screenLength >= Self.holdMinLength,
       let geometry = ShapeRecognizer.recognize(hold.points, custom: ShapeSettings.customShapes, packs: ShapeSettings.starredShapes)
     else { return }
     let pen = currentPen
@@ -267,13 +260,8 @@ extension NoteCanvas.Coordinator {
       snapped = .line(a: snapLiveLineStart(a), b: b, arrowStart: arrowStart, arrowEnd: false, ticks: ticks, head: head)
     }
     let shape = ShapeRow(geometry: snapped, pen: pen.type.rawValue, color: pen.color, size: pen.size, line: pen.lineStyle.rawValue)
-    // PencilKit lets go of the stroke it was drawing (switching its recogniser off and on cancels
-    // it); should it hand the stroke in anyway, `sync` drops it.
+    // The stroke that became the shape isn't kept (`sync` drops it).
     hold.dropSince = hold.began.addingTimeInterval(-0.2)
-    if canvas.drawingGestureRecognizer.isEnabled {
-      canvas.drawingGestureRecognizer.isEnabled = false
-      canvas.drawingGestureRecognizer.isEnabled = true
-    }
     hold.live = shape
     hold.base = shape
     hold.liveAnchor = hold.points.last ?? .zero
@@ -381,8 +369,8 @@ extension NoteCanvas.Coordinator {
     reportUndo()
   }
 
-  /// Whether a new PencilKit stroke is one that isn't kept: the one that just became a shape, the dot
-  /// of a tap that picked a shape up, or one begun by a touch that was editing the selection.
+  /// Whether a new stroke is one that isn't kept: the one that just became a shape, the dot of a tap
+  /// or hold that did something else, or one begun by a touch that was editing the selection.
   func isSnappedStroke(_ pk: PKStroke) -> Bool {
     [hold.dropSince, lasso.editSince].contains { since in since.map { pk.path.creationDate >= $0 } ?? false }
   }

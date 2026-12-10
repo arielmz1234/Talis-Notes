@@ -161,8 +161,6 @@ enum TaliFont {
 
 /// Android's type scale (`TaliTypography` in theme/Theme.kt), by its Material names.
 enum TaliType {
-  /// The library's big heading: Bricolage 700, optical size 72, 52 pt, tracked in a little.
-  static let displayLarge = TaliFont.heading(52, .bold, opsz: 72)
   /// The wordmark and dialog titles: Bricolage 600 at optical size 36, 28 pt.
   static let headlineMedium = TaliFont.heading(28, .semibold, opsz: 36)
   static let titleLarge = TaliFont.heading(20, .semibold, opsz: 24)

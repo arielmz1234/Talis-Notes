@@ -954,18 +954,9 @@ struct NoteCanvas: UIViewRepresentable {
         canvas.tool = tool
         toolChanged = true
       }
-      // After the tool is set: setting it switches PencilKit's drawing back on (it then drew its own
-      // stroke under ours until the pen lifted). A touch editing the selection doesn't write, nor a
-      // finger that held something to pick it up (it carries it).
-      let draws = inkOn && lasso.drag == nil && !lasso.lock.pickHeld
-      if toolChanged || canvas.drawingGestureRecognizer.isEnabled != draws { canvas.drawingGestureRecognizer.isEnabled = draws }
-    }
-
-    /// Whether PencilKit draws: a pen, not just looking, and not a pen whose ink the notebook draws
-    /// itself (dashed lines, the highlighter). The other tools, and just looking, never write.
-    var inkOn: Bool {
-      guard !parent.viewOnly, case .pen = parent.tool else { return false }
-      return ownInk == nil
+      // PencilKit never draws: every pen is the notebook's own ink (`OwnInk`). Setting a tool switches
+      // its drawing back on, so it's switched off again after.
+      if toolChanged || canvas.drawingGestureRecognizer.isEnabled { canvas.drawingGestureRecognizer.isEnabled = false }
     }
 
     func run(_ cmd: CanvasCommand) {

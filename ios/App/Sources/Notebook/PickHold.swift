@@ -89,8 +89,6 @@ extension NoteCanvas.Coordinator {
       endDrag(cancelled: cancelled)
     }
     freePage()
-    // PencilKit was kept from writing while the finger carried: it writes again.
-    applyTool()
   }
 
   /// A drawing finger's dot (or line) under the hold isn't kept, and the paste hold doesn't follow.
@@ -127,7 +125,5 @@ extension NoteCanvas.Coordinator {
     lasso.lock.pickHeld = true
     lasso.lock.pickCarrying = false
     holdPage()
-    // PencilKit doesn't write while this finger carries it (setting up the selection could switch it back on).
-    applyTool()
   }
 }

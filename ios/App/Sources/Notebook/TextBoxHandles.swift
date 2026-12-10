@@ -177,7 +177,6 @@ extension NoteCanvas.Coordinator {
         self.layoutTextEditor()
       }
       canvas.addSubview(handle)
-      canvas.drawingGestureRecognizer.require(toFail: handle.pan)
       canvas.panGestureRecognizer.require(toFail: handle.pan)
       return handle
     }
@@ -188,7 +187,6 @@ extension NoteCanvas.Coordinator {
     type.delegate = self
     v.addGestureRecognizer(carry)
     v.addGestureRecognizer(type)
-    canvas.drawingGestureRecognizer.require(toFail: carry)
     canvas.panGestureRecognizer.require(toFail: carry)
   }
 

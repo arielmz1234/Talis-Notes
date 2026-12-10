@@ -1,5 +1,14 @@
 # Progress
 
+## 10 Dec 2026: tidying
+
+- PencilKit never draws a pen any more (every pen is `OwnInk`), so `inkOn` (always false) went, with
+  every place that switched PencilKit's drawing off and on again (hold-to-shape, the hold that picks
+  up or offers Paste, moving the selection, the text box's handles); `applyTool` keeps it off. Also
+  removed: `GoogleAuth.hasAccount`, `View.glassGroup`, `TaliType.displayLarge` (nothing used them),
+  two `guard let canvas` that no longer used it.
+- Checked: no TODOs, debug logging or commented-out code left. Built in CI.
+
 ## 10 Dec 2026: folders follow the newest change across devices (with Android)
 
 - `folders.updated` (schema 9, as Android's) is set when a folder is made, renamed, recoloured, moved or
@@ -58,7 +67,7 @@
 - **iCloud backup** (`Data/ICloudBackup.swift`, `CloudBackup.icloud`, TaliCore `ICloudNames` with
   `ICloudNamesTests`): the same rules as Google Drive (`CloudBackup`): a file per notebook, a settings
   file, PDFs if wanted, catching up every half minute and when the app comes back, restore merges.
-  Container `iCloud.com.tali.notes.app` (entitlements and `NSUbiquitousContainers` in `project.yml`).
+  Container `iCloud.com.tali.notes` (entitlements and `NSUbiquitousContainers` in `project.yml`).
   Backups live in `Backups/` (hidden from Files), each file's properties in its name
   (`n~<notebook>~<updated>~<device>.zip`, `s~…`, PDF markers `p~<notebook>~<pdf name>`), since iCloud
   keeps no hidden properties; PDFs in `Documents/` = iCloud Drive's "Tali's Notes" folder. Listing

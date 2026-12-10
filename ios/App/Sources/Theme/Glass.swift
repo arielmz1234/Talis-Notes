@@ -49,16 +49,6 @@ extension View {
       background(fallback())
     }
   }
-
-  /// Several glass shapes near each other that blend and morph together as they move (iOS 26's
-  /// `GlassEffectContainer`); nothing before.
-  @ViewBuilder func glassGroup(spacing: CGFloat = 12) -> some View {
-    if #available(iOS 26.0, *) {
-      GlassEffectContainer(spacing: spacing) { self }
-    } else {
-      self
-    }
-  }
 }
 
 extension View {
