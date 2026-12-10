@@ -85,6 +85,12 @@ final class StoreShotTests: ShotCase {
       app.buttons["write"].firstMatch.tap()
       settle()
     }
+    // The demo notebooks were saved zoomed for a tablet: on a phone, fit the page to the screen (the
+    // zoom chip), so the drawings aren't cut off at the side.
+    if UIDevice.current.userInterfaceIdiom == .phone, app.buttons["zoom-chip"].waitForExistence(timeout: 2) {
+      app.buttons["zoom-chip"].firstMatch.tap()
+      settle()
+    }
     // Strokes are built once the notebook is on screen.
     Thread.sleep(forTimeInterval: 1.5)
   }
