@@ -427,21 +427,20 @@ fun CarryLayer() {
   val c = Tali.colors
   val origin = remember { arrayOf(Offset.Zero) }
   val density = LocalDensity.current
-  val pad = with(density) { 8.dp.toPx() }
   // Window points count from the left: placed from the top-left whatever the reading direction,
   // or in Hebrew and Arabic the copy moved the mirrored way to the finger (the owner, 8 Dec 2026).
   Box(Modifier.fillMaxSize().onGloballyPositioned { origin[0] = it.positionInWindow() }, contentAlignment = AbsoluteAlignment.TopLeft) {
     Box(
       Modifier.absoluteOffset {
-          IntOffset((hold.at.x + hold.grab.x - origin[0].x - pad).roundToInt(), (hold.at.y + hold.grab.y - origin[0].y - pad).roundToInt())
+          IntOffset((hold.at.x + hold.grab.x - origin[0].x).roundToInt(), (hold.at.y + hold.grab.y - origin[0].y).roundToInt())
         }
+        // Just the card itself, a touch larger, as on the iPad: no card of its own round it (the
+        // owner, 10 Dec 2026: a white border lifted with it).
         .graphicsLayer {
-          scaleX = 1.03f
-          scaleY = 1.03f
+          scaleX = 1.04f
+          scaleY = 1.04f
+          alpha = 0.96f
         }
-        .shadow(14.dp, RoundedCornerShape(20.dp), ambientColor = c.blue.copy(alpha = 0.2f), spotColor = c.accent.copy(alpha = 0.3f))
-        .background(c.surface.copy(alpha = 0.94f), RoundedCornerShape(20.dp))
-        .padding(8.dp)
     ) {
       Image(image, null, Modifier.size(with(density) { image.width.toDp() }, with(density) { image.height.toDp() }))
     }

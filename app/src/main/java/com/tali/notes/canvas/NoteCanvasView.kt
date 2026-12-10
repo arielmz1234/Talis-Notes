@@ -5545,28 +5545,40 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
    */
   fun placeText(at: Pt, color: Int, box: Pt? = null, fontSize: Float = TEXT_SIZE) {
     if (doc == null || width == 0 || height == 0) return
-    clearSelection()
     val lineH = fontSize * TextItem.LINE
+    val inset = 8f
+    // Off the paper (the grey round the pages) nothing opens (the owner, 10 Dec 2026).
+    val n = pageCount
+    val page = if (n != null) {
+      val i = pageLayout.indexAt(at.y)
+      if (i !in 0 until n) return
+      pageLayout.rect(i).takeIf { at.x >= it.left && at.x <= it.right && at.y >= it.top && at.y <= it.bottom } ?: return
+    } else null
+    clearSelection()
     val view = camera.visibleWorld(width, height)
+    val line = fontSize * TEXT_LINE_LETTERS
     var left = if (box != null) at.x else at.x - fontSize * 0.1f
     var top = if (box != null) at.y else at.y - lineH / 2f
-    var right = if (box != null) at.x + box.x.coerceAtLeast(MIN_TEXT_BOX) else minOf(view.right - TEXT_START_LEFT / camera.zoom, left + 1100f)
-    val n = pageCount
-    if (n != null) {
-      val r = pageLayout.rect(pageLayout.indexAt(top + lineH / 2f).coerceIn(0, n - 1))
-      val inset = 8f
-      left = left.coerceIn(r.left + inset, maxOf(r.left + inset, r.right - inset - 40f))
-      top = top.coerceIn(r.top + inset, maxOf(r.top + inset, r.bottom - lineH - inset))
-      right = if (box != null) minOf(left + box.x.coerceAtLeast(MIN_TEXT_BOX), r.right - inset) else minOf(right, r.right - inset)
+    // Where a line may reach: the page's right edge, or (endless) the right of the screen.
+    val edge = page?.let { it.right - inset } ?: (view.right - TEXT_START_LEFT / camera.zoom)
+    if (page != null) {
+      left = maxOf(left, page.left + inset)
+      top = top.coerceIn(page.top + inset, maxOf(page.top + inset, page.bottom - lineH - inset))
     }
-    val w = if (box != null) (right - left).coerceAtLeast(MIN_TEXT_BOX) else (right - left).coerceIn(200f, 1100f)
+    val w = if (box != null) {
+      (minOf(left + box.x.coerceAtLeast(MIN_TEXT_BOX), edge) - left).coerceAtLeast(MIN_TEXT_BOX)
+    } else {
+      // A tap near the right edge: the usual line, ending at the edge instead of running past it.
+      if (left + line > edge) left = maxOf(edge - line, page?.let { it.left + inset } ?: (left - line))
+      (edge - left).coerceIn(line, 1100f)
+    }
     val h = if (box != null && box.y > lineH) box.y else 0f
-    readyToType(at, top, lineH, fontSize)
+    readyToType(at, left, left + minOf(w, line), top, lineH, fontSize)
     host.onEditText(TextEdit(null, Pt(left, top), w, fontSize, color, "", h, sized = box != null))
   }
 
   /** Zooms in round [focus] if [fontSize] would show smaller than [TYPE_MIN_DP], then lifts the box's top lines clear of the keyboard and toolbars. */
-  private fun readyToType(focus: Pt, top: Float, lineH: Float, fontSize: Float) {
+  private fun readyToType(focus: Pt, boxLeft: Float, boxRight: Float, top: Float, lineH: Float, fontSize: Float) {
     val z0 = camera.zoom
     val z = maxOf(z0, minOf(TYPE_MIN_DP / fontSize, Camera.MAX_ZOOM))
     val s0 = camera.toScreen(focus)
@@ -5582,6 +5594,12 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val maxBottom = keyboardTop - 16f * density
     if (boxBottom > maxBottom) y += (boxBottom - maxBottom) / scale
     else if (boxTop < minTop) y -= (minTop - boxTop) / scale
+    // The box's line wholly in view sideways too.
+    val margin = 16f * density
+    val right = (boxRight - x) * scale
+    if (right > width - margin) x += (right - (width - margin)) / scale
+    val leftOn = (boxLeft - x) * scale
+    if (leftOn < margin) x -= (margin - leftOn) / scale
     if (z == z0 && x == camera.x && y == camera.y) return
     animateCamera(Viewport(x, y, z))
   }
@@ -6801,6 +6819,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
     /** The narrowest box the Text tool makes when dragged (world units). */
     private const val MIN_TEXT_BOX = 80f
+    /** How long a new text box is while it's open, in letters of its size (TextEditor's LINE_LETTERS). */
+    private const val TEXT_LINE_LETTERS = 12f
 
     /** Space left under the last page at rest, how far it can be pulled, and how far adds a page (screen dp). */
     private const val REST_DP = 32f

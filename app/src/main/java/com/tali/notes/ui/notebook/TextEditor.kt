@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.handwriting.handwritingDetector
+import androidx.compose.foundation.text.handwriting.handwritingHandler
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.MaterialTheme
@@ -125,9 +127,9 @@ fun TextEditorOverlay(
   val at = canvas.screenOf(edit.origin)
   val pad = with(density) { 6.dp.toPx() }
   val w = edit.width * scale
-  // The smallest box: about one letter wide, so an empty box still shows where she's typing. A new,
-  // empty one being typed in starts as a line to write on (the owner, 10 Dec 2026), then hugs her words.
-  val least = if (typing && !edit.sized && value.text.isEmpty()) minOf(edit.width * scale, edit.fontSize * scale * LINE_LETTERS) else edit.fontSize * scale * 0.9f
+  // The smallest box: about one letter wide, so an empty box still shows where she's typing. A new
+  // box stays a line to write on while it's open, typed in or not (the owner, 10 Dec 2026), and hugs her words once put down.
+  val least = if (edit.id == null && !edit.sized) minOf(edit.width * scale, edit.fontSize * scale * LINE_LETTERS) else edit.fontSize * scale * 0.9f
   // The box keeps its top-left corner whatever the language: Hebrew lined up on the right of the
   // field moved it across as she typed (the owner, 2 Dec 2026). One line is set from the left (the
   // box hugs it, so the page draws it in the same place); wrapped lines reach the right edge.
@@ -183,12 +185,30 @@ fun TextEditorOverlay(
       }
     }
   ) {
+    // Round the box while typing: the pen writing there is handwriting turned into text (the
+    // owner, 10 Dec 2026: it drew on the page, or made a new box), and a finger tap is a tap away.
+    if (typing) {
+      val padX = with(density) { 24.dp.toPx() }
+      val padY = with(density) { 40.dp.toPx() }
+      Box(
+        Modifier.placedAt({ boxLeft - padX }, { boxTop - padY })
+          .size(with(density) { (maxOf(boxW, fieldW) + 2 * padX).toDp() }, with(density) { (boxH + 2 * padY).toDp() })
+          .pointerInput(canvas) {
+            detectTapGestures { tap ->
+              finish()
+              canvas.runSafely { textAt(worldOf(tap.x + boxLeft - padX, tap.y + boxTop - padY))?.let { editText(it.id) } }
+            }
+          }
+          .handwritingDetector { focus.requestFocus() }
+      )
+    }
     // Its frame: a band round the box that moves it (the text inside is for typing).
     val band = with(density) { 14.dp.toPx() }
     Box(
       Modifier.placedAt({ boxLeft - band }, { boxTop - band })
         .size(with(density) { (boxW + 2 * band).toDp() }, with(density) { (boxH + 2 * band).toDp() })
         .moves(latest = { editNow }, scale = scaleNow, change = { onChangeNow(it) })
+        .then(if (typing) Modifier.handwritingDetector { focus.requestFocus() } else Modifier)
     )
     BasicTextField(
       value,
@@ -239,7 +259,8 @@ fun TextEditorOverlay(
             )
           }
           .padding(6.dp)
-          .focusRequester(focus),
+          .focusRequester(focus)
+          .handwritingHandler(),
       readOnly = !typing,
     )
     // The field is as wide as the text may grow; past the box round the words it's the page, and a
@@ -251,8 +272,9 @@ fun TextEditorOverlay(
           canvas.runSafely { textAt(worldOf(tap.x, tap.y))?.let { editText(it.id) } }
         }
       }
-      if (boxLeft > fieldLeft + 1f) Box(Modifier.placedAt({ fieldLeft }, { boxTop }).size(with(density) { (boxLeft - fieldLeft).toDp() }, with(density) { boxH.toDp() }).then(away))
-      if (fieldLeft + fieldW > boxLeft + boxW + 1f) Box(Modifier.placedAt({ boxLeft + boxW }, { boxTop }).size(with(density) { (fieldLeft + fieldW - boxLeft - boxW).toDp() }, with(density) { boxH.toDp() }).then(away))
+      val write = if (typing) Modifier.handwritingDetector { focus.requestFocus() } else Modifier
+      if (boxLeft > fieldLeft + 1f) Box(Modifier.placedAt({ fieldLeft }, { boxTop }).size(with(density) { (boxLeft - fieldLeft).toDp() }, with(density) { boxH.toDp() }).then(away).then(write))
+      if (fieldLeft + fieldW > boxLeft + boxW + 1f) Box(Modifier.placedAt({ boxLeft + boxW }, { boxTop }).size(with(density) { (fieldLeft + fieldW - boxLeft - boxW).toDp() }, with(density) { boxH.toDp() }).then(away).then(write))
     }
     // Picked up, not yet typing: the whole box moves when dragged, and a tap starts typing.
     if (!typing) {
@@ -317,7 +339,7 @@ fun TextEditorOverlay(
     }
     // The bar sits just above the box, or below the toolbars if the box is near the top.
     val barY = with(density) { (boxTop - 60.dp.toPx()).coerceAtLeast(84.dp.toPx()) }
-    Box(Modifier.placedAt({ boxLeft.coerceAtLeast(with(density) { 8.dp.toPx() }) }, { barY }).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) {
+    Box(Modifier.placedInside({ boxLeft }, { barY }, with(density) { 8.dp.toPx() }).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) {
       FloatingBar(Modifier.height(48.dp), crown = CloudCrown.NONE) {
         SizeButton("A−") { onChange(edit.copy(fontSize = (edit.fontSize / 1.15f).coerceAtLeast(MIN_TEXT_SIZE))) }
         SizeButton("A+") { onChange(edit.copy(fontSize = (edit.fontSize * 1.15f).coerceAtMost(MAX_TEXT_SIZE))) }
@@ -346,6 +368,13 @@ private fun Modifier.placedAt(x: () -> Float, y: () -> Float) =
   layout { m, cs ->
     val p = m.measure(androidx.compose.ui.unit.Constraints())
     layout(cs.maxWidth, cs.maxHeight) { p.place(x().roundToInt(), y().roundToInt()) }
+  }
+
+/** Places this at [x], [y] like [placedAt], but kept [margin] inside the screen's sides (the bar of a box by the right edge). */
+private fun Modifier.placedInside(x: () -> Float, y: () -> Float, margin: Float) =
+  layout { m, cs ->
+    val p = m.measure(androidx.compose.ui.unit.Constraints())
+    layout(cs.maxWidth, cs.maxHeight) { p.place(x().coerceAtMost(cs.maxWidth - p.width - margin).coerceAtLeast(margin).roundToInt(), y().roundToInt()) }
   }
 
 /** Dragging this moves the text box. */
