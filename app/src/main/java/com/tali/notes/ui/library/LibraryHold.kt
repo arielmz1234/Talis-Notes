@@ -245,7 +245,7 @@ class LibraryHold {
       val fy = (finger.y - s.rect.top) / s.rect.height
       val middle = fx in TILE_MIDDLE_X..(1f - TILE_MIDDLE_X) && fy in TILE_MIDDLE_Y..(1f - TILE_MIDDLE_Y)
       if (!middle) {
-        val beside = DropTarget.Beside(t.folderId, after = fx > 0.5f, parentId = s.parentId)
+        val beside = atRowBreak(what, s, after = fx > 0.5f, upper = fy < 0.5f) ?: DropTarget.Beside(t.folderId, after = fx > 0.5f, parentId = s.parentId)
         return beside.takeIf { accepts(what, it) }
       }
       return t.takeIf { accepts(what, it) }
@@ -264,6 +264,47 @@ class LibraryHold {
       if (beside != null) return beside.takeIf { accepts(what, it) }
     }
     return t.takeIf { accepts(what, it) }
+  }
+
+  /**
+   * Where the rows of the grid wrap, "after the last folder of a row" and "before the first of the
+   * next" are one place in the order, shown at the start of the lower row or the end of the upper one
+   * depending on where the carried folder came from. So by the first folder of a row the finger's
+   * height chooses (the owner, 10 Dec 2026): its upper half puts the carried folder at the end of the
+   * row above, its lower half at the start of this row; and by the last folder of a row, its lower half
+   * the start of the row below, its upper half the end of this row. The carried folder takes that place
+   * on screen and the others make way. Nil anywhere else (just before or after the folder).
+   */
+  private fun atRowBreak(what: HoldItem, s: Spot, after: Boolean, upper: Boolean): DropTarget.Beside? {
+    val carried = (what as? HoldItem.Folder)?.id ?: return null
+    val rows = tileRows(s.parentId, s.rtl)
+    val ri = rows.indexOfFirst { r -> r.any { it === s } }
+    if (ri < 0) return null
+    val row = rows[ri]
+    val q =
+      when {
+        !after && row.first() === s && ri > 0 -> if (upper) rows[ri - 1].last() else s
+        after && row.last() === s && ri < rows.lastIndex -> if (upper) s else rows[ri + 1].first()
+        else -> return null
+      }
+    // The carried folder shows in q's place: before q if it comes from after it (or from elsewhere),
+    // after q if it comes from before it (then q moves back one).
+    val flat = rows.flatten()
+    val from = flat.indexOfFirst { it.target.folderId == carried }
+    val at = flat.indexOf(q)
+    val id = q.target.folderId ?: return null
+    return DropTarget.Beside(id, after = from in 0 until at, parentId = s.parentId)
+  }
+
+  /** The folder tiles on screen in [parentId], row by row in reading order. */
+  private fun tileRows(parentId: String?, rtl: Boolean): List<List<Spot>> {
+    val tiles = targets.values.filter { it.edges == DropEdges.TILE && it.parentId == parentId && it.target is DropTarget.Folder && it.rect.width > 0f && it.rect.height > 0f }
+    val rows = mutableListOf<MutableList<Spot>>()
+    for (t in tiles.sortedBy { it.rect.top }) {
+      val last = rows.lastOrNull()
+      if (last != null && kotlin.math.abs(last[0].rect.top - t.rect.top) < t.rect.height / 2) last.add(t) else rows.add(mutableListOf(t))
+    }
+    return rows.map { r -> if (rtl) r.sortedByDescending { it.rect.left } else r.sortedBy { it.rect.left } }
   }
 
   /** Where the carried card's top-left corner was when it was last let go (window coordinates): a
