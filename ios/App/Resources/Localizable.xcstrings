@@ -12752,6 +12752,47 @@
         }
       }
     },
+    "icloud_uploading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved. iCloud is uploading it…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado. iCloud lo está subiendo…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré. iCloud l'envoie…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvo. O iCloud está enviando…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم الحفظ. يرفعه iCloud الآن…"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "נשמר. iCloud מעלה אותו…"
+          }
+        }
+      }
+    },
     "icloud_will_keep_backing_up": {
       "extractionState": "manual",
       "localizations": {

@@ -313,6 +313,7 @@ private struct CloudSection: View {
     if backup.stuck, let e = backup.error { return e }
     if backup.running { return L("backing_up_now") }
     if let e = backup.error { return e }
+    if backup.uploading { return L("icloud_uploading") }
     if backup.lastSuccess > 0 { return L("last_backup_n", relativeTime(backup.lastSuccess)) }
     return L("no_backup_yet")
   }

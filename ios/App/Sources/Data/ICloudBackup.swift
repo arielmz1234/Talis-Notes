@@ -23,13 +23,6 @@ final class ICloudDestination: CloudDestination {
     case unavailable
     /// A file wouldn't come down from iCloud in time.
     case download
-    /// iCloud is full: what was backed up stays on the device and goes up once there's room.
-    case full
-    /// Written, online, but iCloud didn't take it and said nothing about why: in practice a full
-    /// iCloud (the owner's, 10 Dec 2026, reported no error at all).
-    case probablyFull
-    /// Written, but not uploaded and the device is offline: it goes up once it's back online.
-    case offline
   }
 
   func folder(interactive: Bool, create: Bool) async throws -> any CloudFolder {
@@ -48,18 +41,12 @@ final class ICloudDestination: CloudDestination {
   func words(for error: Error) -> CloudBackup.Note? {
     switch error {
     case Failure.unavailable: return needsSignIn
-    case Failure.full: return .init(key: "icloud_is_full")
-    case Failure.probablyFull: return .init(key: "icloud_probably_full")
-    case Failure.offline: return unreachable
     default: return nil
     }
   }
 
   func isTransient(_ error: Error) -> Bool {
     if case Failure.download = error { return true }
-    // Offline: tried again later. Full (or probably full) isn't: the backup stops and says so, and
-    // later backups only look whether the files went up (`CloudBackup.recheck`).
-    if case Failure.offline = error { return true }
     return false
   }
 
@@ -159,38 +146,32 @@ struct ICloudFolder: CloudFolder {
   /// Only Android's Google Drive had the old single backup file.
   func oldBackup() async throws -> String? { nil }
 
-  /// Writing into iCloud always works at once: the system uploads afterwards, and a full iCloud only
-  /// shows as an error on the files, if at all. Waits up to [wait] seconds for the files to go up:
-  /// `full` if iCloud said there's no room; if they still aren't up, `probablyFull` when the device is
-  /// online (the owner's full iCloud said nothing and kept the files on the iPhone, 10 Dec 2026: the
-  /// app said "Backed up" and his iPad found no backup), else `offline`.
-  func confirmUploads(wait: Double) async throws {
+  /// Writing into iCloud always works at once; the system uploads afterwards, in its own time.
+  func uploadState() async -> CloudUpload {
     let dirs = [data, docs, shown]
-    let deadline = Date().addingTimeInterval(wait)
-    while true {
-      let state = await Task.detached { Self.uploadState(in: dirs) }.value
-      if state.full { throw ICloudDestination.Failure.full }
-      if state.done { return }
-      if Date() >= deadline { throw await Online.now() ? ICloudDestination.Failure.probablyFull : ICloudDestination.Failure.offline }
-      try await Task.sleep(for: .milliseconds(500))
-    }
+    return await Task.detached { Self.uploadState(in: dirs) }.value
   }
 
-  /// Whether every file is up, and whether iCloud refused one for lack of room.
-  private static func uploadState(in dirs: [URL]) -> (done: Bool, full: Bool) {
-    let keys: [URLResourceKey] = [.ubiquitousItemIsUploadedKey, .ubiquitousItemUploadingErrorKey]
-    var done = true
+  func prefetch(_ ids: [String]) async {
+    let urls = ids.map { root.appendingPathComponent($0) }
+    await Task.detached { for u in urls { try? FileManager.default.startDownloadingUbiquitousItem(at: u) } }.value
+  }
+
+  private static func uploadState(in dirs: [URL]) -> CloudUpload {
+    let keys: [URLResourceKey] = [.ubiquitousItemIsUploadedKey, .ubiquitousItemIsUploadingKey, .ubiquitousItemUploadingErrorKey]
+    var done = true, moving = false
     for dir in dirs {
       let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys)) ?? []
       for f in files {
         var u = f
         u.removeAllCachedResourceValues()
         guard let v = try? u.resourceValues(forKeys: Set(keys)) else { continue }
-        if let e = v.ubiquitousItemUploadingError, isQuota(e) { return (false, true) }
+        if let e = v.ubiquitousItemUploadingError, isQuota(e) { return .full }
         if v.ubiquitousItemIsUploaded != true { done = false }
+        if v.ubiquitousItemIsUploading == true { moving = true }
       }
     }
-    return (done, false)
+    return done ? .done : moving ? .uploading : .waiting
   }
 
   /// "No room in iCloud", however it's reported: Foundation's own code, the file provider's (iCloud

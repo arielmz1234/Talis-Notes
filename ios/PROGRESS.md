@@ -20,6 +20,13 @@
   retried: later backups still write their files (for when there's room) without waiting again, quiet runs with
   nothing new only look whether the files went up (`recheck`, no *Backing up now*), and Backups keeps showing the
   problem while `stuck`. `Online.now()` (NWPathMonitor). `icloud_waiting_to_upload` went.
+- With room (the owner bought iCloud), iCloud took a minute or more to upload, and the app treated that as a
+  failure: it redid the whole backup again and again (*Backing up now* ↔ red *waiting*). Now a backup writes its
+  files once and a quiet watcher (`watchUploads`, every 3 s, no *Backing up now*) follows iCloud's upload
+  (`CloudFolder.uploadState()`: done / uploading / waiting / full, from `ubiquitousItemIsUploading(ed)`). Meanwhile
+  Backups and the side menu say *Saved. iCloud is uploading it…* (`icloud_uploading`, grey, not red), then *Last
+  backup: just now*. *Probably full* only after 150 s with nothing moving while online; a quota error says full at
+  once. Restore starts every file downloading together (`prefetch`) instead of one after another.
 - The owner asked to see the backups in Files: they're now in iCloud Drive › Tali's Notes › *Backup files*,
   named after the notebook with its properties in brackets (`Statics [n~id~updated~device].zip`,
   `ICloudNames.data(title:)`, `backupFolder`); the query searches the Documents scope too. Older hidden ones in

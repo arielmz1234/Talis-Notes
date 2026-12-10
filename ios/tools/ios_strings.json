@@ -206,5 +206,13 @@
     "pt-BR": "O iCloud não está aceitando o backup: seu armazenamento do iCloud provavelmente está cheio. Libere espaço ou consiga mais em Ajustes › seu nome › iCloud. Seus cadernos estão seguros neste dispositivo e serão enviados sozinhos quando houver espaço.",
     "ar": "لا يقبل iCloud النسخة الاحتياطية: مساحة iCloud ممتلئة على الأرجح. أفرغ بعض المساحة أو احصل على المزيد من الإعدادات › اسمك › iCloud. دفاترك آمنة على هذا الجهاز وستُرفع تلقائياً عندما تتوفر مساحة.",
     "he": "iCloud לא מקבל את הגיבוי: כנראה שנפח האחסון ב-iCloud מלא. יש לפנות מקום או להוסיף נפח בהגדרות › השם שלך › iCloud. המחברות שלך שמורות במכשיר הזה ויעלו לבד כשיהיה מקום."
+  },
+  "icloud_uploading": {
+    "en": "Saved. iCloud is uploading it…",
+    "es": "Guardado. iCloud lo está subiendo…",
+    "fr": "Enregistré. iCloud l'envoie…",
+    "pt-BR": "Salvo. O iCloud está enviando…",
+    "ar": "تم الحفظ. يرفعه iCloud الآن…",
+    "he": "נשמר. iCloud מעלה אותו…"
   }
 }
