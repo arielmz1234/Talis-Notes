@@ -8,6 +8,9 @@
 - The Google OAuth iOS client ("iPad and iPhone") must have its bundle id changed to `com.tali.notes.app`, or
   Drive sign-in fails on iOS. The Keychain service and log subsystem strings stay as they were (just names).
 - App Store Connect's new app uses `com.tali.notes.app`. Team ID 69QHMBC76L.
+- First TestFlight upload worked first time (run 209, build 209.1). Apple's ITMS-90725 warning: built with the
+  iOS 26.5 SDK; **from April 2027 uploads need Xcode 27 / the iOS 27 SDK**: move the workflow off `macos-26`'s
+  default Xcode before then.
 
 ## 10 Dec 2026: placing a text box glides smoothly
 
