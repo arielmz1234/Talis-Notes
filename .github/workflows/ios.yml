@@ -38,6 +38,10 @@ on:
         description: App Store screenshots (13-inch iPad and 6.9-inch iPhone, light and dark, 9:41 status bar)
         type: boolean
         default: false
+      tests:
+        description: Only these UI tests, on an iPad and an iPhone (e.g. SelectingTests/testX,PenTests)
+        type: string
+        default: ''
 
 concurrency:
   # Pushes replace each other; a run asked for by hand (screenshots, TestFlight) has its own queue,
@@ -55,7 +59,7 @@ env:
 jobs:
   check:
     name: Core tests, build, iPad screenshots
-    if: inputs.ipa_only != true && inputs.testflight != true && inputs.store_shots != true
+    if: inputs.ipa_only != true && inputs.testflight != true && inputs.store_shots != true && inputs.tests == ''
     runs-on: macos-26
     timeout-minutes: 40
     steps:
@@ -203,6 +207,40 @@ jobs:
       - name: Remove the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/asc"
+
+  # Chosen UI tests only (Run workflow with "tests"), on a 13-inch iPad and an iPhone: a quick check
+  # of one fix without the whole suite.
+  chosen:
+    name: Chosen UI tests
+    if: inputs.tests != ''
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate project
+        run: |
+          brew install xcodegen >/dev/null
+          xcodegen generate
+
+      - name: Build for testing
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project TalisNotes.xcodeproj -scheme TalisNotes -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO > build-log.txt 2>&1 || { grep -E "error:" build-log.txt | sort -u | head -100; tail -30 build-log.txt; exit 1; }
+
+      - name: Tests
+        env:
+          TESTS: ${{ inputs.tests }}
+        run: sh scripts/ci-shots.sh "ipad chosen-ipad 0 - $TESTS" "iphone chosen-iphone 0 - $TESTS"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chosen-tests
+          path: |
+            ios/shots/
+            ios/build/*.log
+          if-no-files-found: warn
 
   # Screenshots at the sizes App Store Connect takes (13-inch iPad 2064 × 2752, 6.9-inch iPhone
   # 1320 × 2868), with Apple's tidy status bar, only when asked: Run workflow with "store_shots".

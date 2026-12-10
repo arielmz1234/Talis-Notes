@@ -992,4 +992,79 @@ final class SelectingTests: ShotCase {
     drag(app, pt(0.56, 0.60), pt(0.78, 0.84))
     calmShot("n5-joint-dots")
   }
+
+  // MARK: A finger hold that picks something up never writes (the owner's iPhone and iPad videos)
+
+  /// The dark pixels (ink) along [from]→[to] in [image], leaving out [skipping] (where the box now is).
+  private func ink(in image: UIImage?, from: CGPoint, to: CGPoint, skipping: [CGRect]) -> Int {
+    guard let image else { return -1 }
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = image.scale
+    let up = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: image.size)) }
+    guard let cg = up.cgImage, let data = cg.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return -1 }
+    let bpr = cg.bytesPerRow, bpp = cg.bitsPerPixel / 8, s = up.scale
+    var dark = 0
+    for i in 0...60 {
+      let t = CGFloat(i) / 60
+      let p = CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t)
+      if skipping.contains(where: { $0.contains(p) }) { continue }
+      for dx in stride(from: -5, through: 5, by: 1) {
+        for dy in stride(from: -5, through: 5, by: 1) {
+          let x = Int((p.x + CGFloat(dx)) * s), y = Int((p.y + CGFloat(dy)) * s)
+          guard x >= 0, y >= 0, x < cg.width, y < cg.height else { continue }
+          let o = y * bpr + x * bpp
+          if max(bytes[o], bytes[o + 1], bytes[o + 2]) < 110 { dark += 1 }
+        }
+      }
+    }
+    return dark
+  }
+
+  /// The screen [delay] into [gesture].
+  private func screen(after delay: TimeInterval, during gesture: () -> Void) -> UIImage? {
+    final class Taken: @unchecked Sendable { var screen: XCUIScreenshot? }
+    let taken = Taken()
+    DispatchQueue.global().asyncAfter(deadline: .now() + delay) { taken.screen = XCUIScreen.main.screenshot() }
+    gesture()
+    settle()
+    return taken.screen?.image
+  }
+
+  /// With a pen and fingers that write (as with *Draw with finger*), a finger held on a text box picks
+  /// it up and carries it: nothing is written, not while carrying and not after.
+  func testHoldingATextBoxWithAPenWritesNothing() {
+    let app = openNewNotebook()
+    tool(app, "tool-keyboard")
+    at(app, 0.3, 0.5).tap()
+    guard app.keyboards.firstMatch.waitForExistence(timeout: 4) else { return XCTFail("the keyboard came") }
+    if app.buttons["Continue"].exists { app.buttons["Continue"].firstMatch.tap() }
+    app.typeText("Hold me")
+    let box = app.textViews["text-editor"].firstMatch.frame
+    // Choosing a pen puts the box down.
+    tapTool(app, "pen-p1")
+    settle()
+    if app.textViews["text-editor"].exists { at(app, 0.9, 0.85).tap(); settle() }
+    XCTAssertFalse(app.textViews["text-editor"].exists, "the box was put down")
+    let from = CGPoint(x: box.minX + 24, y: box.midY)
+    let to = CGPoint(x: from.x + 240, y: from.y + 150)
+    shot("hp1-before")
+    let during = screen(after: 1.9) {
+      point(app, from).press(forDuration: 1.0, thenDragTo: point(app, to), withVelocity: .slow, thenHoldForDuration: 1.2)
+    }
+    // Where the box is now (with its frame and dots round it), the rest of the way must be paper.
+    let landed = CGRect(x: to.x - 24 - 40, y: to.y - box.height / 2 - 40, width: box.width + 80, height: box.height + 80)
+    let inkDuring = ink(in: during, from: from, to: to, skipping: [landed])
+    if let during, let dir = ProcessInfo.processInfo.environment["SHOT_DIR"], !dir.isEmpty {
+      try? during.pngData()?.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(tag)-hp2-carrying.png"))
+    }
+    XCTAssertTrue(app.descendants(matching: .any)["selection-frame"].firstMatch.waitForExistence(timeout: 3), "the hold picked the box up")
+    // Put down (a press away only closes what's picked up), then the page is read.
+    at(app, 0.92, 0.85).tap()
+    Thread.sleep(forTimeInterval: 2)
+    shot("hp3-after")
+    let inkAfter = ink(in: XCUIScreen.main.screenshot().image, from: from, to: to, skipping: [landed])
+    print("hold-pick ink: during \(inkDuring), after \(inkAfter)")
+    XCTAssertLessThan(inkDuring, 20, "nothing is written while the box is carried")
+    XCTAssertLessThan(inkAfter, 20, "nothing written along the way stays")
+  }
 }
