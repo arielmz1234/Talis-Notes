@@ -228,6 +228,20 @@ extension NoteCanvas.Coordinator {
     sync(canvas.drawing)
   }
 
+  /// A hold that does something else (picks up, offers Paste) took the touch: nothing it wrote is
+  /// kept, whichever way it was being written (our own ink, or PencilKit's stroke, which stops; should
+  /// PencilKit still hand it in, or the finger move on and write more, `sync` drops it, as everything
+  /// begun since [began] until the next touch).
+  func dropTouchInk(began: Date) {
+    guard let canvas else { return }
+    dropInk(since: began.addingTimeInterval(-0.05))
+    clearLive()
+    if canvas.drawingGestureRecognizer.isEnabled {
+      canvas.drawingGestureRecognizer.isEnabled = false
+      canvas.drawingGestureRecognizer.isEnabled = true
+    }
+  }
+
   private func scheduleHold() {
     stopHoldTimer()
     hold.timer = Timer.scheduledTimer(withTimeInterval: Self.holdDelay, repeats: false) { [weak self] _ in

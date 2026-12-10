@@ -49,6 +49,7 @@ extension NoteCanvas.Coordinator {
     lasso.lock.pickTarget = target.id
     lasso.lock.pickAt = t.location(in: canvas)
     lasso.lock.pickRadius = t.majorRadius
+    lasso.lock.pickBegan = Date()
     lasso.lock.pickTimer?.invalidate()
     lasso.lock.pickTimer = Timer.scheduledTimer(withTimeInterval: Self.pickHold, repeats: false) { [weak self] _ in
       MainActor.assumeIsolated { self?.pickHeld() }
@@ -88,20 +89,15 @@ extension NoteCanvas.Coordinator {
       endDrag(cancelled: cancelled)
     }
     freePage()
+    // PencilKit was kept from writing while the finger carried: it writes again.
+    applyTool()
   }
 
   /// A drawing finger's dot (or line) under the hold isn't kept, and the paste hold doesn't follow.
   private func dropFingerInk() {
-    guard let canvas else { return }
-    if case .trace = own.mode { hold.dropSince = own.began.addingTimeInterval(-0.2) }
-    if case .straight = own.mode { hold.dropSince = own.began.addingTimeInterval(-0.2) }
+    dropTouchInk(began: lasso.lock.pickBegan)
     own.mode = nil
     own.samples = []
-    clearLive()
-    if canvas.drawingGestureRecognizer.isEnabled {
-      canvas.drawingGestureRecognizer.isEnabled = false
-      canvas.drawingGestureRecognizer.isEnabled = true
-    }
     if let paste = lasso.hold, paste.isEnabled {
       paste.isEnabled = false
       paste.isEnabled = true
@@ -131,5 +127,7 @@ extension NoteCanvas.Coordinator {
     lasso.lock.pickHeld = true
     lasso.lock.pickCarrying = false
     holdPage()
+    // PencilKit doesn't write while this finger carries it (setting up the selection could switch it back on).
+    applyTool()
   }
 }

@@ -18,6 +18,8 @@ struct LockState {
   var pickTarget: String?
   var pickAt: CGPoint = .zero
   var pickRadius: CGFloat = 0
+  /// When the held finger came down: whatever it wrote from then on isn't kept.
+  var pickBegan = Date.distantPast
   var pickTimer: Timer?
   /// Picked up by the hold and still held: the finger carries it once it really moves.
   var pickHeld = false

@@ -955,8 +955,9 @@ struct NoteCanvas: UIViewRepresentable {
         toolChanged = true
       }
       // After the tool is set: setting it switches PencilKit's drawing back on (it then drew its own
-      // stroke under ours until the pen lifted). A touch editing the selection doesn't write.
-      let draws = inkOn && lasso.drag == nil
+      // stroke under ours until the pen lifted). A touch editing the selection doesn't write, nor a
+      // finger that held something to pick it up (it carries it).
+      let draws = inkOn && lasso.drag == nil && !lasso.lock.pickHeld
       if toolChanged || canvas.drawingGestureRecognizer.isEnabled != draws { canvas.drawingGestureRecognizer.isEnabled = draws }
     }
 

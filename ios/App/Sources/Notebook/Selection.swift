@@ -461,9 +461,11 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
     guard g.state == .began, let canvas, !Clipboard.items.isEmpty else { return }
     let p = world(g)
     lasso.pasteAt = p
-    // Whatever the touch had started there (a lasso, a dot of ink) is dropped.
+    // Whatever the touch had started there (a lasso, a dot of ink) is dropped, and should it move
+    // on it writes nothing.
     lasso.loop = []
     lasso.loopLayer.path = nil
+    dropTouchInk(began: Date().addingTimeInterval(-g.minimumPressDuration))
     UIImpactFeedbackGenerator(style: .light).impactOccurred()
     let z = canvas.zoomScale
     parent.onPasteOffer(canvas.convert(CGPoint(x: p.x * z, y: p.y * z), to: nil))
