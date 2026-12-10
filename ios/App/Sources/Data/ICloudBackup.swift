@@ -13,7 +13,7 @@ import TaliCore
 @MainActor
 final class ICloudDestination: CloudDestination {
   let key = "icloud"
-  nonisolated static let container = "iCloud.com.tali.notes.app"
+  nonisolated static let container = "iCloud.com.tali.notes"
 
   enum Failure: Error {
     /// Not signed in to iCloud, iCloud Drive off, or this copy of the app has no iCloud (a sideloaded one).

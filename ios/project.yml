@@ -47,14 +47,14 @@ targets:
     entitlements:
       path: App/TalisNotes.entitlements
       properties:
-        com.apple.developer.icloud-container-identifiers: [iCloud.com.tali.notes.app]
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.tali.notes]
         com.apple.developer.icloud-services: [CloudDocuments]
-        com.apple.developer.ubiquity-container-identifiers: [iCloud.com.tali.notes.app]
+        com.apple.developer.ubiquity-container-identifiers: [iCloud.com.tali.notes]
     info:
       path: App/Info.plist
       properties:
         NSUbiquitousContainers:
-          iCloud.com.tali.notes.app:
+          iCloud.com.tali.notes:
             NSUbiquitousContainerIsDocumentScopePublic: true
             NSUbiquitousContainerName: "Tali's Notes"
             NSUbiquitousContainerSupportedFolderLevels: Any
