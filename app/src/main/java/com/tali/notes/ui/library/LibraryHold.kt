@@ -198,6 +198,7 @@ class LibraryHold {
     at = finger
     over = null
     shuffle = null
+    pending = null
     image = null
     item = what
     haptic?.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -207,25 +208,53 @@ class LibraryHold {
     at = finger
     val what = item ?: return
     // Visible targets only: a list clips a row scrolled away to nothing.
-    val hit = targets.values.firstNotNullOfOrNull { s -> if (s.rect.width > 0f && s.rect.height > 0f && s.rect.contains(finger)) aim(what, s, finger)?.let { s to it } else null }
+    // A folder tile reaches half the grid's gap round it, so the folders make way from any side.
+    val hit = targets.values.firstNotNullOfOrNull { s -> if (s.rect.width > 0f && s.rect.height > 0f && s.reach().contains(finger)) aim(what, s, finger)?.let { s to it } else null }
     val now = hit?.second
-    // By a folder's edge: the folders there make way for it live (no line any more, the owner).
-    (now as? DropTarget.Beside)?.let { shuffle = it }
+    // By a folder's edge: the folders there make way for it (no line any more, the owner), once the
+    // finger has stayed there a moment, so a quick pass over a tile moves nothing (the owner: calmer).
+    val beside = now as? DropTarget.Beside
+    if (beside == null || beside == shuffle) {
+      pending = null
+      waiter.removeCallbacksAndMessages(null)
+    } else if (beside != pending) {
+      pending = beside
+      waiter.removeCallbacksAndMessages(null)
+      waiter.postDelayed({ if (item != null && pending == beside) { shuffle = beside; pending = null } }, SHUFFLE_WAIT_MS)
+    }
     if (now != over) {
       over = now
       if (now != null) haptic?.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
   }
 
+  /** A place the finger stopped by, waiting [SHUFFLE_WAIT_MS] before the folders make way there. */
+  private var pending: DropTarget.Beside? = null
+  private val waiter = android.os.Handler(android.os.Looper.getMainLooper())
+
+  private fun Spot.reach(): Rect = if (edges == DropEdges.TILE) rect.inflate(gap) else rect
+
   /** What [what] let go at [finger] on [s] would do, if it's allowed. A folder by a folder's edge goes
    *  beside it; anywhere else on a spot, inside it. Nothing where going beside would change nothing. */
   private fun aim(what: HoldItem, s: Spot, finger: Offset): DropTarget? {
     val t = s.target
+    if (what is HoldItem.Folder && t is DropTarget.Folder && s.edges == DropEdges.TILE) {
+      // A tile: its middle puts it inside; anywhere else round it (from the side, above or below) sets
+      // it beside, before on the tile's start half, after on its end half.
+      val fx = ((finger.x - s.rect.left) / s.rect.width).let { if (s.rtl) 1f - it else it }
+      val fy = (finger.y - s.rect.top) / s.rect.height
+      val middle = fx in TILE_MIDDLE_X..(1f - TILE_MIDDLE_X) && fy in TILE_MIDDLE_Y..(1f - TILE_MIDDLE_Y)
+      if (!middle) {
+        val beside = DropTarget.Beside(t.folderId, after = fx > 0.5f, parentId = s.parentId)
+        return beside.takeIf { accepts(what, it) }
+      }
+      return t.takeIf { accepts(what, it) }
+    }
     if (what is HoldItem.Folder && t is DropTarget.Folder && s.edges != DropEdges.NONE) {
       val along =
         if (s.edges == DropEdges.ROW) (finger.y - s.rect.top) / s.rect.height
         else ((finger.x - s.rect.left) / s.rect.width).let { if (s.rtl) 1f - it else it }
-      val edge = if (s.edges == DropEdges.ROW) ROW_EDGE else TILE_EDGE
+      val edge = ROW_EDGE
       val beside =
         when {
           along < edge -> DropTarget.Beside(t.folderId, after = false, parentId = s.parentId)
@@ -252,6 +281,8 @@ class LibraryHold {
     image = null
     over = null
     shuffle = null
+    pending = null
+    waiter.removeCallbacksAndMessages(null)
     if (what != null && target != null) onDrop(what, target)
   }
 }
@@ -261,7 +292,12 @@ val LocalLibraryHold = staticCompositionLocalOf<LibraryHold?> { null }
 /** The share of a side-menu row at its top and at its bottom, and of a folder tile at either side,
  *  where a carried folder goes beside it rather than into it. */
 private const val ROW_EDGE = 0.3f
-private const val TILE_EDGE = 0.25f
+/** A folder tile's middle, which puts a carried folder inside it: all but this share at either side… */
+private const val TILE_MIDDLE_X = 0.22f
+/** …and at top and bottom. */
+private const val TILE_MIDDLE_Y = 0.18f
+/** How long the finger stays by a folder before the folders make way there. */
+private const val SHUFFLE_WAIT_MS = 220L
 
 private fun LayoutCoordinates.screenRect(): Rect = Rect(positionOnScreen(), size.toSize())
 

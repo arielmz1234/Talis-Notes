@@ -108,6 +108,8 @@ fun BackupDialog(onDismiss: () -> Unit) {
     rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupArchive.MIME)) { uri ->
       if (uri != null) run(later(R.string.saving_backup)) {
         context.contentResolver.openOutputStream(uri)?.use { BackupArchive.write(context, it) } ?: error(later(R.string.couldn_t_open_the_file))
+        // A backup of her own: the library's "not backed up" banner goes for good.
+        context.talisApp.settings.update { it.copy(seenTips = it.seenTips + BACKUP_NUDGE) }
         later(R.string.backup_saved)
       }
     }

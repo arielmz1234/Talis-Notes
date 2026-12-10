@@ -177,7 +177,7 @@ private const val WELCOME_RESTORE = "welcome-restore"
 private const val TOUR = "tour"
 
 /** The "your notebooks aren't backed up" banner was put away with its ×. */
-private const val BACKUP_NUDGE = "backup-nudge"
+internal const val BACKUP_NUDGE = "backup-nudge"
 
 @Composable
 fun LibraryScreen(onOpen: (String) -> Unit) {
@@ -641,6 +641,8 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       var nudge by remember { mutableStateOf(false) }
       LaunchedEffect(backedUp, all.isNotEmpty(), BACKUP_NUDGE in settings.seenTips) {
         if (DriveBackup.available && !backedUp && all.isNotEmpty() && BACKUP_NUDGE !in settings.seenTips) nudge = true
+        // Backed up some way meanwhile (Drive, automatic backup, a backup file): it goes.
+        else if (backedUp || BACKUP_NUDGE in settings.seenTips) nudge = false
       }
       androidx.compose.animation.AnimatedVisibility(
         nudge && !inTrash && picked == null,
