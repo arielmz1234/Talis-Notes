@@ -65,8 +65,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The newest Xcode on the machine, not the image's default (Apple wants the newest SDK: from
+      # April 2027 uploads must be built with Xcode 27 or later). Never a beta.
       - name: Xcode
-        run: xcodebuild -version
+        run: |
+          ls -d /Applications/Xcode*.app
+          x=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
+          [ -n "$x" ] && sudo xcode-select -s "/Applications/Xcode_$x.app"
+          xcodebuild -version
 
       - name: Core unit tests (TaliCore)
         run: set -o pipefail; swift test --package-path Packages/TaliCore > core-tests.txt 2>&1 || { grep -E "recorded an issue|error:" core-tests.txt | head -40; tail -20 core-tests.txt; exit 1; }; tail -5 core-tests.txt
@@ -103,6 +109,15 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+
+      # The newest Xcode on the machine, not the image's default (Apple wants the newest SDK: from
+      # April 2027 uploads must be built with Xcode 27 or later). Never a beta.
+      - name: Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          x=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
+          [ -n "$x" ] && sudo xcode-select -s "/Applications/Xcode_$x.app"
+          xcodebuild -version
 
       - name: Generate project
         run: |
@@ -156,6 +171,15 @@ jobs:
           fi
 
       - uses: actions/checkout@v4
+
+      # The newest Xcode on the machine, not the image's default (Apple wants the newest SDK: from
+      # April 2027 uploads must be built with Xcode 27 or later). Never a beta.
+      - name: Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          x=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
+          [ -n "$x" ] && sudo xcode-select -s "/Applications/Xcode_$x.app"
+          xcodebuild -version
 
       - name: Generate project
         run: |
@@ -218,6 +242,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The newest Xcode on the machine, not the image's default (Apple wants the newest SDK: from
+      # April 2027 uploads must be built with Xcode 27 or later). Never a beta.
+      - name: Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          x=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
+          [ -n "$x" ] && sudo xcode-select -s "/Applications/Xcode_$x.app"
+          xcodebuild -version
+
       - name: Generate project
         run: |
           brew install xcodegen >/dev/null
@@ -251,6 +284,15 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+
+      # The newest Xcode on the machine, not the image's default (Apple wants the newest SDK: from
+      # April 2027 uploads must be built with Xcode 27 or later). Never a beta.
+      - name: Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          x=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
+          [ -n "$x" ] && sudo xcode-select -s "/Applications/Xcode_$x.app"
+          xcodebuild -version
 
       - name: Generate project
         run: |
@@ -308,6 +350,15 @@ jobs:
             runs: '["iphone iphone-light 0 - SelectingTests"]'
     steps:
       - uses: actions/checkout@v4
+
+      # The newest Xcode on the machine, not the image's default (Apple wants the newest SDK: from
+      # April 2027 uploads must be built with Xcode 27 or later). Never a beta.
+      - name: Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          x=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
+          [ -n "$x" ] && sudo xcode-select -s "/Applications/Xcode_$x.app"
+          xcodebuild -version
 
       - name: Generate project
         run: |
