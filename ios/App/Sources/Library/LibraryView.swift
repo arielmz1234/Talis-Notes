@@ -101,6 +101,8 @@ struct LibraryView: View {
       .overlay { CarryLayer(carry: carry) { carried($0) } }
       .environment(\.libraryCarry, carry)
       .onChange(of: lib.notebooks.isEmpty) { _, _ in checkNudge() }
+      .onChange(of: CloudBackup.drive.enabled) { _, _ in checkNudge() }
+      .onChange(of: dialog == nil) { _, _ in checkNudge() }
       // A catch-up with Google Drive brought notebooks in: say so once.
       .onChange(of: CloudBackup.drive.synced) { _, n in
         guard n > 0 else { return }
@@ -526,6 +528,8 @@ struct LibraryView: View {
     let want = !ProcessInfo.processInfo.arguments.contains("-uitest") && !CloudBackup.drive.enabled && !lib.notebooks.isEmpty
       && !SeenTips.has(BackupBanner.seenId)
     if want && !nudge { withAnimation(.easeOut(duration: 0.22)) { nudge = true } }
+    // Backed up some way meanwhile (Drive, a backup file): it goes.
+    if !want && nudge { withAnimation(.easeOut(duration: 0.2)) { nudge = false } }
   }
 
   // MARK: The + card

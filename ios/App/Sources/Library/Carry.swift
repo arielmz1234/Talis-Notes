@@ -39,8 +39,13 @@ enum DropTarget: Equatable {
 enum DropEdges {
   case none, row, tile
 
-  /// The share of a row at its top and bottom, and of a tile at either side, that goes beside it.
-  var share: CGFloat { self == .row ? 0.3 : 0.25 }
+  /// The share of a row at its top and bottom that goes beside it.
+  var share: CGFloat { 0.3 }
+  /// A tile's middle puts a carried folder inside it: all but this share at either side, and at top
+  /// and bottom; anywhere else round it (from the side, above or below) sets it beside.
+  static let tileMiddle = CGSize(width: 0.22, height: 0.18)
+  /// How far round a tile it reaches: half the grid's gap, so folders make way from any side.
+  static let tileReach: CGFloat = 12
 }
 
 /// The card being carried, shared by the grid and the side menu.
@@ -64,6 +69,10 @@ final class LibraryCarry {
   /// make way live (the owner, 10 Dec 2026; no line any more), and it lands there when let go. It
   /// stays put over its own place or the middle of another folder.
   private(set) var shuffle: DropTarget?
+  /// A place the finger stopped by, waiting `shuffleWait` before the folders make way there, so a quick
+  /// pass over a tile moves nothing (the owner: calmer).
+  @ObservationIgnored private var pending: DropTarget?
+  private static let shuffleWait = 0.22
 
   /// [folders] as shown while a folder is carried: the carried one in its new place among them.
   func shown(_ folders: [Folder]) -> [Folder] {
@@ -130,6 +139,7 @@ final class LibraryCarry {
     at = p
     over = nil
     shuffle = nil
+    pending = nil
     withAnimation(.easeOut(duration: 0.16)) { self.item = item }
     UIImpactFeedbackGenerator(style: .light).impactOccurred()
   }
@@ -139,12 +149,21 @@ final class LibraryCarry {
     guard let item else { return }
     let now = target(at: p, carrying: item)
     if now != over {
-      withAnimation(.spring(response: 0.28, dampingFraction: 0.7)) {
-        over = now
-        // By a folder's edge: the folders there make way for it.
-        if case .beside = now { shuffle = now }
-      }
+      withAnimation(.spring(response: 0.28, dampingFraction: 0.7)) { over = now }
       if now != nil { UISelectionFeedbackGenerator().selectionChanged() }
+    }
+    // By a folder's edge: the folders there make way for it, once the finger has stayed a moment.
+    if case .beside = now, now != shuffle {
+      if now != pending {
+        pending = now
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.shuffleWait) { [weak self] in
+          guard let self, self.item != nil, self.pending == now else { return }
+          self.pending = nil
+          withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { self.shuffle = now }
+        }
+      }
+    } else {
+      pending = nil
     }
   }
 
@@ -160,6 +179,7 @@ final class LibraryCarry {
       self.item = nil
       over = nil
       shuffle = nil
+      pending = nil
     }
   }
 
@@ -175,7 +195,21 @@ final class LibraryCarry {
       // Only where the list shows: a card scrolled out of sight doesn't take drops.
       if let scroll = list.scroll, !scroll.bounds.contains(scroll.convert(p, from: scroll.window)) { continue }
       let local = view.convert(p, from: view.window)
-      guard let card = list.spots.card(at: local, allowed: { list.target($0) != nil }), let t = list.target(card) else { continue }
+      let reach = list.edges == .tile ? DropEdges.tileReach : 6
+      guard let card = list.spots.card(at: local, reach: reach, allowed: { list.target($0) != nil }), let t = list.target(card) else { continue }
+      if case .folder = item, case .folder(let id) = t, list.edges == .tile, let r = list.spots.frame(of: card), r.width > 0, r.height > 0 {
+        let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        var fx = (local.x - r.minX) / r.width
+        if rtl { fx = 1 - fx }
+        let fy = (local.y - r.minY) / r.height
+        let m = DropEdges.tileMiddle
+        let middle = fx >= m.width && fx <= 1 - m.width && fy >= m.height && fy <= 1 - m.height
+        if !middle {
+          let beside = DropTarget.beside(id, after: fx > 0.5, parent: parentOf(id))
+          return accepts(item, beside) ? beside : nil
+        }
+        return accepts(item, t) ? t : nil
+      }
       if case .folder = item, case .folder(let id) = t, list.edges != .none, let r = list.spots.frame(of: card), r.width > 0, r.height > 0 {
         let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
         var along = list.edges == .row ? (local.y - r.minY) / r.height : (local.x - r.minX) / r.width

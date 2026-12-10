@@ -343,11 +343,11 @@ final class HoldSpots {
   /// The card under [p] (the one whose middle is nearest, if two overlap); else the nearest within a
   /// few points when the finger is just off its edge. Only cards on screen, and only those [allowed]
   /// takes (the cards the list shows now).
-  func card(at p: CGPoint, allowed: (AnyHashable) -> Bool = { _ in true }) -> AnyHashable? {
+  func card(at p: CGPoint, reach: CGFloat = 6, allowed: (AnyHashable) -> Bool = { _ in true }) -> AnyHashable? {
     let live = frames.filter { shown[$0.key] != nil && allowed($0.key) }
     func dist(_ r: CGRect) -> CGFloat { hypot(r.midX - p.x, r.midY - p.y) }
     if let hit = live.filter({ $0.value.contains(p) }).min(by: { dist($0.value) < dist($1.value) }) { return hit.key }
-    return live.filter { $0.value.insetBy(dx: -6, dy: -6).contains(p) }.min { dist($0.value) < dist($1.value) }?.key
+    return live.filter { $0.value.insetBy(dx: -reach, dy: -reach).contains(p) }.min { dist($0.value) < dist($1.value) }?.key
   }
 }
 

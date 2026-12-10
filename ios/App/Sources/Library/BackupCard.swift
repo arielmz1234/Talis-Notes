@@ -132,7 +132,10 @@ struct BackupCard: View {
       defaultFilename: BackupArchive.fileName()
     ) { result in
       switch result {
-      case .success: show(L("backup_saved"))
+      case .success:
+        // A backup of her own: the library's "not backed up" banner goes for good.
+        _ = SeenTips.add(BackupBanner.seenId)
+        show(L("backup_saved"))
       case .failure(let e): show(L("couldn_t_save_the_backup") + ": " + e.localizedDescription)
       }
     }
