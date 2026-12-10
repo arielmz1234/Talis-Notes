@@ -13,6 +13,24 @@ struct ICloudNamesTests {
     #expect(r.id == "Backups/" + name)
   }
 
+  @Test func aNamedFileShowsTheNotebooksNameAndStillCarriesItsProperties() throws {
+    let name = try #require(ICloudNames.data(kind: CloudPlan.Kind.notebook, notebook: "nb-1", updated: 7, device: "dev", title: "Statics: week 2/3 [draft].zip"))
+    #expect(name.hasPrefix("Statics- week 2-3 -draft- ["))
+    #expect(!name.contains("/"))
+    let r = try #require(ICloudNames.remote(fileName: name, in: ICloudNames.backupFolder))
+    #expect(r.kind == CloudPlan.Kind.notebook)
+    #expect(r.notebook == "nb-1")
+    #expect(r.updated == 7)
+    #expect(r.device == "dev")
+    #expect(r.id == "Documents/Backup files/" + name)
+    let s = try #require(ICloudNames.data(kind: CloudPlan.Kind.settings, notebook: nil, updated: 9, device: "d", title: "Tali's Notes settings.zip"))
+    #expect(s == "Tali's Notes settings [s~9~d].zip")
+    #expect(ICloudNames.remote(fileName: s)?.kind == CloudPlan.Kind.settings)
+    // Something else she put there, brackets or not, isn't ours.
+    #expect(ICloudNames.parse("Holiday [photos].zip") == nil)
+    #expect(ICloudNames.parse(".hidden [n~a~1~d].zip") != nil)
+  }
+
   @Test func theSettingsFileToo() throws {
     let name = try #require(ICloudNames.data(kind: CloudPlan.Kind.settings, notebook: nil, updated: 42, device: "d"))
     let r = try #require(ICloudNames.remote(fileName: name))

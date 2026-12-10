@@ -14,6 +14,11 @@
   `icloud_waiting_to_upload`), checked again by the quiet backup with growing waits even with nothing new
   (`unconfirmed`), and *Backed up* only once it's up. "Full" is also read from the file provider's
   `insufficientQuota` and from wrapped errors (`isQuota`).
+- The owner asked to see the backups in Files: they're now in iCloud Drive › Tali's Notes › *Backup files*,
+  named after the notebook with its properties in brackets (`Statics [n~id~updated~device].zip`,
+  `ICloudNames.data(title:)`, `backupFolder`); the query searches the Documents scope too. Older hidden ones in
+  `Backups/` are still read and replaced by a named one the next time that notebook goes up. PDF markers stay
+  hidden. Backups' iCloud *How it works* says where they are.
 - Files' *Open With* didn't list the app for a PDF in iCloud Drive: it lists only apps that open files in
   place, so `LSSupportsOpeningDocumentsInPlace` is true and `Incoming.open` copies the file at once
   (security-scoped, coordinated) and reads the copy. Also opens .ppt and PowerPoint templates, and backup

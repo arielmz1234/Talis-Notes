@@ -5,25 +5,46 @@ import Foundation
 /// another device sees before anything is downloaded. Kept apart from the files so it can be tested.
 ///
 /// In the app's iCloud space:
-/// - `Backups/` (not shown in the Files app): `n~<notebook>~<updated>~<device>.zip` for each
-///   notebook, `s~<updated>~<device>.zip` for her settings and folders, and an empty marker
-///   `p~<notebook>~<pdf name>` for each notebook's PDF;
-/// - `Documents/` (iCloud Drive's "Tali's Notes" folder in the Files app): the PDFs, by the notebook's name.
+/// - `Documents/Backup files/` (iCloud Drive › Tali's Notes › Backup files, so she can see what's
+///   backed up): `Statics [n~<notebook>~<updated>~<device>].zip` for each notebook, by its name, and
+///   `Tali's Notes settings [s~<updated>~<device>].zip` for her settings and folders;
+/// - `Backups/` (not shown in the Files app): an empty marker `p~<notebook>~<pdf name>` for each
+///   notebook's PDF, and backup files from before 10 Dec 2026 (`n~…~….zip`, no name), still read and
+///   replaced by a named one the next time that notebook goes up;
+/// - `Documents/` itself: the PDFs, by the notebook's name.
 public enum ICloudNames {
   public static let dataFolder = "Backups"
   public static let pdfFolder = "Documents"
+  /// Where backup files go, seen in the Files app.
+  public static let backupFolderName = "Backup files"
+  public static let backupFolder = pdfFolder + "/" + backupFolderName
 
-  /// A notebook's or the settings' backup file name, or nil for anything else.
-  public static func data(kind: String, notebook: String?, updated: Int64, device: String) -> String? {
+  /// A notebook's or the settings' backup file name, or nil for anything else. [title]: the name it
+  /// shows under in the Files app (nil: the old hidden form).
+  public static func data(kind: String, notebook: String?, updated: Int64, device: String, title: String? = nil) -> String? {
+    let token: String
     switch kind {
     case CloudPlan.Kind.notebook:
       guard let notebook, !notebook.isEmpty else { return nil }
-      return "n~\(esc(notebook))~\(updated)~\(esc(device)).zip"
+      token = "n~\(esc(notebook))~\(updated)~\(esc(device))"
     case CloudPlan.Kind.settings:
-      return "s~\(updated)~\(esc(device)).zip"
+      token = "s~\(updated)~\(esc(device))"
     default:
       return nil
     }
+    guard let title else { return token + ".zip" }
+    return "\(shownName(title)) [\(token)].zip"
+  }
+
+  /// A name the Files app can show: no slashes, colons or brackets, not hidden, not too long.
+  static func shownName(_ wanted: String) -> String {
+    var base = wanted.hasSuffix(".zip") ? String(wanted.dropLast(4)) : wanted
+    for ch in ["/", ":", "[", "]"] { base = base.replacingOccurrences(of: ch, with: "-") }
+    base = base.trimmingCharacters(in: .whitespaces)
+    while base.hasPrefix(".") { base.removeFirst() }
+    if base.isEmpty { base = "Untitled" }
+    if base.count > 80 { base = String(base.prefix(80)).trimmingCharacters(in: .whitespaces) }
+    return base
   }
 
   /// The empty file in `Backups/` naming a notebook's PDF in `Documents/`.
@@ -34,8 +55,15 @@ public enum ICloudNames {
     case pdf(notebook: String, pdfName: String)
   }
 
-  /// What a file in `Backups/` is (nil: not one of ours).
+  /// What a backup file or marker is (nil: not one of ours).
   public static func parse(_ name: String) -> Parsed? {
+    // "Statics [n~…].zip": what's in the brackets is the old hidden name.
+    if name.hasSuffix("].zip"), let open = name.lastIndex(of: "[") {
+      let token = String(name[name.index(after: open)..<name.index(name.endIndex, offsetBy: -5)])
+      let inner = parse(token + ".zip")
+      guard case .data? = inner else { return nil }
+      return inner
+    }
     let parts = name.split(separator: "~", omittingEmptySubsequences: false).map(String.init)
     switch parts.first {
     case "n":
@@ -52,12 +80,12 @@ public enum ICloudNames {
     }
   }
 
-  /// The file in the app's iCloud space a listing's id stands for: `Backups/<name>` for a backup
-  /// file, and for a PDF (id `pdf:<marker>`) its marker; nil for anything else.
-  public static func remote(fileName name: String) -> CloudPlan.Remote? {
+  /// The file in the app's iCloud space a listing's id stands for: `<folder>/<name>` for a backup
+  /// file ([folder]: where it was found), and for a PDF (id `pdf:<marker>`) its marker; nil for anything else.
+  public static func remote(fileName name: String, in folder: String = dataFolder) -> CloudPlan.Remote? {
     switch parse(name) {
     case .data(let kind, let notebook, let updated, let device):
-      return CloudPlan.Remote(id: dataFolder + "/" + name, name: name, kind: kind, notebook: notebook, updated: updated, device: device)
+      return CloudPlan.Remote(id: folder + "/" + name, name: name, kind: kind, notebook: notebook, updated: updated, device: device)
     case .pdf(let notebook, let pdfName):
       return CloudPlan.Remote(id: pdfId(marker: name), name: pdfName, kind: CloudPlan.Kind.pdf, notebook: notebook)
     case nil:

@@ -88,12 +88,12 @@
     "he": "כל מחברת שהאפליקציה גיבתה ל-iCloud שלך. והגיבוי לשם ממשיך."
   },
   "icloud_how_it_works": {
-    "en": "Each notebook is saved to your iCloud as you work, and your other iPads and iPhones on the same Apple Account bring in the changes within a minute. PDFs, if you keep them, are in the “Tali's Notes” folder in iCloud Drive.",
-    "es": "Cada libreta se guarda en tu iCloud mientras trabajas, y tus otros iPad y iPhone con la misma cuenta de Apple reciben los cambios en un minuto. Los PDF, si los guardas, están en la carpeta “Tali's Notes” de iCloud Drive.",
-    "fr": "Chaque carnet est enregistré dans votre iCloud pendant que vous travaillez, et vos autres iPad et iPhone sur le même compte Apple récupèrent les changements en une minute. Les PDF, si vous les gardez, sont dans le dossier « Tali's Notes » d’iCloud Drive.",
-    "pt-BR": "Cada caderno é salvo no seu iCloud enquanto você trabalha, e seus outros iPads e iPhones na mesma Conta Apple recebem as mudanças em um minuto. Os PDFs, se você os mantiver, ficam na pasta “Tali's Notes” do iCloud Drive.",
-    "ar": "يُحفظ كل دفتر في iCloud أثناء العمل، وتتلقى أجهزة iPad وiPhone الأخرى على حساب Apple نفسه التغييرات خلال دقيقة. ملفات PDF، إن احتفظت بها، موجودة في مجلد \"Tali's Notes\" في iCloud Drive.",
-    "he": "כל מחברת נשמרת ב-iCloud שלך בזמן העבודה, ומכשירי ה-iPad וה-iPhone האחרים שלך באותו חשבון Apple מקבלים את השינויים תוך דקה. קובצי PDF, אם בחרת לשמור אותם, נמצאים בתיקייה \"Tali's Notes\" ב-iCloud Drive."
+    "en": "Each notebook is saved to your iCloud as you work, and your other iPads and iPhones on the same Apple Account bring in the changes within a minute. PDFs, if you keep them, are in the “Tali's Notes” folder in iCloud Drive. The backup files themselves are in its “Backup files” folder.",
+    "es": "Cada libreta se guarda en tu iCloud mientras trabajas, y tus otros iPad y iPhone con la misma cuenta de Apple reciben los cambios en un minuto. Los PDF, si los guardas, están en la carpeta “Tali's Notes” de iCloud Drive. Los archivos de copia están en su carpeta “Backup files”.",
+    "fr": "Chaque carnet est enregistré dans votre iCloud pendant que vous travaillez, et vos autres iPad et iPhone sur le même compte Apple récupèrent les changements en une minute. Les PDF, si vous les gardez, sont dans le dossier « Tali's Notes » d’iCloud Drive. Les fichiers de sauvegarde sont dans son dossier « Backup files ».",
+    "pt-BR": "Cada caderno é salvo no seu iCloud enquanto você trabalha, e seus outros iPads e iPhones na mesma Conta Apple recebem as mudanças em um minuto. Os PDFs, se você os mantiver, ficam na pasta “Tali's Notes” do iCloud Drive. Os arquivos de backup ficam na pasta “Backup files” dela.",
+    "ar": "يُحفظ كل دفتر في iCloud أثناء العمل، وتتلقى أجهزة iPad وiPhone الأخرى على حساب Apple نفسه التغييرات خلال دقيقة. ملفات PDF، إن احتفظت بها، موجودة في مجلد \"Tali's Notes\" في iCloud Drive. ملفات النسخ الاحتياطي نفسها في مجلد \"Backup files\" داخله.",
+    "he": "כל מחברת נשמרת ב-iCloud שלך בזמן העבודה, ומכשירי ה-iPad וה-iPhone האחרים שלך באותו חשבון Apple מקבלים את השינויים תוך דקה. קובצי PDF, אם בחרת לשמור אותם, נמצאים בתיקייה \"Tali's Notes\" ב-iCloud Drive. קובצי הגיבוי עצמם נמצאים בתיקייה \"Backup files\" שבתוכה."
   },
   "backing_up_to_icloud": {
     "en": "Backing up to iCloud…",

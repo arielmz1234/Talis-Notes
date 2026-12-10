@@ -8,8 +8,9 @@ import TaliCore
 /// Account. No sign-in of our own: it uses the iCloud the device is signed in to, with iCloud Drive on.
 ///
 /// The files live in the app's own iCloud space (`container`); what each file is goes in its name
-/// (`ICloudNames`), since iCloud keeps no hidden properties the way Drive does. Backups sit in a folder
-/// the Files app doesn't show; the PDFs in iCloud Drive's "Tali's Notes" folder (`NSUbiquitousContainers`
+/// (`ICloudNames`), since iCloud keeps no hidden properties the way Drive does. Backups are in iCloud
+/// Drive's "Tali's Notes" › "Backup files" (named after each notebook, so she can see what's there; tapping
+/// one there does nothing useful), the PDFs in the "Tali's Notes" folder itself (`NSUbiquitousContainers`
 /// in the Info.plist), where she can open them on any device.
 @MainActor
 final class ICloudDestination: CloudDestination {
@@ -71,21 +72,27 @@ struct ICloudFolder: CloudFolder {
 
   private var data: URL { root.appendingPathComponent(ICloudNames.dataFolder, isDirectory: true) }
   private var docs: URL { root.appendingPathComponent(ICloudNames.pdfFolder, isDirectory: true) }
+  private var shown: URL { root.appendingPathComponent(ICloudNames.backupFolder, isDirectory: true) }
 
   func makeFolders() async throws {
-    let dirs = [data, docs]
+    let dirs = [data, docs, shown]
     try await Task.detached {
       for d in dirs { try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
     }.value
   }
 
   func list() async throws -> [CloudPlan.Remote] {
-    var names = Set(await ICloudQuery.names(inFolder: ICloudNames.dataFolder, patience: patient ? 20 : 0))
-    // What the device already holds, too (the query can lag behind a file written a moment ago).
-    let dir = data
-    let local = await Task.detached { (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [] }.value
-    names.formUnion(local.map(ICloudNames.realName))
-    let remotes = names.sorted().compactMap(ICloudNames.remote(fileName:))
+    // The backup files (seen in Files), and the hidden folder's PDF markers and older backup files.
+    let places = [(ICloudNames.backupFolder, ICloudNames.backupFolderName, shown), (ICloudNames.dataFolder, ICloudNames.dataFolder, data)]
+    let found = await ICloudQuery.names(inFolders: places.map(\.1), patience: patient ? 20 : 0)
+    var remotes: [CloudPlan.Remote] = []
+    for (path, folderName, dir) in places {
+      var names = Set(found[folderName] ?? [])
+      // What the device already holds, too (the query can lag behind a file written a moment ago).
+      let local = await Task.detached { (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [] }.value
+      names.formUnion(local.map(ICloudNames.realName))
+      remotes += names.sorted().compactMap { ICloudNames.remote(fileName: $0, in: path) }
+    }
     let (keep, stale) = ICloudNames.newestOnly(remotes)
     for s in stale { try? await trash(s.id) }
     return keep
@@ -97,10 +104,12 @@ struct ICloudFolder: CloudFolder {
       return try await putPdf(bytes, replacing: replacing, name: name, notebook: notebook)
     }
     guard let updated = props[CloudPlan.Key.updated].flatMap({ Int64($0) }), let device = props[CloudPlan.Key.device],
-      let file = ICloudNames.data(kind: kind, notebook: props[CloudPlan.Key.notebookId], updated: updated, device: device)
+      let file = ICloudNames.data(kind: kind, notebook: props[CloudPlan.Key.notebookId], updated: updated, device: device, title: name)
     else { throw CocoaError(.fileWriteUnknown) }
-    let id = ICloudNames.dataFolder + "/" + file
-    try await Self.write(bytes, to: data.appendingPathComponent(file))
+    let id = ICloudNames.backupFolder + "/" + file
+    let dir = shown
+    try await Task.detached { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }.value
+    try await Self.write(bytes, to: dir.appendingPathComponent(file))
     if let replacing, replacing != id { try? await trash(replacing) }
     return id
   }
@@ -150,7 +159,7 @@ struct ICloudFolder: CloudFolder {
   /// (the owner's full iCloud said nothing and kept the files on the iPhone, 10 Dec 2026: the app said
   /// "Backed up" and his iPad found no backup).
   func confirmUploads() async throws {
-    let dirs = [data, docs]
+    let dirs = [data, docs, shown]
     let deadline = Date().addingTimeInterval(Self.uploadWait)
     while true {
       let state = await Task.detached { Self.uploadState(in: dirs) }.value
@@ -254,28 +263,32 @@ struct ICloudFolder: CloudFolder {
 /// another device sent before it has any of them).
 @MainActor
 final class ICloudQuery {
-  /// The file names in the folder named [folder] in the app's iCloud space (by name: iCloud's paths
-  /// may or may not start "/private", whatever the container's URL says). [patience]: when nothing is found at
-  /// first, how many seconds to wait for iCloud to tell of some (a new device), else none.
-  static func names(inFolder folder: String, patience: Double) async -> [String] {
-    await ICloudQuery(folder: folder, patience: patience).run()
+  /// The file names in the folders named [folders] in the app's iCloud space, by folder name (by name:
+  /// iCloud's paths may or may not start "/private", whatever the container's URL says). [patience]: when
+  /// nothing is found at first, how many seconds to wait for iCloud to tell of some (a new device), else none.
+  static func names(inFolders folders: [String], patience: Double) async -> [String: [String]] {
+    let all = await ICloudQuery(folders: Set(folders), patience: patience).run()
+    var out: [String: [String]] = [:]
+    for (folder, name) in all { out[folder, default: []].append(name) }
+    return out
   }
 
   private let query = NSMetadataQuery()
-  private let folder: String
+  private let folders: Set<String>
   private let patience: Double
-  private var done: CheckedContinuation<[String], Never>?
+  private var done: CheckedContinuation<[(String, String)], Never>?
   private var observers: [NSObjectProtocol] = []
 
-  private init(folder: String, patience: Double) {
-    self.folder = folder
+  private init(folders: Set<String>, patience: Double) {
+    self.folders = folders
     self.patience = patience
-    query.searchScopes = [NSMetadataQueryUbiquitousDataScope]
+    // Data: everything outside Documents/; Documents: what the Files app shows.
+    query.searchScopes = [NSMetadataQueryUbiquitousDataScope, NSMetadataQueryUbiquitousDocumentsScope]
     query.predicate = NSPredicate(format: "%K LIKE %@", NSMetadataItemFSNameKey, "*")
   }
 
-  private func run() async -> [String] {
-    let result = await withCheckedContinuation { (c: CheckedContinuation<[String], Never>) in
+  private func run() async -> [(String, String)] {
+    let result = await withCheckedContinuation { (c: CheckedContinuation<[(String, String)], Never>) in
       done = c
       let center = NotificationCenter.default
       observers.append(
@@ -309,19 +322,20 @@ final class ICloudQuery {
     return result
   }
 
-  private func found() -> [String] {
+  /// (folder name, file name) for each file found in one of the folders, in this app's space only.
+  private func found() -> [(String, String)] {
     query.disableUpdates()
     defer { query.enableUpdates() }
-    return (0..<query.resultCount).compactMap { i -> String? in
+    return (0..<query.resultCount).compactMap { i -> (String, String)? in
       guard let item = query.result(at: i) as? NSMetadataItem, let url = item.value(forAttribute: NSMetadataItemURLKey) as? URL else { return nil }
-      // The data scope is everything outside Documents/, in this app's space only.
-      guard url.deletingLastPathComponent().lastPathComponent == folder else { return nil }
-      return ICloudNames.realName(url.lastPathComponent)
+      let folder = url.deletingLastPathComponent().lastPathComponent
+      guard folders.contains(folder) else { return nil }
+      return (folder, ICloudNames.realName(url.lastPathComponent))
     }
   }
 
   /// Resumes the wait once, whichever comes first.
-  private func finish(_ names: [String]) {
+  private func finish(_ names: [(String, String)]) {
     done?.resume(returning: names)
     done = nil
   }
