@@ -27,6 +27,11 @@
   the file and hands over a local copy, as Files and Mail do. Backup restore still uses
   `.fileImporter` (zips, folders). Built in CI; not tried with Google Drive on a device.
 
+## 10 Dec 2026, later still: Restore from Drive turns Drive backup on
+
+- In Backups, *Restore from Drive* now calls `restore(turnOn: true)`, like the welcome card, so the
+  card shows Drive connected and the banner goes. Same on Android.
+
 ## 10 Dec 2026, night: placing text feels quicker; Apple Pencil handwriting in the box
 
 - The owner on 1.0.86: the keyboard opened, closed and opened again; zoom, lift and keyboard came one

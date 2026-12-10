@@ -262,7 +262,7 @@ private struct DriveSection: View {
           .buttonStyle(QuietButtonStyle()).disabled(busy)
         }
         Button(L("restore_from_drive")) {
-          run(L("restoring_from_drive")) { describe(try await drive.restore()) }
+          run(L("restoring_from_drive")) { describe(try await drive.restore(turnOn: true)) }
         }
         .buttonStyle(QuietButtonStyle()).disabled(busy)
       }
