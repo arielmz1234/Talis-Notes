@@ -27,6 +27,17 @@
   the file and hands over a local copy, as Files and Mail do. Backup restore still uses
   `.fileImporter` (zips, folders). Built in CI; not tried with Google Drive on a device.
 
+## 10 Dec 2026, evening: placing text, after the owner's video
+
+- One glide: zoom, sideways and up for the keyboard, to a place worked out once and clamped inside
+  the pages (`insets(at:)`), 0.3 s; the keyboard's height is remembered (`lastKeyboard`), so the page
+  doesn't move again when it comes. The box can't give up the keyboard in its first 1.2 s unless it's
+  being put down (`textViewShouldEndEditing`, `openedAt`, `lettingGo`): something took it away as the
+  box opened and the retry brought it back. Not reproduced here; the owner to check.
+- A new box stays a line while it's open (typed in or not), hugs its words once put down.
+- A tap off the paper opens nothing; near the right edge the line ends at the page's edge.
+- Same as Android item 136. Built in CI; not run on a device.
+
 ## 10 Dec 2026, later still: Restore from Drive turns Drive backup on
 
 - In Backups, *Restore from Drive* now calls `restore(turnOn: true)`, like the welcome card, so the

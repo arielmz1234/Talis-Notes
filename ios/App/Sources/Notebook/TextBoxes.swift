@@ -33,6 +33,9 @@ struct TextEditState {
   let placing = CAShapeLayer()
   /// Whether the Text tool's touch has slid far enough to be a drag (a box of that width).
   var placeDragged = false
+  /// When the box being typed in opened, and whether it's being put down (it may give up the keyboard).
+  var openedAt: Date?
+  var lettingGo = false
 
   /// The editor's own views: a touch on one of them is the editor's, not "done".
   var ownViews: [UIView] { [view].compactMap { $0 } + handles }
@@ -70,6 +73,8 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
   @objc func keyboardMoved(_ note: Notification) {
     let hiding = note.name == UIResponder.keyboardWillHideNotification
     textEdit.keyboard = hiding ? nil : (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue
+    // The next box is lifted for this keyboard at once, so the page doesn't move a second time.
+    if !hiding, keyboardOverlap > 0 { Self.lastKeyboard = keyboardOverlap }
     keyboardRoomChanged()
   }
 
@@ -102,7 +107,8 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
   /// keyboard's usual share of the screen (as on Android, `KEYBOARD_SHARE`).
   var expectedKeyboard: CGFloat {
     guard let canvas else { return 0 }
-    return textEdit.keyboard == nil ? canvas.bounds.height * 0.45 : keyboardOverlap
+    if textEdit.keyboard == nil { return Self.lastKeyboard > 0 ? Self.lastKeyboard : canvas.bounds.height * 0.45 }
+    return keyboardOverlap
   }
 
   /// Keeps the box being typed in where she can see it (Android's `showForTyping`): the keyboard
@@ -279,50 +285,77 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
   /// lines clear of the keyboard and the toolbars.
   func placeText(at p: Pt, box: CGSize? = nil) {
     guard let canvas, !parent.viewOnly else { return }
-    clearSelection()
     let size = TextRow.defaultSize
     let lineH = size * TextRow.line
+    // Off the paper (the grey round the pages) nothing opens (the owner, 10 Dec 2026).
+    var page: TaliCore.Rect?
+    if paged {
+      let i = layout.indexAt(p.y)
+      guard i >= 0, i < pageCount else { return }
+      let r = layout.rect(i)
+      guard p.x >= r.left, p.x <= r.right, p.y >= r.top, p.y <= r.bottom else { return }
+      page = r
+    }
+    clearSelection()
     let z0 = Float(max(canvas.zoomScale, 0.01))
     let pen = shapePen
     let color = pen.color | Int32(bitPattern: 0xFF00_0000)
-    let viewRight = Float(canvas.contentOffset.x + canvas.bounds.width) / z0
+    let inset: Float = 8
+    let line = size * Self.lineLetters
     let boxW = box.map { max(Float($0.width), Self.minBox) }
     var left = box != nil ? p.x : p.x - size * 0.1
     var top = box != nil ? p.y : p.y - lineH / 2
-    var right = boxW.map { left + $0 } ?? min(viewRight - Self.startLeft / z0, left + 1100)
-    if paged {
-      let r = layout.rect(min(max(layout.indexAt(top + lineH / 2), 0), pageCount - 1))
-      let inset: Float = 8
-      left = min(max(left, r.left + inset), max(r.left + inset, r.right - inset - 40))
+    // Where a line may reach: the page's right edge, or (endless) the right of the screen.
+    let edge = page.map { $0.right - inset } ?? Float(canvas.contentOffset.x + canvas.bounds.width) / z0 - Self.startLeft / z0
+    if let r = page {
+      left = max(left, r.left + inset)
       top = min(max(top, r.top + inset), max(r.top + inset, r.bottom - lineH - inset))
-      right = boxW.map { min(left + $0, r.right - inset) } ?? min(right, r.right - inset)
     }
-    let w = boxW != nil ? max(right - left, Self.minBox) : min(max(right - left, 200), 1100)
+    let w: Float
+    if let boxW {
+      w = max(min(left + boxW, edge) - left, Self.minBox)
+    } else {
+      // A tap near the right edge: the usual line, ending at the edge instead of running past it.
+      if left + line > edge { left = max(edge - line, page.map { $0.left + inset } ?? left - line) }
+      w = min(max(edge - left, line), 1100)
+    }
     let h = box.map { Float($0.height) > lineH ? Float($0.height) : 0 } ?? 0
     var t = TextRow(text: "", x: left, y: top, width: w, height: h, fontSize: size, color: color, sized: box != nil)
     t.id = newId()
-    // Zoom (if the letters would be too small) and the lift clear of the keyboard and toolbars in one
-    // quick glide, while the box and the keyboard come at the same time (the owner, 10 Dec 2026: one
-    // after the other felt slow).
+    // One glide: zoom in (if the letters would be too small) round the spot and lift the line clear
+    // of the keyboard and toolbars, all at once, ending inside the page so nothing snaps back after;
+    // the box and the keyboard come at the same moment (the owner, 10 Dec 2026).
     let z = CGFloat(max(z0, min(Self.typeMin / size, Float(canvas.maximumZoomScale))))
     let anchor = CGPoint(x: CGFloat(p.x), y: CGFloat(p.y))
     let onScreen = CGPoint(x: anchor.x * CGFloat(z0) - canvas.contentOffset.x, y: anchor.y * CGFloat(z0) - canvas.contentOffset.y)
     var offset = CGPoint(x: anchor.x * z - onScreen.x, y: anchor.y * z - onScreen.y)
+    // The box's line on screen at the new zoom: wholly in view, sideways too.
+    let boxRight = CGFloat(left + min(w, line)) * z - offset.x
+    if boxRight > canvas.bounds.width - 16 { offset.x += boxRight - (canvas.bounds.width - 16) }
+    let boxLeft = CGFloat(left) * z - offset.x
+    if boxLeft < 16 + parent.leftInset { offset.x -= 16 + parent.leftInset - boxLeft }
     let boxTop = CGFloat(top) * z - offset.y
     let boxBottom = CGFloat(top + lineH * 2) * z - offset.y
-    let maxBottom = canvas.bounds.height - expectedKeyboard - 24
+    let keyboard = expectedKeyboard
+    let maxBottom = canvas.bounds.height - keyboard - 24
     let minTop = parent.topClearance + 36
     if boxBottom > maxBottom {
       offset.y += boxBottom - maxBottom
     } else if boxTop < minTop {
       offset.y -= minTop - boxTop
     }
+    // Kept within the pages at that zoom (with room under the last one for the keyboard).
+    let ins = insets(at: z)
+    let world = pages?.worldSize ?? .zero
+    let maxX = max(world.width * z - canvas.bounds.width + ins.right, -ins.left)
+    offset.x = min(max(offset.x, -ins.left), maxX)
+    let maxY = max(world.height * z - canvas.bounds.height + ins.bottom + keyboard, -ins.top)
+    offset.y = min(max(offset.y, -ins.top), maxY)
     if abs(z - CGFloat(z0)) > 0.001 || abs(offset.y - canvas.contentOffset.y) > 0.5 || abs(offset.x - canvas.contentOffset.x) > 0.5 {
-      glideCamera(to: z, offset: offset, anchor: anchor, duration: 0.22) { [weak self] in self?.showForTyping(opening: true) }
+      glideCamera(to: z, offset: offset, anchor: anchor, duration: 0.3) { [weak self] in self?.showForTyping(opening: false) }
     }
-    // Once the touch that placed it is over: focused in the middle of it, the keyboard came, went
-    // and came again (the owner, 10 Dec 2026). The box she was typing in is put down in the same
-    // moment, so the keyboard stays up between the two.
+    // Once the touch that placed it is over (focused in the middle of it, the keyboard came and
+    // went); the box she was typing in is put down in the same moment.
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
       self.finishText()
@@ -333,7 +366,10 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     }
   }
 
-  /// How long an empty new box is, in letters of its size.
+  /// How much of the canvas the keyboard covered last time it was up (0 until it has been).
+  @MainActor static var lastKeyboard: CGFloat = 0
+
+  /// How long a new box is while it's open, in letters of its size.
   static let lineLetters: Float = 12
 
   /// The smallest the letters of a new box show while she types (points): smaller, the page zooms in.
@@ -425,6 +461,8 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
       v.isSelectable = false
       return
     }
+    textEdit.openedAt = Date()
+    textEdit.lettingGo = false
     v.becomeFirstResponder()
     // Comfortably below the toolbars and above the keyboard (Android's `showForTyping`).
     showForTyping(opening: true)
@@ -475,9 +513,9 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
       // As wide as what's typed, up to where it wraps.
       shown.text = v.text ?? ""
       shown.width = TextLook.fittedWidth(shown, wrapAt: textEdit.wrapAt)
-      // A new, empty box starts as a line to write on (the owner, 10 Dec 2026: room for Apple
-      // Pencil's handwriting), then hugs what's typed.
-      if shown.text.isEmpty, textEdit.typing { shown.width = max(shown.width, min(textEdit.wrapAt, shown.fontSize * Self.lineLetters)) }
+      // A new box stays a line to write on while it's open, typed in or not (the owner, 10 Dec
+      // 2026: room for Apple Pencil's handwriting to carry on); it hugs its words once put down.
+      if textEdit.original == nil { shown.width = max(shown.width, min(textEdit.wrapAt, shown.fontSize * Self.lineLetters)) }
       shown.height = 0
     }
     // The text at the new zoom's size first, then measured: measured first, at the old size, the
@@ -501,6 +539,14 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     guard let canvas, let v = textEdit.view, let t = textEdit.editing else { return parent.onTextBar(nil) }
     let box = v.frame.insetBy(dx: -Self.textPad, dy: -Self.textPad)
     parent.onTextBar(TextBarInfo(corner: canvas.convert(box.origin, to: nil), color: UInt32(bitPattern: t.color)))
+  }
+
+  /// The keyboard is only taken away by putting the box down: in the moment the box opens, something
+  /// else asking for the keyboard took it away and it came back (the owner, 10 Dec 2026: it opened,
+  /// closed and opened again). Anything later (another field, leaving the app) may still take it.
+  func textViewShouldEndEditing(_ textView: UITextView) -> Bool {
+    guard textView === textEdit.view, !textEdit.lettingGo, let at = textEdit.openedAt else { return true }
+    return Date().timeIntervalSince(at) > 1.2
   }
 
   func textViewDidChange(_ textView: UITextView) {
@@ -548,6 +594,7 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
       if t == textEdit.original, v.text == textEdit.original?.text {
         // Only touched: the page has shown it all along, so there's nothing to save or redraw.
         textEdit.pageShows = false
+        textEdit.lettingGo = true
         textEdit.view = nil
         textEdit.editing = nil
         textEdit.original = nil
@@ -570,6 +617,7 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
       // The box keeps the height it grew to while typing (it showed that tall), not only its text's.
       t.height = min(max(t.height, Float((v.frame.height / canvas.zoomScale).rounded(.up))), TextRow.maxHeight)
     }
+    textEdit.lettingGo = true
     textEdit.view = nil
     textEdit.editing = nil
     v.resignFirstResponder()
