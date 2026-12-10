@@ -46,7 +46,8 @@ on:
 concurrency:
   # Pushes replace each other; a run asked for by hand (screenshots, TestFlight) has its own queue,
   # so a push meanwhile doesn't cancel it.
-  group: ios-${{ github.ref }}-${{ github.event_name }}
+  # Each kind of hand-started run (TestFlight, store screenshots, chosen tests…) has a queue of its own.
+  group: ios-${{ github.ref }}-${{ github.event_name }}-${{ inputs.testflight }}-${{ inputs.store_shots }}-${{ inputs.ipa_only }}-${{ inputs.full }}-${{ inputs.tests }}
   cancel-in-progress: true
 
 defaults:
