@@ -409,6 +409,7 @@
     <string name="restore_this_backup">استعادة هذه النسخة الاحتياطية؟</string>
     <string name="restoring">جارٍ الاستعادة…</string>
     <string name="restoring_from_drive">جارٍ الاستعادة من Drive…</string>
+    <string name="this_may_take_a_while">قد يستغرق هذا بضع دقائق. كل شيء على ما يرام، العمل مستمر.</string>
     <string name="restoring_never_deletes_anything_notebooks_from">الاستعادة لا تحذف شيئًا: تُضاف الدفاتر، وإذا كان الدفتر في المكانين يُحتفظ بالأحدث. اختر عدة ملفات أو مجلدًا لاستعادة كل شيء دفعة واحدة.</string>
     <string name="round">دائري</string>
     <string name="save">حفظ</string>

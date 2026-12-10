@@ -410,6 +410,7 @@
     <string name="restore_this_backup">לשחזר את הגיבוי הזה?</string>
     <string name="restoring">משחזר…</string>
     <string name="restoring_from_drive">משחזר מ-Drive…</string>
+    <string name="this_may_take_a_while">זה עשוי לקחת כמה דקות. הכול בסדר, זה עדיין עובד.</string>
     <string name="restoring_never_deletes_anything_notebooks_from">שחזור אף פעם לא מוחק: מחברות מתווספות, ואם מחברת נמצאת בשני המקומות, נשמרת החדשה ביותר. אפשר לבחור כמה קבצים או תיקייה כדי להחזיר הכול בבת אחת.</string>
     <string name="round">עגול</string>
     <string name="save">שמירה</string>

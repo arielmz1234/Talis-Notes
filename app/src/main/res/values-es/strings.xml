@@ -409,6 +409,7 @@
     <string name="restore_this_backup">¿Restaurar esta copia?</string>
     <string name="restoring">Restaurando…</string>
     <string name="restoring_from_drive">Restaurando desde Drive…</string>
+    <string name="this_may_take_a_while">Puede tardar unos minutos. Todo va bien, sigue trabajando.</string>
     <string name="restoring_never_deletes_anything_notebooks_from">Restaurar nunca borra nada: se añaden los cuadernos y, si uno está en ambos sitios, se conserva el más reciente. Elige varios archivos o una carpeta para recuperarlo todo de una vez.</string>
     <string name="round">Redonda</string>
     <string name="save">Guardar</string>

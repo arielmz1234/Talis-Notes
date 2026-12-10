@@ -409,6 +409,7 @@
     <string name="restore_this_backup">Restaurer cette sauvegarde ?</string>
     <string name="restoring">Restauration…</string>
     <string name="restoring_from_drive">Restauration depuis Drive…</string>
+    <string name="this_may_take_a_while">Cela peut prendre quelques minutes. Tout va bien, c’est en cours.</string>
     <string name="restoring_never_deletes_anything_notebooks_from">La restauration ne supprime rien : les carnets sont ajoutés et, si l\'un est aux deux endroits, le plus récent est gardé. Choisissez plusieurs fichiers ou un dossier pour tout récupérer d\'un coup.</string>
     <string name="round">Rond</string>
     <string name="save">Enregistrer</string>

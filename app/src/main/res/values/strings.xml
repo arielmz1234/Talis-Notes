@@ -409,6 +409,7 @@
     <string name="restore_this_backup">Restore this backup?</string>
     <string name="restoring">Restoring…</string>
     <string name="restoring_from_drive">Restoring from Drive…</string>
+    <string name="this_may_take_a_while">This can take a few minutes. Everything\'s fine, it\'s still working.</string>
     <string name="restoring_never_deletes_anything_notebooks_from">Restoring never deletes anything: notebooks are added, and if one is in both places, the newest is kept. Pick several files or a folder to bring everything back at once.</string>
     <string name="round">Round</string>
     <string name="save">Save</string>
