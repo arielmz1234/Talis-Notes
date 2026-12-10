@@ -39,8 +39,10 @@ struct DialogOverlay<Card: View>: View {
           card
             // Never wider than the screen less 24 pt each side, whatever its contents would like.
             .frame(maxWidth: max(geo.size.width - 48, 0))
-            .frame(width: geo.size.width, height: geo.size.height)
+            // 24 pt clear of the top and bottom, so a card too tall for the screen gets that much
+            // height (its middle scrolls) and never runs past the edges.
             .padding(.vertical, 24)
+            .frame(width: geo.size.width, height: geo.size.height)
         }
       }
         .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96)), removal: .opacity.combined(with: .scale(scale: 0.98))))
@@ -69,7 +71,11 @@ struct DialogCard<Content: View>: View {
 /// short for the card it scrolls, so the buttons under it are never cut off.
 struct CardBody<Content: View>: View {
   var maxHeight: CGFloat = .infinity
+  /// Scrolls only when the card doesn't fit the screen, and is its full height otherwise (Backups,
+  /// Settings: the owner, 10 Dec 2026: Backups ran off the screen and couldn't be scrolled).
+  var fits = false
   @ViewBuilder var content: Content
+  @State private var contentHeight: CGFloat?
 
   @Environment(\.wholeCard) private var wholeCard
 
@@ -79,6 +85,17 @@ struct CardBody<Content: View>: View {
     // keyboard dropped.)
     if wholeCard {
       VStack(alignment: .leading, spacing: 0) { content }
+    } else if fits {
+      // Always the same scroll view (nothing is made again, so a fold she opened or a backup's
+      // status stays), never taller than what's in it: it only scrolls when the card is short of room.
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) { content }
+          .padding(.horizontal, 6)
+          .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+      }
+      .padding(.horizontal, -6)
+      .scrollBounceBehavior(.basedOnSize)
+      .frame(maxHeight: contentHeight ?? .infinity)
     } else {
       ScrollView {
         VStack(alignment: .leading, spacing: 0) { content }

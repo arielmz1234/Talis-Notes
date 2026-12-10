@@ -21,7 +21,7 @@ struct SettingsCard: View {
     DialogCard(width: 600) {
       Text(L("settings")).font(TaliType.titleLarge).foregroundStyle(c.ink)
       Spacer().frame(height: 18)
-      CardBody {
+      CardBody(fits: true) {
         SectionLabel(text: L("language"))
         Spacer().frame(height: 8)
         languageRow

@@ -1,5 +1,16 @@
 # Progress
 
+## 10 Dec 2026: Backups and Settings scroll when they don't fit
+
+- The owner: Backups ran off the screen and couldn't be scrolled. `CardBody` always took its full
+  height (`fixedSize`), so a card taller than the screen was just cut off. `CardBody(fits: true)`
+  (Backups, Settings) is one scroll view capped at its content's height: as tall as it needs when
+  there's room, scrolling when there isn't, and never made again (a fold she opened or a backup's
+  status stays; switching with `ViewThatFits` would have reset them). Cards now sit 24 pt clear of
+  the screen's top and bottom (`DialogOverlay` padded after sizing, so a tall card had the whole
+  height). Android's `CardBody` already did this (`weight(1f, fill = false)` + `verticalScroll`).
+  Built in CI, not run.
+
 ## 10 Dec 2026: a carried folder can go to the other row where the grid wraps
 
 - By the first folder of a row, the upper half of its leading edge puts the carried folder at the end

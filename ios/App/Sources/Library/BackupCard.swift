@@ -97,7 +97,7 @@ struct BackupCard: View {
         Button(L("done")) { onClose() }.buttonStyle(QuietButtonStyle()).accessibilityIdentifier("backups-done")
       }
       // The middle scrolls if a phone hasn't room for all of it; the title and Done stay.
-      CardBody {
+      CardBody(fits: true) {
       VStack(alignment: .leading, spacing: 18) {
       // On this device (Android's first card): everything is saved here as it's written.
       HStack(alignment: .top, spacing: 8) {
