@@ -657,10 +657,6 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
                 vm.panel = null
                 camera = true
               },
-              onKeyboard = {
-                vm.panel = null
-                holder.view?.runSafely { startText(settings.activeSlot.color) }
-              },
               onPdf = {
                 vm.panel = null
                 pdfPicker.launch(arrayOf("application/pdf"))
@@ -2039,6 +2035,7 @@ private fun MainToolbarPhone(toolbar: @Composable (Modifier, ToolbarPart, (@Comp
         Tool.FILL -> Icons.Outlined.FormatColorFill
         Tool.LASER -> TaliIcons.Laser
         Tool.SHAPE -> TaliIcons.Shapes
+        Tool.TEXT -> TaliIcons.Keyboard
         else -> Icons.Outlined.GridView
       }
       Icon(icon, label, tint = if (busy) c.blue else c.ink, modifier = Modifier.size(22.dp))

@@ -859,4 +859,5 @@
     <string name="pdf_unreadable_in">L\'app s\'est fermée en lisant le PDF de « %1$s ». Ce PDF s\'affiche désormais à partir des images de ses pages et ne fermera plus l\'app.</string>
     <string name="pdf_unreadable">L\'app s\'est fermée en lisant un PDF. Ce PDF s\'affiche désormais à partir des images de ses pages et ne fermera plus l\'app.</string>
     <string name="pdf_unreadable_adding">L\'app s\'est fermée en ajoutant « %1$s » : cet appareil ne peut pas lire ce PDF. Vos carnets sont enregistrés.</string>
+    <string name="tap_where_the_text_goes">Touchez là où ira le texte, ou faites glisser pour choisir sa largeur</string>
 </resources>

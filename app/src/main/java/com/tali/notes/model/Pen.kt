@@ -202,4 +202,7 @@ enum class Tool {
 
   /** Points at things with a glowing trail that fades away; nothing is kept. */
   LASER,
+
+  /** Typed text: a tap on the page puts a text box there and opens the keyboard; a drag sets its width. */
+  TEXT,
 }

@@ -370,6 +370,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
     /** The laser pointer's trail. */
     LASER,
+
+    /** The Text tool came down: a tap puts a text box there, a drag sets its width ([textPlace]). */
+    TEXT_PLACE,
   }
 
   private var mode = Mode.NONE
@@ -1517,6 +1520,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     // Lines being lengthened together by their joint.
     jointPreview?.forEach { item -> if (item is ShapeItem) drawShapePreview(canvas, item) }
     shapePreview?.let { drawShapePreview(canvas, it) }
+    drawTextPlace(canvas)
     if (isDraggingSelection() && selection.isNotEmpty()) {
       canvas.save()
       // Grown well past the size its strokes were built at (a tiny stroke pulled big in one go), it's
@@ -2623,8 +2627,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       mode = Mode.IGNORE
       return
     }
-    if (effective != Tool.ERASER && effective != Tool.LASER) armPasteHold(screen, p)
-    if (drawIsFinger && effective != Tool.ERASER && effective != Tool.LASER && e.pointerCount == 1) armPickHold(e)
+    if (effective != Tool.ERASER && effective != Tool.LASER && effective != Tool.TEXT) armPasteHold(screen, p)
+    if (drawIsFinger && effective != Tool.ERASER && effective != Tool.LASER && effective != Tool.TEXT && e.pointerCount == 1) armPickHold(e)
     when (effective) {
       Tool.PEN -> if (settings.activeSlot.straight) startStraight(p) else {
         startInk(e, idx, p, d)
@@ -2652,6 +2656,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       Tool.FILL -> {
         shapeStart = p
         mode = Mode.FILL_TAP
+      }
+      Tool.TEXT -> {
+        textPlace = TextPlace(p, p, screen)
+        mode = Mode.TEXT_PLACE
       }
     }
   }
@@ -2893,6 +2901,11 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         if (at == null && g is LineShape) g = if (handleIndex == 1) g.copy(b = ShapeRecognizer.snappedLine(g.a, g.b).b) else g.copy(a = ShapeRecognizer.snappedLine(g.b, g.a).b)
         showSnap(stuck?.let { listOf(SnapGuide.Touch(it)) } ?: aligned?.second.orEmpty())
         liveEdit = base.withGeometry(g)
+        invalidate()
+      }
+      Mode.TEXT_PLACE -> textPlace?.let { t ->
+        val to = world(e, idx)
+        textPlace = t.copy(to = to, dragged = t.dragged || Pt(e.getX(idx), e.getY(idx)).dist(t.down) > touchSlop * 2)
         invalidate()
       }
       Mode.SHAPE_CREATE -> {
@@ -3147,6 +3160,16 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
           setSelection(listOf(shape), menu = if (shape == original) null else false)
           activeShapeId = shape.id
           softSelection = soft
+        }
+      }
+      Mode.TEXT_PLACE -> {
+        val t = textPlace
+        textPlace = null
+        invalidate()
+        if (t != null) {
+          val to = if (idx >= 0) world(e, idx) else t.to
+          if (!t.dragged) textAt(t.from)?.let { editText(it.id) } ?: placeText(t.from, settingsColor())
+          else placeText(Pt(minOf(t.from.x, to.x), minOf(t.from.y, to.y)), settingsColor(), box = Pt(kotlin.math.abs(to.x - t.from.x), kotlin.math.abs(to.y - t.from.y)))
         }
       }
       Mode.FILL_TAP -> {
@@ -4322,7 +4345,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         strokePoints.clear()
         mode = Mode.IGNORE
       }
-      Mode.LASSO, Mode.SHAPE_CREATE, Mode.FILL_TAP, Mode.STRAIGHT -> {
+      Mode.LASSO, Mode.SHAPE_CREATE, Mode.FILL_TAP, Mode.STRAIGHT, Mode.TEXT_PLACE -> {
+        textPlace = null
         lassoPoints.clear()
         shapePreview = null
         straightPreview = null
@@ -5492,50 +5516,74 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   val pixelsPerUnit: Float
     get() = camera.scale
 
-  /**
-   * Starts a new text block at the top-left of the screen, just below the toolbars and the text
-   * box's own bar, at the zoom she's at: nothing scrolls or jumps, and she moves it where she wants
-   * (the owner, 2 Dec 2026; before, it went to the page's left margin, off screen when zoomed in).
-   * On A4 pages it's kept on the page when the page's edge is in view (text is hidden off its page).
-   */
-  fun startText(color: Int, fontSize: Float = TEXT_SIZE) {
-    if (doc == null) return
-    clearSelection()
-    val view = camera.visibleWorld(width, height)
-    val z = camera.zoom
-    var left = view.left + TEXT_START_LEFT / z
-    var top = view.top + (topClearance + TEXT_START_BELOW) / z
-    var right = view.right - TEXT_START_LEFT / z
-    val n = pageCount
-    if (n != null) {
-      val r = pageLayout.rect(pageLayout.indexAt(top).coerceIn(0, n - 1))
-      val inset = 8f
-      left = left.coerceIn(r.left + inset, maxOf(r.left + inset, r.right - inset - 40f))
-      right = minOf(right, r.right - inset)
-      top = top.coerceIn(r.top + inset, maxOf(r.top + inset, r.bottom - fontSize * TextItem.LINE - inset))
+  /** The Text tool's touch: where it landed (world and screen), where it is, and whether it has slid. */
+  private data class TextPlace(val from: Pt, val to: Pt, val down: Pt, val dragged: Boolean = false)
+  private var textPlace: TextPlace? = null
+
+  /** The colour new text takes: the pen she writes with. */
+  private fun settingsColor(): Int = settings.activeSlot.color
+
+  /** While the Text tool is dragged: the box it will make, dashed in the accent colour. */
+  private fun drawTextPlace(canvas: Canvas) {
+    val t = textPlace?.takeIf { it.dragged } ?: return
+    val a = camera.toScreen(t.from)
+    val b = camera.toScreen(t.to)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      style = Paint.Style.STROKE
+      strokeWidth = 1.5f * density
+      color = accentColor
+      pathEffect = android.graphics.DashPathEffect(floatArrayOf(6f * density, 5f * density), 0f)
     }
-    val w = (right - left).coerceIn(200f, 1100f)
-    top = clearOfText(left, top, fontSize, TEXT_START_BELOW / z)
-    host.onEditText(TextEdit(null, Pt(left, top), w, fontSize, color, ""))
+    canvas.drawRoundRect(minOf(a.x, b.x), minOf(a.y, b.y), maxOf(a.x, b.x), maxOf(a.y, b.y), 8f * density, 8f * density, paint)
   }
 
   /**
-   * Where a new text box can start at [left], from [top] down, without landing on a text box
-   * already there, or its bar (the [barRoom] above it) covering one (the owner, 2 Dec 2026): it
-   * steps down below each one it would meet. Checked over the first line and a few letters' width,
-   * the part of the box that's there at once.
+   * The Text tool put down at [at] (the world point tapped: the first line's middle there), or a box
+   * dragged out from [at] (its top-left) of size [box]. The box opens for typing straight away; the
+   * page zooms in if the text would be too small to read while typing, keeping the spot under the
+   * pen, and moves only as much as keeps the first lines clear of the keyboard and the toolbars.
    */
-  private fun clearOfText(left: Float, top: Float, fontSize: Float, barRoom: Float): Float {
-    val texts = doc?.all?.filterIsInstance<TextItem>() ?: return top
+  fun placeText(at: Pt, color: Int, box: Pt? = null, fontSize: Float = TEXT_SIZE) {
+    if (doc == null || width == 0 || height == 0) return
+    clearSelection()
     val lineH = fontSize * TextItem.LINE
-    val gap = fontSize * 0.5f
-    var y = top
-    repeat(texts.size + 1) {
-      val probe = Rect(left - gap, y - barRoom, left + fontSize * 6f, y + lineH + gap)
-      val hit = texts.filter { it.bounds.intersects(probe) }.maxOfOrNull { it.bounds.bottom } ?: return y
-      y = hit + barRoom
+    val view = camera.visibleWorld(width, height)
+    var left = if (box != null) at.x else at.x - fontSize * 0.1f
+    var top = if (box != null) at.y else at.y - lineH / 2f
+    var right = if (box != null) at.x + box.x.coerceAtLeast(MIN_TEXT_BOX) else minOf(view.right - TEXT_START_LEFT / camera.zoom, left + 1100f)
+    val n = pageCount
+    if (n != null) {
+      val r = pageLayout.rect(pageLayout.indexAt(top + lineH / 2f).coerceIn(0, n - 1))
+      val inset = 8f
+      left = left.coerceIn(r.left + inset, maxOf(r.left + inset, r.right - inset - 40f))
+      top = top.coerceIn(r.top + inset, maxOf(r.top + inset, r.bottom - lineH - inset))
+      right = if (box != null) minOf(left + box.x.coerceAtLeast(MIN_TEXT_BOX), r.right - inset) else minOf(right, r.right - inset)
     }
-    return y
+    val w = if (box != null) (right - left).coerceAtLeast(MIN_TEXT_BOX) else (right - left).coerceIn(200f, 1100f)
+    val h = if (box != null && box.y > lineH) box.y else 0f
+    readyToType(at, top, lineH, fontSize)
+    host.onEditText(TextEdit(null, Pt(left, top), w, fontSize, color, "", h, sized = box != null))
+  }
+
+  /** Zooms in round [focus] if [fontSize] would show smaller than [TYPE_MIN_DP], then lifts the box's top lines clear of the keyboard and toolbars. */
+  private fun readyToType(focus: Pt, top: Float, lineH: Float, fontSize: Float) {
+    val z0 = camera.zoom
+    val z = maxOf(z0, minOf(TYPE_MIN_DP / fontSize, Camera.MAX_ZOOM))
+    val s0 = camera.toScreen(focus)
+    val scale = z * density
+    var x = focus.x - s0.x / scale
+    var y = focus.y - s0.y / scale
+    val ime = androidx.core.view.ViewCompat.getRootWindowInsets(this)?.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())?.bottom ?: 0
+    val loc = IntArray(2).also { getLocationInWindow(it) }
+    val keyboardTop = (if (ime > 0) rootView.height - ime - loc[1] else (rootView.height * (1f - KEYBOARD_SHARE)).toInt() - loc[1]).coerceIn(0, height).toFloat()
+    val boxTop = (top - y) * scale
+    val boxBottom = (top + lineH * 2f - y) * scale
+    val minTop = (topClearance + 16f) * density
+    val maxBottom = keyboardTop - 16f * density
+    if (boxBottom > maxBottom) y += (boxBottom - maxBottom) / scale
+    else if (boxTop < minTop) y -= (minTop - boxTop) / scale
+    if (z == z0 && x == camera.x && y == camera.y) return
+    animateCamera(Viewport(x, y, z))
   }
 
   /** Text dragged in from another app (split screen) becomes a text box where it was dropped. */
@@ -6233,6 +6281,11 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       fillAt(p)
       return
     }
+    // With the Text tool, a finger tap opens the text box there or puts a new one there.
+    if (tool == Tool.TEXT) {
+      textAt(p)?.let { editText(it.id) } ?: placeText(p, settingsColor())
+      return
+    }
     // A finger tap on a text box opens it for typing, like any text box.
     if (tool != Tool.LASSO) textAt(p)?.let {
       editText(it.id)
@@ -6690,7 +6743,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
   companion object {
     private val DRAW_MODES =
-      setOf(Mode.INK, Mode.LIVE_SHAPE, Mode.ERASE, Mode.LASSO, Mode.MOVE_SELECTION, Mode.SCALE_SELECTION, Mode.ROTATE_SELECTION, Mode.HANDLE_DRAG, Mode.SHAPE_CREATE, Mode.FILL_TAP, Mode.IGNORE, Mode.STRAIGHT, Mode.LASER, Mode.JOINT_SELECTION)
+      setOf(Mode.INK, Mode.LIVE_SHAPE, Mode.ERASE, Mode.LASSO, Mode.MOVE_SELECTION, Mode.SCALE_SELECTION, Mode.ROTATE_SELECTION, Mode.HANDLE_DRAG, Mode.SHAPE_CREATE, Mode.FILL_TAP, Mode.IGNORE, Mode.STRAIGHT, Mode.LASER, Mode.JOINT_SELECTION, Mode.TEXT_PLACE)
     private const val HOLD_TOLERANCE_DP = 7f
 
     /** Room kept under a slide shown whole, for the page and zoom chips. */
@@ -6742,6 +6795,12 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
     /** Typed text: about 11 pt when printed on A4. */
     const val TEXT_SIZE = 26f
+
+    /** The smallest a text box's letters show while she types in a new one (dp): smaller, the page zooms in. */
+    private const val TYPE_MIN_DP = 20f
+
+    /** The narrowest box the Text tool makes when dragged (world units). */
+    private const val MIN_TEXT_BOX = 80f
 
     /** Space left under the last page at rest, how far it can be pulled, and how far adds a page (screen dp). */
     private const val REST_DP = 32f
@@ -6835,7 +6894,6 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     private const val MIN_SCALED_SIZE = 6f
     /** A new text box's place on screen (dp): in from the left, and below the toolbars by its bar's room. */
     private const val TEXT_START_LEFT = 28f
-    private const val TEXT_START_BELOW = 64f
     /** The S Pen's side button, as different pens report it. */
     private const val PEN_BUTTONS = MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_SECONDARY
     /** A press of the S Pen button no longer than this counts towards a double or triple press. */

@@ -393,8 +393,8 @@ class NotebookViewModel(app: Application, val notebookId: String) : AndroidViewM
         Tool.SHAPE -> PanelKind.SHAPES
         Tool.PEN -> PanelKind.PEN
         Tool.FILL -> PanelKind.FILL
-        // The laser has nothing to set.
-        Tool.LASER -> null
+        // The laser and the Text tool have nothing to set.
+        Tool.LASER, Tool.TEXT -> null
       }
     // Like the pens and the other tools, the Shapes tool's first tap picks it (with the shape used
     // last); only a second tap opens its panel (it used to open the panel at once: the owner, 3 Dec 2026).
@@ -403,6 +403,8 @@ class NotebookViewModel(app: Application, val notebookId: String) : AndroidViewM
     } else {
       tool = t
       panel = null
+      // The keyboard no longer opens at once: she chooses where the text goes.
+      if (t == Tool.TEXT) showHint(tr(R.string.tap_where_the_text_goes))
     }
   }
 

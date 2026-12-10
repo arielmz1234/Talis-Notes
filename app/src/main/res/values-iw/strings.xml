@@ -860,4 +860,5 @@
     <string name="pdf_unreadable_in">האפליקציה נסגרה בזמן קריאת ה-PDF שב\"%1$s\". מעכשיו ה-PDF הזה מוצג מתמונות העמודים שלו, כך שהוא לא יסגור את האפליקציה שוב.</string>
     <string name="pdf_unreadable">האפליקציה נסגרה בזמן קריאת PDF. מעכשיו ה-PDF הזה מוצג מתמונות העמודים שלו, כך שהוא לא יסגור את האפליקציה שוב.</string>
     <string name="pdf_unreadable_adding">האפליקציה נסגרה בזמן הוספת \"%1$s\": המכשיר הזה לא יכול לקרוא את ה-PDF הזה. המחברות שלך שמורות.</string>
+    <string name="tap_where_the_text_goes">הקישו איפה שהטקסט יהיה, או גררו כדי לקבוע את הרוחב</string>
 </resources>

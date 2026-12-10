@@ -859,4 +859,5 @@
     <string name="pdf_unreadable_in">Se cerró al leer el PDF de “%1$s”. Ese PDF ahora se muestra con las imágenes de sus páginas, así que no volverá a cerrar la app.</string>
     <string name="pdf_unreadable">Se cerró al leer un PDF. Ese PDF ahora se muestra con las imágenes de sus páginas, así que no volverá a cerrar la app.</string>
     <string name="pdf_unreadable_adding">Se cerró al añadir “%1$s”: este dispositivo no puede leer ese PDF. Tus cuadernos están guardados.</string>
+    <string name="tap_where_the_text_goes">Toca donde irá el texto, o arrastra para elegir su ancho</string>
 </resources>

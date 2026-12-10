@@ -96,7 +96,6 @@ fun MainToolbar(
   onImage: () -> Unit,
   onCamera: () -> Unit,
   onPdf: () -> Unit,
-  onKeyboard: () -> Unit,
   modifier: Modifier = Modifier,
   recording: Boolean = false,
   onVoice: () -> Unit = {},
@@ -187,6 +186,7 @@ fun MainToolbar(
       Tool.SHAPE -> stringResource(R.string.shapes)
       Tool.FILL -> stringResource(R.string.fill)
       Tool.LASER -> stringResource(R.string.laser)
+      Tool.TEXT -> stringResource(R.string.keyboard)
       else -> null
     }
     val items: List<Pair<String, @Composable () -> Unit>> = listOf(
@@ -243,8 +243,8 @@ fun MainToolbar(
           ToolButton(TaliIcons.Mic, if (recording) stringResource(R.string.voice_memo) else stringResource(R.string.record_a_voice_memo), selected = recording, blue = true, onClick = onVoice)
         }
       },
-      // Typing: a text block where the next line would go.
-      stringResource(R.string.keyboard) to { ToolButton(TaliIcons.Keyboard, stringResource(R.string.type_text), blue = true, onClick = onKeyboard) },
+      // Typing: a tool like Shapes; a tap on the page puts the text box there.
+      stringResource(R.string.keyboard) to { ToolButton(TaliIcons.Keyboard, stringResource(R.string.type_text), selected = tool == Tool.TEXT, blue = true, selection = tools) { onTool(Tool.TEXT) } },
     )
     ToolStrip(items, toolKey, tools)
     }

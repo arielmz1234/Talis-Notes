@@ -42,7 +42,7 @@ class ToolbarFitShotTest {
     rule.setContent {
       TaliTheme(darkTheme = false) {
         Box(Modifier.testTag("stage").width(width.dp).background(Tali.colors.background).padding(top = 30.dp, bottom = 10.dp), contentAlignment = Alignment.TopCenter) {
-          MainToolbar(settings, false, Tool.PEN, ShapeKind.LINE, null, {}, false, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {})
+          MainToolbar(settings, false, Tool.PEN, ShapeKind.LINE, null, {}, false, {}, {}, {}, { _, _ -> }, {}, {}, {}, {})
         }
       }
     }

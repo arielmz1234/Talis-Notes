@@ -859,4 +859,5 @@
     <string name="pdf_unreadable_in">It closed while reading the PDF in “%1$s”. That PDF now shows from its page pictures, so it can\'t close the app again.</string>
     <string name="pdf_unreadable">It closed while reading a PDF. That PDF now shows from its page pictures, so it can\'t close the app again.</string>
     <string name="pdf_unreadable_adding">It closed while adding “%1$s”: this device can\'t read that PDF. Your notebooks are saved.</string>
+    <string name="tap_where_the_text_goes">Tap where the text goes, or drag to set its width</string>
 </resources>
