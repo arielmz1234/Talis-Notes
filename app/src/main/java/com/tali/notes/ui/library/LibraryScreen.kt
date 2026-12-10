@@ -1919,7 +1919,7 @@ private fun PickedCount(count: Int, steady: Boolean = false) {
 private fun PickedLine(picked: Int?, today: String, counts: @Composable () -> Unit) {
   val c = Tali.colors
   // What's fading out keeps its last number.
-  var last by remember { mutableStateOf(0) }
+  var last by remember { mutableIntStateOf(0) }
   if (picked != null) last = picked
   androidx.compose.animation.AnimatedContent(
     targetState = picked != null,
@@ -2033,7 +2033,7 @@ internal fun greetingFor(hour: Int): String =
 @Composable
 private fun Greeting() {
   val c = Tali.colors
-  var hour by remember { mutableStateOf(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) }
+  var hour by remember { mutableIntStateOf(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) }
   LaunchedEffect(Unit) {
     while (true) {
       kotlinx.coroutines.delay(30_000)

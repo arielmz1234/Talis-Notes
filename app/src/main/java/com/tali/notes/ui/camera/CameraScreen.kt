@@ -92,6 +92,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -382,7 +383,7 @@ private fun CameraPart(
   val blink = remember { Animatable(0f) }
   val sound = remember { MediaActionSound().apply { load(MediaActionSound.SHUTTER_CLICK) } }
   DisposableEffect(Unit) { onDispose { sound.release() } }
-  var flash by remember { mutableStateOf(ImageCapture.FLASH_MODE_OFF) }
+  var flash by remember { mutableIntStateOf(ImageCapture.FLASH_MODE_OFF) }
   // A front camera with no lamp: its flash is the screen (the owner, 9 Dec 2026). Just on or off.
   // CameraX asks for it as the picture is taken (`FLASH_MODE_SCREEN`), and our [ScreenFlash] answers:
   // the whole camera window comes up a soft warm white at full brightness ([glow]), holds while the
@@ -881,7 +882,7 @@ private fun lookName(l: Look) =
 private fun Corners(picture: ImageBitmap, quad: Quad, onQuad: (Quad) -> Unit) {
   val accent = Tali.colors.accent
   val current by rememberUpdatedState(quad)
-  var held by remember { mutableStateOf(-1) }
+  var held by remember { mutableIntStateOf(-1) }
   var finger by remember { mutableStateOf(Offset.Zero) }
   var area by remember { mutableStateOf(Rect.Zero) }
   Canvas(

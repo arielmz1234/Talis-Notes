@@ -39,6 +39,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +49,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.tali.notes.data.AppSettings
 import com.tali.notes.model.PenSlot
@@ -121,14 +123,14 @@ fun MainToolbar(
           contentAlignment = Alignment.TopCenter,
         ) {
           // On dark paper the pens show the colour they really write in there.
-          PenGlyph(slot.type, Color(if (darkPaper) com.tali.notes.ink.Brushes.onDarkPaper(slot.color) else slot.color), Modifier.offset(y = lift), line = slot.lineStyle)
+          PenGlyph(slot.type, Color(if (darkPaper) com.tali.notes.ink.Brushes.onDarkPaper(slot.color) else slot.color), Modifier.offset { IntOffset(0, lift.roundToPx()) }, line = slot.lineStyle)
           // A starred pen (in the S Pen button's cycle) wears a small gold star beside its tip.
           if (slot.starred) {
             Icon(
               androidx.compose.material.icons.Icons.Filled.Star,
               stringResource(R.string.starred),
               tint = Color(0xFFF5B83D),
-              modifier = Modifier.align(Alignment.TopEnd).offset(x = (-1).dp, y = lift + 1.dp).size(10.dp),
+              modifier = Modifier.align(Alignment.TopEnd).offset { IntOffset((-1).dp.roundToPx(), (lift + 1.dp).roundToPx()) }.size(10.dp),
             )
           }
         }
@@ -273,7 +275,7 @@ private fun ToolStrip(items: List<Pair<String, @Composable () -> Unit>>, selecte
     }
     val per = ((maxWidth - arrow) / item).toInt().coerceIn(1, items.size)
     val pages = items.chunked(per)
-    var page by remember { mutableStateOf(0) }
+    var page by remember { mutableIntStateOf(0) }
     if (page >= pages.size) page = pages.size - 1
     // A tool chosen elsewhere (from a panel, say) brings its page into view.
     LaunchedEffect(selectedKey, pages.size) {

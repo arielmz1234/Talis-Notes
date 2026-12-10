@@ -4000,7 +4000,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     shotFlash = area
     shotFlashAt = SystemClock.uptimeMillis()
     postInvalidateOnAnimation()
-    performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+    confirmHaptic()
     // At least twice the screen's sharpness, up to about 16 million pixels.
     val px = max(camera.scale, 2f * density).let { min(it, kotlin.math.sqrt(SHOT_MAX_PIXELS / (area.width * area.height))) }
     val items = d.intersecting(area).toList()
@@ -4709,7 +4709,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val ids = (if (settings.eraserFills) withFills(gone, locked = false) else gone).map { it.id }.toSet()
     clearSelection()
     d.commit(Change(d.all.filter { it.id in ids }, emptyList()))
-    performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+    confirmHaptic()
     invalidate()
     return true
   }
@@ -6464,7 +6464,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     if (pull <= REST_DP + 1f) return false
     if (pull >= ADD_PULL_DP) {
       setPages(n + 1)
-      performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+      confirmHaptic()
       // Pages shorter than the screen: pulled further than the new end, it glides back to it.
       val end = maxOf(-topClearance / camera.zoom, lastPageBottom(n + 1) + REST_DP / camera.zoom - height / camera.scale)
       if (camera.y > end) animateCamera(Viewport(camera.x, end, camera.zoom))
@@ -6757,6 +6757,11 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     camera.set(Viewport(b.center.x - (leftInset + room / 2f) / scale, b.center.y - height / 2f / scale, zoom))
     settleCamera()
     afterCameraMove()
+  }
+
+  /** A "done" buzz: Android 11's CONFIRM, which Android 10 doesn't know (it stayed silent there). */
+  private fun confirmHaptic() {
+    performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY)
   }
 
   companion object {

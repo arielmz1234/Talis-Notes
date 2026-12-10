@@ -878,7 +878,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     // The room it takes (px), given to the canvas once it's there, so pages fit beside the strip.
     // Known before the strip arrives, so the page opens already fitted beside it.
     val expectedRoom = expectedStripRoom(phone)
-    var stripRoom by remember { mutableStateOf(expectedRoom) }
+    var stripRoom by remember { mutableFloatStateOf(expectedRoom) }
     // Whether the next refit glides: only when she moves the strip or taps Write, never on opening.
     var stripGlide by remember { mutableStateOf(false) }
     var fitViewing by remember { mutableStateOf<Boolean?>(null) }
@@ -2083,7 +2083,7 @@ private fun SideScroller(tick: Int, span: () -> com.tali.notes.canvas.NoteCanvas
   val c = Tali.colors
   val now = remember(tick) { span() }
   var held by remember { mutableStateOf<com.tali.notes.canvas.NoteCanvasView.ScrollSpan?>(null) }
-  var dragFrac by remember { mutableStateOf(0f) }
+  var dragFrac by remember { mutableFloatStateOf(0f) }
   var awake by remember { mutableStateOf(false) }
   LaunchedEffect(tick) {
     if (tick == 0) return@LaunchedEffect

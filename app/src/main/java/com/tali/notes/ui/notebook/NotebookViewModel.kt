@@ -9,6 +9,8 @@ import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.tali.notes.canvas.Change
@@ -163,7 +165,7 @@ class NotebookViewModel(app: Application, val notebookId: String) : AndroidViewM
     private set
 
   var selection by mutableStateOf<SelectionInfo?>(null)
-  var zoom by mutableStateOf(1f)
+  var zoom by mutableFloatStateOf(1f)
   var shapeKind by mutableStateOf(runCatching { ShapeKind.valueOf(store.settings.value.lastShape) }.getOrDefault(ShapeKind.LINE).let { if (it == ShapeKind.SQUARE) ShapeKind.RECTANGLE else it })
     private set
 
@@ -183,7 +185,7 @@ class NotebookViewModel(app: Application, val notebookId: String) : AndroidViewM
   var textEdit by mutableStateOf<com.tali.notes.canvas.TextEdit?>(null)
 
   /** Changes whenever the view moves, so the text editor can follow the page. */
-  var cameraTick by mutableStateOf(0)
+  var cameraTick by mutableIntStateOf(0)
 
   /** The page on screen and how many there are; index -1 when there are none. */
   var page by mutableStateOf(-1 to 0)

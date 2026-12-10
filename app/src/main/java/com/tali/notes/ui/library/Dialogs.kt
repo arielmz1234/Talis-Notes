@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,7 +70,7 @@ import com.tali.notes.ui.components.QuietButton
 import com.tali.notes.ui.components.SectionLabel
 import com.tali.notes.ui.components.rememberSlidingSelection
 import com.tali.notes.ui.components.slidingHighlight
-import com.tali.notes.ui.components.slidingOption
+import com.tali.notes.ui.components.slidingOption
 import com.tali.notes.ui.components.ButtonRow
 
 @Composable
@@ -217,7 +218,7 @@ fun NewNotebookDialog(
   var paged by remember { mutableStateOf(settings.defaultPaged) }
   var dark by remember { mutableStateOf(false) }
   var landscape by remember { mutableStateOf(settings.defaultLandscape) }
-  var cover by remember { mutableStateOf(defaultCover) }
+  var cover by remember { mutableIntStateOf(defaultCover) }
   var makingPaper by remember { mutableStateOf(false) }
   val create = { onCreate(NewNotebook(title.text.ifBlank { suggestedName }, paper, custom, paged, dark, cover, landscape = paged && landscape)) }
   DialogCard(onDismiss, width = 640) {

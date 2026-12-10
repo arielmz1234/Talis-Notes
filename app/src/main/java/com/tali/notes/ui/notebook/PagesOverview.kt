@@ -63,6 +63,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -113,7 +114,7 @@ fun PagesOverview(
   val c = Tali.colors
   var peek by remember { mutableStateOf<Int?>(null) }
   // The last page peeked at, so it stays drawn while the peek fades away.
-  var lastPeek by remember { mutableStateOf(0) }
+  var lastPeek by remember { mutableIntStateOf(0) }
   var removing by remember { mutableStateOf<Int?>(null) }
   // Deleting a page asks first.
   var confirming by remember { mutableStateOf<Int?>(null) }
