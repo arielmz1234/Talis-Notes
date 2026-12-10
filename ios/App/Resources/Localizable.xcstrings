@@ -12594,37 +12594,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Each notebook is saved to your iCloud as you work, and your other iPads and iPhones on the same Apple Account bring in the changes within a minute. PDFs, if you keep them, are in the “Tali's Notes” folder in iCloud Drive. The backup files themselves are in its “Backup files” folder."
+            "value": "Each notebook is saved to your iCloud as you work, and your other iPads and iPhones on the same Apple Account bring in the changes within a minute. PDFs, if you keep them, are in the “Tali's Notes” folder in iCloud Drive."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada libreta se guarda en tu iCloud mientras trabajas, y tus otros iPad y iPhone con la misma cuenta de Apple reciben los cambios en un minuto. Los PDF, si los guardas, están en la carpeta “Tali's Notes” de iCloud Drive. Los archivos de copia están en su carpeta “Backup files”."
+            "value": "Cada libreta se guarda en tu iCloud mientras trabajas, y tus otros iPad y iPhone con la misma cuenta de Apple reciben los cambios en un minuto. Los PDF, si los guardas, están en la carpeta “Tali's Notes” de iCloud Drive."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque carnet est enregistré dans votre iCloud pendant que vous travaillez, et vos autres iPad et iPhone sur le même compte Apple récupèrent les changements en une minute. Les PDF, si vous les gardez, sont dans le dossier « Tali's Notes » d’iCloud Drive. Les fichiers de sauvegarde sont dans son dossier « Backup files »."
+            "value": "Chaque carnet est enregistré dans votre iCloud pendant que vous travaillez, et vos autres iPad et iPhone sur le même compte Apple récupèrent les changements en une minute. Les PDF, si vous les gardez, sont dans le dossier « Tali's Notes » d’iCloud Drive."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada caderno é salvo no seu iCloud enquanto você trabalha, e seus outros iPads e iPhones na mesma Conta Apple recebem as mudanças em um minuto. Os PDFs, se você os mantiver, ficam na pasta “Tali's Notes” do iCloud Drive. Os arquivos de backup ficam na pasta “Backup files” dela."
+            "value": "Cada caderno é salvo no seu iCloud enquanto você trabalha, e seus outros iPads e iPhones na mesma Conta Apple recebem as mudanças em um minuto. Os PDFs, se você os mantiver, ficam na pasta “Tali's Notes” do iCloud Drive."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يُحفظ كل دفتر في iCloud أثناء العمل، وتتلقى أجهزة iPad وiPhone الأخرى على حساب Apple نفسه التغييرات خلال دقيقة. ملفات PDF، إن احتفظت بها، موجودة في مجلد \"Tali's Notes\" في iCloud Drive. ملفات النسخ الاحتياطي نفسها في مجلد \"Backup files\" داخله."
+            "value": "يُحفظ كل دفتر في iCloud أثناء العمل، وتتلقى أجهزة iPad وiPhone الأخرى على حساب Apple نفسه التغييرات خلال دقيقة. ملفات PDF، إن احتفظت بها، موجودة في مجلد \"Tali's Notes\" في iCloud Drive."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "כל מחברת נשמרת ב-iCloud שלך בזמן העבודה, ומכשירי ה-iPad וה-iPhone האחרים שלך באותו חשבון Apple מקבלים את השינויים תוך דקה. קובצי PDF, אם בחרת לשמור אותם, נמצאים בתיקייה \"Tali's Notes\" ב-iCloud Drive. קובצי הגיבוי עצמם נמצאים בתיקייה \"Backup files\" שבתוכה."
+            "value": "כל מחברת נשמרת ב-iCloud שלך בזמן העבודה, ומכשירי ה-iPad וה-iPhone האחרים שלך באותו חשבון Apple מקבלים את השינויים תוך דקה. קובצי PDF, אם בחרת לשמור אותם, נמצאים בתיקייה \"Tali's Notes\" ב-iCloud Drive."
           }
         }
       }
@@ -12707,88 +12707,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "iCloud לא פעיל. יש להתחבר ל-iCloud בהגדרות ולהפעיל את iCloud Drive."
-          }
-        }
-      }
-    },
-    "icloud_probably_full": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iCloud isn't taking the backup: your iCloud storage is probably full. Free up space or get more in Settings › your name › iCloud. Your notebooks are safe on this device and go up by themselves once there's room."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iCloud no está aceptando la copia: probablemente tu almacenamiento de iCloud está lleno. Libera espacio o consigue más en Ajustes › tu nombre › iCloud. Tus libretas están a salvo en este dispositivo y se subirán solas cuando haya espacio."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iCloud ne prend pas la sauvegarde : votre stockage iCloud est sans doute plein. Libérez de l'espace ou prenez-en plus dans Réglages › votre nom › iCloud. Vos carnets sont en sécurité sur cet appareil et seront envoyés tout seuls dès qu'il y aura de la place."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O iCloud não está aceitando o backup: seu armazenamento do iCloud provavelmente está cheio. Libere espaço ou consiga mais em Ajustes › seu nome › iCloud. Seus cadernos estão seguros neste dispositivo e serão enviados sozinhos quando houver espaço."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا يقبل iCloud النسخة الاحتياطية: مساحة iCloud ممتلئة على الأرجح. أفرغ بعض المساحة أو احصل على المزيد من الإعدادات › اسمك › iCloud. دفاترك آمنة على هذا الجهاز وستُرفع تلقائياً عندما تتوفر مساحة."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iCloud לא מקבל את הגיבוי: כנראה שנפח האחסון ב-iCloud מלא. יש לפנות מקום או להוסיף נפח בהגדרות › השם שלך › iCloud. המחברות שלך שמורות במכשיר הזה ויעלו לבד כשיהיה מקום."
-          }
-        }
-      }
-    },
-    "icloud_uploading": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved. iCloud is uploading it…"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guardado. iCloud lo está subiendo…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistré. iCloud l'envoie…"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Salvo. O iCloud está enviando…"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تم الحفظ. يرفعه iCloud الآن…"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "נשמר. iCloud מעלה אותו…"
           }
         }
       }

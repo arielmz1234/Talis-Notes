@@ -19,29 +19,14 @@ protocol CloudFolder: Sendable {
   func trash(_ id: String) async throws
   /// A single backup file from before per-notebook backups (only Android's Google Drive had them).
   func oldBackup() async throws -> String?
-  /// How far what was written has got (iCloud uploads by itself, after the backup). Places that
-  /// upload straight away are always `.done`.
-  func uploadState() async -> CloudUpload
   /// Starts bringing these files down together, before a restore reads them one by one.
   func prefetch(_ ids: [String]) async
 }
 
 extension CloudFolder {
-  func uploadState() async -> CloudUpload { .done }
   func prefetch(_ ids: [String]) async {}
 }
 
-/// Where the files of the last backup are on their way up.
-enum CloudUpload {
-  /// All up.
-  case done
-  /// Some are going up now.
-  case uploading
-  /// Some aren't up and nothing is going up.
-  case waiting
-  /// The place said it has no room.
-  case full
-}
 
 /// Where a backup goes: how to reach its folder, and how to word what went wrong there.
 @MainActor
@@ -137,11 +122,6 @@ final class CloudBackup {
 
   private func k(_ name: String) -> String { destination.key + name }
 
-  /// A backup was written but the place hadn't confirmed it had it (iCloud still uploading, or full).
-  private var unconfirmed: Bool {
-    get { store.bool(forKey: k("Unconfirmed")) }
-    set { store.set(newValue, forKey: k("Unconfirmed")) }
-  }
 
   private init(_ destination: any CloudDestination) {
     self.destination = destination
@@ -194,9 +174,6 @@ final class CloudBackup {
   static func watching(_ on: Bool) {
     watcher?.cancel()
     watcher = nil
-    // iCloud also tells the app the moment another device's file arrives (a live search keeps it
-    // fetching changes), so it doesn't wait for the next half-minute look.
-    ICloudLive.shared.run(on && icloud.enabled) { icloud.syncSoon() }
     guard on else { return }
     syncSoon()
     watcher = Task { @MainActor in
@@ -312,10 +289,7 @@ final class CloudBackup {
 
   private func runQuietly() async {
     guard enabled, let lib = library else { return }
-    guard hasWork(lib) else {
-      if unconfirmed { watchUploads() }
-      return
-    }
+    guard hasWork(lib) else { return }
     do {
       let folder = try await destination.folder(interactive: false, create: true)
       try await serial { try await self.backupNow(folder) }
@@ -334,48 +308,6 @@ final class CloudBackup {
     }
   }
 
-  /// The last backup is written but iCloud is still taking it up: Backups says so (not an error).
-  var uploading: Bool { unconfirmed && !stuck }
-
-  /// The place won't take backups until she does something (iCloud full): Backups shows that, not
-  /// "Backing up now", while later backups are written for when there's room.
-  var stuck: Bool { ["icloud_is_full", "icloud_probably_full"].contains(problem?.key ?? "") }
-
-  /// iCloud uploads in its own time (a minute or more is normal): looks every few seconds, quietly,
-  /// until the files are up, then says Backed up. Files that sit unsent with nothing going up for
-  /// `stallLimit` while the device is online mean a full iCloud (a full iCloud often reports no
-  /// error at all, the owner's 10 Dec 2026); once they move again the warning goes.
-  private func watchUploads() {
-    guard uploadWatch == nil, unconfirmed else { return }
-    uploadWatch = Task { @MainActor in
-      defer { self.uploadWatch = nil }
-      var stalledSince: Date?
-      while self.enabled && self.unconfirmed && !Task.isCancelled {
-        guard let folder = try? await self.destination.folder(interactive: false, create: false) else { return }
-        switch await folder.uploadState() {
-        case .done:
-          self.unconfirmed = false
-          self.lastSuccess = nowMillis()
-          self.store.set(Double(self.lastSuccess), forKey: self.k("LastSuccess"))
-          self.note(nil)
-          return
-        case .full:
-          self.note(Note(key: "icloud_is_full"))
-        case .uploading:
-          stalledSince = nil
-          if self.stuck { self.note(nil) }
-        case .waiting:
-          let since = stalledSince ?? Date()
-          stalledSince = since
-          if Date().timeIntervalSince(since) > Self.stallLimit, await Online.now() { self.note(Note(key: "icloud_probably_full")) }
-        }
-        try? await Task.sleep(for: .seconds(self.stuck ? 20 : 3))
-      }
-    }
-  }
-
-  @ObservationIgnored private var uploadWatch: Task<Void, Never>?
-  private static let stallLimit: Double = 150
 
   private func transient(_ error: Error) -> Bool { error is URLError || destination.isTransient(error) }
 
@@ -449,18 +381,9 @@ final class CloudBackup {
     self.sent = sent
     // Android's old single backup file is replaced by these (it stays in the trash for 30 days).
     for r in remote where r.kind == nil && r.name == CloudPlan.oldFileName { try await cloud.trash(r.id) }
-    // iCloud takes the files up afterwards: watched quietly until they're there (Google Drive's are
-    // already up).
-    if await cloud.uploadState() == .done {
-      unconfirmed = false
-      lastSuccess = nowMillis()
-      store.set(Double(lastSuccess), forKey: k("LastSuccess"))
-      note(nil)
-    } else {
-      unconfirmed = true
-      if !stuck { note(nil) }
-      watchUploads()
-    }
+    lastSuccess = nowMillis()
+    store.set(Double(lastSuccess), forKey: k("LastSuccess"))
+    note(nil)
   }
 
   /// A PDF of the notebook (A4 pages, Balanced), as Android's backup makes one; nil if it couldn't be made.
@@ -571,7 +494,6 @@ final class CloudBackup {
   private func setEnabled(_ on: Bool) {
     enabled = on
     store.set(on, forKey: k("Enabled"))
-    if self === CloudBackup.icloud { ICloudLive.shared.run(on) { CloudBackup.icloud.syncSoon() } }
   }
 
   private func note(_ n: Note?) {

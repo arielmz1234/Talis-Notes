@@ -503,7 +503,6 @@ struct DogEarShape: Shape {
   guard drive.enabled else { return L("tap_for_backups") }
   if let e = drive.error { return e }
   if drive.running { return L("backing_up") }
-  if drive.uploading { return L("icloud_uploading") }
   if drive.lastSuccess > 0 { return L("last_backup_n", relativeTime(drive.lastSuccess)) }
   return L("tap_for_backups")
 }

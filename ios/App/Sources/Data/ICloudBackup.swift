@@ -1,18 +1,18 @@
-import FileProvider
+import CloudKit
 import Foundation
-import Network
 import TaliCore
 
 /// iCloud as a place for the backup (`CloudBackup.icloud`), beside Google Drive and following the same
-/// rules (`CloudBackup`, `CloudPlan`): one file per notebook, one for her settings and folders, a PDF
+/// rules (`CloudBackup`, `CloudPlan`): one backup per notebook, one for her settings and folders, a PDF
 /// beside each notebook if she wants, catching up with her other iPads and iPhones on the same Apple
-/// Account. No sign-in of our own: it uses the iCloud the device is signed in to, with iCloud Drive on.
+/// Account. No sign-in of our own: it uses the iCloud the device is signed in to.
 ///
-/// The files live in the app's own iCloud space (`container`); what each file is goes in its name
-/// (`ICloudNames`), since iCloud keeps no hidden properties the way Drive does. Backups are in iCloud
-/// Drive's "Tali's Notes" › "Backup files" (named after each notebook, so she can see what's there; tapping
-/// one there does nothing useful), the PDFs in the "Tali's Notes" folder itself (`NSUbiquitousContainers`
-/// in the Info.plist), where she can open them on any device.
+/// The backups are CloudKit records (`ICloudRecords`) in the app's private database, sent straight
+/// away with a clear answer (saved, offline, iCloud full), as Apple Notes and GoodNotes sync. Until
+/// 10 Dec 2026 they were files in the app's iCloud Drive folder, which iOS uploads only when it
+/// chooses (the owner saw one wait over ten minutes, and the app could only guess why): those files
+/// still restore, and each is removed once its notebook has a record. The PDFs stay files, in iCloud
+/// Drive's "Tali's Notes" folder (`NSUbiquitousContainers` in the Info.plist), where she can open them.
 @MainActor
 final class ICloudDestination: CloudDestination {
   let key = "icloud"
@@ -31,23 +31,31 @@ final class ICloudDestination: CloudDestination {
     // Can take a moment the first time: never on the main thread.
     let root = await Task.detached { FileManager.default.url(forUbiquityContainerIdentifier: id) }.value
     guard let root else { throw Failure.unavailable }
-    // A restore (she tapped it, nothing to create) waits a little for iCloud to say what's there: on a
-    // new device it may not know yet.
-    let folder = ICloudFolder(root: root, patient: interactive && !create)
-    if create { try await folder.makeFolders() }
+    let records = ICloudRecords(container: id)
+    // A restore (she tapped it, nothing to create) may look a while for old iCloud Drive backups.
+    let folder = ICloudFolder(root: root, records: records, patient: interactive && !create)
+    if create {
+      try await folder.makeFolders()
+      try await records.makeZone()
+    }
     return folder
   }
 
   func words(for error: Error) -> CloudBackup.Note? {
-    switch error {
-    case Failure.unavailable: return needsSignIn
+    if case Failure.unavailable = error { return needsSignIn }
+    switch ICloudRecords.code(error) {
+    case .quotaExceeded: return .init(key: "icloud_is_full")
+    case .notAuthenticated: return needsSignIn
     default: return nil
     }
   }
 
   func isTransient(_ error: Error) -> Bool {
     if case Failure.download = error { return true }
-    return false
+    switch ICloudRecords.code(error) {
+    case .networkUnavailable, .networkFailure, .serviceUnavailable, .requestRateLimited, .zoneBusy: return true
+    default: return false
+    }
   }
 
   func isCancel(_ error: Error) -> Bool { false }
@@ -57,10 +65,13 @@ final class ICloudDestination: CloudDestination {
   var noBackup: CloudBackup.Note { .init(key: "there_s_no_backup_in_icloud") }
 }
 
-/// The app's iCloud space: `Backups/` for the backup files and PDF markers, `Documents/` for the PDFs.
-/// A file's id is its path in the space (`Backups/<name>`), or `pdf:<marker>` for a PDF.
+/// The backups in iCloud: their CloudKit records (ids `ck:<record>`), the PDFs in iCloud Drive's
+/// `Documents/` with a small marker each in `Backups/` (`pdf:<marker>`), and backups from before
+/// CloudKit, files in `Documents/Backup files/` or `Backups/` (ids are their paths), which still
+/// restore and are removed as each notebook is backed up again.
 struct ICloudFolder: CloudFolder {
   let root: URL
+  let records: ICloudRecords
   let patient: Bool
 
   private var data: URL { root.appendingPathComponent(ICloudNames.dataFolder, isDirectory: true) }
@@ -68,17 +79,18 @@ struct ICloudFolder: CloudFolder {
   private var shown: URL { root.appendingPathComponent(ICloudNames.backupFolder, isDirectory: true) }
 
   func makeFolders() async throws {
-    let dirs = [data, docs, shown]
+    let dirs = [data, docs]
     try await Task.detached {
       for d in dirs { try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
     }.value
   }
 
   func list() async throws -> [CloudPlan.Remote] {
-    // The backup files (seen in Files), and the hidden folder's PDF markers and older backup files.
+    var remotes = try await records.list()
+    // The PDF markers, and backups from before CloudKit (a new device may need a while to hear of
+    // those, so a restore waits for them only when there are no records).
     let places = [(ICloudNames.backupFolder, ICloudNames.backupFolderName, shown), (ICloudNames.dataFolder, ICloudNames.dataFolder, data)]
-    let found = await ICloudQuery.names(inFolders: places.map(\.1), patience: patient ? 20 : 0)
-    var remotes: [CloudPlan.Remote] = []
+    let found = await ICloudQuery.names(inFolders: places.map(\.1), patience: patient && remotes.isEmpty ? 20 : 0)
     for (path, folderName, dir) in places {
       var names = Set(found[folderName] ?? [])
       // What the device already holds, too (the query can lag behind a file written a moment ago).
@@ -96,13 +108,12 @@ struct ICloudFolder: CloudFolder {
     if kind == CloudPlan.Kind.pdf, let notebook = props[CloudPlan.Key.notebookId] {
       return try await putPdf(bytes, replacing: replacing, name: name, notebook: notebook)
     }
-    guard let updated = props[CloudPlan.Key.updated].flatMap({ Int64($0) }), let device = props[CloudPlan.Key.device],
-      let file = ICloudNames.data(kind: kind, notebook: props[CloudPlan.Key.notebookId], updated: updated, device: device, title: name)
-    else { throw CocoaError(.fileWriteUnknown) }
-    let id = ICloudNames.backupFolder + "/" + file
-    let dir = shown
-    try await Task.detached { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }.value
-    try await Self.write(bytes, to: dir.appendingPathComponent(file))
+    guard let updated = props[CloudPlan.Key.updated].flatMap({ Int64($0) }), let device = props[CloudPlan.Key.device] else {
+      throw CocoaError(.fileWriteUnknown)
+    }
+    let id = try await records.save(
+      bytes, kind: kind, notebook: props[CloudPlan.Key.notebookId], updated: updated, device: device, name: name)
+    // A backup file from before CloudKit goes once its record is there.
     if let replacing, replacing != id { try? await trash(replacing) }
     return id
   }
@@ -131,11 +142,14 @@ struct ICloudFolder: CloudFolder {
   }
 
   func get(_ id: String) async throws -> Data {
-    try await Self.read(root.appendingPathComponent(id))
+    if let record = ICloudRecords.record(ofId: id) { return try await records.get(record) }
+    return try await Self.read(root.appendingPathComponent(id))
   }
 
   func trash(_ id: String) async throws {
-    if let marker = ICloudNames.marker(ofId: id) {
+    if let record = ICloudRecords.record(ofId: id) {
+      try await records.delete(record)
+    } else if let marker = ICloudNames.marker(ofId: id) {
       if case .pdf(_, let pdfName) = ICloudNames.parse(marker) { try await Self.remove(docs.appendingPathComponent(pdfName)) }
       try await Self.remove(data.appendingPathComponent(marker))
     } else {
@@ -146,52 +160,9 @@ struct ICloudFolder: CloudFolder {
   /// Only Android's Google Drive had the old single backup file.
   func oldBackup() async throws -> String? { nil }
 
-  /// Writing into iCloud always works at once; the system uploads afterwards, in its own time.
-  func uploadState() async -> CloudUpload {
-    let dirs = [data, docs, shown]
-    return await Task.detached { Self.uploadState(in: dirs) }.value
-  }
-
   func prefetch(_ ids: [String]) async {
-    let urls = ids.map { root.appendingPathComponent($0) }
+    let urls = ids.filter { ICloudRecords.record(ofId: $0) == nil }.map { root.appendingPathComponent($0) }
     await Task.detached { for u in urls { try? FileManager.default.startDownloadingUbiquitousItem(at: u) } }.value
-  }
-
-  /// Only real files whose bytes are on this device count: not the `Backup files` folder inside
-  /// Documents, nor iCloud's stand-ins (`.name.icloud`) for files another device sent that haven't
-  /// come down here, which are up already but never say "uploaded". (Counting them kept the backup
-  /// "waiting" for ever, 10 Dec 2026.)
-  private static func uploadState(in dirs: [URL]) -> CloudUpload {
-    let keys: [URLResourceKey] = [
-      .isRegularFileKey, .isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey,
-      .ubiquitousItemIsUploadedKey, .ubiquitousItemIsUploadingKey, .ubiquitousItemUploadingErrorKey,
-    ]
-    var done = true, moving = false
-    for dir in dirs {
-      let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys)) ?? []
-      for f in files where !f.lastPathComponent.hasPrefix(".") {
-        var u = f
-        u.removeAllCachedResourceValues()
-        guard let v = try? u.resourceValues(forKeys: Set(keys)), v.isRegularFile == true, v.isUbiquitousItem == true else { continue }
-        // Not on this device (another device's file): it's in iCloud already.
-        if let d = v.ubiquitousItemDownloadingStatus, d == .notDownloaded { continue }
-        if let e = v.ubiquitousItemUploadingError, isQuota(e) { return .full }
-        if v.ubiquitousItemIsUploading == true { moving = true }
-        if v.ubiquitousItemIsUploaded == false { done = false }
-      }
-    }
-    return done ? .done : moving ? .uploading : .waiting
-  }
-
-  /// "No room in iCloud", however it's reported: Foundation's own code, the file provider's (iCloud
-  /// Drive runs on it), or either one wrapped inside another error.
-  private static func isQuota(_ e: NSError) -> Bool {
-    if e.domain == NSCocoaErrorDomain && e.code == CocoaError.ubiquitousFileNotUploadedDueToQuota.rawValue { return true }
-    if e.domain == NSFileProviderErrorDomain && e.code == NSFileProviderError.Code.insufficientQuota.rawValue { return true }
-    if e.localizedDescription.localizedCaseInsensitiveContains("quota") { return true }
-    var inner = [e.userInfo[NSUnderlyingErrorKey] as? NSError].compactMap { $0 }
-    inner += (e.userInfo[NSMultipleUnderlyingErrorsKey] as? [NSError]) ?? []
-    return inner.contains(where: isQuota)
   }
 
   // MARK: Files, coordinated with iCloud's own syncing
@@ -335,71 +306,105 @@ final class ICloudQuery {
   }
 }
 
-/// Whether the device has a way to the internet right now (asked once, answered at once).
-enum Online {
-  static func now() async -> Bool {
-    await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
-      let monitor = NWPathMonitor()
-      let once = Once()
-      monitor.pathUpdateHandler = { path in
-        guard once.first() else { return }
-        monitor.cancel()
-        c.resume(returning: path.status == .satisfied)
-      }
-      monitor.start(queue: DispatchQueue(label: "online"))
-    }
+/// The backups as CloudKit records in the app's private database, in a zone of their own: one record
+/// per notebook (`nb-<id>`) and one for her settings and folders (`settings`), each saved over the last
+/// with what `CloudPlan` needs to know (kind, notebook, last edit, device, name) and the backup file.
+///
+/// The record type `Backup` (fields `kind`, `notebook`, `device`, `name` strings, `updated` Int(64),
+/// `file` asset) must be in the container's Production schema (CloudKit Console › Schema), since an
+/// App Store or TestFlight build can't add a type itself.
+struct ICloudRecords: Sendable {
+  let container: String
+
+  private static let zone = CKRecordZone.ID(zoneName: "Backups", ownerName: CKCurrentUserDefaultName)
+  private static let type = "Backup"
+  private static let fields = ["kind", "notebook", "updated", "device", "name"]
+  private var db: CKDatabase { CKContainer(identifier: container).privateCloudDatabase }
+
+  /// `ck:<record>` → the record's name.
+  static func record(ofId id: String) -> String? { id.hasPrefix("ck:") ? String(id.dropFirst(3)) : nil }
+
+  /// CloudKit's own code for an error (the first inside a partial failure).
+  static func code(_ error: Error) -> CKError.Code? {
+    guard let e = error as? CKError else { return nil }
+    if e.code == .partialFailure, let inner = e.partialErrorsByItemID?.values.first { return code(inner) }
+    return e.code
   }
 
-  /// True the first time only, from any thread.
-  private final class Once: @unchecked Sendable {
-    private let lock = NSLock()
-    private var done = false
-    func first() -> Bool {
-      lock.lock()
-      defer { lock.unlock() }
-      if done { return false }
-      done = true
-      return true
-    }
+  /// The zone, once per run (saving one that's already there changes nothing).
+  func makeZone() async throws {
+    guard !Self.zoneMade.value else { return }
+    _ = try await db.modifyRecordZones(saving: [CKRecordZone(zoneID: Self.zone)], deleting: [])
+    Self.zoneMade.value = true
   }
-}
 
-/// A search of the app's iCloud space that stays running while the app is on screen: iCloud keeps it
-/// up to date, so a file another device sent shows up within seconds and [changed] runs (a couple of
-/// seconds after the last change, so a burst is one look).
-@MainActor final class ICloudLive {
-  static let shared = ICloudLive()
-  private var query: NSMetadataQuery?
-  private var observer: NSObjectProtocol?
-  private var pending: Task<Void, Never>?
+  private static let zoneMade = Flag()
 
-  func run(_ on: Bool, changed: @escaping @MainActor () -> Void) {
-    guard on else {
-      stop()
-      return
-    }
-    guard query == nil else { return }
-    let q = NSMetadataQuery()
-    q.searchScopes = [NSMetadataQueryUbiquitousDataScope, NSMetadataQueryUbiquitousDocumentsScope]
-    q.predicate = NSPredicate(format: "%K LIKE %@", NSMetadataItemFSNameKey, "*")
-    observer = NotificationCenter.default.addObserver(forName: .NSMetadataQueryDidUpdate, object: q, queue: .main) { [weak self] _ in
-      MainActor.assumeIsolated {
-        self?.pending?.cancel()
-        self?.pending = Task { @MainActor in
-          try? await Task.sleep(for: .seconds(2))
-          if !Task.isCancelled { changed() }
+  /// Every backup's record, without its file.
+  func list() async throws -> [CloudPlan.Remote] {
+    var out: [CloudPlan.Remote] = []
+    var token: CKServerChangeToken?
+    do {
+      while true {
+        let changes = try await db.recordZoneChanges(inZoneWith: Self.zone, since: token, desiredKeys: Self.fields)
+        for (_, result) in changes.modificationResultsByID {
+          guard let r = try? result.get().record else { continue }
+          out.append(
+            CloudPlan.Remote(
+              id: "ck:" + r.recordID.recordName, name: r["name"] as? String ?? "", kind: r["kind"] as? String,
+              notebook: r["notebook"] as? String, updated: (r["updated"] as? NSNumber)?.int64Value, device: r["device"] as? String))
         }
+        token = changes.changeToken
+        if !changes.moreComing { break }
       }
+    } catch where Self.code(error) == .zoneNotFound {
+      // Nothing backed up with CloudKit yet.
+      return []
     }
-    query = q
-    if !q.start() { stop() }
+    return out
   }
 
-  private func stop() {
-    pending?.cancel()
-    query?.stop()
-    if let observer { NotificationCenter.default.removeObserver(observer) }
-    query = nil
-    observer = nil
+  /// Saves the backup over the last one for the same notebook (or settings); returns its id.
+  func save(_ bytes: Data, kind: String, notebook: String?, updated: Int64, device: String, name: String) async throws -> String {
+    let recordName = kind == CloudPlan.Kind.settings ? "settings" : "nb-" + (notebook ?? UUID().uuidString)
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("ck-\(UUID().uuidString).zip")
+    try bytes.write(to: file)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let r = CKRecord(recordType: Self.type, recordID: CKRecord.ID(recordName: recordName, zoneID: Self.zone))
+    r["kind"] = kind
+    r["notebook"] = notebook
+    r["updated"] = NSNumber(value: updated)
+    r["device"] = device
+    r["name"] = name
+    r["file"] = CKAsset(fileURL: file)
+    try await makeZone()
+    let (saved, _) = try await db.modifyRecords(saving: [r], deleting: [], savePolicy: .allKeys, atomically: true)
+    for (_, result) in saved { _ = try result.get() }
+    return "ck:" + recordName
+  }
+
+  func get(_ recordName: String) async throws -> Data {
+    let r = try await db.record(for: CKRecord.ID(recordName: recordName, zoneID: Self.zone))
+    guard let url = (r["file"] as? CKAsset)?.fileURL else { throw CocoaError(.fileReadCorruptFile) }
+    return try Data(contentsOf: url)
+  }
+
+  func delete(_ recordName: String) async throws {
+    do {
+      let (_, deleted) = try await db.modifyRecords(saving: [], deleting: [CKRecord.ID(recordName: recordName, zoneID: Self.zone)])
+      for (_, result) in deleted {
+        do { try result.get() } catch where Self.code(error) == .unknownItem {}
+      }
+    } catch where Self.code(error) == .unknownItem || Self.code(error) == .zoneNotFound {}
+  }
+
+  /// A yes/no shared across threads.
+  private final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var on = false
+    var value: Bool {
+      get { lock.withLock { on } }
+      set { lock.withLock { on = newValue } }
+    }
   }
 }

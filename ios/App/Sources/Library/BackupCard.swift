@@ -272,7 +272,7 @@ private struct CloudSection: View {
             if on {
               run(words.backingUp) {
                 try await backup.connect()
-                return backup.uploading ? nil : words.backedUp
+                return words.backedUp
               }
             } else {
               backup.turnOff()
@@ -284,14 +284,13 @@ private struct CloudSection: View {
       if backup.enabled {
         ToggleRow(label: L("also_keep_a_pdf_of_each"), on: Binding(get: { backup.pdf }, set: { backup.pdf = $0 }), detail: L("opens_on_any_computer_or_phone"))
       }
-      WorkingText(line, font: TaliFont.body(13), color: note != nil ? c.blue : showsError ? c.danger : c.inkFaint)
+      WorkingText(line, font: TaliFont.body(13), color: note != nil ? c.blue : backup.error != nil && !backup.running ? c.danger : c.inkFaint)
       HStack(spacing: 10) {
         if backup.enabled {
           Button(L("back_up_now")) {
             run(words.backingUp) {
               try await backup.backUpNow()
-              // Still going up to iCloud: the live line says so, then "Last backup: just now".
-              return backup.uploading ? nil : words.backedUp
+              return words.backedUp
             }
           }
           .buttonStyle(QuietButtonStyle()).disabled(busy)
@@ -309,21 +308,14 @@ private struct CloudSection: View {
 
   private var line: String {
     if let note { return note }
-    // A full iCloud stays said while later backups are written for when there's room (no flicker
-    // between "Backing up now" and the problem).
-    if backup.stuck, let e = backup.error { return e }
     if backup.running { return L("backing_up_now") }
     if let e = backup.error { return e }
-    if backup.uploading { return L("icloud_uploading") }
     if backup.lastSuccess > 0 { return L("last_backup_n", relativeTime(backup.lastSuccess)) }
     return L("no_backup_yet")
   }
 
-  /// The line is a problem (red), not "Backing up now" said while a problem is still kept.
-  private var showsError: Bool { backup.error != nil && (backup.stuck || !backup.running) }
-
   /// Shows [working] while [job] runs (a sign-in first, if needed), then what it said.
-  private func run(_ working: String, _ job: @escaping @MainActor () async throws -> String?) {
+  private func run(_ working: String, _ job: @escaping @MainActor () async throws -> String) {
     busy = true
     note = working
     Task { @MainActor in

@@ -33,6 +33,15 @@
 - Another device's changes (the owner's new folder never reached the iPad): while the app is on screen a live
   iCloud search runs (`ICloudLive`), which keeps iCloud fetching changes and catches up 2 s after a file arrives,
   instead of only a one-off search every half minute that could miss what iCloud hadn't fetched yet.
+- **iCloud backup moved to CloudKit** (the owner: a settings file sat at *Waiting…* in Files for 10+ minutes with
+  nothing slowing his phone; Apple Notes and GoodNotes sync in seconds). Each backup is a record in the private
+  database's `Backups` zone (`ICloudRecords`: `nb-<id>` / `settings`, fields kind, notebook, updated, device, name,
+  file asset), saved straight away with a clear answer: `quotaExceeded` → *Your iCloud is full*, network errors
+  retried, `notAuthenticated` → *iCloud is off*. Listing is `recordZoneChanges` without the files. The PDFs stay
+  in iCloud Drive (`Documents/`, seen in Files); older iCloud Drive backup files still restore and are removed as
+  each notebook is backed up again. The upload watching, `ICloudLive`, `Online`, `icloud_uploading` and
+  `icloud_probably_full` went. Needs the `Backup` record type in the container's Production schema (CloudKit
+  Console), and `CloudKit` in `icloud-services` (project.yml).
 - The owner asked to see the backups in Files: they're now in iCloud Drive › Tali's Notes › *Backup files*,
   named after the notebook with its properties in brackets (`Statics [n~id~updated~device].zip`,
   `ICloudNames.data(title:)`, `backupFolder`); the query searches the Documents scope too. Older hidden ones in
