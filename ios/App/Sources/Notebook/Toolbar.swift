@@ -297,21 +297,8 @@ struct MainToolbar: View {
       ToolStrip.Item(id: "insert", view: AnyView(InsertButton { toolsOpen = false; onInsert($0) })),
     ]
     if let memos { items.append(ToolStrip.Item(id: "voice", view: AnyView(MicButton(memos: memos) { toolsOpen = false; onVoice() }))) }
-    items.append(
-      ToolStrip.Item(
-        id: "keyboard",
-        view: AnyView(
-          Button {
-            toolsOpen = false
-            onKeyboard()
-          } label: {
-            Image(systemName: "keyboard").font(.system(size: 19)).foregroundStyle(c.ink).frame(width: compactTools ? 44 : 40, height: 44).contentShape(Rectangle())
-              .tallTouch()
-          }
-          .buttonStyle(PressStyle(scale: 0.9))
-          .padding(.vertical, -TallTouch.extra)
-          .accessibilityLabel(L("keyboard"))
-          .accessibilityIdentifier("tool-keyboard"))))
+    // Typing: a tool like Shapes; a tap on the page puts the text box there.
+    items.append(ToolStrip.Item(id: "keyboard", view: AnyView(toolButton(.text, icon: "keyboard", label: L("keyboard"), id: "keyboard"))))
     return items
   }
 
@@ -321,6 +308,7 @@ struct MainToolbar: View {
     case .lasso: "lasso"
     case .fill: "fill"
     case .laser: "laser"
+    case .text: "keyboard"
     case .shape: "shapes"
     case .pen: nil
     }
@@ -342,6 +330,7 @@ struct MainToolbar: View {
     case .eraser: "eraser"
     case .lasso: "lasso"
     case .laser: "laser.burst"
+    case .text: "keyboard"
     case .shape, .fill: "square.on.circle"
     case .pen: "square.grid.2x2"
     }
@@ -372,6 +361,8 @@ struct MainToolbar: View {
       } else {
         // The bar shrinks (colours and sizes go) or grows back calmly, the pens gliding with it.
         withAnimation(.spring(response: 0.36, dampingFraction: 0.94)) { tool = t }
+        // The keyboard no longer opens at once: she chooses where the text goes.
+        if t == .text { onKeyboard() }
         // Like the others, the first tap only picks the tool (the Shapes tool with the shape used
         // last); a second tap opens its panel (the owner, 3 Dec 2026).
         withAnimation(.easeOut(duration: 0.12)) { panel = nil }

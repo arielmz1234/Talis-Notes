@@ -31202,6 +31202,47 @@
         }
       }
     },
+    "tap_where_the_text_goes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap where the text goes, or drag to set its width"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca donde irá el texto, o arrastra para elegir su ancho"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touchez là où ira le texte, ou faites glisser pour choisir sa largeur"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque onde o texto vai ficar ou arraste para definir a largura"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط حيث تريد النص، أو اسحب لتحديد عرضه"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הקישו איפה שהטקסט יהיה, או גררו כדי לקבוע את הרוחב"
+          }
+        }
+      }
+    },
     "that_area_isn_t_closed_close": {
       "extractionState": "manual",
       "localizations": {

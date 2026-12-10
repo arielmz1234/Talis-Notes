@@ -13,6 +13,9 @@ enum Tool: Equatable {
   case fill
   /// Points at things with a glowing trail that fades away; nothing is kept.
   case laser
+  /// Typed text (Android's `Tool.TEXT`): a tap on the page puts a text box there and opens the
+  /// keyboard; a drag sets its width.
+  case text
 }
 
 /// A stroke as the page draws it: how PencilKit draws it (kept to its page), where, and for the
@@ -942,8 +945,8 @@ struct NoteCanvas: UIViewRepresentable {
         lastPenId = id
         let pen = parent.pens.first { $0.id == id } ?? PenSlot.defaults[0]
         tool = PKInkingTool(pen.type.ink, color: UIColor(argb: pen.inkColor), width: InkWidth.toolWidth(pen.size, pen.type.ink))
-      case .eraser, .lasso, .shape, .fill, .laser:
-        // Our own eraser, lasso, Shapes, Fill and laser (Android's): the canvas doesn't draw while they're in use.
+      case .eraser, .lasso, .shape, .fill, .laser, .text:
+        // Our own eraser, lasso, Shapes, Fill, laser and Text (Android's): the canvas doesn't draw while they're in use.
         tool = PKInkingTool(.monoline, color: .clear, width: 1)
       }
       var toolChanged = false
@@ -1103,7 +1106,7 @@ struct NoteCanvas: UIViewRepresentable {
     /// the zoom moved the writing while the page under it jumped to its end at once (the tiles are
     /// placed with actions off), so hiding the toolbars and the slide strip made the page jump (the
     /// owner's video, 8 Dec 2026).
-    func glideCamera(to zoom: CGFloat, offset: CGPoint, anchor: CGPoint, duration: Double, easeInOut: Bool = false) {
+    func glideCamera(to zoom: CGFloat, offset: CGPoint, anchor: CGPoint, duration: Double, easeInOut: Bool = false, done: (() -> Void)? = nil) {
       guard let canvas else { return }
       cameraGlide?.stop()
       let z0 = canvas.zoomScale
@@ -1116,6 +1119,7 @@ struct NoteCanvas: UIViewRepresentable {
         if abs(canvas.zoomScale - z) > 0.00001 { canvas.setZoomScale(z, animated: false) }
         let s = CGPoint(x: s0.x + (s1.x - s0.x) * e, y: s0.y + (s1.y - s0.y) * e)
         canvas.setContentOffset(CGPoint(x: anchor.x * z - s.x, y: anchor.y * z - s.y), animated: false)
+        if p >= 1 { done?() }
       }
       cameraGlide = g
       g.start()

@@ -27,6 +27,17 @@
   the file and hands over a local copy, as Files and Mail do. Backup restore still uses
   `.fileImporter` (zips, folders). Built in CI; not tried with Google Drive on a device.
 
+## 10 Dec 2026, later: the keyboard is a tool, placed like a shape
+
+- The owner: the keyboard button opened a box at once; now it's a tool (`Tool.text`, lit like the
+  others; the hint `tap_where_the_text_goes`). A pen tap (or a finger tap) on the page puts a box
+  there and opens the keyboard; a tap on a box opens it; a pen drag draws a dashed box
+  (`showTextPlace`, through `OwnInk.text`) and makes a sized box that wide and tall (`placeText`).
+  If the letters would show under 20 pt (`typeMin`), the page first glides in round the spot
+  (`glideCamera(done:)`), then the box opens and `showForTyping` lifts it clear of the keyboard.
+  The tool stays on until another is picked. Same as Android (item 134). Built in CI; not run on a
+  device.
+
 ## 10 Dec 2026: a folder carried into the folder on screen glides into place
 
 - The owner: a folder carried from the side menu and let go beside a tile in the grid arrived on

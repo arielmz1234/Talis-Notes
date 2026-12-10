@@ -675,10 +675,9 @@ struct NotebookView: View {
     MainToolbar(
       pens: $pens, tool: $tool, panel: $panel, shape: shapeSource, lasso: lassoShot ? .screenshot : lassoRect ? .rectangle : lassoFree ? .freeForm : .lasso,
       onKeyboard: {
+        // The Text tool was picked: she taps where the text goes.
         panel = nil
-        // Straight to the canvas: through `command`, a press while an earlier one was still waiting
-        // to be taken changed nothing, and now and then no box opened (the owner, 2 Dec 2026).
-        if let c = bridge.coordinator { c.startNewText() } else { command = .newText }
+        show(L("tap_where_the_text_goes"))
       }, onInsert: { panel = nil; inserting = $0 }, memos: memos,
       onVoice: { panel = nil; memos.mic(hint: show) }, showColors: showColors, compactTools: compact,
       toolsRoom: PhoneWriting.narrowerForTests ?? toolsRoom, darkPaper: dark, onStripWidth: { rowWidths.strip = $0 },

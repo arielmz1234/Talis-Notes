@@ -9,6 +9,8 @@ import UIKit
 /// the canvas has drawn the kept stroke. The laser is drawn here too.
 enum OwnInk {
   case laser
+  /// The Text tool: where the touch lands, a text box (a drag sets its width).
+  case text
   case straight(PenSlot)
   case trace(PenSlot)
 }
@@ -43,6 +45,7 @@ extension NoteCanvas.Coordinator {
     guard !parent.viewOnly else { return nil }
     switch parent.tool {
     case .laser: return .laser
+    case .text: return .text
     case .pen(let id):
       let pen = parent.pens.first { $0.id == id } ?? PenSlot.defaults[0]
       return pen.straight ? .straight(pen) : .trace(pen)
@@ -84,6 +87,10 @@ extension NoteCanvas.Coordinator {
     own.mode = ownInk
     switch own.mode {
     case .laser: laserBegan(worldPoint(of: t))
+    case .text:
+      own.start = worldPoint(of: t)
+      own.end = own.start
+      textPlaceDragged = false
     case .straight(let pen):
       own.began = Date()
       own.start = worldPoint(of: t)
@@ -106,6 +113,9 @@ extension NoteCanvas.Coordinator {
     let touches = e.coalescedTouches(for: t) ?? [t]
     switch own.mode {
     case .laser: laserMoved(touches.map(worldPoint(of:)))
+    case .text:
+      own.end = worldPoint(of: touches.last ?? t)
+      showTextPlace(from: own.start, to: own.end)
     case .straight(let pen):
       own.end = StraightLine.end(from: own.start, to: worldPoint(of: touches.last ?? t))
       showLive(pen, StraightLine.inputs(own.start, own.end))
@@ -148,6 +158,8 @@ extension NoteCanvas.Coordinator {
     own.mode = nil
     switch mode {
     case .laser: laserEnded()
+    case .text:
+      textPlaceEnded(from: own.start, to: own.end, cancelled: cancelled)
     case .straight(let pen):
       forgetArrowLine()
       if cancelled { clearLive() } else { hand(pen, StraightLine.inputs(own.start, own.end), began: own.began) }

@@ -29,6 +29,10 @@ struct TextEditState {
   var wrapAt: Float = 0
   /// Where the on-screen keyboard is (screen coordinates), while it's up.
   var keyboard: CGRect?
+  /// The Text tool being dragged: the box it will make, dashed.
+  let placing = CAShapeLayer()
+  /// Whether the Text tool's touch has slid far enough to be a drag (a box of that width).
+  var placeDragged = false
 
   /// The editor's own views: a touch on one of them is the editor's, not "done".
   var ownViews: [UIView] { [view].compactMap { $0 } + handles }
@@ -51,6 +55,12 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     tap.delegate = self
     v.addGestureRecognizer(tap)
     textEdit.tap = tap
+    let placing = textEdit.placing
+    placing.fillColor = UIColor.clear.cgColor
+    placing.lineWidth = 1.5
+    placing.lineDashPattern = [6, 5]
+    placing.zPosition = 12
+    v.layer.addSublayer(placing)
     // The keyboard's place, so a box being typed in is kept above it.
     for name in [UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
       NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoved(_:)), name: name, object: nil)
@@ -152,6 +162,11 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     }
     // A finger that writes taps as the pen does (the lasso's own touch picks up).
     if fingersDraw { return }
+    // The Text tool: a finger tap puts a new box there.
+    if parent.tool == .text {
+      placeText(at: Pt(p))
+      return
+    }
     // A finger tap only picks something up with the lasso (taps picking things up by accident were
     // a nuisance); elsewhere it just lets go of what's picked up.
     if parent.tool == .lasso, !LassoSettings.shot, let item = item(at: Pt(p), anyLock: LassoSettings.pickLocked, filter: LassoSettings.hits) {
@@ -198,6 +213,99 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     textEdit.wrapAt = t.width
     beginEditing(t, typing: true)
   }
+
+  var textPlaceDragged: Bool {
+    get { textEdit.placeDragged }
+    set { textEdit.placeDragged = newValue }
+  }
+
+  /// The Text tool being dragged from [a] to [b] (world units): the box it will make, dashed in the accent.
+  func showTextPlace(from a: Pt, to b: Pt) {
+    guard let canvas else { return }
+    let z = canvas.zoomScale
+    if !textEdit.placeDragged, CGFloat(hypot(b.x - a.x, b.y - a.y)) * z < 16 { return }
+    textEdit.placeDragged = true
+    let r = CGRect(x: CGFloat(min(a.x, b.x)) * z, y: CGFloat(min(a.y, b.y)) * z, width: CGFloat(abs(b.x - a.x)) * z, height: CGFloat(abs(b.y - a.y)) * z)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    textEdit.placing.strokeColor = SelectionChromeView.accent.cgColor
+    textEdit.placing.path = UIBezierPath(roundedRect: r, cornerRadius: 8).cgPath
+    CATransaction.commit()
+  }
+
+  /// The Text tool lifted: a tap opens the box there or puts a new one there; a drag makes a box that wide.
+  func textPlaceEnded(from a: Pt, to b: Pt, cancelled: Bool) {
+    let dragged = textEdit.placeDragged
+    textEdit.placeDragged = false
+    textEdit.placing.path = nil
+    guard !cancelled, !parent.viewOnly else { return }
+    if dragged {
+      placeText(at: Pt(min(a.x, b.x), min(a.y, b.y)), box: CGSize(width: CGFloat(abs(b.x - a.x)), height: CGFloat(abs(b.y - a.y))))
+      return
+    }
+    let p = CGPoint(x: CGFloat(a.x), y: CGFloat(a.y))
+    if let t = texts.last(where: { !$0.locked && TextLook.frame($0).insetBy(dx: -6, dy: -6).contains(p) }) {
+      if textEdit.editing?.id == t.id { return }
+      finishText()
+      clearSelection()
+      editText(t)
+      return
+    }
+    placeText(at: a)
+  }
+
+  /// The Text tool put down at [p] (the middle of the first line there), or a box dragged out from
+  /// [p] (its top-left) of size [box] (Android's `placeText`). It opens for typing straight away. If
+  /// the letters would show smaller than `typeMin` points, the page first zooms in round the spot
+  /// (it stays under the pen); then, as for any box, the page moves only as much as keeps its first
+  /// lines clear of the keyboard and the toolbars.
+  func placeText(at p: Pt, box: CGSize? = nil) {
+    guard let canvas, !parent.viewOnly else { return }
+    finishText()
+    clearSelection()
+    let size = TextRow.defaultSize
+    let lineH = size * TextRow.line
+    let z0 = Float(max(canvas.zoomScale, 0.01))
+    let pen = shapePen
+    let color = pen.color | Int32(bitPattern: 0xFF00_0000)
+    let viewRight = Float(canvas.contentOffset.x + canvas.bounds.width) / z0
+    let boxW = box.map { max(Float($0.width), Self.minBox) }
+    var left = box != nil ? p.x : p.x - size * 0.1
+    var top = box != nil ? p.y : p.y - lineH / 2
+    var right = boxW.map { left + $0 } ?? min(viewRight - Self.startLeft / z0, left + 1100)
+    if paged {
+      let r = layout.rect(min(max(layout.indexAt(top + lineH / 2), 0), pageCount - 1))
+      let inset: Float = 8
+      left = min(max(left, r.left + inset), max(r.left + inset, r.right - inset - 40))
+      top = min(max(top, r.top + inset), max(r.top + inset, r.bottom - lineH - inset))
+      right = boxW.map { min(left + $0, r.right - inset) } ?? min(right, r.right - inset)
+    }
+    let w = boxW != nil ? max(right - left, Self.minBox) : min(max(right - left, 200), 1100)
+    let h = box.map { Float($0.height) > lineH ? Float($0.height) : 0 } ?? 0
+    var t = TextRow(text: "", x: left, y: top, width: w, height: h, fontSize: size, color: color, sized: box != nil)
+    t.id = newId()
+    let open = { [weak self] in
+      guard let self else { return }
+      self.textEdit.original = nil
+      self.textEdit.hugs = box == nil
+      self.textEdit.wrapAt = t.width
+      self.beginEditing(t, typing: true)
+    }
+    let z = CGFloat(max(z0, min(Self.typeMin / size, Float(canvas.maximumZoomScale))))
+    guard z > CGFloat(z0) + 0.001 else {
+      open()
+      return
+    }
+    // Zoomed in round the spot, then the box opens (and is lifted clear of the keyboard as usual).
+    let anchor = CGPoint(x: CGFloat(p.x), y: CGFloat(p.y))
+    let onScreen = CGPoint(x: anchor.x * CGFloat(z0) - canvas.contentOffset.x, y: anchor.y * CGFloat(z0) - canvas.contentOffset.y)
+    glideCamera(to: z, offset: CGPoint(x: anchor.x * z - onScreen.x, y: anchor.y * z - onScreen.y), anchor: anchor, duration: 0.26, done: open)
+  }
+
+  /// The smallest the letters of a new box show while she types (points): smaller, the page zooms in.
+  static let typeMin: Float = 20
+  /// The narrowest box the Text tool makes when dragged (world units).
+  static let minBox: Float = 80
 
   /// Where a new box can start at [left], from [top] down, without landing on a box already there, or
   /// its bar (the [barRoom] above it) covering one (the owner, 2 Dec 2026; Android's `clearOfText`):
