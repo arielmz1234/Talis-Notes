@@ -370,6 +370,7 @@ class NotesRepository(private val context: Context) {
           put("created", System.currentTimeMillis())
           put("position", _folders.value.size)
           put("parent_id", parentId)
+          put("updated", System.currentTimeMillis())
         },
       )
       reload()
@@ -379,7 +380,15 @@ class NotesRepository(private val context: Context) {
   fun renameFolder(id: String, name: String) {
     scope.launch {
       val parent = db.readableDatabase.rawQuery("SELECT parent_id FROM folders WHERE id=?", arrayOf(id)).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null }
-      db.writableDatabase.update("folders", ContentValues().apply { put("name", freeFolderName(name, parent, except = id)) }, "id=?", arrayOf(id))
+      db.writableDatabase.update(
+        "folders",
+        ContentValues().apply {
+          put("name", freeFolderName(name, parent, except = id))
+          put("updated", System.currentTimeMillis())
+        },
+        "id=?",
+        arrayOf(id),
+      )
       reload()
     }
   }
@@ -396,6 +405,8 @@ class NotesRepository(private val context: Context) {
       val (name, from) = w.rawQuery("SELECT name, parent_id FROM folders WHERE id=?", arrayOf(id)).use { c -> if (c.moveToFirst()) c.getString(0) to (if (c.isNull(1)) null else c.getString(1)) else null } ?: return@launch
       val others = w.rawQuery("SELECT id FROM folders WHERE IFNULL(parent_id, '') = ? AND id != ? ORDER BY position, created", arrayOf(parentId ?: "", id)).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
       val at = index ?: if (from != parentId) others.size else null
+      // The folders renumbered here carry the time too: the order moves to other devices as a whole.
+      val now = System.currentTimeMillis()
       w.beginTransaction()
       try {
         w.update(
@@ -403,12 +414,23 @@ class NotesRepository(private val context: Context) {
           ContentValues().apply {
             put("parent_id", parentId)
             put("name", freeFolderName(name, parentId, except = id))
+            put("updated", now)
           },
           "id=?",
           arrayOf(id),
         )
         if (at != null) {
-          others.toMutableList().apply { add(at.coerceIn(0, size), id) }.forEachIndexed { i, f -> w.update("folders", ContentValues().apply { put("position", i) }, "id=?", arrayOf(f)) }
+          others.toMutableList().apply { add(at.coerceIn(0, size), id) }.forEachIndexed { i, f ->
+            w.update(
+              "folders",
+              ContentValues().apply {
+                put("position", i)
+                put("updated", now)
+              },
+              "id=?",
+              arrayOf(f),
+            )
+          }
         }
         w.setTransactionSuccessful()
       } finally {
@@ -451,7 +473,15 @@ class NotesRepository(private val context: Context) {
 
   private fun updateFolder(id: String, fill: ContentValues.() -> Unit) {
     scope.launch {
-      db.writableDatabase.update("folders", ContentValues().apply(fill), "id=?", arrayOf(id))
+      db.writableDatabase.update(
+        "folders",
+        ContentValues().apply {
+          fill()
+          put("updated", System.currentTimeMillis())
+        },
+        "id=?",
+        arrayOf(id),
+      )
       reload()
       _revision.value++
     }
@@ -771,6 +801,35 @@ class NotesRepository(private val context: Context) {
       databaseFile.copyTo(target, overwrite = true)
     }
 
+  /**
+   * After taking other devices' folder places: a folder whose parent isn't here goes to the top, and
+   * folders that ended up inside each other (one device moved A into B, another B into A) are
+   * untangled, the first found going to the top.
+   */
+  private fun untangleFolders(w: android.database.sqlite.SQLiteDatabase) {
+    val parent = w.rawQuery("SELECT id, parent_id FROM main.folders", null).use { c ->
+      buildMap { while (c.moveToNext()) put(c.getString(0), if (c.isNull(1)) null else c.getString(1)) }
+    }.toMutableMap()
+    for (id in parent.keys.toList()) {
+      val p = parent[id] ?: continue
+      if (p !in parent) {
+        parent[id] = null
+        w.execSQL("UPDATE main.folders SET parent_id = NULL WHERE id = ?", arrayOf(id))
+        continue
+      }
+      val seen = hashSetOf(id)
+      var at: String? = p
+      while (at != null) {
+        if (!seen.add(at)) {
+          parent[id] = null
+          w.execSQL("UPDATE main.folders SET parent_id = NULL WHERE id = ?", arrayOf(id))
+          break
+        }
+        at = parent[at]
+      }
+    }
+  }
+
   /** What a restore did, for the message she sees. */
   data class MergeResult(val added: Int, val updated: Int, val kept: Int, val changed: Set<String>)
 
@@ -798,8 +857,20 @@ class NotesRepository(private val context: Context) {
           val landscapeCol = if ("landscape" in bkNotebook) "landscape" else "0"
           val kindCol = if ("kind" in bkNotebook) "kind" else "NULL"
           val aspectCol = if ("page_aspect" in bkNotebook) "page_aspect" else "NULL"
-          val parentCol = if ("parent_id" in columns(w, "folders")) "parent_id" else "NULL"
-          w.execSQL("INSERT OR IGNORE INTO folders (id,name,color,created,position,parent_id) SELECT id,name,color,created,position,$parentCol FROM bk.folders")
+          val bkFolders = columns(w, "folders")
+          val parentCol = if ("parent_id" in bkFolders) "parent_id" else "NULL"
+          val updatedCol = if ("updated" in bkFolders) "updated" else "0"
+          w.execSQL("INSERT OR IGNORE INTO folders (id,name,color,created,position,parent_id,updated) SELECT id,name,color,created,position,$parentCol,$updatedCol FROM bk.folders")
+          // A folder both have takes the other device's name, colour, place and order when it
+          // changed them more recently (backups from before 1.0.89 have no times and never win).
+          if ("updated" in bkFolders) {
+            fun from(col: String) = "(SELECT b.$col FROM bk.folders b WHERE b.id = main.folders.id)"
+            w.execSQL(
+              "UPDATE main.folders SET name = ${from("name")}, color = ${from("color")}, position = ${from("position")}, parent_id = ${from(parentCol)}, updated = ${from("updated")} " +
+                "WHERE id IN (SELECT b.id FROM bk.folders b JOIN main.folders m ON m.id = b.id WHERE b.updated > m.updated)"
+            )
+            untangleFolders(w)
+          }
           // A PDF that was only being looked at (never saved) isn't brought back.
           val notDraft = if ("draft" in bkNotebook) " AND b.draft = 0" else ""
           w.rawQuery("SELECT b.id, m.id IS NOT NULL, b.updated > IFNULL(m.updated, 0) FROM bk.notebooks b LEFT JOIN main.notebooks m ON m.id = b.id WHERE b.deleted IS NULL$notDraft", null).use { c ->

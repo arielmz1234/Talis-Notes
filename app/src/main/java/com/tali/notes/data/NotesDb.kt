@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper
 /** Plain SQLite: notebooks, folders and items; no code generation, fast on older tablets. */
 class NotesDb(context: Context, name: String = "notes.db") : SQLiteOpenHelper(context, name, null, VERSION) {
   companion object {
-    const val VERSION = 8
+    const val VERSION = 9
   }
 
   override fun onConfigure(db: SQLiteDatabase) {
@@ -80,10 +80,13 @@ class NotesDb(context: Context, name: String = "notes.db") : SQLiteOpenHelper(co
     if (oldVersion < 7) db.execSQL("ALTER TABLE notebooks ADD COLUMN kind TEXT")
     // A PDF or picture added on its own: its pages' shape (width over height); NULL is A4.
     if (oldVersion < 8) db.execSQL("ALTER TABLE notebooks ADD COLUMN page_aspect REAL")
+    // When a folder was last renamed, recoloured, moved or reordered (0 before this version): a
+    // merge takes another device's folder only when it changed it more recently.
+    if (oldVersion < 9 && oldVersion >= 2) db.execSQL("ALTER TABLE folders ADD COLUMN updated INTEGER NOT NULL DEFAULT 0")
   }
 
   private fun createFolders(db: SQLiteDatabase) {
-    db.execSQL("CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL, color INTEGER NOT NULL, created INTEGER NOT NULL, position INTEGER NOT NULL, parent_id TEXT)")
+    db.execSQL("CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL, color INTEGER NOT NULL, created INTEGER NOT NULL, position INTEGER NOT NULL, parent_id TEXT, updated INTEGER NOT NULL DEFAULT 0)")
   }
 }
 
