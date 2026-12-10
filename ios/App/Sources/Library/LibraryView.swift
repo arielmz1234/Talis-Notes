@@ -727,15 +727,15 @@ struct LibraryView: View {
         )
         .task { pdfNote = unreadablePdfNote() }
       }
-      // Nothing backed up yet: a nudge to connect Google Drive (Android's `BackupBanner`).
+      // Nothing backed up yet: a nudge to Backups (Android's `BackupBanner`).
       if nudge && lib.shelf != .trash && picked == nil {
         BackupBanner(
           phone: phone,
+          onOpen: { show(.backups) },
           onClose: {
             _ = SeenTips.add(BackupBanner.seenId)
             withAnimation(.easeOut(duration: 0.2)) { nudge = false }
-          },
-          onFinished: { withAnimation(.easeOut(duration: 0.2)) { nudge = false } }
+          }
         )
         .padding(.top, 16)
         .transition(.opacity.combined(with: .move(edge: .top)))

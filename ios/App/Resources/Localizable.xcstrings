@@ -1887,6 +1887,47 @@
         }
       }
     },
+    "back_them_up_to_icloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back them up to iCloud, Google Drive or a file, and they'll keep backing up by themselves."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haz una copia en iCloud, Google Drive o un archivo, y se seguirán copiando solas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sauvegardez-les sur iCloud, Google Drive ou dans un fichier, et ils se sauvegarderont tout seuls ensuite."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faça backup no iCloud, no Google Drive ou em um arquivo, e eles continuarão sendo salvos sozinhos."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "احفظ نسخة منها في iCloud أو Google Drive أو في ملف، وستتابع حفظ نفسها بنفسها."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אפשר לגבות אותן ל-iCloud, ל-Google Drive או לקובץ, והן ימשיכו להיגבות לבד."
+          }
+        }
+      }
+    },
     "back_to_notebooks": {
       "extractionState": "manual",
       "localizations": {
@@ -23367,6 +23408,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "נשלח לרקע"
+          }
+        }
+      }
+    },
+    "set_up_backup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back up"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacer copia"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sauvegarder"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fazer backup"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسخ احتياطي"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "גיבוי"
           }
         }
       }

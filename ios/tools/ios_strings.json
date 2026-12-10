@@ -190,5 +190,21 @@
     "pt-BR": "Salvo neste dispositivo, aguardando o iCloud enviar. Se continuar assim, veja se há espaço no iCloud (Ajustes › seu nome › iCloud).",
     "ar": "حُفظ على هذا الجهاز، بانتظار أن يرفعه iCloud. إذا استمر ذلك، تحقّق من وجود مساحة في iCloud (الإعدادات › اسمك › iCloud).",
     "he": "נשמר במכשיר הזה, ממתין ש-iCloud יעלה אותו. אם זה נשאר כך, כדאי לבדוק שיש מקום ב-iCloud (הגדרות › השם שלך › iCloud)."
+  },
+  "back_them_up_to_icloud": {
+    "en": "Back them up to iCloud, Google Drive or a file, and they'll keep backing up by themselves.",
+    "es": "Haz una copia en iCloud, Google Drive o un archivo, y se seguirán copiando solas.",
+    "fr": "Sauvegardez-les sur iCloud, Google Drive ou dans un fichier, et ils se sauvegarderont tout seuls ensuite.",
+    "pt-BR": "Faça backup no iCloud, no Google Drive ou em um arquivo, e eles continuarão sendo salvos sozinhos.",
+    "ar": "احفظ نسخة منها في iCloud أو Google Drive أو في ملف، وستتابع حفظ نفسها بنفسها.",
+    "he": "אפשר לגבות אותן ל-iCloud, ל-Google Drive או לקובץ, והן ימשיכו להיגבות לבד."
+  },
+  "set_up_backup": {
+    "en": "Back up",
+    "es": "Hacer copia",
+    "fr": "Sauvegarder",
+    "pt-BR": "Fazer backup",
+    "ar": "نسخ احتياطي",
+    "he": "גיבוי"
   }
 }

@@ -19,6 +19,10 @@
   `ICloudNames.data(title:)`, `backupFolder`); the query searches the Documents scope too. Older hidden ones in
   `Backups/` are still read and replaced by a named one the next time that notebook goes up. PDF markers stay
   hidden. Backups' iCloud *How it works* says where they are.
+- The library's "not backed up" banner is no longer about Google Drive only: *Back them up to iCloud, Google Drive
+  or a file…* (`back_them_up_to_icloud`), and a tap (or *Back up* on a tablet, `set_up_backup`) opens Backups
+  instead of Google's sign-in. It goes once any backup is on, or a backup file is saved, as before. Android
+  keeps its Drive banner (no iCloud there).
 - Files' *Open With* didn't list the app for a PDF in iCloud Drive: it lists only apps that open files in
   place, so `LSSupportsOpeningDocumentsInPlace` is true and `Incoming.open` copies the file at once
   (security-scoped, coordinated) and reads the copy. Also opens .ppt and PowerPoint templates, and backup

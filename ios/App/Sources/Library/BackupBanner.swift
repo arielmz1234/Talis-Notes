@@ -1,17 +1,13 @@
 import SwiftUI
 
-/// Above the notebooks while nothing is backed up (Android's `BackupBanner`): one tap goes to
-/// Google's sign-in and turns on Google Drive backup, which then keeps backing up by itself. The ×
-/// puts it away for good ([onClose]); Backups still has every way to back up. Once Drive is on it
-/// says so for a moment and goes ([onFinished]).
+/// Above the notebooks while nothing is backed up (Android's `BackupBanner`): a tap opens Backups
+/// ([onOpen]), where she picks iCloud, Google Drive or a file. The × puts it away for good ([onClose]);
+/// once any backup is on, the library takes it away by itself.
 struct BackupBanner: View {
   var phone: Bool
+  var onOpen: () -> Void
   var onClose: () -> Void
-  var onFinished: () -> Void
   @Environment(\.tali) private var c
-  @State private var busy: String?
-  @State private var result: String?
-  private var drive: CloudBackup { CloudBackup.drive }
 
   /// The tip id that keeps it away once closed (Android's `BACKUP_NUDGE`).
   static let seenId = "backup-nudge"
@@ -23,13 +19,13 @@ struct BackupBanner: View {
       Spacer().frame(width: 12)
       VStack(alignment: .leading, spacing: 2) {
         Text(L("your_notebooks_aren_t_backed_up")).font(TaliType.titleSmall).foregroundStyle(c.ink)
-        WorkingText(busy ?? result ?? L("connect_your_google_drive_to_back"), font: TaliType.bodySmall, color: busy != nil || result != nil ? c.blue : c.inkMuted)
+        Text(L("back_them_up_to_icloud")).font(TaliType.bodySmall).foregroundStyle(c.inkMuted).fixedSize(horizontal: false, vertical: true)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       // On a phone the whole banner is the button; a tablet has room for one too.
       if !phone {
         Spacer().frame(width: 10)
-        Button(L("connect_drive")) { connect() }.buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("backup-banner-connect")
+        Button(L("set_up_backup"), action: onOpen).buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("backup-banner-open")
       }
       Spacer().frame(width: 2)
       Button(action: onClose) {
@@ -42,30 +38,8 @@ struct BackupBanner: View {
     .background(RoundedRectangle(cornerRadius: 16).fill(LinearGradient(colors: [c.accentSoft, c.blueSoft], startPoint: .leading, endPoint: .trailing)))
     .overlay(RoundedRectangle(cornerRadius: 16).stroke(c.lilac, lineWidth: 1))
     .contentShape(Rectangle())
-    .onTapGesture { connect() }
+    .onTapGesture(perform: onOpen)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("backup-banner")
-  }
-
-  private func connect() {
-    guard busy == nil else { return }
-    busy = L("backing_up_to_drive")
-    Task { @MainActor in
-      do {
-        try await drive.connect()
-        result = L("backed_up_to_google_drive")
-      } catch where drive.isCancel(error) {
-        result = nil
-      } catch {
-        CrashLog.shared.recovered(error)
-        result = drive.describe(error).text
-      }
-      busy = nil
-      // Drive is on: say so for a moment, then step aside.
-      if drive.enabled {
-        try? await Task.sleep(for: .seconds(2.5))
-        onFinished()
-      }
-    }
   }
 }
