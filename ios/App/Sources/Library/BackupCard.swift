@@ -272,7 +272,7 @@ private struct CloudSection: View {
             if on {
               run(words.backingUp) {
                 try await backup.connect()
-                return words.backedUp
+                return backup.uploading ? nil : words.backedUp
               }
             } else {
               backup.turnOff()
@@ -290,7 +290,8 @@ private struct CloudSection: View {
           Button(L("back_up_now")) {
             run(words.backingUp) {
               try await backup.backUpNow()
-              return words.backedUp
+              // Still going up to iCloud: the live line says so, then "Last backup: just now".
+              return backup.uploading ? nil : words.backedUp
             }
           }
           .buttonStyle(QuietButtonStyle()).disabled(busy)
@@ -322,7 +323,7 @@ private struct CloudSection: View {
   private var showsError: Bool { backup.error != nil && (backup.stuck || !backup.running) }
 
   /// Shows [working] while [job] runs (a sign-in first, if needed), then what it said.
-  private func run(_ working: String, _ job: @escaping @MainActor () async throws -> String) {
+  private func run(_ working: String, _ job: @escaping @MainActor () async throws -> String?) {
     busy = true
     note = working
     Task { @MainActor in
