@@ -383,7 +383,13 @@ private fun DriveCard(onRun: (String, suspend () -> String) -> Unit, describe: (
         }
       }
       QuietButton(stringResource(R.string.restore_from_drive), color = restoreColor()) {
-        withToken(later(R.string.restoring_from_drive)) { token -> describe(DriveBackup.restore(context, token)) }
+        withToken(later(R.string.restoring_from_drive)) { token ->
+          // Restored from Drive, it keeps backing up there too (the owner, 10 Dec 2026: the card
+          // and the banner still said Drive wasn't connected).
+          val r = DriveBackup.restore(context, token)
+          DriveBackup.enable(context)
+          describe(r)
+        }
       }
     }
   }
