@@ -241,7 +241,9 @@ struct LibraryView: View {
     case .folder(let id):
       guard let f = lib.folder(id) else { return false }
       if case .beside(let neighbour, _, _) = target {
-        return neighbour != id && FolderTree.canMove(id, into: into, in: lib.folders) && besideIndex(f, target) != nil
+        // Beside a folder of its own list is always fine: they make way live, and its own place changes nothing.
+        let sameList = f.parentId.flatMap { p in lib.folder(p) != nil ? p : nil } == into
+        return neighbour != id && FolderTree.canMove(id, into: into, in: lib.folders) && (sameList || besideIndex(f, target) != nil)
       }
       return f.parentId != into && FolderTree.canMove(id, into: into, in: lib.folders)
     }
@@ -857,7 +859,8 @@ struct LibraryView: View {
     let items = lib.shown
     let open = lib.openFolder
     let allFolders = lib.shelf == .allFolders
-    let subfolders: [Folder] = (open == nil && !allFolders) || !lib.search.isEmpty ? [] : lib.folders.filter { $0.parentId == open?.id }
+    // A folder carried along the tiles takes its new place live, the others making way.
+    let subfolders: [Folder] = (open == nil && !allFolders) || !lib.search.isEmpty ? [] : carry.shown(lib.folders).filter { $0.parentId == open?.id }
     if lib.notebooks.isEmpty && lib.shelf != .trash && lib.folders.isEmpty {
       EmptyLibrary { show(.newNotebook) }
     } else if items.isEmpty && !lib.search.isEmpty {
@@ -929,6 +932,8 @@ struct LibraryView: View {
           }
         }
       }
+      // Folders making way for a carried one glide.
+      .animation(.spring(response: 0.3, dampingFraction: 0.85), value: carry.shuffle)
     }
   }
 

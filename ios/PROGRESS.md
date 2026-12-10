@@ -1,5 +1,10 @@
 # Progress
 
+## 10 Dec 2026: folders make way live while carried
+
+- A folder carried to another folder's edge takes that place in the grid and the side menu at once, the others springing aside (`LibraryCarry.shuffle`, `shown(_:)`); let go, it lands where it shows. The accent line with a dot is gone (the owner's request). Same as Android 1.0.88.
+- Built in CI; not run on a device.
+
 ## How to pick this up
 
 1. Read `BRIEF.md`, `PLAN.md`, this file, `OWNER_TODO.md`.

@@ -51,6 +51,7 @@ struct Sidebar: View {
       }
       ForEach(tree, id: \.folder.id) { f, depth in folderRow(f).padding(.leading, CGFloat(depth) * 16) }
     }
+    .animation(.spring(response: 0.3, dampingFraction: 0.85), value: carry?.shuffle)
     .holdsCards(
       holdSpots, allowed: { key in lib.folders.contains { $0.id == (key.base as? String) } },
       carry: carry, fromSidebar: true,
@@ -258,8 +259,10 @@ struct Sidebar: View {
 
   /// Folders in tree order; ones inside a folded folder are hidden.
   private var tree: [(folder: Folder, depth: Int)] {
-    FolderTree.ordered(lib.folders).filter { f, _ in
-      !FolderTree.path(to: f.parentId, in: lib.folders).contains { collapsed.contains($0.id) }
+    // A folder carried along others takes its new place live (`LibraryCarry.shown`).
+    let folders = carry?.shown(lib.folders) ?? lib.folders
+    return FolderTree.ordered(folders).filter { f, _ in
+      !FolderTree.path(to: f.parentId, in: folders).contains { collapsed.contains($0.id) }
     }
   }
 }

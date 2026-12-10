@@ -60,11 +60,22 @@ final class LibraryCarry {
   @ObservationIgnored private(set) var landedAt: CGPoint = .zero
   /// The drop target under the finger, lit up.
   private(set) var over: DropTarget?
-  /// Where a carried folder let go now would land beside another, in the window: a line.
-  private(set) var line: Seg?
-  struct Seg: Equatable {
-    var a: CGPoint
-    var b: CGPoint
+  /// Where the carried folder shows among the folders beside it while it's carried along them: they
+  /// make way live (the owner, 10 Dec 2026; no line any more), and it lands there when let go. It
+  /// stays put over its own place or the middle of another folder.
+  private(set) var shuffle: DropTarget?
+
+  /// [folders] as shown while a folder is carried: the carried one in its new place among them.
+  func shown(_ folders: [Folder]) -> [Folder] {
+    guard case .folder(let id)? = item, case .beside(let neighbour, let after, let parent)? = shuffle,
+      let f = folders.first(where: { $0.id == id })
+    else { return folders }
+    var rest = folders.filter { $0.id != id }
+    guard let n = rest.firstIndex(where: { $0.id == neighbour }) else { return folders }
+    var moved = f
+    moved.parentId = parent
+    rest.insert(moved, at: n + (after ? 1 : 0))
+    return rest
   }
   /// The folder a folder sits in (nil at the top level), for a folder carried beside it.
   @ObservationIgnored var parentOf: (String) -> String? = { _ in nil }
@@ -118,7 +129,7 @@ final class LibraryCarry {
     }
     at = p
     over = nil
-    line = nil
+    shuffle = nil
     withAnimation(.easeOut(duration: 0.16)) { self.item = item }
     UIImpactFeedbackGenerator(style: .light).impactOccurred()
   }
@@ -126,12 +137,12 @@ final class LibraryCarry {
   func move(to p: CGPoint) {
     at = p
     guard let item else { return }
-    let aim = target(at: p, carrying: item)
-    let now = aim?.0
+    let now = target(at: p, carrying: item)
     if now != over {
       withAnimation(.spring(response: 0.28, dampingFraction: 0.7)) {
         over = now
-        line = aim?.1
+        // By a folder's edge: the folders there make way for it.
+        if case .beside = now { shuffle = now }
       }
       if now != nil { UISelectionFeedbackGenerator().selectionChanged() }
     }
@@ -142,22 +153,22 @@ final class LibraryCarry {
     guard let item else { return }
     if let p { move(to: p) }
     landedAt = CGPoint(x: at.x + grab.width, y: at.y + grab.height)
-    let moved = over.map { onDrop(item, $0) } ?? false
+    // Let go over nothing (or its own place), it lands where it shows among its folders.
+    let moved = (over ?? shuffle).map { onDrop(item, $0) } ?? false
     if moved { UINotificationFeedbackGenerator().notificationOccurred(.success) }
     withAnimation(.easeOut(duration: moved ? 0.14 : 0.2)) {
       self.item = nil
       over = nil
-      line = nil
+      shuffle = nil
     }
   }
 
   /// The drop target under [p] (in the window) that [item] may go to, in whichever list it's over,
-  /// with the line to show when it goes beside a folder. A folder by a folder's edge goes beside it;
-  /// nothing lights where that would change nothing.
-  private func target(at p: CGPoint, carrying item: LibraryDrag.Item) -> (DropTarget, Seg?)? {
+  /// A folder by a folder's edge goes beside it.
+  private func target(at p: CGPoint, carrying item: LibraryDrag.Item) -> DropTarget? {
     for spot in spots.values {
       guard let view = spot.view, view.window != nil else { continue }
-      if view.bounds.contains(view.convert(p, from: view.window)) { return accepts(item, spot.target) ? (spot.target, nil) : nil }
+      if view.bounds.contains(view.convert(p, from: view.window)) { return accepts(item, spot.target) ? spot.target : nil }
     }
     for list in lists.values {
       guard let view = list.view, view.window != nil else { continue }
@@ -172,20 +183,10 @@ final class LibraryCarry {
         let after: Bool? = along < list.edges.share ? false : along > 1 - list.edges.share && list.afterOK(card) ? true : nil
         if let after {
           let beside = DropTarget.beside(id, after: after, parent: parentOf(id))
-          guard accepts(item, beside) else { return nil }
-          let a: CGPoint, b: CGPoint
-          if list.edges == .row {
-            let y = after ? r.maxY : r.minY
-            (a, b) = (CGPoint(x: r.minX + 8, y: y), CGPoint(x: r.maxX - 8, y: y))
-          } else {
-            // Half the grid's 24-point gap outside the tile.
-            let x = after != rtl ? r.maxX + 12 : r.minX - 12
-            (a, b) = (CGPoint(x: x, y: r.minY + r.height * 0.1), CGPoint(x: x, y: r.maxY - r.height * 0.1))
-          }
-          return (beside, Seg(a: view.convert(a, to: nil), b: view.convert(b, to: nil)))
+          return accepts(item, beside) ? beside : nil
         }
       }
-      return accepts(item, t) ? (t, nil) : nil
+      return accepts(item, t) ? t : nil
     }
     return nil
   }
@@ -252,39 +253,12 @@ struct CarryLayer<Card: View>: View {
           .transition(.opacity)
           .allowsHitTesting(false)
       }
-      // Where a carried folder would land beside another: an accent line with a dot at its start,
-      // over the copy (the finger, and so the copy, is right by it).
-      if carry.item != nil, let line = carry.line {
-        BesideLine(from: anchor.local(line.a), to: anchor.local(line.b), color: c.accent)
-          .transition(.opacity)
-      }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     // UIKit's points count from the left; in Hebrew or Arabic `.position` counts from the right,
     // so the copy moved the mirrored way to the finger (the owner, 8 Dec 2026).
     .environment(\.layoutDirection, .leftToRight)
     .ignoresSafeArea()
-    .allowsHitTesting(false)
-  }
-}
-
-private struct BesideLine: View {
-  var from: CGPoint
-  var to: CGPoint
-  var color: Color
-
-  var body: some View {
-    let path = Path { p in
-      p.move(to: from)
-      p.addLine(to: to)
-    }
-    ZStack(alignment: .topLeading) {
-      path.stroke(.white.opacity(0.9), style: StrokeStyle(lineWidth: 7, lineCap: .round))
-      Circle().fill(.white.opacity(0.9)).frame(width: 14, height: 14).position(from)
-      path.stroke(color, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-      Circle().fill(color).frame(width: 9, height: 9).position(from)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .allowsHitTesting(false)
   }
 }
