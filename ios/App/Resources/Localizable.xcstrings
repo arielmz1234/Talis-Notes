@@ -12670,6 +12670,47 @@
         }
       }
     },
+    "icloud_waiting_to_upload": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved on this device, waiting for iCloud to upload it. If this stays, check there's room in iCloud (Settings › your name › iCloud)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado en este dispositivo, esperando a que iCloud lo suba. Si sigue así, comprueba que haya espacio en iCloud (Ajustes › tu nombre › iCloud)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré sur cet appareil, en attente de l'envoi vers iCloud. Si cela dure, vérifiez qu'il reste de la place dans iCloud (Réglages › votre nom › iCloud)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvo neste dispositivo, aguardando o iCloud enviar. Se continuar assim, veja se há espaço no iCloud (Ajustes › seu nome › iCloud)."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حُفظ على هذا الجهاز، بانتظار أن يرفعه iCloud. إذا استمر ذلك، تحقّق من وجود مساحة في iCloud (الإعدادات › اسمك › iCloud)."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "נשמר במכשיר הזה, ממתין ש-iCloud יעלה אותו. אם זה נשאר כך, כדאי לבדוק שיש מקום ב-iCloud (הגדרות › השם שלך › iCloud)."
+          }
+        }
+      }
+    },
     "icloud_will_keep_backing_up": {
       "extractionState": "manual",
       "localizations": {

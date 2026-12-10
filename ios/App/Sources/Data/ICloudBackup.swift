@@ -1,3 +1,4 @@
+import FileProvider
 import Foundation
 import TaliCore
 
@@ -22,6 +23,8 @@ final class ICloudDestination: CloudDestination {
     case download
     /// iCloud is full: what was backed up stays on the device and goes up once there's room.
     case full
+    /// Written, but iCloud hasn't uploaded it yet (and said nothing about why): not "Backed up".
+    case waiting
   }
 
   func folder(interactive: Bool, create: Bool) async throws -> any CloudFolder {
@@ -41,12 +44,15 @@ final class ICloudDestination: CloudDestination {
     switch error {
     case Failure.unavailable: return needsSignIn
     case Failure.full: return .init(key: "icloud_is_full")
+    case Failure.waiting: return .init(key: "icloud_waiting_to_upload")
     default: return nil
     }
   }
 
   func isTransient(_ error: Error) -> Bool {
     if case Failure.download = error { return true }
+    // Checked again a little later (`CloudBackup.runQuietly` retries), until it's up or iCloud says why.
+    if case Failure.waiting = error { return true }
     return false
   }
 
@@ -139,15 +145,18 @@ struct ICloudFolder: CloudFolder {
   func oldBackup() async throws -> String? { nil }
 
   /// Writing into iCloud always works at once: the system uploads afterwards, and a full iCloud only
-  /// shows as an error on the files. Waits a little for iCloud to try (up to `uploadWait` seconds, less
-  /// once everything is up) and throws `full` if it said there's no room.
+  /// shows as an error on the files, if at all. Waits a little for the files to go up (up to
+  /// `uploadWait` seconds): `full` if iCloud said there's no room, `waiting` if they still aren't up
+  /// (the owner's full iCloud said nothing and kept the files on the iPhone, 10 Dec 2026: the app said
+  /// "Backed up" and his iPad found no backup).
   func confirmUploads() async throws {
     let dirs = [data, docs]
     let deadline = Date().addingTimeInterval(Self.uploadWait)
     while true {
       let state = await Task.detached { Self.uploadState(in: dirs) }.value
       if state.full { throw ICloudDestination.Failure.full }
-      if state.done || Date() > deadline { return }
+      if state.done { return }
+      if Date() > deadline { throw ICloudDestination.Failure.waiting }
       try await Task.sleep(for: .milliseconds(500))
     }
   }
@@ -164,13 +173,22 @@ struct ICloudFolder: CloudFolder {
         var u = f
         u.removeAllCachedResourceValues()
         guard let v = try? u.resourceValues(forKeys: Set(keys)) else { continue }
-        if let e = v.ubiquitousItemUploadingError, e.code == CocoaError.ubiquitousFileNotUploadedDueToQuota.rawValue {
-          return (false, true)
-        }
+        if let e = v.ubiquitousItemUploadingError, isQuota(e) { return (false, true) }
         if v.ubiquitousItemIsUploaded != true { done = false }
       }
     }
     return (done, false)
+  }
+
+  /// "No room in iCloud", however it's reported: Foundation's own code, the file provider's (iCloud
+  /// Drive runs on it), or either one wrapped inside another error.
+  private static func isQuota(_ e: NSError) -> Bool {
+    if e.domain == NSCocoaErrorDomain && e.code == CocoaError.ubiquitousFileNotUploadedDueToQuota.rawValue { return true }
+    if e.domain == NSFileProviderErrorDomain && e.code == NSFileProviderError.Code.insufficientQuota.rawValue { return true }
+    if e.localizedDescription.localizedCaseInsensitiveContains("quota") { return true }
+    var inner = [e.userInfo[NSUnderlyingErrorKey] as? NSError].compactMap { $0 }
+    inner += (e.userInfo[NSMultipleUnderlyingErrorsKey] as? [NSError]) ?? []
+    return inner.contains(where: isQuota)
   }
 
   // MARK: Files, coordinated with iCloud's own syncing

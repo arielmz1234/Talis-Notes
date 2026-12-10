@@ -8,6 +8,12 @@
   `ubiquitousFileNotUploadedDueToQuota`: *Your iCloud is full…* (`icloud_is_full`). A full Google Drive (403
   "storageQuotaExceeded") says *Your Google Drive is full…* instead of *refused access (403)*, as Android now
   does. Neither is sent as a crash report.
+- Build 237 on the owner's full iCloud still said *Backed up*, and his iPad found no backup: iCloud said nothing
+  at all, it just kept the files on the iPhone. So a backup now counts only once iCloud has the files: still
+  not up after 15 s → `waiting` (*Saved on this device, waiting for iCloud to upload it…*,
+  `icloud_waiting_to_upload`), checked again by the quiet backup with growing waits even with nothing new
+  (`unconfirmed`), and *Backed up* only once it's up. "Full" is also read from the file provider's
+  `insufficientQuota` and from wrapped errors (`isQuota`).
 - Files' *Open With* didn't list the app for a PDF in iCloud Drive: it lists only apps that open files in
   place, so `LSSupportsOpeningDocumentsInPlace` is true and `Incoming.open` copies the file at once
   (security-scoped, coordinated) and reads the copy. Also opens .ppt and PowerPoint templates, and backup

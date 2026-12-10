@@ -122,6 +122,12 @@ final class CloudBackup {
 
   private func k(_ name: String) -> String { destination.key + name }
 
+  /// A backup was written but the place hadn't confirmed it had it (iCloud still uploading, or full).
+  private var unconfirmed: Bool {
+    get { store.bool(forKey: k("Unconfirmed")) }
+    set { store.set(newValue, forKey: k("Unconfirmed")) }
+  }
+
   private init(_ destination: any CloudDestination) {
     self.destination = destination
     // UI tests start with it off, and leave her real settings alone.
@@ -287,7 +293,7 @@ final class CloudBackup {
   }
 
   private func runQuietly() async {
-    guard enabled, let lib = library, hasWork(lib) else { return }
+    guard enabled, let lib = library, hasWork(lib) || unconfirmed else { return }
     do {
       let folder = try await destination.folder(interactive: false, create: true)
       try await serial { try await self.backupNow(folder) }
@@ -295,7 +301,7 @@ final class CloudBackup {
     } catch is NeedsUser {
       note(destination.needsSignIn)
     } catch where transient(error) {
-      note(destination.unreachable)
+      note(destination.words(for: error) ?? destination.unreachable)
       // As Android's WorkManager retries: later, then less and less often.
       let wait = retryDelay
       retryDelay = min(retryDelay * 2, 1800)
@@ -378,7 +384,10 @@ final class CloudBackup {
     self.sent = sent
     // Android's old single backup file is replaced by these (it stays in the trash for 30 days).
     for r in remote where r.kind == nil && r.name == CloudPlan.oldFileName { try await cloud.trash(r.id) }
+    // Until the place says it has everything, the next quiet run checks again even with nothing new.
+    unconfirmed = true
     try await cloud.confirmUploads()
+    unconfirmed = false
     lastSuccess = nowMillis()
     store.set(Double(lastSuccess), forKey: k("LastSuccess"))
     note(nil)
