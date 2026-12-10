@@ -194,6 +194,9 @@ final class CloudBackup {
   static func watching(_ on: Bool) {
     watcher?.cancel()
     watcher = nil
+    // iCloud also tells the app the moment another device's file arrives (a live search keeps it
+    // fetching changes), so it doesn't wait for the next half-minute look.
+    ICloudLive.shared.run(on && icloud.enabled) { icloud.syncSoon() }
     guard on else { return }
     syncSoon()
     watcher = Task { @MainActor in
@@ -343,9 +346,9 @@ final class CloudBackup {
   /// `stallLimit` while the device is online mean a full iCloud (a full iCloud often reports no
   /// error at all, the owner's 10 Dec 2026); once they move again the warning goes.
   private func watchUploads() {
-    guard watcher == nil, unconfirmed else { return }
-    watcher = Task { @MainActor in
-      defer { self.watcher = nil }
+    guard uploadWatch == nil, unconfirmed else { return }
+    uploadWatch = Task { @MainActor in
+      defer { self.uploadWatch = nil }
       var stalledSince: Date?
       while self.enabled && self.unconfirmed && !Task.isCancelled {
         guard let folder = try? await self.destination.folder(interactive: false, create: false) else { return }
@@ -371,7 +374,7 @@ final class CloudBackup {
     }
   }
 
-  @ObservationIgnored private var watcher: Task<Void, Never>?
+  @ObservationIgnored private var uploadWatch: Task<Void, Never>?
   private static let stallLimit: Double = 150
 
   private func transient(_ error: Error) -> Bool { error is URLError || destination.isTransient(error) }
@@ -568,6 +571,7 @@ final class CloudBackup {
   private func setEnabled(_ on: Bool) {
     enabled = on
     store.set(on, forKey: k("Enabled"))
+    if self === CloudBackup.icloud { ICloudLive.shared.run(on) { CloudBackup.icloud.syncSoon() } }
   }
 
   private func note(_ n: Note?) {

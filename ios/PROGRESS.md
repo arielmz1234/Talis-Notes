@@ -30,6 +30,9 @@
 - The real reason it never settled: the upload check counted the `Backup files` folder (inside Documents) and
   iCloud's stand-ins (`.name.icloud`) for another device's files, which never report "uploaded". Now only real
   files whose bytes are on this device are checked.
+- Another device's changes (the owner's new folder never reached the iPad): while the app is on screen a live
+  iCloud search runs (`ICloudLive`), which keeps iCloud fetching changes and catches up 2 s after a file arrives,
+  instead of only a one-off search every half minute that could miss what iCloud hadn't fetched yet.
 - The owner asked to see the backups in Files: they're now in iCloud Drive › Tali's Notes › *Backup files*,
   named after the notebook with its properties in brackets (`Statics [n~id~updated~device].zip`,
   `ICloudNames.data(title:)`, `backupFolder`); the query searches the Documents scope too. Older hidden ones in

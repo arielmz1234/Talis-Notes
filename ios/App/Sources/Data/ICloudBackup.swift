@@ -363,3 +363,43 @@ enum Online {
     }
   }
 }
+
+/// A search of the app's iCloud space that stays running while the app is on screen: iCloud keeps it
+/// up to date, so a file another device sent shows up within seconds and [changed] runs (a couple of
+/// seconds after the last change, so a burst is one look).
+@MainActor final class ICloudLive {
+  static let shared = ICloudLive()
+  private var query: NSMetadataQuery?
+  private var observer: NSObjectProtocol?
+  private var pending: Task<Void, Never>?
+
+  func run(_ on: Bool, changed: @escaping @MainActor () -> Void) {
+    guard on else {
+      stop()
+      return
+    }
+    guard query == nil else { return }
+    let q = NSMetadataQuery()
+    q.searchScopes = [NSMetadataQueryUbiquitousDataScope, NSMetadataQueryUbiquitousDocumentsScope]
+    q.predicate = NSPredicate(format: "%K LIKE %@", NSMetadataItemFSNameKey, "*")
+    observer = NotificationCenter.default.addObserver(forName: .NSMetadataQueryDidUpdate, object: q, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.pending?.cancel()
+        self?.pending = Task { @MainActor in
+          try? await Task.sleep(for: .seconds(2))
+          if !Task.isCancelled { changed() }
+        }
+      }
+    }
+    query = q
+    if !q.start() { stop() }
+  }
+
+  private func stop() {
+    pending?.cancel()
+    query?.stop()
+    if let observer { NotificationCenter.default.removeObserver(observer) }
+    query = nil
+    observer = nil
+  }
+}
