@@ -197,6 +197,7 @@
     <string name="google_drive_didn_t_start_the">Google Drive didn\'t start the upload</string>
     <string name="google_drive_error_n">Google Drive error %1$s</string>
     <string name="google_drive_refused_access_n">Google Drive refused access (%1$s)</string>
+    <string name="google_drive_is_full">Your Google Drive is full. Free up space or get more storage there, and the backup will carry on.</string>
     <string name="google_drive_will_keep_backing_up">" Google Drive will keep backing up from now on."</string>
     <string name="google_needs_you_to_sign_in">Google needs you to sign in again</string>
     <string name="heavy">Heavy</string>

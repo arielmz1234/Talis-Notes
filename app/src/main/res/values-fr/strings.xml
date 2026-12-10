@@ -197,6 +197,7 @@
     <string name="google_drive_didn_t_start_the">Google Drive n\'a pas lancé l\'envoi</string>
     <string name="google_drive_error_n">Erreur Google Drive %1$s</string>
     <string name="google_drive_refused_access_n">Google Drive a refusé l\'accès (%1$s)</string>
+    <string name="google_drive_is_full">Votre Google Drive est plein. Libérez de l\'espace ou prenez plus de stockage, et la sauvegarde reprendra.</string>
     <string name="google_drive_will_keep_backing_up">" Google Drive continuera de sauvegarder désormais."</string>
     <string name="google_needs_you_to_sign_in">Google vous demande de vous reconnecter</string>
     <string name="heavy">Très épaisse</string>

@@ -197,6 +197,7 @@
     <string name="google_drive_didn_t_start_the">Google Drive no inició la subida</string>
     <string name="google_drive_error_n">Error de Google Drive %1$s</string>
     <string name="google_drive_refused_access_n">Google Drive denegó el acceso (%1$s)</string>
+    <string name="google_drive_is_full">Tu Google Drive está lleno. Libera espacio o consigue más almacenamiento, y la copia seguirá.</string>
     <string name="google_drive_will_keep_backing_up">" Google Drive seguirá haciendo copias a partir de ahora."</string>
     <string name="google_needs_you_to_sign_in">Google necesita que vuelvas a iniciar sesión</string>
     <string name="heavy">Muy gruesa</string>

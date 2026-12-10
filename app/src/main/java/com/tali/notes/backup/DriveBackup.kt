@@ -196,6 +196,10 @@ object DriveBackup {
       } catch (e: IOException) {
         save(ctx) { it.copy(error = later(R.string.couldn_t_reach_google_drive_will), running = false) }
         Result.retry()
+      } catch (e: DriveFull) {
+        // Not a crash: it says so in Backups, and the next backup tries again.
+        save(ctx) { it.copy(error = later(R.string.google_drive_is_full), running = false) }
+        Result.success()
       } catch (t: Throwable) {
         CrashLog.recovered(ctx, t)
         save(ctx) { it.copy(error = later(R.string.backup_failed_n, t.message ?: t.javaClass.simpleName), running = false) }
@@ -509,6 +513,8 @@ object DriveBackup {
   private const val LOOK_MS = 30_000L
 
   private class NotFound : IOException("Not found")
+  /** Her Google Drive has no room left (403 "storageQuotaExceeded"). */
+  private class DriveFull : IllegalStateException(later(R.string.google_drive_is_full))
 
   private fun open(url: String, token: String, method: String = "GET"): HttpURLConnection =
     (URL(url).openConnection() as HttpURLConnection).apply {
@@ -521,6 +527,10 @@ object DriveBackup {
   private fun check(conn: HttpURLConnection) {
     val code = conn.responseCode
     if (code == 404) throw NotFound()
+    // Her Drive is full: say so, not "refused access".
+    if (code == 403 && runCatching { conn.errorStream?.use { it.readBytes().decodeToString() } }.getOrNull()?.contains("storageQuotaExceeded") == true) {
+      throw DriveFull()
+    }
     if (code == 401 || code == 403) throw IllegalStateException(later(R.string.google_drive_refused_access_n, code))
     if (code !in 200..299) throw IOException(later(R.string.google_drive_error_n, code))
   }

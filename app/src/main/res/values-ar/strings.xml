@@ -197,6 +197,7 @@
     <string name="google_drive_didn_t_start_the">لم يبدأ Google Drive الرفع</string>
     <string name="google_drive_error_n">خطأ في Google Drive %1$s</string>
     <string name="google_drive_refused_access_n">رفض Google Drive الوصول (%1$s)</string>
+    <string name="google_drive_is_full">مساحة Google Drive ممتلئة. أفرغ بعض المساحة أو احصل على مساحة أكبر، وسيتابع النسخ الاحتياطي.</string>
     <string name="google_drive_will_keep_backing_up">" سيواصل Google Drive النسخ الاحتياطي من الآن فصاعدًا."</string>
     <string name="google_needs_you_to_sign_in">يطلب Google تسجيل الدخول مجددًا</string>
     <string name="heavy">ثقيل</string>

@@ -198,6 +198,7 @@
     <string name="google_drive_didn_t_start_the">Google Drive לא התחיל את ההעלאה</string>
     <string name="google_drive_error_n">שגיאת Google Drive‏ %1$s</string>
     <string name="google_drive_refused_access_n">Google Drive סירב לגישה (%1$s)</string>
+    <string name="google_drive_is_full">ה-Google Drive שלך מלא. יש לפנות מקום או להוסיף נפח אחסון, והגיבוי ימשיך.</string>
     <string name="google_drive_will_keep_backing_up">" מעכשיו Google Drive ימשיך לגבות."</string>
     <string name="google_needs_you_to_sign_in">צריך להתחבר שוב ל-Google</string>
     <string name="heavy">כבד</string>

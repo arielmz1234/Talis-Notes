@@ -197,6 +197,7 @@
     <string name="google_drive_didn_t_start_the">O Google Drive não iniciou o envio</string>
     <string name="google_drive_error_n">Erro do Google Drive %1$s</string>
     <string name="google_drive_refused_access_n">O Google Drive recusou o acesso (%1$s)</string>
+    <string name="google_drive_is_full">Seu Google Drive está cheio. Libere espaço ou consiga mais armazenamento, e o backup continuará.</string>
     <string name="google_drive_will_keep_backing_up">" O Google Drive vai continuar fazendo backup de agora em diante."</string>
     <string name="google_needs_you_to_sign_in">O Google precisa que você entre de novo</string>
     <string name="heavy">Muito grossa</string>
