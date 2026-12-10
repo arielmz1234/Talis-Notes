@@ -7,6 +7,8 @@ public struct MergeResult: Sendable, Equatable {
   public var kept = 0
   /// Notebooks that came from the backup (added or newer there).
   public var changed: Set<String> = []
+  /// Folders the backup's device deleted that were deleted here too (id → when): remember them.
+  public var goneFolders: [String: Int64] = [:]
   public init() {}
 }
 
@@ -16,7 +18,10 @@ extension NotesDb {
   /// edited later; nothing here is deleted or overwritten with an older copy. Backups from older
   /// schemas work (missing columns get their defaults). Folders in [deletedFolders] (deleted on this
   /// device) stay deleted: what was inside them lands outside.
-  public func merge(from path: String, deletedFolders: Set<String> = []) throws -> MergeResult {
+  /// Notebooks in Recently deleted come too (with their delete), so a delete or a bring-back on another
+  /// device happens here; folders another device deleted ([goneElsewhere], id → when) go unless changed
+  /// here since.
+  public func merge(from path: String, deletedFolders: Set<String> = [], goneElsewhere: [String: Int64] = [:]) throws -> MergeResult {
     try exec("ATTACH DATABASE '\(path.replacingOccurrences(of: "'", with: "''"))' AS bk")
     defer { try? exec("DETACH DATABASE bk") }
     let nbCols = Set(try query("PRAGMA bk.table_info(notebooks)", []) { $0.text(1) ?? "" })
@@ -41,18 +46,19 @@ extension NotesDb {
       }
       let notDraft = nbCols.contains("draft") ? " AND b.draft = 0" : ""
       let incoming = try query(
-        "SELECT b.id, m.id IS NOT NULL, b.updated > IFNULL(m.updated, 0) FROM bk.notebooks b LEFT JOIN main.notebooks m ON m.id = b.id WHERE b.deleted IS NULL\(notDraft)",
+        "SELECT b.id, m.id IS NOT NULL, b.updated > IFNULL(m.updated, 0), b.deleted IS NOT NULL FROM bk.notebooks b LEFT JOIN main.notebooks m ON m.id = b.id WHERE 1\(notDraft)",
         []
-      ) { r in (r.text(0) ?? "", r.int(1) == 1, r.int(2) == 1) }
+      ) { r in (r.text(0) ?? "", r.int(1) == 1, r.int(2) == 1, r.int(3) == 1) }
       var bring: [(String, Bool)] = []
-      for (id, exists, newer) in incoming {
+      // Notebooks in Recently deleted come and go quietly (not counted as added or updated).
+      for (id, exists, newer, trashed) in incoming {
         if !exists {
           bring.append((id, false))
-          result.added += 1
+          if !trashed { result.added += 1 }
         } else if newer {
           bring.append((id, true))
-          result.updated += 1
-        } else {
+          if !trashed { result.updated += 1 }
+        } else if !trashed {
           result.kept += 1
         }
       }
@@ -65,7 +71,7 @@ extension NotesDb {
         try run(
           """
           INSERT INTO main.notebooks (id,title,created,updated,cover,paper,viewport,thumb,folder_id,deleted,pages,dark,landscape,kind,page_aspect)
-          SELECT id,title,created,updated,cover,paper,viewport,thumb+1,\(folder),NULL,\(col("pages", "NULL")),\(col("dark", "0")),\(col("landscape", "0")),\(col("kind", "NULL")),\(col("page_aspect", "NULL"))
+          SELECT id,title,created,updated,cover,paper,viewport,thumb+1,\(folder),deleted,\(col("pages", "NULL")),\(col("dark", "0")),\(col("landscape", "0")),\(col("kind", "NULL")),\(col("page_aspect", "NULL"))
           FROM bk.notebooks WHERE id = ?
           """, [.text(id)])
         try run(
@@ -75,7 +81,11 @@ extension NotesDb {
       }
       // Every notebook file and settings file on Drive carries the folders as they were, and another
       // device may still have them, so a deleted folder kept coming back (Tali, 9 Dec 2026).
-      for id in deletedFolders {
+      for (id, at) in goneElsewhere {
+        let local = try query("SELECT updated FROM main.folders WHERE id = ?", [.text(id)]) { $0.int(0) }.first
+        if local == nil || local! <= at { result.goneFolders[id] = at }
+      }
+      for id in deletedFolders.union(result.goneFolders.keys) {
         try run("DELETE FROM main.folders WHERE id = ?", [.text(id)])
         try run("UPDATE main.folders SET parent_id = NULL WHERE parent_id = ?", [.text(id)])
         try run("UPDATE main.notebooks SET folder_id = NULL WHERE folder_id = ?", [.text(id)])
@@ -225,11 +235,18 @@ public enum BackupArchive {
 
   /// Her settings (pens, colours, shapes, papers and the pictures her papers use) and folders, with
   /// no notebooks (Android's `writeSettings`). Only pictures named in [settingsJSON] go in.
-  public static func writeSettings(snapshot: URL, settingsJSON: String, folders: Folders, now: Int64) throws -> Data {
+  /// [goneFolders]: folders deleted on this device (id → when), so other devices delete them too
+  /// (`deleted-folders.json`, as Android's).
+  public static func writeSettings(snapshot: URL, settingsJSON: String, folders: Folders, now: Int64, goneFolders: [String: Int64] = [:]) throws -> Data {
     let one = try pruned(snapshot: snapshot, notebook: nil, folders: folders)
     let names = ((try? FileManager.default.contentsOfDirectory(atPath: folders.images.path)) ?? []).filter { !$0.hasPrefix(".") && settingsJSON.contains($0) }
-    return zipUp(db: one.bytes, settingsJSON: settingsJSON, notebooks: 0, now: now, entries: [("images/", folders.images, names.sorted())])
+    let gone = (try? JSONSerialization.data(withJSONObject: goneFolders.mapValues { NSNumber(value: $0) }, options: [.sortedKeys])) ?? Data("{}".utf8)
+    return zipUp(
+      db: one.bytes, settingsJSON: settingsJSON, notebooks: 0, now: now, entries: [("images/", folders.images, names.sorted())],
+      extra: [(goneFoldersEntry, gone)])
   }
+
+  static let goneFoldersEntry = "deleted-folders.json"
 
   /// The file names [rows] of [kind] keep their media in (their payload's "file").
   static func files(in rows: [ItemRow], kind: Int) -> [String] {
@@ -272,12 +289,15 @@ public enum BackupArchive {
     return (try out.copyBytes(), try notebook.map { try out.items(of: $0) } ?? [])
   }
 
-  private static func zipUp(db: Data, settingsJSON: String?, notebooks: Int, now: Int64, entries: [(String, URL, [String])]) -> Data {
+  private static func zipUp(
+    db: Data, settingsJSON: String?, notebooks: Int, now: Int64, entries: [(String, URL, [String])], extra: [(String, Data)] = []
+  ) -> Data {
     let fm = FileManager.default
     var z = Zip.Writer()
     z.add("manifest.json", manifest(notebooks: notebooks, now: now))
     z.add("notes.db", db)
     if let s = settingsJSON { z.add("settings.json", Data(s.utf8)) }
+    for (name, data) in extra { z.add(name, data) }
     for (prefix, dir, names) in entries {
       for n in names where !n.isEmpty && !n.hasPrefix(".") && !n.contains("/") {
         let url = dir.appendingPathComponent(n)
@@ -323,7 +343,11 @@ public enum BackupArchive {
         thumbs[base] = e
       }
     }
-    let result = try db.merge(from: dbURL.path, deletedFolders: deletedFolders)
+    var gone: [String: Int64] = [:]
+    if let d = try? z.read(goneFoldersEntry), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
+      for (k, v) in o { if let n = v as? NSNumber { gone[k] = n.int64Value } }
+    }
+    let result = try db.merge(from: dbURL.path, deletedFolders: deletedFolders, goneElsewhere: gone)
     for (name, e) in thumbs where result.changed.contains((name as NSString).deletingPathExtension) {
       try? z.read(e).write(to: folders.thumbs.appendingPathComponent(name))
     }

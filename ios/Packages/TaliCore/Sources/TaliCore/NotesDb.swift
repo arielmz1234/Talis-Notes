@@ -125,8 +125,10 @@ public final class NotesDb: @unchecked Sendable {
     try run("UPDATE notebooks SET cover=?, updated=? WHERE id=?", [.int(Int64(Int32(bitPattern: cover))), .int(now), .text(id)])
   }
 
-  public func setDeleted(_ id: String, _ when: Int64?) throws {
-    try run("UPDATE notebooks SET deleted=? WHERE id=?", [when.map(Value.int) ?? .null, .text(id)])
+  /// Into Recently deleted (a time) or back (nil); its time moves on to [now], so other devices do the
+  /// same (a newer copy wins in a merge).
+  public func setDeleted(_ id: String, _ when: Int64?, at now: Int64) throws {
+    try run("UPDATE notebooks SET deleted=?, updated=? WHERE id=?", [when.map(Value.int) ?? .null, .int(now), .text(id)])
   }
 
   public func setFolder(_ id: String, _ folder: String?) throws {
@@ -158,7 +160,10 @@ public final class NotesDb: @unchecked Sendable {
   /// deleted at [when] (ones already there keep their own date), in no folder.
   public func deleteFolder(_ id: String, at when: Int64) throws {
     for f in [id] + FolderTree.descendants(of: id, in: try folders()) {
-      try run("UPDATE notebooks SET deleted=COALESCE(deleted, ?), folder_id=NULL WHERE folder_id=?", [.int(when), .text(f)])
+      // Its time moves on too, so other devices take the delete.
+      try run(
+        "UPDATE notebooks SET updated=CASE WHEN deleted IS NULL THEN ? ELSE updated END, deleted=COALESCE(deleted, ?), folder_id=NULL WHERE folder_id=?",
+        [.int(when), .int(when), .text(f)])
       try run("DELETE FROM folders WHERE id=?", [.text(f)])
     }
   }

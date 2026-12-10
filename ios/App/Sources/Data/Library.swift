@@ -210,16 +210,19 @@ final class Library {
   }
 
   func moveToTrash(_ id: String) {
-    try? db.setDeleted(id, nowMillis())
+    let now = nowMillis()
+    try? db.setDeleted(id, now, at: now)
     reload()
   }
 
   func restore(_ id: String) {
     guard let n = trash.first(where: { $0.id == id }) else { return }
-    try? db.setDeleted(id, nil)
+    // Its time moves on, so other devices bring it back too.
+    let now = nowMillis()
+    try? db.setDeleted(id, nil, at: now)
     // Back from Recently deleted, a name already taken meanwhile gets a number.
     let name = Names.numbered(n.title, taken: takenTitles(in: n.folderId, except: id))
-    if name != n.title { try? db.setTitle(id, name, at: n.updated) }
+    if name != n.title { try? db.setTitle(id, name, at: now) }
     reload()
   }
 
@@ -321,16 +324,32 @@ final class Library {
     // Everything in it goes too, as on Android; the notebooks to Recently deleted.
     leaveFolder(id)
     let gone = [id] + FolderTree.descendants(of: id, in: folders)
-    try? db.deleteFolder(id, at: nowMillis())
-    // Remembered, so a merge (Drive's catch-up, a restore) never brings them back.
-    Library.deletedFolders.formUnion(gone)
+    let now = nowMillis()
+    try? db.deleteFolder(id, at: now)
+    // Remembered, so a merge (Drive's catch-up, a restore) never brings them back, and sent with the
+    // settings backup so other devices delete them too.
+    Library.remember(goneFolders: Dictionary(uniqueKeysWithValues: gone.map { ($0, now) }))
     reload()
   }
 
-  /// Folders deleted on this device (as Android's `deleted_folders`).
-  nonisolated static var deletedFolders: Set<String> {
-    get { Set(UserDefaults.standard.stringArray(forKey: "deletedFolders") ?? []) }
-    set { UserDefaults.standard.set(Array(newValue), forKey: "deletedFolders") }
+  /// Folders deleted on this device or taken from another's delete (as Android's `deleted_folders`).
+  nonisolated static var deletedFolders: Set<String> { Set(deletedFolderTimes.keys) }
+
+  /// The same, with when each was deleted (folders remembered before times were kept count as 0).
+  nonisolated static var deletedFolderTimes: [String: Int64] {
+    let d = UserDefaults.standard
+    var out: [String: Int64] = [:]
+    for id in d.stringArray(forKey: "deletedFolders") ?? [] { out[id] = 0 }
+    for (id, v) in d.dictionary(forKey: "deletedFolderTimes") ?? [:] { out[id] = (v as? NSNumber)?.int64Value ?? 0 }
+    return out
+  }
+
+  nonisolated static func remember(goneFolders: [String: Int64]) {
+    guard !goneFolders.isEmpty else { return }
+    var all = deletedFolderTimes
+    for (id, at) in goneFolders { all[id] = max(at, all[id] ?? 0) }
+    UserDefaults.standard.set(all.mapValues { NSNumber(value: $0) }, forKey: "deletedFolderTimes")
+    UserDefaults.standard.removeObject(forKey: "deletedFolders")
   }
 
   /// Numbers any notebooks and folders that share a name with an older one in the same place (at

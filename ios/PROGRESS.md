@@ -1826,3 +1826,9 @@ Next:
 - Phone toolbar: the tools fold into one button (`compactTools`, Android's `MainToolbarPhone`),
   dropping a bar of eraser, lasso, shapes, keyboard. The UI test opens it (`showTool`).
 - CI now prints the failure lines of each screenshot test run (the element, the reason).
+
+- **Deletes and bring-backs follow across devices** (10 Dec 2026, as Android's CLAUDE.md item 139): `setDeleted(_:_:at:)` and
+  `deleteFolder` move a notebook's `updated` on, backups send notebooks in Recently deleted too (`CloudPlan.signature`
+  includes `deleted`), `merge` takes them with their `deleted`. Folder deletes travel in the settings zip as
+  `deleted-folders.json` (`Library.deletedFolderTimes`, `remember(goneFolders:)`); merging deletes those folders unless
+  changed here since (`MergeResult.goneFolders`). Catch-up looks every 10 s while on screen (`Wait.look`).

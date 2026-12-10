@@ -61,7 +61,7 @@ protocol CloudDestination: AnyObject {
 /// - Backs up a second after a notebook is closed, a few seconds after anything changes in the
 ///   library, half a minute after she stops writing in a notebook left open, and at once when the app
 ///   is left (iOS gives a backgrounded app a little time to finish it); never on every stroke (`Wait`).
-/// - Catches up when the app comes back and every half minute while it's on screen: notebooks another
+/// - Catches up when the app comes back and every 10 seconds while it's on screen: notebooks another
 ///   device backed up that are newer there, or new here, are merged in (never the one open on screen),
 ///   and settings and folders another device changed. Quiet: no sign-in page, nothing shown if it
 ///   can't be reached.
@@ -152,9 +152,9 @@ final class CloudBackup {
     /// While writing in a notebook that stays open: once she has stopped for this long.
     static let writing: Double = 30
     /// While the app is on screen: how often it looks for what another device sent.
-    static let look: Double = 30
+    static let look: Double = 10
     /// The least time between two looks (coming back to the app looks at once unless it just did).
-    static let lookGap: Int64 = 10_000
+    static let lookGap: Int64 = 8_000
   }
 
   /// Something was written in the open notebook: backs up once she has stopped for a while.
@@ -169,7 +169,7 @@ final class CloudBackup {
     }
   }
 
-  /// While the app is on screen, looks every half minute for what another device sent, so an iPad
+  /// While the app is on screen, looks every 10 seconds for what another device sent, so an iPad
   /// left open shows the iPhone's notebook without being closed and opened again.
   static func watching(_ on: Bool) {
     watcher?.cancel()
@@ -319,9 +319,11 @@ final class CloudBackup {
     defer { running = false }
     let db = lib.db, folders = AppFiles.folders, me = Self.deviceId
     let settingsJSON = AppFiles.settingsJSON(pens: false)
+    let gone = Library.deletedFolderTimes
     let settingsSig = Self.settingsSignature(settingsJSON, db: db)
     let all = (try? db.notebooks()) ?? []
-    let live = all.filter { $0.deleted == nil && !$0.draft }
+    // Notebooks in Recently deleted too, so other devices move them there (and back).
+    let live = all.filter { !$0.draft }
     let everywhere = Set(all.filter { !$0.draft }.map(\.id))
     let snap = folders.work.appendingPathComponent("cloud-snapshot-\(UUID().uuidString).db")
     try await Task.detached { try db.snapshot(to: snap.path) }.value
@@ -334,7 +336,7 @@ final class CloudBackup {
     let settingsFile = remote.first { $0.kind == CloudPlan.Kind.settings }
     if settingsFile == nil || settingsSig != store.string(forKey: k("SettingsSig")) {
       let at = nowMillis()
-      let data = try await Task.detached { try BackupArchive.writeSettings(snapshot: snap, settingsJSON: settingsJSON, folders: folders, now: at) }.value
+      let data = try await Task.detached { try BackupArchive.writeSettings(snapshot: snap, settingsJSON: settingsJSON, folders: folders, now: at, goneFolders: gone) }.value
       try await cloud.put(
         data, replacing: settingsFile?.id, name: CloudPlan.settingsName, mime: "application/zip",
         props: [CloudPlan.Key.kind: CloudPlan.Kind.settings, CloudPlan.Key.updated: "\(at)", CloudPlan.Key.device: me])
@@ -446,6 +448,7 @@ final class CloudBackup {
   private func merge(_ data: Data, into lib: Library) async throws -> MergeResult {
     let db = lib.db, folders = AppFiles.folders, gone = Library.deletedFolders
     let (result, settings) = try await Task.detached { try BackupArchive.restore(data, into: db, folders: folders, deletedFolders: gone) }.value
+    Library.remember(goneFolders: result.goneFolders)
     if let settings { AppFiles.mergeSettings(settings) }
     return result
   }
@@ -467,7 +470,7 @@ final class CloudBackup {
     let all = (try? lib.db.notebooks()) ?? []
     let settingsChanged = Self.settingsSignature(AppFiles.settingsJSON(pens: false), db: lib.db) != store.string(forKey: k("SettingsSig"))
     return CloudPlan.hasWork(
-      live: all.filter { $0.deleted == nil && !$0.draft }, everywhere: Set(all.filter { !$0.draft }.map(\.id)), sent: sent, pdfOn: pdf,
+      live: all.filter { !$0.draft }, everywhere: Set(all.filter { !$0.draft }.map(\.id)), sent: sent, pdfOn: pdf,
       settingsChanged: settingsChanged)
   }
 

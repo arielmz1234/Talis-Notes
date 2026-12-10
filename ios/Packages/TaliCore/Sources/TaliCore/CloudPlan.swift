@@ -73,7 +73,7 @@ public enum CloudPlan {
   public static func signature(_ n: NotebookMeta) -> String {
     [
       "\(n.updated)", n.title, n.folderId ?? "-", "\(n.cover)", n.paper.rawValue, n.customPaper ?? "-", n.pages.map { "\($0)" } ?? "-", "\(n.dark)",
-      "\(n.landscape)",
+      "\(n.landscape)", n.deleted.map { "\($0)" } ?? "-",
     ].joined(separator: "|")
   }
 

@@ -37,6 +37,46 @@ struct BackupTests {
     #expect(try other.notebooks().first?.folderId == nil)
   }
 
+  /// Deletes follow across devices (10 Dec 2026, as Android's `DeleteSyncTest`): a notebook put in
+  /// Recently deleted there goes there here, brought back there it comes back, and one changed here
+  /// after the delete stays.
+  @Test func deletesAndBringBacksFollow() throws {
+    let here = try NotesDb(path: ":memory:")
+    try here.insert(notebook("a", "Beams", updated: 10))
+    try here.insert(notebook("b", "Trusses", updated: 10))
+    try here.insert(notebook("c", "Fluids", updated: 50))
+    try here.setDeleted("b", 5, at: 10)
+    let there = try NotesDb(path: ":memory:")
+    try there.insert(notebook("a", "Beams", updated: 10))
+    try there.insert(notebook("b", "Trusses", updated: 10))
+    try there.insert(notebook("c", "Fluids", updated: 10))
+    try there.setDeleted("a", 20, at: 20)
+    try there.setDeleted("b", nil, at: 30)
+    try there.setDeleted("c", 20, at: 20)
+    let zip = try BackupArchive.write(db: there, settingsJSON: nil, folders: folders(), now: 1)
+    _ = try BackupArchive.restore(zip, into: here, folders: folders())
+    let got = Dictionary(uniqueKeysWithValues: try here.notebooks().map { ($0.id, $0) })
+    #expect(got["a"]?.deleted == 20, "deleted there: in Recently deleted here")
+    #expect(got["b"]?.deleted == nil, "brought back there: back here")
+    #expect(got["c"]?.deleted == nil, "changed here after the delete: stays")
+  }
+
+  /// A folder deleted on another device goes here too, unless changed here since.
+  @Test func aFolderDeletedElsewhereGoesHere() throws {
+    let fs = folders()
+    let there = try NotesDb(path: ":memory:")
+    let snap = fs.work.appendingPathComponent("snap.db")
+    try there.insert(Folder(id: "k", name: "Dynamics", color: 1, position: 1, updated: 100))
+    try there.snapshot(to: snap.path)
+    let zip = try BackupArchive.writeSettings(snapshot: snap, settingsJSON: "{}", folders: fs, now: 1, goneFolders: ["f": 200, "k": 50])
+    let here = try NotesDb(path: ":memory:")
+    try here.insert(Folder(id: "f", name: "Statics", color: 1, position: 0, updated: 100))
+    try here.insert(Folder(id: "k", name: "Dynamics", color: 1, position: 1, updated: 100))
+    let (r, _) = try BackupArchive.restore(zip, into: here, folders: folders())
+    #expect(try here.folders().map(\.id) == ["k"])
+    #expect(r.goneFolders == ["f": 200])
+  }
+
   /// Folders follow the newest change across devices (10 Dec 2026): a newer copy brings its order,
   /// name and colour; an older one changes nothing; folders left inside each other are untangled.
   @Test func foldersFollowTheNewestChange() throws {

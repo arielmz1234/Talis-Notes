@@ -23,6 +23,7 @@ enum RestoreFiles {
           total.updated += r.updated
           total.kept += r.kept
           total.changed.formUnion(r.changed)
+          total.goneFolders.merge(r.goneFolders) { max($0, $1) }
           if let s { settings.append(s) }
         } catch {
           failed = true
@@ -31,6 +32,7 @@ enum RestoreFiles {
       return (total, failed, settings)
     }.value
     for s in settings { AppFiles.mergeSettings(s) }
+    Library.remember(goneFolders: total.goneFolders)
     lib.reload()
     return (total, failed)
   }
