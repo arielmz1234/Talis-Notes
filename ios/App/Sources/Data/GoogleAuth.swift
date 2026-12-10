@@ -11,7 +11,7 @@ import UIKit
 /// (`ASWebAuthenticationSession`, sharing Safari's Google sign-in), a one-time code exchanged with
 /// PKCE, and a refresh token kept in the Keychain, so later backups get a fresh token quietly. The OAuth
 /// client is the "iPad and iPhone" iOS client in the "Tali's Notes" Google Cloud project (bundle id
-/// com.tali.notes); an iOS client has no secret.
+/// com.tali.notes.app); an iOS client has no secret.
 @MainActor
 final class GoogleAuth {
   static let shared = GoogleAuth()

@@ -1,5 +1,14 @@
 # Progress
 
+## 10 Dec 2026: bundle ID is com.tali.notes.app
+
+- Apple refused `com.tali.notes` when the owner registered the App ID ("not available": another account holds it,
+  maybe his old free Apple ID team from running on a device in November). The app is now `com.tali.notes.app`
+  (`project.yml`); test targets keep their ids (never registered). Android keeps `com.tali.notes`.
+- The Google OAuth iOS client ("iPad and iPhone") must have its bundle id changed to `com.tali.notes.app`, or
+  Drive sign-in fails on iOS. The Keychain service and log subsystem strings stay as they were (just names).
+- App Store Connect's new app uses `com.tali.notes.app`. Team ID 69QHMBC76L.
+
 ## 10 Dec 2026: placing a text box glides smoothly
 
 - The owner's video (iPad): when a new box needed the page to zoom or move, the page sat still for

@@ -39,12 +39,12 @@ update. The iCloud parts below are set up now so the update needs no more accoun
 2. *Certificates, Identifiers & Profiles* › *Identifiers* › filter (top right) **iCloud Containers** ›
    **+** › description "Tali's Notes", identifier `iCloud.com.tali.notes`.
 3. *Identifiers* › filter **App IDs** › **+** › App IDs › App › description "Tali's Notes", Explicit
-   bundle ID `com.tali.notes`. Under Capabilities tick **iCloud** (*Include CloudKit support*), save,
+   bundle ID `com.tali.notes.app` (`com.tali.notes` is taken on Apple's side, found 10 Dec 2026; description without an apostrophe, "Talis Notes"). Under Capabilities tick **iCloud** (*Include CloudKit support*), save,
    then open it again › iCloud › *Edit* › tick `iCloud.com.tali.notes` › save.
 
 **C. App Store Connect** (appstoreconnect.apple.com)
 1. *Apps* › **+** › *New App*: iOS, name "Tali's Notes: Note-Taking App" (or another if taken),
-   primary language English (U.S.), bundle ID `com.tali.notes`, SKU `talisnotes`, Full Access.
+   primary language English (U.S.), bundle ID `com.tali.notes.app`, SKU `talisnotes`, Full Access.
 2. *Users and Access* › *Integrations* › *App Store Connect API* › *Team Keys* › **+**: name "GitHub CI",
    access **Admin** (CI needs it to make its own signing certificate and profiles). Copy the
    **Issuer ID** (above the list) and the **Key ID**, and **Download** the `.p8` file (only once!).
@@ -79,7 +79,7 @@ you've written about it). Claude will remind you and can do the website.
 
 ## 3. Done (7 Dec 2026): Google Drive on iPhone and iPad
 
-The iOS OAuth client "iPad and iPhone" is made in the Google Cloud project (bundle id `com.tali.notes`)
+The iOS OAuth client "iPad and iPhone" is made in the Google Cloud project (its bundle id must be `com.tali.notes.app` since 10 Dec 2026; it was `com.tali.notes`)
 and its client ID is in the app (`GoogleAuth.swift`). Nothing else to do. To try it: Backups ›
 Google Drive › Back up automatically, and sign in.
 

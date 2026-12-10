@@ -11,7 +11,7 @@ Screenshots are in `appstore/screenshots/` (see the end).
 | --- | --- |
 | Name (30 max) | Tali's Notes: Note-Taking App |
 | Subtitle (30 max) | Handwritten notes for students |
-| Bundle ID | com.tali.notes |
+| Bundle ID | com.tali.notes.app |
 | Primary language | English (U.S.) |
 | Category | Productivity · secondary: Education |
 | Content rights | No, it does not contain, show, or access third-party content |

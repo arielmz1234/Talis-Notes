@@ -37,7 +37,7 @@ targets:
       - package: TaliCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.tali.notes
+        PRODUCT_BUNDLE_IDENTIFIER: com.tali.notes.app
         PRODUCT_NAME: TalisNotes
         TARGETED_DEVICE_FAMILY: "1,2"
         INFOPLIST_KEY_CFBundleDisplayName: "Tali's Notes"
