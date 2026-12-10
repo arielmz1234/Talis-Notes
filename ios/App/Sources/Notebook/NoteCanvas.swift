@@ -1546,6 +1546,9 @@ final class CameraGlide {
     link = nil
   }
 
+  /// Still moving the camera.
+  var running: Bool { link != nil }
+
   fileprivate func tick() -> Bool {
     guard link != nil else { return false }
     let now = CACurrentMediaTime()

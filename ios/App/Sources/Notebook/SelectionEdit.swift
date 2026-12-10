@@ -130,7 +130,7 @@ extension NoteCanvas.Coordinator {
     }
   }
 
-  func draws(_ t: UITouch) -> Bool { !parent.viewOnly && (t.type == .pencil || fingersDraw) }
+  func draws(_ t: UITouch) -> Bool { !parent.viewOnly && (t.type == .pencil || fingersDraw) && !scribbles(t) }
 
   // MARK: Where things are
 

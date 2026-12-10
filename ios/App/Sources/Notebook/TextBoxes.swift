@@ -111,6 +111,8 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
   /// down). While typing, only the line with the cursor is kept in view.
   func showForTyping(opening: Bool) {
     guard let canvas, let v = textEdit.view, textEdit.typing else { return }
+    // A new box's own glide (placeText) already takes it clear; it checks again when it's done.
+    if cameraGlide?.running == true { return }
     let clearance = parent.topClearance
     let overlap = keyboardOverlap
     let at = canvas.contentOffset.y
@@ -214,6 +216,20 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     beginEditing(t, typing: true)
   }
 
+  /// A box is open with the keyboard.
+  var typingInBox: Bool { textEdit.view != nil && textEdit.typing }
+
+  /// Apple Pencil writing words into the box being typed in (Scribble): over the box or near it, the
+  /// page leaves the touch alone so the system turns the handwriting into text (the owner, 10 Dec
+  /// 2026: it was taken as a stroke). The box's whole line counts, as far as it may grow.
+  func scribbles(_ t: UITouch) -> Bool {
+    guard t.type == .pencil, typingInBox, let canvas, let v = textEdit.view else { return false }
+    let z = canvas.zoomScale
+    var area = v.frame
+    area.size.width = max(area.width, CGFloat(textEdit.wrapAt) * z)
+    return area.insetBy(dx: -40, dy: -50).contains(t.location(in: canvas))
+  }
+
   var textPlaceDragged: Bool {
     get { textEdit.placeDragged }
     set { textEdit.placeDragged = newValue }
@@ -221,7 +237,7 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
 
   /// The Text tool being dragged from [a] to [b] (world units): the box it will make, dashed in the accent.
   func showTextPlace(from a: Pt, to b: Pt) {
-    guard let canvas else { return }
+    guard let canvas, !typingInBox else { return }
     let z = canvas.zoomScale
     if !textEdit.placeDragged, CGFloat(hypot(b.x - a.x, b.y - a.y)) * z < 16 { return }
     textEdit.placeDragged = true
@@ -239,6 +255,8 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     textEdit.placeDragged = false
     textEdit.placing.path = nil
     guard !cancelled, !parent.viewOnly else { return }
+    // While a box is open for typing, a pen stroke is her writing words for it (Scribble), never a new box.
+    if dragged, typingInBox { return }
     if dragged {
       placeText(at: Pt(min(a.x, b.x), min(a.y, b.y)), box: CGSize(width: CGFloat(abs(b.x - a.x)), height: CGFloat(abs(b.y - a.y))))
       return
@@ -261,7 +279,6 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
   /// lines clear of the keyboard and the toolbars.
   func placeText(at p: Pt, box: CGSize? = nil) {
     guard let canvas, !parent.viewOnly else { return }
-    finishText()
     clearSelection()
     let size = TextRow.defaultSize
     let lineH = size * TextRow.line
@@ -284,23 +301,40 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     let h = box.map { Float($0.height) > lineH ? Float($0.height) : 0 } ?? 0
     var t = TextRow(text: "", x: left, y: top, width: w, height: h, fontSize: size, color: color, sized: box != nil)
     t.id = newId()
-    let open = { [weak self] in
+    // Zoom (if the letters would be too small) and the lift clear of the keyboard and toolbars in one
+    // quick glide, while the box and the keyboard come at the same time (the owner, 10 Dec 2026: one
+    // after the other felt slow).
+    let z = CGFloat(max(z0, min(Self.typeMin / size, Float(canvas.maximumZoomScale))))
+    let anchor = CGPoint(x: CGFloat(p.x), y: CGFloat(p.y))
+    let onScreen = CGPoint(x: anchor.x * CGFloat(z0) - canvas.contentOffset.x, y: anchor.y * CGFloat(z0) - canvas.contentOffset.y)
+    var offset = CGPoint(x: anchor.x * z - onScreen.x, y: anchor.y * z - onScreen.y)
+    let boxTop = CGFloat(top) * z - offset.y
+    let boxBottom = CGFloat(top + lineH * 2) * z - offset.y
+    let maxBottom = canvas.bounds.height - expectedKeyboard - 24
+    let minTop = parent.topClearance + 36
+    if boxBottom > maxBottom {
+      offset.y += boxBottom - maxBottom
+    } else if boxTop < minTop {
+      offset.y -= minTop - boxTop
+    }
+    if abs(z - CGFloat(z0)) > 0.001 || abs(offset.y - canvas.contentOffset.y) > 0.5 || abs(offset.x - canvas.contentOffset.x) > 0.5 {
+      glideCamera(to: z, offset: offset, anchor: anchor, duration: 0.22) { [weak self] in self?.showForTyping(opening: true) }
+    }
+    // Once the touch that placed it is over: focused in the middle of it, the keyboard came, went
+    // and came again (the owner, 10 Dec 2026). The box she was typing in is put down in the same
+    // moment, so the keyboard stays up between the two.
+    DispatchQueue.main.async { [weak self] in
       guard let self else { return }
+      self.finishText()
       self.textEdit.original = nil
       self.textEdit.hugs = box == nil
       self.textEdit.wrapAt = t.width
       self.beginEditing(t, typing: true)
     }
-    let z = CGFloat(max(z0, min(Self.typeMin / size, Float(canvas.maximumZoomScale))))
-    guard z > CGFloat(z0) + 0.001 else {
-      open()
-      return
-    }
-    // Zoomed in round the spot, then the box opens (and is lifted clear of the keyboard as usual).
-    let anchor = CGPoint(x: CGFloat(p.x), y: CGFloat(p.y))
-    let onScreen = CGPoint(x: anchor.x * CGFloat(z0) - canvas.contentOffset.x, y: anchor.y * CGFloat(z0) - canvas.contentOffset.y)
-    glideCamera(to: z, offset: CGPoint(x: anchor.x * z - onScreen.x, y: anchor.y * z - onScreen.y), anchor: anchor, duration: 0.26, done: open)
   }
+
+  /// How long an empty new box is, in letters of its size.
+  static let lineLetters: Float = 12
 
   /// The smallest the letters of a new box show while she types (points): smaller, the page zooms in.
   static let typeMin: Float = 20
@@ -441,6 +475,9 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
       // As wide as what's typed, up to where it wraps.
       shown.text = v.text ?? ""
       shown.width = TextLook.fittedWidth(shown, wrapAt: textEdit.wrapAt)
+      // A new, empty box starts as a line to write on (the owner, 10 Dec 2026: room for Apple
+      // Pencil's handwriting), then hugs what's typed.
+      if shown.text.isEmpty, textEdit.typing { shown.width = max(shown.width, min(textEdit.wrapAt, shown.fontSize * Self.lineLetters)) }
       shown.height = 0
     }
     // The text at the new zoom's size first, then measured: measured first, at the old size, the

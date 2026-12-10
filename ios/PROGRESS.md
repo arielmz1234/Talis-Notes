@@ -27,6 +27,17 @@
   the file and hands over a local copy, as Files and Mail do. Backup restore still uses
   `.fileImporter` (zips, folders). Built in CI; not tried with Google Drive on a device.
 
+## 10 Dec 2026, night: placing text feels quicker; Apple Pencil handwriting in the box
+
+- The owner on 1.0.86: the keyboard opened, closed and opened again; zoom, lift and keyboard came one
+  after the other and felt slow; Scribble (writing words with the pencil into the box) was taken as a
+  stroke. Now `placeText` glides zoom and lift in one 0.22 s move (`showForTyping` waits while
+  `cameraGlide.running`, then checks once) and opens the box at the same time, once the touch is
+  over (`DispatchQueue.main.async`, the old box put down in the same moment). While typing, pencil
+  touches over the box's line or near it aren't drawn (`scribbles(_:)` in `draws`), so Scribble gets
+  them; a pen drag with the Text tool then never makes a new box. A new empty box starts as a line
+  (`lineLetters`, 12 letters). Same as Android item 135. Built in CI; not run on a device.
+
 ## 10 Dec 2026, later: the keyboard is a tool, placed like a shape
 
 - The owner: the keyboard button opened a box at once; now it's a tool (`Tool.text`, lit like the
