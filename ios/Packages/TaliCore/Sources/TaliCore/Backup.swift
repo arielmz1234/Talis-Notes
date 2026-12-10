@@ -27,7 +27,17 @@ extension NotesDb {
     do {
       if !folderCols.isEmpty {
         let parent = folderCols.contains("parent_id") ? "parent_id" : "NULL"
-        try exec("INSERT OR IGNORE INTO folders (id,name,color,created,position,parent_id) SELECT id,name,color,created,position,\(parent) FROM bk.folders")
+        let updated = folderCols.contains("updated") ? "updated" : "0"
+        try exec("INSERT OR IGNORE INTO folders (id,name,color,created,position,parent_id,updated) SELECT id,name,color,created,position,\(parent),\(updated) FROM bk.folders")
+        // A folder both have takes the other device's name, colour, place and order when it changed
+        // them more recently (backups from before 10 Dec 2026 have no times and never win; Android's rule).
+        if folderCols.contains("updated") {
+          func from(_ c: String) -> String { "(SELECT b.\(c) FROM bk.folders b WHERE b.id = main.folders.id)" }
+          try exec(
+            "UPDATE main.folders SET name = \(from("name")), color = \(from("color")), position = \(from("position")), parent_id = \(from(parent)), updated = \(from("updated")) "
+              + "WHERE id IN (SELECT b.id FROM bk.folders b JOIN main.folders m ON m.id = b.id WHERE b.updated > m.updated)")
+          try untangleFolders()
+        }
       }
       let notDraft = nbCols.contains("draft") ? " AND b.draft = 0" : ""
       let incoming = try query(
@@ -77,6 +87,28 @@ extension NotesDb {
     }
     try separateNames()
     return result
+  }
+
+  /// After taking other devices' folder places: a folder whose parent isn't here goes to the top, and
+  /// folders that ended up inside each other are untangled, the first found going to the top (Android's
+  /// `untangleFolders`).
+  func untangleFolders() throws {
+    var parent: [String: String?] = [:]
+    for (id, p) in try query("SELECT id, parent_id FROM main.folders", [], { ($0.text(0) ?? "", $0.text(1)) }) { parent[id] = p }
+    for id in parent.keys.sorted() {
+      guard let p = parent[id] ?? nil else { continue }
+      var tangled = parent[p] == nil
+      var seen: Set<String> = [id]
+      var at: String? = p
+      while !tangled, let a = at {
+        if !seen.insert(a).inserted { tangled = true; break }
+        at = parent[a] ?? nil
+      }
+      if tangled {
+        parent[id] = .some(nil)
+        try run("UPDATE main.folders SET parent_id = NULL WHERE id = ?", [.text(id)])
+      }
+    }
   }
 
   /// No two notebooks in one place share a name, nor two folders side by side (the older keeps the plain name).

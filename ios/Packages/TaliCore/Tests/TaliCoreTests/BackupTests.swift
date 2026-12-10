@@ -37,6 +37,43 @@ struct BackupTests {
     #expect(try other.notebooks().first?.folderId == nil)
   }
 
+  /// Folders follow the newest change across devices (10 Dec 2026): a newer copy brings its order,
+  /// name and colour; an older one changes nothing; folders left inside each other are untangled.
+  @Test func foldersFollowTheNewestChange() throws {
+    let db = try NotesDb(path: ":memory:")
+    try db.insert(Folder(id: "a", name: "Statics", color: 1, position: 0, updated: 100))
+    try db.insert(Folder(id: "b", name: "Dynamics", color: 1, position: 1, updated: 100))
+    try db.insert(Folder(id: "c", name: "Fluids", color: 1, position: 2, updated: 300))
+    try db.insert(notebook("n", "Beams", updated: 10))
+    let other = try NotesDb(path: ":memory:")
+    // There: Fluids first (but changed before here did), Statics renamed and recoloured later.
+    try other.insert(Folder(id: "a", name: "Statics I", color: 7, position: 2, updated: 200))
+    try other.insert(Folder(id: "b", name: "Dynamics", color: 1, position: 1, updated: 100))
+    try other.insert(Folder(id: "c", name: "Fluids", color: 1, position: 0, updated: 250))
+    try other.insert(notebook("n", "Beams", updated: 10))
+    let zip = try BackupArchive.write(db: other, settingsJSON: nil, folders: folders(), now: 1)
+    _ = try BackupArchive.restore(zip, into: db, folders: folders())
+    let got = Dictionary(uniqueKeysWithValues: try db.folders().map { ($0.id, $0) })
+    #expect(got["a"]?.name == "Statics I")
+    #expect(got["a"]?.color == 7)
+    #expect(got["a"]?.position == 2)
+    #expect(got["c"]?.position == 2, "an older copy changes nothing")
+
+    // Here A inside B; there, later, B inside A: untangled, one at the top.
+    let x = try NotesDb(path: ":memory:")
+    try x.insert(Folder(id: "a", name: "A", color: 1, position: 0, parentId: "b", updated: 100))
+    try x.insert(Folder(id: "b", name: "B", color: 1, position: 1, updated: 100))
+    try x.insert(notebook("n", "Beams", updated: 10))
+    let y = try NotesDb(path: ":memory:")
+    try y.insert(Folder(id: "a", name: "A", color: 1, position: 0, parentId: "b", updated: 100))
+    try y.insert(Folder(id: "b", name: "B", color: 1, position: 1, parentId: "a", updated: 200))
+    try y.insert(notebook("n", "Beams", updated: 10))
+    _ = try BackupArchive.restore(try BackupArchive.write(db: y, settingsJSON: nil, folders: folders(), now: 1), into: x, folders: folders())
+    let parents = try x.folders().map(\.parentId)
+    #expect(parents.contains(nil))
+    #expect(parents.compactMap { $0 }.count <= 1)
+  }
+
   @Test func aBackupRestoresIntoAnotherDevice() throws {
     let here = folders()
     let db = try NotesDb(path: ":memory:")

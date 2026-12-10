@@ -1,5 +1,14 @@
 # Progress
 
+## 10 Dec 2026: folders follow the newest change across devices (with Android)
+
+- `folders.updated` (schema 9, as Android's) is set when a folder is made, renamed, recoloured, moved or
+  reordered (a reorder stamps every folder it renumbers). A merge (Drive or iCloud catch-up, any restore)
+  still adds folders it lacks and now takes another device's name, colour, parent and place for a folder
+  both have when that copy is newer; older backups never win. Folders left inside each other or under a
+  missing parent go to the top (`untangleFolders`). Deleted folders stay deleted.
+- `BackupTests.foldersFollowTheNewestChange`. Built in CI; not tried between two real devices.
+
 ## 10 Dec 2026: carrying an open text box with a drawing finger drew a line
 
 - The owner's iPad (pen picked, *Draw with finger* on): a finger tap opened a text box (picked up,

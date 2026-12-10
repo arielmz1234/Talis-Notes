@@ -252,7 +252,7 @@ final class Library {
   func createFolder(name: String, color: UInt32, parent: String?) -> Folder {
     let f = Folder(
       id: newId(), name: Names.numbered(name.isEmpty ? freeFolderName(in: parent) : name, taken: siblingNames(in: parent)), color: color,
-      position: (folders.map(\.position).max() ?? -1) + 1, parentId: parent, created: nowMillis())
+      position: (folders.map(\.position).max() ?? -1) + 1, parentId: parent, created: nowMillis(), updated: nowMillis())
     try? db.insert(f)
     reload()
     if parent == nil { go(.folder(f.id)) }
@@ -266,6 +266,7 @@ final class Library {
   func renameFolder(_ id: String, to name: String) {
     guard var f = folder(id) else { return }
     f.name = Names.numbered(name.trimmingCharacters(in: .whitespaces).isEmpty ? L("folder") : name, taken: siblingNames(in: f.parentId, except: id))
+    f.updated = nowMillis()
     try? db.insert(f)
     reload()
   }
@@ -273,6 +274,7 @@ final class Library {
   func recolorFolder(_ id: String, _ color: UInt32) {
     guard var f = folder(id) else { return }
     f.color = color
+    f.updated = nowMillis()
     try? db.insert(f)
     reload()
   }
@@ -286,11 +288,15 @@ final class Library {
     let others = folders.filter { $0.parentId == parent && $0.id != id }
     f.parentId = parent
     f.name = Names.numbered(f.name, taken: siblingNames(in: parent, except: id))
+    // Every folder renumbered carries the time too: the order moves to other devices as a whole.
+    let now = nowMillis()
+    f.updated = now
     if let at = index ?? (from != parent ? others.count : nil) {
       var order = others
       order.insert(f, at: min(max(at, 0), order.count))
       for (i, var g) in order.enumerated() {
         g.position = i
+        g.updated = now
         try? db.insert(g)
       }
     } else {

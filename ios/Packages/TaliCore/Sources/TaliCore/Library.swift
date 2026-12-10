@@ -93,14 +93,18 @@ public struct Folder: Hashable, Identifiable, Sendable {
   public var position: Int
   public var parentId: String?
   public var created: Int64 = 0
+  /// When it was last made, renamed, recoloured, moved or reordered (0 before 10 Dec 2026): a merge
+  /// takes another device's copy only when that one is newer.
+  public var updated: Int64 = 0
 
-  public init(id: String, name: String, color: UInt32, position: Int, parentId: String? = nil, created: Int64 = 0) {
+  public init(id: String, name: String, color: UInt32, position: Int, parentId: String? = nil, created: Int64 = 0, updated: Int64 = 0) {
     self.id = id
     self.name = name
     self.color = color
     self.position = position
     self.parentId = parentId
     self.created = created
+    self.updated = updated
   }
 }
 

@@ -5,7 +5,7 @@ import SQLite3
 /// database file opens on either platform. `PRAGMA user_version` holds the version, as Android's
 /// SQLiteOpenHelper does.
 public final class NotesDb: @unchecked Sendable {
-  public static let version: Int32 = 8
+  public static let version: Int32 = 9
   private var db: OpaquePointer?
   /// Every statement runs on this queue, one at a time, so writes land in order.
   private let queue = DispatchQueue(label: "notes.db")
@@ -53,7 +53,7 @@ public final class NotesDb: @unchecked Sendable {
           landscape INTEGER NOT NULL DEFAULT 0, draft INTEGER NOT NULL DEFAULT 0, kind TEXT, page_aspect REAL
         )
         """)
-      try exec("CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL, color INTEGER NOT NULL, created INTEGER NOT NULL, position INTEGER NOT NULL, parent_id TEXT)")
+      try exec("CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL, color INTEGER NOT NULL, created INTEGER NOT NULL, position INTEGER NOT NULL, parent_id TEXT, updated INTEGER NOT NULL DEFAULT 0)")
       try exec(
         """
         CREATE TABLE items (
@@ -79,6 +79,8 @@ public final class NotesDb: @unchecked Sendable {
       if v < 6 { try exec("ALTER TABLE notebooks ADD COLUMN draft INTEGER NOT NULL DEFAULT 0") }
       if v < 7 { try exec("ALTER TABLE notebooks ADD COLUMN kind TEXT") }
       if v < 8 { try exec("ALTER TABLE notebooks ADD COLUMN page_aspect REAL") }
+      // When a folder last changed, so a merge takes the newest device's (as Android's schema 9).
+      if v < 9 { try exec("ALTER TABLE folders ADD COLUMN updated INTEGER NOT NULL DEFAULT 0") }
     }
     try exec("PRAGMA user_version = \(NotesDb.version)")
   }
@@ -136,15 +138,20 @@ public final class NotesDb: @unchecked Sendable {
   // MARK: Folders
 
   public func folders() throws -> [Folder] {
-    try query("SELECT id, name, color, position, parent_id, created FROM folders ORDER BY position", []) { r in
-      Folder(id: r.text(0) ?? "", name: r.text(1) ?? "", color: UInt32(truncatingIfNeeded: r.int(2)), position: Int(r.int(3)), parentId: r.text(4), created: r.int(5))
+    try query("SELECT id, name, color, position, parent_id, created, updated FROM folders ORDER BY position", []) { r in
+      Folder(
+        id: r.text(0) ?? "", name: r.text(1) ?? "", color: UInt32(truncatingIfNeeded: r.int(2)), position: Int(r.int(3)), parentId: r.text(4),
+        created: r.int(5), updated: r.int(6))
     }
   }
 
   public func insert(_ f: Folder) throws {
     try run(
-      "INSERT OR REPLACE INTO folders (id, name, color, created, position, parent_id) VALUES (?,?,?,?,?,?)",
-      [.text(f.id), .text(f.name), .int(Int64(Int32(bitPattern: f.color))), .int(f.created), .int(Int64(f.position)), f.parentId.map(Value.text) ?? .null])
+      "INSERT OR REPLACE INTO folders (id, name, color, created, position, parent_id, updated) VALUES (?,?,?,?,?,?,?)",
+      [
+        .text(f.id), .text(f.name), .int(Int64(Int32(bitPattern: f.color))), .int(f.created), .int(Int64(f.position)), f.parentId.map(Value.text) ?? .null,
+        .int(f.updated),
+      ])
   }
 
   /// Deletes a folder and everything in it, the folders inside it too. The notebooks go to Recently
