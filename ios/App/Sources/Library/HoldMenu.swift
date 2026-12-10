@@ -340,6 +340,11 @@ final class HoldSpots {
     shown[id] = n <= 0 ? nil : n
   }
 
+  /// The cards on screen that [allowed] takes, with where each is in the list.
+  func live(allowed: (AnyHashable) -> Bool) -> [(id: AnyHashable, frame: CGRect)] {
+    frames.filter { shown[$0.key] != nil && allowed($0.key) }.map { (id: $0.key, frame: $0.value) }
+  }
+
   /// The card under [p] (the one whose middle is nearest, if two overlap); else the nearest within a
   /// few points when the finger is just off its edge. Only cards on screen, and only those [allowed]
   /// takes (the cards the list shows now).

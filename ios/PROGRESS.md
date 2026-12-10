@@ -1,5 +1,14 @@
 # Progress
 
+## 10 Dec 2026: a carried folder can go to the other row where the grid wraps
+
+- By the first folder of a row, the upper half of its leading edge puts the carried folder at the end
+  of the row above, the lower half at the start of this row; by the last folder of a row, the lower
+  half of its trailing edge the start of the row below (the owner: by a row's first folder it could
+  only go just before or after it). `LibraryCarry.rowBreak` (rows found from the tiles' frames,
+  `HoldSpots.live`); the same as Android's `atRowBreak`, checked there on the emulator in all three
+  cases. iOS built in CI, not run.
+
 ## 10 Dec 2026: iCloud backup, a finger hold no longer draws while carrying, "may take a while"
 
 - **A finger hold on a text box (or shape, picture) drew while carrying it** (the owner's iPhone video:

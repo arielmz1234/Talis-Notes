@@ -205,7 +205,7 @@ final class LibraryCarry {
         let m = DropEdges.tileMiddle
         let middle = fx >= m.width && fx <= 1 - m.width && fy >= m.height && fy <= 1 - m.height
         if !middle {
-          let beside = DropTarget.beside(id, after: fx > 0.5, parent: parentOf(id))
+          let beside = rowBreak(list, by: card, carrying: item, after: fx > 0.5, upper: fy < 0.5, rtl: rtl) ?? DropTarget.beside(id, after: fx > 0.5, parent: parentOf(id))
           return accepts(item, beside) ? beside : nil
         }
         return accepts(item, t) ? t : nil
@@ -223,6 +223,45 @@ final class LibraryCarry {
       return accepts(item, t) ? t : nil
     }
     return nil
+  }
+}
+
+extension LibraryCarry {
+  /// Where the grid's rows wrap, "after the last folder of a row" and "before the first of the next"
+  /// are one place in the order, shown at the start of the lower row or the end of the upper one
+  /// depending on where the carried folder came from. So by the first folder of a row the finger's
+  /// height chooses (the owner, 10 Dec 2026): its upper half puts the carried folder at the end of the
+  /// row above, its lower half at the start of this row; by the last folder of a row, its lower half
+  /// the start of the row below, its upper half the end of this row. Android's `atRowBreak`. Nil
+  /// anywhere else (just before or after the folder).
+  private func rowBreak(_ list: Lane, by card: AnyHashable, carrying item: LibraryDrag.Item, after: Bool, upper: Bool, rtl: Bool) -> DropTarget? {
+    guard case .folder(let carried) = item else { return nil }
+    var tiles: [(id: String, frame: CGRect)] = []
+    for t in list.spots.live(allowed: { list.target($0) != nil }) {
+      if case .folder(let id)? = list.target(t.id) { tiles.append((id: id, frame: t.frame)) }
+    }
+    guard case .folder(let cardId)? = list.target(card) else { return nil }
+    var rows: [[(id: String, frame: CGRect)]] = []
+    for t in tiles.sorted(by: { $0.frame.minY < $1.frame.minY }) {
+      if let first = rows.last?.first, abs(first.frame.minY - t.frame.minY) < t.frame.height / 2 { rows[rows.count - 1].append(t) } else { rows.append([t]) }
+    }
+    rows = rows.map { r in r.sorted { rtl ? $0.frame.minX > $1.frame.minX : $0.frame.minX < $1.frame.minX } }
+    guard let ri = rows.firstIndex(where: { r in r.contains { $0.id == cardId } }) else { return nil }
+    let row = rows[ri]
+    let q: String
+    if !after, row.first?.id == cardId, ri > 0 {
+      q = upper ? rows[ri - 1].last!.id : cardId
+    } else if after, row.last?.id == cardId, ri < rows.count - 1 {
+      q = upper ? cardId : rows[ri + 1].first!.id
+    } else {
+      return nil
+    }
+    // The carried folder shows in q's place: before q if it comes from after it (or from elsewhere),
+    // after q if it comes from before it (then q moves back one).
+    let flat = rows.flatMap { $0 }.map(\.id)
+    let from = flat.firstIndex(of: carried) ?? -1
+    let at = flat.firstIndex(of: q) ?? 0
+    return .beside(q, after: from >= 0 && from < at, parent: parentOf(q))
   }
 }
 
