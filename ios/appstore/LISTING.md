@@ -96,7 +96,7 @@ Export compliance is already answered in the app (no non-exempt encryption), so 
 - Sign-in required: **No**
 - Contact: your name, phone and email (Apple only)
 - Notes:
-  > No account is needed. To try the main features: tap + › Notebook › Create, then write with Apple Pencil or a finger. Draw a rough rectangle and hold still at the end to snap it into a shape. Backups (Settings › Backups) are optional: iCloud uses the user's own iCloud Drive, Google Drive the user's own Google account.
+  > No account is needed. To try the main features: tap + › Notebook › Create, then write with Apple Pencil or a finger. Draw a rough rectangle and hold still at the end to snap it into a shape. Backups (Settings › Backups) are optional: iCloud keeps them in the user's own private iCloud, Google Drive in the user's own Google account.
 
 **Version release:** *Automatically release this version* (or *Manually*, if you want to pick the day).
 
