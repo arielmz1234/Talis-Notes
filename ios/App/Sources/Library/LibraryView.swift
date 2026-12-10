@@ -168,8 +168,7 @@ struct LibraryView: View {
     .ignoresSafeArea(.keyboard, edges: .bottom)
     .overlayPreferenceValue(AddButtonBounds.self) { anchor in addLayer(anchor) }
     .puffLayerHost()
-    .fileImporter(isPresented: $importing, allowedContentTypes: Incoming.pickable, allowsMultipleSelection: true) { result in
-      guard case .success(let urls) = result, !urls.isEmpty else { return }
+    .copyingFilePicker(isPresented: $importing, types: Incoming.pickable, multiple: true) { urls in
       adding.addFiles(urls, into: lib)
     }
     .photosPicker(isPresented: $pickingPhotos, selection: $photos, maxSelectionCount: 30, matching: .images)

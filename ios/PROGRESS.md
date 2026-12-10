@@ -15,6 +15,18 @@
 4. **Rule: never change what a basic tap, hold or touch does without the owner asking.** (A Pencil
    tap that picked shapes up was added unasked and had to be taken out; see 24 Nov below.)
 
+## 10 Dec 2026: files are picked in copy mode (Google Drive kept loading)
+
+- A friend's iPad: + › File opened files from the iPad and iCloud, but Google Drive in the picker
+  only showed "Loading" forever. The spinner is inside Apple's picker, waiting for Google Drive's
+  storage extension, so it may be Drive's side (signed out, needs opening once, out of date). What
+  the app chooses is the picker's mode: `.fileImporter` opens files in place, which asks the
+  storage app to support opening in place and leaves downloading to us. + › File and a notebook's
+  *Add PDF* now use `UIDocumentPickerViewController(forOpeningContentTypes:asCopy: true)`
+  (`copyingFilePicker`, `Library/CopyingFilePicker.swift`): the picker has the storage app download
+  the file and hands over a local copy, as Files and Mail do. Backup restore still uses
+  `.fileImporter` (zips, folders). Built in CI; not tried with Google Drive on a device.
+
 ## 10 Dec 2026: a folder carried into the folder on screen glides into place
 
 - The owner: a folder carried from the side menu and let go beside a tile in the grid arrived on

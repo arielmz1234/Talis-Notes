@@ -73,8 +73,8 @@ struct InsertFlow: ViewModifier {
           }
         }
       }
-      .fileImporter(isPresented: shows(.pdf), allowedContentTypes: [.pdf]) { result in
-        guard case .success(let url) = result else { return }
+      .copyingFilePicker(isPresented: shows(.pdf), types: [.pdf], multiple: false) { urls in
+        guard let url = urls.first else { return }
         Task { @MainActor in await addPDF(url) }
       }
       .onChange(of: request) { _, c in if Self.fake, let c, c != .photo { fakePick(c) } }
