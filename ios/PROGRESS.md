@@ -7,11 +7,13 @@
   views inside the canvas, so the canvas's own ink (which draws every pen) got the same finger as
   the box's carry gesture. `draws(t)` is now false for a touch that landed on the open box or its
   handles (`onOpenText`), so own ink, the eraser, the Shapes tool and hold-to-shape all leave it be.
-  The dot the tap itself wrote before opening the box is dropped too (`textTap`). The first fix
+  And as on Android (the owner's call): with a finger that writes, a tap on a text box writes like
+  any tap and no longer opens it; a hold picks it up (`textTap` returns for `fingersDraw` first; the
+  Text tool still opens a box with a tap, through `textPlaceEnded`). The first fix
   (the finger hold, below) was right but covered only the hold. Android never had it: a drawing
   finger's tap writes there, and the open box is a Compose layer above the canvas.
-  `SelectingTests.testHoldingATextBoxWithAPenWritesNothing` does both (hold and carry; tap, then
-  carry the open box) and counts dark pixels along the way.
+  `SelectingTests.testHoldingATextBoxWithAPenWritesNothing` holds and carries a box, counting dark
+  pixels along the way, then checks a tap doesn't open it.
 
 ## 10 Dec 2026: Backups and Settings scroll when they don't fit
 

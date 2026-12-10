@@ -1067,32 +1067,8 @@ final class SelectingTests: ShotCase {
     XCTAssertLessThan(inkDuring, 20, "nothing is written while the box is carried")
     XCTAssertLessThan(inkAfter, 20, "nothing written along the way stays")
 
-    // The owner's iPad: a finger tap opens the box (picked up, not typing), and dragging it from
-    // there drew a line behind it. The tap leaves no dot either.
+    // With a pen, a tap on a text box writes, as on Android: only a hold picks it up.
     point(app, to).tap()
-    let editor = app.textViews["text-editor"].firstMatch
-    XCTAssertTrue(editor.waitForExistence(timeout: 3), "a finger tap opens the box")
-    XCTAssertFalse(app.keyboards.firstMatch.exists, "opened without the keyboard")
-    let opened = editor.frame
-    let grab = CGPoint(x: opened.minX + min(30, opened.width / 3), y: opened.midY)
-    let away = CGPoint(x: grab.x - min(200, app.frame.width * 0.25), y: grab.y - 160)
-    shot("hp4-opened")
-    let carrying = screen(after: 1.2) {
-      point(app, grab).press(forDuration: 0.1, thenDragTo: point(app, away), withVelocity: .slow, thenHoldForDuration: 1.0)
-    }
-    let moved = editor.frame
-    let there = moved.insetBy(dx: -40, dy: -40)
-    let inkCarrying = ink(in: carrying, from: grab, to: away, skipping: [there])
-    if let carrying, let dir = ProcessInfo.processInfo.environment["SHOT_DIR"], !dir.isEmpty {
-      try? carrying.pngData()?.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(tag)-hp5-open-box-carried.png"))
-    }
-    XCTAssertGreaterThan(abs(moved.minX - opened.minX) + abs(moved.minY - opened.minY), 60, "the open box was carried")
-    at(app, 0.92, 0.85).tap()
-    Thread.sleep(forTimeInterval: 2)
-    shot("hp6-put-down")
-    let inkLeft = ink(in: XCUIScreen.main.screenshot().image, from: grab, to: away, skipping: [there])
-    print("open-box ink: carrying \(inkCarrying), after \(inkLeft)")
-    XCTAssertLessThan(inkCarrying, 20, "nothing is written while the open box is carried")
-    XCTAssertLessThan(inkLeft, 20, "nothing written along the way stays")
+    XCTAssertFalse(app.textViews["text-editor"].firstMatch.waitForExistence(timeout: 1.5), "a tap with a pen doesn't open the box")
   }
 }

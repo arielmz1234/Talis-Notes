@@ -169,16 +169,15 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     guard !parent.viewOnly, parent.tool != .fill else { return }
     let q = g.location(in: canvas)
     let p = CGPoint(x: q.x / canvas.zoomScale, y: q.y / canvas.zoomScale)
+    // A finger that writes taps as the pen does: on a text box too, it writes, and a hold picks the
+    // box up (Android's rule; the owner, 10 Dec 2026: a tap opening it was too easy with a pen). The
+    // lasso's own touch picks up.
+    if fingersDraw { return }
     if parent.tool != .lasso, let t = texts.last(where: { !$0.locked && TextLook.frame($0).insetBy(dx: -6, dy: -6).contains(p) }) {
-      // A finger that writes left a dot as it tapped (its ink began with this tap, just now): the tap
-      // opened the box instead, so the dot goes.
-      if fingersDraw, ownInk != nil, Date().timeIntervalSince(own.began) < 0.6 { dropInk(since: own.began.addingTimeInterval(-0.01)) }
       clearSelection()
       editText(t)
       return
     }
-    // A finger that writes taps as the pen does (the lasso's own touch picks up).
-    if fingersDraw { return }
     // The Text tool: a finger tap puts a new box there.
     if parent.tool == .text {
       placeText(at: Pt(p))
