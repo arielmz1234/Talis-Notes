@@ -1106,7 +1106,10 @@ struct NoteCanvas: UIViewRepresentable {
     /// the zoom moved the writing while the page under it jumped to its end at once (the tiles are
     /// placed with actions off), so hiding the toolbars and the slide strip made the page jump (the
     /// owner's video, 8 Dec 2026).
-    func glideCamera(to zoom: CGFloat, offset: CGPoint, anchor: CGPoint, duration: Double, easeInOut: Bool = false, done: (() -> Void)? = nil) {
+    /// [gentle]: CSS's `ease` (starts moving at once but softly, long settle), for moves she didn't
+    /// make with her own hand, like lifting a new text box clear of the keyboard: the strong ease-out
+    /// did half the move in one frame there and then crawled (the owner's video, 10 Dec 2026).
+    func glideCamera(to zoom: CGFloat, offset: CGPoint, anchor: CGPoint, duration: Double, easeInOut: Bool = false, gentle: Bool = false, done: (() -> Void)? = nil) {
       guard let canvas else { return }
       cameraGlide?.stop()
       let z0 = canvas.zoomScale
@@ -1114,7 +1117,7 @@ struct NoteCanvas: UIViewRepresentable {
       let s1 = CGPoint(x: anchor.x * zoom - offset.x, y: anchor.y * zoom - offset.y)
       let g = CameraGlide(duration: duration) { [weak self] p in
         guard let self, let canvas = self.canvas else { return }
-        let e = CGFloat(easeInOut ? Ease.cubic(0.42, 0, 0.58, 1, p) : Ease.cubic(0.23, 1, 0.32, 1, p))
+        let e = CGFloat(easeInOut ? Ease.cubic(0.42, 0, 0.58, 1, p) : gentle ? Ease.cubic(0.25, 0.1, 0.25, 1, p) : Ease.cubic(0.23, 1, 0.32, 1, p))
         let z = z0 + (zoom - z0) * e
         if abs(canvas.zoomScale - z) > 0.00001 { canvas.setZoomScale(z, animated: false) }
         let s = CGPoint(x: s0.x + (s1.x - s0.x) * e, y: s0.y + (s1.y - s0.y) * e)
@@ -1517,9 +1520,10 @@ enum Slot<Ready, Source> {
   var ready: Ready? { if case .ready(let r) = self { r } else { nil } }
 }
 
-/// Runs [step] with the time gone, 0 to 1, every frame for [duration] seconds. Its clock moves on
-/// at most two frames' worth at a time, so a stall as it starts (the bars and strip leaving) doesn't
-/// make it leap most of the way in one frame.
+/// Runs [step] with the time gone, 0 to 1, every frame for [duration] seconds. Its clock starts at
+/// the first frame (not when it's asked for) and moves on at most two 120 Hz frames' worth at a time,
+/// so a stall as it starts (the bars and strip leaving, the keyboard coming) doesn't make it leap a
+/// good part of the way in one frame.
 @MainActor
 final class CameraGlide {
   private let duration: Double
@@ -1527,6 +1531,7 @@ final class CameraGlide {
   private var link: CADisplayLink?
   private var last: CFTimeInterval = 0
   private var elapsed: Double = 0
+  private var started = false
 
   init(duration: Double, step: @escaping (Double) -> Void) {
     self.duration = duration
@@ -1536,6 +1541,7 @@ final class CameraGlide {
   func start() {
     last = CACurrentMediaTime()
     elapsed = 0
+    started = false
     let l = CADisplayLink(target: GlideTicker(self), selector: #selector(GlideTicker.tick(_:)))
     l.add(to: .main, forMode: .common)
     link = l
@@ -1552,11 +1558,13 @@ final class CameraGlide {
   fileprivate func tick() -> Bool {
     guard link != nil else { return false }
     let now = CACurrentMediaTime()
-    elapsed += min(max(now - last, 0), 1.0 / 30)
+    if started { elapsed += min(max(now - last, 0), 1.0 / 60) }
+    started = true
     last = now
     let p = min(elapsed / max(duration, 0.001), 1)
-    step(p)
+    // Stopped before the last step, so whatever it does when done sees no glide running.
     if p >= 1 { stop() }
+    step(p)
     return link != nil
   }
 }

@@ -1,5 +1,20 @@
 # Progress
 
+## 10 Dec 2026: placing a text box glides smoothly
+
+- The owner's video (iPad): when a new box needed the page to zoom or move, the page sat still for
+  a few frames, then leapt about half the way in one frame and crawled the rest. Measured frame by
+  frame from the video. Causes: the glide was asked for before the box and keyboard were set up,
+  so its first frame came after that stall and jumped 33 ms ahead; and its strong ease-out does
+  most of the move in the first frames.
+- `CameraGlide`: the clock starts at the first frame and moves on at most 1/60 s a frame. It stops
+  before its last step, so `done` sees no glide running (the "check again when done" after placing
+  a box never ran before).
+- `placeText` starts its glide in the same moment the box opens (before it, so the keyboard's
+  arrival leaves the page to it), with CSS's `ease` curve over 0.36 s (`glideCamera(gentle:)`).
+- `showForTyping` moves the page with the same glide (0.28 s) instead of UIKit's animated scroll.
+- Built in CI; not run on a device.
+
 ## 10 Dec 2026: folders make way live while carried
 
 - A folder carried to another folder's edge takes that place in the grid and the side menu at once, the others springing aside (`LibraryCarry.shuffle`, `shown(_:)`); let go, it lands where it shows. The accent line with a dot is gone (the owner's request). Same as Android 1.0.88.

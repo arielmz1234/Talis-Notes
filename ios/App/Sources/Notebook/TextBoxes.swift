@@ -145,7 +145,13 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     } else if line.minY < top {
       y = at - (top - line.minY)
     }
-    if abs(y - at) > 0.5 { canvas.setContentOffset(CGPoint(x: canvas.contentOffset.x, y: y), animated: true) }
+    // Our own glide, not UIKit's animated scroll (whose page tiles jump to the end at once); it
+    // checks again when done, in case the line moved on meanwhile.
+    if abs(y - at) > 0.5 {
+      glideCamera(to: canvas.zoomScale, offset: CGPoint(x: canvas.contentOffset.x, y: y), anchor: .zero, duration: 0.28, gentle: true) { [weak self] in
+        self?.showForTyping(opening: false)
+      }
+    }
   }
 
   @objc func textTap(_ g: UITapGestureRecognizer) {
@@ -351,13 +357,18 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     offset.x = min(max(offset.x, -ins.left), maxX)
     let maxY = max(world.height * z - canvas.bounds.height + ins.bottom + keyboard, -ins.top)
     offset.y = min(max(offset.y, -ins.top), maxY)
-    if abs(z - CGFloat(z0)) > 0.001 || abs(offset.y - canvas.contentOffset.y) > 0.5 || abs(offset.x - canvas.contentOffset.x) > 0.5 {
-      glideCamera(to: z, offset: offset, anchor: anchor, duration: 0.3) { [weak self] in self?.showForTyping(opening: false) }
-    }
+    let target = offset
+    let moves = abs(z - CGFloat(z0)) > 0.001 || abs(offset.y - canvas.contentOffset.y) > 0.5 || abs(offset.x - canvas.contentOffset.x) > 0.5
     // Once the touch that placed it is over (focused in the middle of it, the keyboard came and
     // went); the box she was typing in is put down in the same moment.
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
+      // Asked for before the box opens, so the keyboard's arrival (which comes while it opens)
+      // leaves the page to it; its clock only starts at the next frame, after the box and keyboard
+      // are set up, so that stall doesn't make it leap (the owner's video, 10 Dec 2026).
+      if moves {
+        self.glideCamera(to: z, offset: target, anchor: anchor, duration: 0.36, gentle: true) { [weak self] in self?.showForTyping(opening: false) }
+      }
       self.finishText()
       self.textEdit.original = nil
       self.textEdit.hugs = box == nil
