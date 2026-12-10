@@ -32719,6 +32719,47 @@
         }
       }
     },
+    "there_s_no_backup_in_icloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There's no backup in this iCloud yet. Back up from your other device first, then try again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay ninguna copia en este iCloud. Haz primero una copia desde tu otro dispositivo y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il n'y a pas encore de sauvegarde sur cet iCloud. Sauvegardez d'abord depuis votre autre appareil, puis réessayez."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda não há nenhum backup neste iCloud. Faça primeiro um backup no seu outro dispositivo e tente de novo."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد نسخة احتياطية في iCloud هذا بعد. احفظ نسخة من جهازك الآخر أولاً، ثم حاول مرة أخرى."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "עדיין אין גיבוי ב-iCloud הזה. יש לגבות קודם מהמכשיר השני, ואז לנסות שוב."
+          }
+        }
+      }
+    },
     "there_s_no_backup_in_this": {
       "extractionState": "manual",
       "localizations": {

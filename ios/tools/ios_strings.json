@@ -166,5 +166,13 @@
     "pt-BR": "Em dia com o iCloud: %lld atualizados",
     "ar": "محدَّث مع iCloud: تم تحديث %lld",
     "he": "מעודכן מול iCloud: %lld עודכנו"
+  },
+  "there_s_no_backup_in_icloud": {
+    "en": "There's no backup in this iCloud yet. Back up from your other device first, then try again.",
+    "es": "Aún no hay ninguna copia en este iCloud. Haz primero una copia desde tu otro dispositivo y vuelve a intentarlo.",
+    "fr": "Il n'y a pas encore de sauvegarde sur cet iCloud. Sauvegardez d'abord depuis votre autre appareil, puis réessayez.",
+    "pt-BR": "Ainda não há nenhum backup neste iCloud. Faça primeiro um backup no seu outro dispositivo e tente de novo.",
+    "ar": "لا توجد نسخة احتياطية في iCloud هذا بعد. احفظ نسخة من جهازك الآخر أولاً، ثم حاول مرة أخرى.",
+    "he": "עדיין אין גיבוי ב-iCloud הזה. יש לגבות קודם מהמכשיר השני, ואז לנסות שוב."
   }
 }

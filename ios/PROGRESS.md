@@ -1,5 +1,12 @@
 # Progress
 
+## 10 Dec 2026: restoring from an empty iCloud said "Google Drive"
+
+- The owner's iPhone: Restore from iCloud with nothing backed up there yet said there was no backup "in this
+  Google Drive". Each backup place now words its own (`CloudDestination.noBackup`; iCloud's says to back up
+  from the other device first, `there_s_no_backup_in_icloud`, all six languages). The wait before it (up to
+  20 s while iCloud says what it has, as a new device may not know yet) is unchanged. Built in CI.
+
 ## 10 Dec 2026: tidying
 
 - PencilKit never draws a pen any more (every pen is `OwnInk`), so `inkOn` (always false) went, with

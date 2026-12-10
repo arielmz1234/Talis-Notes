@@ -40,6 +40,8 @@ protocol CloudDestination: AnyObject {
   var unreachable: CloudBackup.Note { get }
   /// "… needs you to sign in again" (a quiet backup can't ask).
   var needsSignIn: CloudBackup.Note { get }
+  /// "There's no backup in this … yet" (a restore found nothing).
+  var noBackup: CloudBackup.Note { get }
 }
 
 /// Backup to a cloud folder, as the Android app does it for Google Drive (`backup/DriveBackup.kt`),
@@ -214,7 +216,7 @@ final class CloudBackup {
     if let n = destination.words(for: error) { return n }
     switch error {
     case is NeedsUser: return destination.needsSignIn
-    case Failure.noBackup: return Note(key: "there_s_no_backup_in_this")
+    case Failure.noBackup: return destination.noBackup
     case BackupArchive.Failure.tooNew: return Note(key: "this_backup_was_made_by_a")
     case BackupArchive.Failure.notABackup: return Note(key: "this_file_isn_t_a_tali")
     default:

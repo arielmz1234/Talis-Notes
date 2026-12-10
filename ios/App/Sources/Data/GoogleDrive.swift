@@ -45,6 +45,7 @@ final class GoogleDriveDestination: CloudDestination {
 
   var unreachable: CloudBackup.Note { .init(key: "couldn_t_reach_google_drive_will") }
   var needsSignIn: CloudBackup.Note { .init(key: "google_needs_you_to_sign_in") }
+  var noBackup: CloudBackup.Note { .init(key: "there_s_no_backup_in_this") }
 }
 
 /// The "Tali's Notes" folder in her Drive; nil [id] while there isn't one (lists nothing).

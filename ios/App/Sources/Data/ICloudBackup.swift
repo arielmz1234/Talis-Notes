@@ -51,6 +51,7 @@ final class ICloudDestination: CloudDestination {
 
   var unreachable: CloudBackup.Note { .init(key: "couldn_t_reach_icloud_will") }
   var needsSignIn: CloudBackup.Note { .init(key: "icloud_is_off") }
+  var noBackup: CloudBackup.Note { .init(key: "there_s_no_backup_in_icloud") }
 }
 
 /// The app's iCloud space: `Backups/` for the backup files and PDF markers, `Documents/` for the PDFs.
