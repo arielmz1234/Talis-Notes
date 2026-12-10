@@ -112,6 +112,9 @@ class NotesRepository(private val context: Context) {
 
   private fun deletedFolderIds(): Set<String> = goneFolders.all.keys
 
+  /** Folders deleted on this device, and when (written into the settings backup for other devices). */
+  fun goneFolders(): Map<String, Long> = goneFolders.all.mapValues { (it.value as? Long) ?: 0L }
+
   /** Every database write goes through one thread so edits land in order. */
   private val writer = Dispatchers.IO.limitedParallelism(1)
   private val scope = CoroutineScope(SupervisorJob() + writer)
@@ -458,7 +461,8 @@ class NotesRepository(private val context: Context) {
         val now = System.currentTimeMillis()
         for (f in gone) {
           // Already in Recently deleted, a notebook keeps its own date there.
-          w.execSQL("UPDATE notebooks SET deleted = COALESCE(deleted, ?), folder_id = NULL WHERE folder_id = ?", arrayOf<Any>(now, f))
+          // Its time moves on too, so other devices take the delete (a newer copy wins in a merge).
+          w.execSQL("UPDATE notebooks SET updated = CASE WHEN deleted IS NULL THEN ? ELSE updated END, deleted = COALESCE(deleted, ?), folder_id = NULL WHERE folder_id = ?", arrayOf<Any>(now, now, f))
           w.delete("folders", "id=?", arrayOf(f))
         }
         w.setTransactionSuccessful()
@@ -512,8 +516,11 @@ class NotesRepository(private val context: Context) {
     }
   }
 
-  /** Moves a notebook to Recently deleted. Nothing is erased until it has been there [TRASH_DAYS] days. */
-  fun delete(id: String) = update(id, touch = false) { put("deleted", System.currentTimeMillis()) }
+  /**
+   * Moves a notebook to Recently deleted. Nothing is erased until it has been there [TRASH_DAYS] days.
+   * Its time moves on, so other devices move it there too (a newer copy wins in a merge).
+   */
+  fun delete(id: String) = update(id) { put("deleted", System.currentTimeMillis()) }
 
   /** Brings a notebook back from Recently deleted; numbered if one in its place now has its name. */
   fun restoreFromTrash(id: String) {
@@ -524,6 +531,8 @@ class NotesRepository(private val context: Context) {
         ContentValues().apply {
           putNull("deleted")
           put("title", freeTitle(title, folderOf(id), except = id))
+          // Other devices bring it back too.
+          put("updated", System.currentTimeMillis())
         },
         "id=?",
         arrayOf(id),
@@ -838,7 +847,7 @@ class NotesRepository(private val context: Context) {
    * lost: a notebook only in the backup is added, one in both is replaced only if the backup copy
    * was edited more recently, and everything else stays as it is.
    */
-  suspend fun mergeFrom(backup: File): MergeResult =
+  suspend fun mergeFrom(backup: File, goneElsewhere: Map<String, Long> = emptyMap()): MergeResult =
     withContext(writer) {
       val w = db.writableDatabase
       // ATTACH can't run inside a transaction, and needs a plain path.
@@ -873,14 +882,17 @@ class NotesRepository(private val context: Context) {
           }
           // A PDF that was only being looked at (never saved) isn't brought back.
           val notDraft = if ("draft" in bkNotebook) " AND b.draft = 0" else ""
-          w.rawQuery("SELECT b.id, m.id IS NOT NULL, b.updated > IFNULL(m.updated, 0) FROM bk.notebooks b LEFT JOIN main.notebooks m ON m.id = b.id WHERE b.deleted IS NULL$notDraft", null).use { c ->
+          // Notebooks in Recently deleted come too: deleted on another device, it goes there here;
+          // brought back there (a newer copy), it comes back here.
+          w.rawQuery("SELECT b.id, m.id IS NOT NULL, b.updated > IFNULL(m.updated, 0), b.deleted IS NOT NULL FROM bk.notebooks b LEFT JOIN main.notebooks m ON m.id = b.id WHERE 1$notDraft", null).use { c ->
             while (c.moveToNext()) {
               val exists = c.getInt(1) == 1
               val newer = c.getInt(2) == 1
+              val trashed = c.getInt(3) == 1
               when {
-                !exists -> { incoming += c.getString(0) to false; added++ }
-                newer -> { incoming += c.getString(0) to true; updated++ }
-                else -> kept++
+                !exists -> { incoming += c.getString(0) to false; if (!trashed) added++ }
+                newer -> { incoming += c.getString(0) to true; if (!trashed) updated++ }
+                else -> if (!trashed) kept++
               }
             }
           }
@@ -890,10 +902,17 @@ class NotesRepository(private val context: Context) {
               w.execSQL("DELETE FROM main.notebooks WHERE id = ?", arrayOf(id))
             }
             w.execSQL(
-              "INSERT INTO main.notebooks (id,title,created,updated,cover,paper,viewport,thumb,folder_id,deleted,pages,dark,landscape,kind,page_aspect) SELECT id,title,created,updated,cover,paper,viewport,thumb+1,folder_id,NULL,$pagesCol,$darkCol,$landscapeCol,$kindCol,$aspectCol FROM bk.notebooks WHERE id = ?",
+              "INSERT INTO main.notebooks (id,title,created,updated,cover,paper,viewport,thumb,folder_id,deleted,pages,dark,landscape,kind,page_aspect) SELECT id,title,created,updated,cover,paper,viewport,thumb+1,folder_id,deleted,$pagesCol,$darkCol,$landscapeCol,$kindCol,$aspectCol FROM bk.notebooks WHERE id = ?",
               arrayOf(id),
             )
             w.execSQL("INSERT OR REPLACE INTO main.items SELECT * FROM bk.items WHERE notebook_id = ?", arrayOf(id))
+          }
+          // Folders deleted on the device that made the backup go here too, unless changed here since.
+          val takeGone = goneElsewhere.filter { (id, at) ->
+            w.rawQuery("SELECT updated FROM main.folders WHERE id = ?", arrayOf(id)).use { c -> !c.moveToFirst() || c.getLong(0) <= at }
+          }
+          if (takeGone.isNotEmpty()) {
+            goneFolders.edit().apply { for ((id, at) in takeGone) putLong(id, maxOf(at, goneFolders.getLong(id, 0L))) }.commit()
           }
           // Folders deleted here stay deleted: what was inside them from the backup lands outside.
           for (chunk in deletedFolderIds().chunked(400)) {

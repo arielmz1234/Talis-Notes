@@ -242,7 +242,7 @@ object DriveBackup {
   private fun saveSent(context: Context, sent: Map<String, Sent>) = prefs(context).edit().putString("sent", json.encodeToString(sentSerializer, sent)).apply()
 
   /** What changes a notebook's backup: an edit, a rename, a move to another folder, a new cover or paper. */
-  private fun signature(nb: NotebookMeta) = listOf(nb.updated, nb.title, nb.folderId, nb.cover, nb.paper, nb.customPaper, nb.pages, nb.dark, nb.landscape).joinToString("|")
+  private fun signature(nb: NotebookMeta) = listOf(nb.updated, nb.title, nb.folderId, nb.cover, nb.paper, nb.customPaper, nb.pages, nb.dark, nb.landscape, nb.deleted).joinToString("|")
 
   /** A file in the backup folder, and what it holds (null kind: not one of ours, like the old single backup). */
   private class Remote(val id: String, val name: String, val kind: String?, val notebook: String?, val updated: Long? = null, val device: String? = null)
@@ -276,7 +276,8 @@ object DriveBackup {
           upload(token, tmp, settingsFile?.id, folder, SETTINGS_NAME, BackupArchive.MIME, mapOf(KIND to SETTINGS, UPDATED to settingsAt.toString(), DEVICE to me))
           prefs(context).edit().putLong("settings_seen", settingsAt).putString("settings_sig", settingsSig).apply()
         }
-        val live = repo.notebooks.value
+        // Notebooks in Recently deleted too, so other devices move them there (and back).
+        val live = repo.notebooks.value + repo.trash.value
         for (nb in live) {
           val sig = signature(nb)
           val before = sent[nb.id]
@@ -305,7 +306,7 @@ object DriveBackup {
         // A notebook this tablet sent and has since erased for good (not just put in Recently deleted):
         // its files go to Drive's trash, where they can still be found for 30 days. Only ones this
         // tablet sent: a new or cleared tablet has sent nothing, so it never removes anything.
-        val here = (live + repo.trash.value).map { it.id }.toSet()
+        val here = live.map { it.id }.toSet()
         for (id in sent.keys - here) {
           remote.filter { it.notebook == id }.forEach { trash(token, it.id) }
           sent.remove(id)
@@ -487,7 +488,7 @@ object DriveBackup {
         val result = download(token, r.id) { BackupArchive.restore(context, it) }
         if (result.added + result.updated > 0) brought++
         // It now matches Drive: nothing to send back for it.
-        repo.notebooks.value.firstOrNull { it.id == id }?.let { nb -> sent[id] = Sent(signature(nb), sent[id]?.pdf == true) }
+        (repo.notebooks.value + repo.trash.value).firstOrNull { it.id == id }?.let { nb -> sent[id] = Sent(signature(nb), sent[id]?.pdf == true) }
       }
       saveSent(context, sent)
       brought
@@ -510,7 +511,7 @@ object DriveBackup {
   /** While writing in a notebook that stays open: once she has stopped for this long. */
   private const val WRITING_MS = 30_000L
   /** While the app is on screen: how often it looks for what another device sent. */
-  private const val LOOK_MS = 30_000L
+  private const val LOOK_MS = 10_000L
 
   private class NotFound : IOException("Not found")
   /** Her Google Drive has no room left (403 "storageQuotaExceeded"). */

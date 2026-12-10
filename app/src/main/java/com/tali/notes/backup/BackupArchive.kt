@@ -16,6 +16,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.Serializable
 
 /**
@@ -28,6 +29,8 @@ object BackupArchive {
   private const val DB_ENTRY = "notes.db"
   private const val SETTINGS_ENTRY = "settings.json"
   private const val MANIFEST_ENTRY = "manifest.json"
+  /** Folders deleted on the device that wrote it (id → when), so other devices delete them too. */
+  private const val GONE_FOLDERS_ENTRY = "deleted-folders.json"
   private const val FORMAT = 1
 
   @Serializable private class Manifest(val format: Int, val created: Long, val notebooks: Int, val app: String = "Tali's Notes")
@@ -95,7 +98,8 @@ object BackupArchive {
         val settings = app.settings.exportJson()
         // Her own papers' pictures live with the notebooks' pictures; only those named in the settings go here.
         val images = app.repository.imagesDir.listFiles()?.filter { it.isFile && settings.contains(it.name) }.orEmpty()
-        zipUp(out, db, settings, notebooks = 0, images = images, audio = emptyList(), thumbs = emptyList())
+        val gone = ItemCodec.json.encodeToString(goneSerializer, app.repository.goneFolders()).encodeToByteArray()
+        zipUp(out, db, settings, notebooks = 0, images = images, audio = emptyList(), thumbs = emptyList(), extra = mapOf(GONE_FOLDERS_ENTRY to gone))
       } finally {
         dropDb(db)
       }
@@ -133,7 +137,12 @@ object BackupArchive {
     for (suffix in listOf("", "-wal", "-shm", "-journal")) File(db.path + suffix).delete()
   }
 
-  private fun zipUp(out: OutputStream, db: File, settingsJson: String?, notebooks: Int, images: List<File>, audio: List<File>, thumbs: List<File>) {
+  private val goneSerializer = kotlinx.serialization.builtins.MapSerializer(String.serializer(), Long.serializer())
+
+  private fun zipUp(
+    out: OutputStream, db: File, settingsJson: String?, notebooks: Int, images: List<File>, audio: List<File>, thumbs: List<File>,
+    extra: Map<String, ByteArray> = emptyMap(),
+  ) {
     ZipOutputStream(out.buffered()).use { zip ->
       zip.putNextEntry(ZipEntry(MANIFEST_ENTRY))
       zip.write(ItemCodec.json.encodeToString(Manifest.serializer(), Manifest(FORMAT, System.currentTimeMillis(), notebooks)).encodeToByteArray())
@@ -144,6 +153,11 @@ object BackupArchive {
       if (settingsJson != null) {
         zip.putNextEntry(ZipEntry(SETTINGS_ENTRY))
         zip.write(settingsJson.encodeToByteArray())
+        zip.closeEntry()
+      }
+      for ((name, bytes) in extra) {
+        zip.putNextEntry(ZipEntry(name))
+        zip.write(bytes)
         zip.closeEntry()
       }
       for ((prefix, list) in listOf("images/" to images, "audio/" to audio, "thumbs/" to thumbs)) {
@@ -179,6 +193,7 @@ object BackupArchive {
       try {
         var sawManifest = false
         var settingsJson: String? = null
+        var gone: Map<String, Long> = emptyMap()
         ZipInputStream(input.buffered()).use { zip ->
           while (true) {
             val entry = zip.nextEntry ?: break
@@ -194,6 +209,7 @@ object BackupArchive {
               }
               name == DB_ENTRY -> File(work, DB_ENTRY).outputStream().use { zip.copyTo(it) }
               name == SETTINGS_ENTRY -> settingsJson = zip.readBytes().decodeToString()
+              name == GONE_FOLDERS_ENTRY -> gone = runCatching { ItemCodec.json.decodeFromString(goneSerializer, zip.readBytes().decodeToString()) }.getOrDefault(emptyMap())
               name.startsWith("images/") -> File(repo.imagesDir, base).let { if (!it.exists()) it.outputStream().use { o -> zip.copyTo(o) } }
               name.startsWith("audio/") -> File(repo.audioDir, base).let { if (!it.exists()) it.outputStream().use { o -> zip.copyTo(o) } }
               name.startsWith("thumbs/") -> File(work, "thumb-$base").outputStream().use { zip.copyTo(it) }
@@ -205,7 +221,7 @@ object BackupArchive {
         // Bring an older backup's tables up to date before merging.
         runCatching { NotesDb(context, dbFile.path).use { it.writableDatabase.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { c -> c.moveToFirst() } } }
           .onFailure { throw InvalidBackup(later(R.string.this_backup_was_made_by_a)) }
-        val result = repo.mergeFrom(dbFile)
+        val result = repo.mergeFrom(dbFile, goneElsewhere = gone)
         // Previews for notebooks that came from the backup.
         work.listFiles()?.filter { it.name.startsWith("thumb-") }?.forEach { t ->
           val name = t.name.removePrefix("thumb-")
