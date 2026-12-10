@@ -138,6 +138,6 @@ struct NotesDbTests {
 
   @Test func schemaVersionIsAndroids() throws {
     let db = try NotesDb(path: ":memory:")
-    #expect(try db.scalarInt("PRAGMA user_version") == 8)
+    #expect(try db.scalarInt("PRAGMA user_version") == 9)
   }
 }

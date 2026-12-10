@@ -69,7 +69,7 @@ jobs:
         run: xcodebuild -version
 
       - name: Core unit tests (TaliCore)
-        run: set -o pipefail; swift test --package-path Packages/TaliCore 2>&1 | tail -60
+        run: set -o pipefail; swift test --package-path Packages/TaliCore > core-tests.txt 2>&1 || { grep -E "recorded an issue|error:" core-tests.txt | head -40; tail -20 core-tests.txt; exit 1; }; tail -5 core-tests.txt
 
       - name: Generate project
         run: |
