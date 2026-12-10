@@ -94,7 +94,13 @@ final class Library {
     }
     // swiftlint:disable:next force_try
     let lib = Library(db: try! NotesDb(path: path))
-    if ProcessInfo.processInfo.arguments.contains("-seed") { lib.seed() }
+    let args = ProcessInfo.processInfo.arguments
+    if args.contains("-seed") { lib.seed() }
+    // The App Store screenshots: the promo video's demo notebooks (a backup the UI test passes in).
+    if let i = args.firstIndex(of: "-demo"), i + 1 < args.count {
+      let url = URL(fileURLWithPath: args[i + 1])
+      Task { @MainActor in _ = await RestoreFiles.restore([url], into: lib) }
+    }
     return lib
   }
 

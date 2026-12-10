@@ -8,9 +8,9 @@ class ShotCase: XCTestCase {
 
   var tag: String { ProcessInfo.processInfo.environment["SHOT_TAG"] ?? "local" }
 
-  func launch(_ extra: [String] = []) -> XCUIApplication {
+  func launch(_ extra: [String] = [], seed: Bool = true) -> XCUIApplication {
     let app = XCUIApplication()
-    var args = ["-uitest", "-seed"]
+    var args = ["-uitest"] + (seed ? ["-seed"] : [])
     let env = ProcessInfo.processInfo.environment
     if env["SHOT_DARK"] == "1" { args.append("-dark") } else { args.append("-light") }
     if let lang = env["SHOT_LANG"], !lang.isEmpty {

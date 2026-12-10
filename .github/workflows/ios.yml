@@ -308,7 +308,7 @@ jobs:
       - name: Screenshots
         env:
           STORE: '1'
-        run: sh scripts/ci-shots.sh "ipad store-ipad 0 - ScreenshotTests" "ipad store-ipad-dark 1 - ScreenshotTests" "iphonemax store-iphone 0 - ScreenshotTests" "iphonemax store-iphone-dark 1 - ScreenshotTests"
+        run: sh scripts/ci-shots.sh "ipad store-ipad 0 - StoreShotTests" "ipad store-ipad-dark 1 - StoreShotTests" "iphonemax store-iphone 0 - StoreShotTests" "iphonemax store-iphone-dark 1 - StoreShotTests"
 
       - name: Sizes
         run: for f in shots/store-*.png; do echo "$(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/{printf "%s ", $2}') $f"; done | head -80

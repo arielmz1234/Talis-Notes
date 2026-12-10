@@ -23,6 +23,11 @@
   or a file…* (`back_them_up_to_icloud`), and a tap (or *Back up* on a tablet, `set_up_backup`) opens Backups
   instead of Google's sign-in. It goes once any backup is on, or a backup file is saved, as before. Android
   keeps its Drive banner (no iCloud there).
+- App Store screenshots show real notes: the store run (`store_shots`) now runs `StoreShotTests`, which launches
+  with `-demo <UITests/store-demo.zip>` (the promo video's demo backup, `promo-video/capture/base/base_en2.zip`:
+  handwritten Statics, Calculus II, Circuits, Economics…, a Cell Biology PDF) instead of `-seed`, and shoots the
+  library, Statics (and its Shapes panel), Calculus II with the pen panel, Circuits, Economics, the PDF, and on
+  iPad Backups and Settings. The first store run (blank sample notebooks, a few test lines) looked empty.
 - Files' *Open With* didn't list the app for a PDF in iCloud Drive: it lists only apps that open files in
   place, so `LSSupportsOpeningDocumentsInPlace` is true and `Incoming.open` copies the file at once
   (security-scoped, coordinated) and reads the copy. Also opens .ppt and PowerPoint templates, and backup
