@@ -1,5 +1,6 @@
 import FileProvider
 import Foundation
+import Network
 import TaliCore
 
 /// iCloud as a place for the backup (`CloudBackup.icloud`), beside Google Drive and following the same
@@ -24,8 +25,11 @@ final class ICloudDestination: CloudDestination {
     case download
     /// iCloud is full: what was backed up stays on the device and goes up once there's room.
     case full
-    /// Written, but iCloud hasn't uploaded it yet (and said nothing about why): not "Backed up".
-    case waiting
+    /// Written, online, but iCloud didn't take it and said nothing about why: in practice a full
+    /// iCloud (the owner's, 10 Dec 2026, reported no error at all).
+    case probablyFull
+    /// Written, but not uploaded and the device is offline: it goes up once it's back online.
+    case offline
   }
 
   func folder(interactive: Bool, create: Bool) async throws -> any CloudFolder {
@@ -45,15 +49,17 @@ final class ICloudDestination: CloudDestination {
     switch error {
     case Failure.unavailable: return needsSignIn
     case Failure.full: return .init(key: "icloud_is_full")
-    case Failure.waiting: return .init(key: "icloud_waiting_to_upload")
+    case Failure.probablyFull: return .init(key: "icloud_probably_full")
+    case Failure.offline: return unreachable
     default: return nil
     }
   }
 
   func isTransient(_ error: Error) -> Bool {
     if case Failure.download = error { return true }
-    // Checked again a little later (`CloudBackup.runQuietly` retries), until it's up or iCloud says why.
-    if case Failure.waiting = error { return true }
+    // Offline: tried again later. Full (or probably full) isn't: the backup stops and says so, and
+    // later backups only look whether the files went up (`CloudBackup.recheck`).
+    if case Failure.offline = error { return true }
     return false
   }
 
@@ -154,23 +160,21 @@ struct ICloudFolder: CloudFolder {
   func oldBackup() async throws -> String? { nil }
 
   /// Writing into iCloud always works at once: the system uploads afterwards, and a full iCloud only
-  /// shows as an error on the files, if at all. Waits a little for the files to go up (up to
-  /// `uploadWait` seconds): `full` if iCloud said there's no room, `waiting` if they still aren't up
-  /// (the owner's full iCloud said nothing and kept the files on the iPhone, 10 Dec 2026: the app said
-  /// "Backed up" and his iPad found no backup).
-  func confirmUploads() async throws {
+  /// shows as an error on the files, if at all. Waits up to [wait] seconds for the files to go up:
+  /// `full` if iCloud said there's no room; if they still aren't up, `probablyFull` when the device is
+  /// online (the owner's full iCloud said nothing and kept the files on the iPhone, 10 Dec 2026: the
+  /// app said "Backed up" and his iPad found no backup), else `offline`.
+  func confirmUploads(wait: Double) async throws {
     let dirs = [data, docs, shown]
-    let deadline = Date().addingTimeInterval(Self.uploadWait)
+    let deadline = Date().addingTimeInterval(wait)
     while true {
       let state = await Task.detached { Self.uploadState(in: dirs) }.value
       if state.full { throw ICloudDestination.Failure.full }
       if state.done { return }
-      if Date() > deadline { throw ICloudDestination.Failure.waiting }
+      if Date() >= deadline { throw await Online.now() ? ICloudDestination.Failure.probablyFull : ICloudDestination.Failure.offline }
       try await Task.sleep(for: .milliseconds(500))
     }
   }
-
-  private static let uploadWait: Double = 15
 
   /// Whether every file is up, and whether iCloud refused one for lack of room.
   private static func uploadState(in dirs: [URL]) -> (done: Bool, full: Bool) {
@@ -338,5 +342,34 @@ final class ICloudQuery {
   private func finish(_ names: [(String, String)]) {
     done?.resume(returning: names)
     done = nil
+  }
+}
+
+/// Whether the device has a way to the internet right now (asked once, answered at once).
+enum Online {
+  static func now() async -> Bool {
+    await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+      let monitor = NWPathMonitor()
+      let once = Once()
+      monitor.pathUpdateHandler = { path in
+        guard once.first() else { return }
+        monitor.cancel()
+        c.resume(returning: path.status == .satisfied)
+      }
+      monitor.start(queue: DispatchQueue(label: "online"))
+    }
+  }
+
+  /// True the first time only, from any thread.
+  private final class Once: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+    func first() -> Bool {
+      lock.lock()
+      defer { lock.unlock() }
+      if done { return false }
+      done = true
+      return true
+    }
   }
 }

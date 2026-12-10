@@ -14,6 +14,12 @@
   `icloud_waiting_to_upload`), checked again by the quiet backup with growing waits even with nothing new
   (`unconfirmed`), and *Backed up* only once it's up. "Full" is also read from the file provider's
   `insufficientQuota` and from wrapped errors (`isQuota`).
+- Then on the iPad (still full) it flipped between a red *Backing up now* and *waiting* as it retried. Now: not up
+  after 15 s while online → `probablyFull` (*iCloud isn't taking the backup: your iCloud storage is probably full…*,
+  `icloud_probably_full`; offline → the usual *couldn't reach iCloud*, retried). Full or probably full isn't
+  retried: later backups still write their files (for when there's room) without waiting again, quiet runs with
+  nothing new only look whether the files went up (`recheck`, no *Backing up now*), and Backups keeps showing the
+  problem while `stuck`. `Online.now()` (NWPathMonitor). `icloud_waiting_to_upload` went.
 - The owner asked to see the backups in Files: they're now in iCloud Drive › Tali's Notes › *Backup files*,
   named after the notebook with its properties in brackets (`Statics [n~id~updated~device].zip`,
   `ICloudNames.data(title:)`, `backupFolder`); the query searches the Documents scope too. Older hidden ones in

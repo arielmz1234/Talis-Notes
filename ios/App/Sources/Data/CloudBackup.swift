@@ -20,12 +20,13 @@ protocol CloudFolder: Sendable {
   /// A single backup file from before per-notebook backups (only Android's Google Drive had them).
   func oldBackup() async throws -> String?
   /// After a backup: throws if what was written can't reach the place (iCloud, which uploads by
-  /// itself later, can be full). Uploads that go straight there have nothing to check.
-  func confirmUploads() async throws
+  /// itself later, can be full), waiting up to [wait] seconds for it. Uploads that go straight there
+  /// have nothing to check.
+  func confirmUploads(wait: Double) async throws
 }
 
 extension CloudFolder {
-  func confirmUploads() async throws {}
+  func confirmUploads(wait: Double) async throws {}
 }
 
 /// Where a backup goes: how to reach its folder, and how to word what went wrong there.
@@ -293,7 +294,11 @@ final class CloudBackup {
   }
 
   private func runQuietly() async {
-    guard enabled, let lib = library, hasWork(lib) || unconfirmed else { return }
+    guard enabled, let lib = library else { return }
+    guard hasWork(lib) else {
+      if unconfirmed { await recheck() }
+      return
+    }
     do {
       let folder = try await destination.folder(interactive: false, create: true)
       try await serial { try await self.backupNow(folder) }
@@ -311,6 +316,25 @@ final class CloudBackup {
       note(describe(error))
     }
   }
+
+  /// Nothing new to send, but the last backup hadn't reached the place yet (a full iCloud): only looks
+  /// whether it has now, quietly (no "Backing up now"), and says Backed up once it has.
+  private func recheck() async {
+    do {
+      let folder = try await destination.folder(interactive: false, create: false)
+      try await folder.confirmUploads(wait: 0)
+      unconfirmed = false
+      lastSuccess = nowMillis()
+      store.set(Double(lastSuccess), forKey: k("LastSuccess"))
+      note(nil)
+    } catch {
+      if destination.words(for: error) != nil { note(describe(error)) }
+    }
+  }
+
+  /// The place won't take backups until she does something (iCloud full): Backups shows that, not
+  /// "Backing up now", while later backups are written for when there's room.
+  var stuck: Bool { ["icloud_is_full", "icloud_probably_full"].contains(problem?.key ?? "") }
 
   private func transient(_ error: Error) -> Bool { error is URLError || destination.isTransient(error) }
 
@@ -386,7 +410,8 @@ final class CloudBackup {
     for r in remote where r.kind == nil && r.name == CloudPlan.oldFileName { try await cloud.trash(r.id) }
     // Until the place says it has everything, the next quiet run checks again even with nothing new.
     unconfirmed = true
-    try await cloud.confirmUploads()
+    // Already known to be full: no point waiting for it again.
+    try await cloud.confirmUploads(wait: stuck ? 0 : 15)
     unconfirmed = false
     lastSuccess = nowMillis()
     store.set(Double(lastSuccess), forKey: k("LastSuccess"))

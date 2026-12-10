@@ -183,14 +183,6 @@
     "ar": "مساحة iCloud ممتلئة. ما نُسخ يبقى على هذا الجهاز ويُرفع عندما تتوفر مساحة: أفرغ بعض المساحة أو احصل على مساحة iCloud أكبر في الإعدادات.",
     "he": "ה-iCloud שלך מלא. מה שגובה נשאר במכשיר הזה ויעלה כשיהיה מקום: יש לפנות מקום או להוסיף נפח אחסון ב-iCloud בהגדרות."
   },
-  "icloud_waiting_to_upload": {
-    "en": "Saved on this device, waiting for iCloud to upload it. If this stays, check there's room in iCloud (Settings › your name › iCloud).",
-    "es": "Guardado en este dispositivo, esperando a que iCloud lo suba. Si sigue así, comprueba que haya espacio en iCloud (Ajustes › tu nombre › iCloud).",
-    "fr": "Enregistré sur cet appareil, en attente de l'envoi vers iCloud. Si cela dure, vérifiez qu'il reste de la place dans iCloud (Réglages › votre nom › iCloud).",
-    "pt-BR": "Salvo neste dispositivo, aguardando o iCloud enviar. Se continuar assim, veja se há espaço no iCloud (Ajustes › seu nome › iCloud).",
-    "ar": "حُفظ على هذا الجهاز، بانتظار أن يرفعه iCloud. إذا استمر ذلك، تحقّق من وجود مساحة في iCloud (الإعدادات › اسمك › iCloud).",
-    "he": "נשמר במכשיר הזה, ממתין ש-iCloud יעלה אותו. אם זה נשאר כך, כדאי לבדוק שיש מקום ב-iCloud (הגדרות › השם שלך › iCloud)."
-  },
   "back_them_up_to_icloud": {
     "en": "Back them up to iCloud, Google Drive or a file, and they'll keep backing up by themselves.",
     "es": "Haz una copia en iCloud, Google Drive o un archivo, y se seguirán copiando solas.",
@@ -206,5 +198,13 @@
     "pt-BR": "Fazer backup",
     "ar": "نسخ احتياطي",
     "he": "גיבוי"
+  },
+  "icloud_probably_full": {
+    "en": "iCloud isn't taking the backup: your iCloud storage is probably full. Free up space or get more in Settings › your name › iCloud. Your notebooks are safe on this device and go up by themselves once there's room.",
+    "es": "iCloud no está aceptando la copia: probablemente tu almacenamiento de iCloud está lleno. Libera espacio o consigue más en Ajustes › tu nombre › iCloud. Tus libretas están a salvo en este dispositivo y se subirán solas cuando haya espacio.",
+    "fr": "iCloud ne prend pas la sauvegarde : votre stockage iCloud est sans doute plein. Libérez de l'espace ou prenez-en plus dans Réglages › votre nom › iCloud. Vos carnets sont en sécurité sur cet appareil et seront envoyés tout seuls dès qu'il y aura de la place.",
+    "pt-BR": "O iCloud não está aceitando o backup: seu armazenamento do iCloud provavelmente está cheio. Libere espaço ou consiga mais em Ajustes › seu nome › iCloud. Seus cadernos estão seguros neste dispositivo e serão enviados sozinhos quando houver espaço.",
+    "ar": "لا يقبل iCloud النسخة الاحتياطية: مساحة iCloud ممتلئة على الأرجح. أفرغ بعض المساحة أو احصل على المزيد من الإعدادات › اسمك › iCloud. دفاترك آمنة على هذا الجهاز وستُرفع تلقائياً عندما تتوفر مساحة.",
+    "he": "iCloud לא מקבל את הגיבוי: כנראה שנפח האחסון ב-iCloud מלא. יש לפנות מקום או להוסיף נפח בהגדרות › השם שלך › iCloud. המחברות שלך שמורות במכשיר הזה ויעלו לבד כשיהיה מקום."
   }
 }
