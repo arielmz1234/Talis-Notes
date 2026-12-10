@@ -40,6 +40,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalDensity
@@ -178,9 +181,12 @@ class LibraryHold {
     targets[spot] = Spot(target, rect, edges, parentId, after, rtl, gap)
   }
 
-  /** Where a carried folder let go now would land beside another: a line in window coordinates,
-   *  drawn over the carried copy (which would hide it: the finger is right by it). */
-  var line by mutableStateOf<Pair<Offset, Offset>?>(null)
+  /**
+   * Where the carried folder shows among the folders beside it, while it's carried along them: they
+   * make way live (the owner, 10 Dec 2026), and it lands there when let go. It stays put while the
+   * finger is over the folder's own place or the middle of another (no flip-flopping as they move).
+   */
+  var shuffle by mutableStateOf<DropTarget.Beside?>(null)
     private set
 
   fun dropTarget(spot: Any) {
@@ -191,6 +197,7 @@ class LibraryHold {
     grab = card.topLeft - finger
     at = finger
     over = null
+    shuffle = null
     image = null
     item = what
     haptic?.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -202,7 +209,8 @@ class LibraryHold {
     // Visible targets only: a list clips a row scrolled away to nothing.
     val hit = targets.values.firstNotNullOfOrNull { s -> if (s.rect.width > 0f && s.rect.height > 0f && s.rect.contains(finger)) aim(what, s, finger)?.let { s to it } else null }
     val now = hit?.second
-    line = hit?.let { (s, t) -> (t as? DropTarget.Beside)?.let { lineFor(s, it) } }
+    // By a folder's edge: the folders there make way for it live (no line any more, the owner).
+    (now as? DropTarget.Beside)?.let { shuffle = it }
     if (now != over) {
       over = now
       if (now != null) haptic?.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -229,17 +237,6 @@ class LibraryHold {
     return t.takeIf { accepts(what, it) }
   }
 
-  private fun lineFor(s: Spot, b: DropTarget.Beside): Pair<Offset, Offset> {
-    val r = s.rect
-    return if (s.edges == DropEdges.ROW) {
-      val y = if (b.after) r.bottom else r.top
-      Offset(r.left + s.gap, y) to Offset(r.right - s.gap, y)
-    } else {
-      val x = if (b.after != s.rtl) r.right + s.gap else r.left - s.gap
-      Offset(x, r.top + r.height * 0.1f) to Offset(x, r.bottom - r.height * 0.1f)
-    }
-  }
-
   /** Where the carried card's top-left corner was when it was last let go (window coordinates): a
    *  folder landing in the folder on screen glides from there into its place (`landsFrom`). */
   var landedAt = Offset.Zero
@@ -248,12 +245,13 @@ class LibraryHold {
   /** Lets go: dropped on what's under the finger, or put back. */
   fun end() {
     val what = item
-    val target = over
+    // Let go over nothing (or its own place), it lands where it shows among its folders.
+    val target = over ?: shuffle
     landedAt = at + grab
     item = null
     image = null
     over = null
-    line = null
+    shuffle = null
     if (what != null && target != null) onDrop(what, target)
   }
 }
@@ -444,30 +442,6 @@ fun CarryLayer() {
     ) {
       Image(image, null, Modifier.size(with(density) { image.width.toDp() }, with(density) { image.height.toDp() }))
     }
-    // Where a carried folder would land beside another: an accent line with a dot at its start.
-    val line = hold.line
-    val last = remember { arrayOfNulls<Pair<Offset, Offset>>(1) }
-    if (line != null) last[0] = line
-    val shown by androidx.compose.animation.core.animateFloatAsState(if (line != null) 1f else 0f, androidx.compose.animation.core.tween(140), label = "besideLine")
-    val accent = c.accent
-    // Above the copy, whose shadow's elevation lifts it over anything drawn flat; no shadow of its own.
-    androidx.compose.foundation.Canvas(
-      Modifier.fillMaxSize().graphicsLayer {
-        shadowElevation = 20.dp.toPx()
-        ambientShadowColor = androidx.compose.ui.graphics.Color.Transparent
-        spotShadowColor = androidx.compose.ui.graphics.Color.Transparent
-      }
-    ) {
-      val (a, b) = last[0] ?: return@Canvas
-      if (shown <= 0f) return@Canvas
-      val from = a - origin[0]
-      val to = from + (b - a) * shown
-      val halo = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f * shown)
-      drawLine(halo, from, to, 7.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
-      drawCircle(halo, 7.dp.toPx(), from)
-      drawLine(accent.copy(alpha = shown), from, to, 3.5.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
-      drawCircle(accent.copy(alpha = shown), 4.5.dp.toPx(), from)
-    }
   }
 }
 
@@ -498,5 +472,32 @@ fun Modifier.landsFrom(from: Offset?, onDone: () -> Unit): Modifier {
       val d = start.value ?: Offset.Zero
       translationX = d.x * left.value
       translationY = d.y * left.value
+    }
+}
+
+/**
+ * A row that changes places glides there from where it was (the side menu's folders making way for a
+ * carried one); a plain Column would jump.
+ */
+@Composable
+fun Modifier.glidesWhenMoved(): Modifier {
+  val last = remember { arrayOfNulls<Offset>(1) }
+  val shift = remember { androidx.compose.animation.core.Animatable(Offset.Zero, Offset.VectorConverter) }
+  val scope = rememberCoroutineScope()
+  return this.onPlaced { c ->
+      val now = c.positionInParent()
+      val was = last[0]
+      last[0] = now
+      if (was != null && was != now) {
+        val from = shift.value + (was - now)
+        scope.launch {
+          shift.snapTo(from)
+          shift.animateTo(Offset.Zero, androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.CubicBezierEasing(0.23f, 1f, 0.32f, 1f)))
+        }
+      }
+    }
+    .graphicsLayer {
+      translationX = shift.value.x
+      translationY = shift.value.y
     }
 }

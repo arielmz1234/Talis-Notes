@@ -257,12 +257,25 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   val inStarred = selected == LibraryViewModel.STARRED
   // Every top-level folder as tiles, as if one folder held them all.
   val inAllFolders = selected == LibraryViewModel.ALL_FOLDERS
+  // Holding a card and moving on: slide through its menu, or carry it to a folder (`LibraryHold.kt`).
+  val hold = remember { LibraryHold() }
+  // The folders as shown: a folder carried along its own folders takes its new place among them
+  // live, and the others make way (the owner, 10 Dec 2026).
+  val shownFolders = run {
+    val b = hold.shuffle
+    val carried = (hold.item as? HoldItem.Folder)?.id
+    if (b == null || carried == null) return@run folders
+    val f = folders.firstOrNull { it.id == carried } ?: return@run folders
+    val rest = folders.filter { it.id != carried }
+    val n = rest.indexOfFirst { it.id == b.neighbour }
+    if (n < 0) folders else rest.toMutableList().apply { add(n + if (b.after) 1 else 0, f.copy(parentId = b.parentId)) }
+  }
   // The folder tiles on screen (in a folder, or All folders), which can be picked like notebooks.
   val tileFolders =
     if (query.isNotBlank()) emptyList()
-    else if (inAllFolders) folders.filter { it.parentId == null }
+    else if (inAllFolders) shownFolders.filter { it.parentId == null }
     else if (currentFolder == null) emptyList()
-    else folders.filter { it.parentId == currentFolder.id }
+    else shownFolders.filter { it.parentId == currentFolder.id }
   // A folder goes with everything in it, all in one puff.
   fun vanishFolder(f: Folder) {
     val inside = descendants(folders, f.id) + f.id
@@ -308,8 +321,6 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     if (f.parentId == to.parentId && foldersIn(to.parentId).indexOfFirst { it.id == f.id } == at) return null
     return at
   }
-  // Holding a card and moving on: slide through its menu, or carry it to a folder (`LibraryHold.kt`).
-  val hold = remember { LibraryHold() }
   hold.haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
   hold.accepts = { item, to ->
     when (item) {
@@ -318,7 +329,8 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
         folders.firstOrNull { it.id == item.id }?.let { f ->
           val into = to.folderId
           val allowed = into != f.id && (into == null || into !in descendants(folders, f.id))
-          if (to is DropTarget.Beside) allowed && to.neighbour != f.id && besideIndex(f, to) != null else allowed && into != f.parentId
+          // Beside a folder of its own list is always fine (they make way live; its own place changes nothing).
+          if (to is DropTarget.Beside) allowed && to.neighbour != f.id && (to.parentId == (f.parentId?.takeIf { p -> folders.any { it.id == p } }) || besideIndex(f, to) != null) else allowed && into != f.parentId
         } == true
     }
   }
@@ -405,7 +417,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   androidx.activity.compose.BackHandler(enabled = drawer) { drawer = false }
   val sidebar: @Composable () -> Unit = {
     Sidebar(
-      folders = folders,
+      folders = shownFolders,
       notebooks = all,
       starredCount = all.count { it.id in settings.starredNotebooks },
       trashCount = trash.size,
@@ -1075,11 +1087,11 @@ private fun Sidebar(
           modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onNewFolder(null) }.padding(horizontal = 10.dp, vertical = 6.dp),
         )
       }
-      rows.forEach { (f, depth) ->
+      rows.forEach { (f, depth) -> androidx.compose.runtime.key(f.id) {
         val hasChildren = folders.any { it.parentId == f.id }
         val expanded = f.id !in collapsed
         var menu by remember { mutableStateOf(false) }
-        PuffBox(leaving = f.id in vanishing, appearing = f.id in fresh, modifier = Modifier.padding(start = (depth * 16).dp)) {
+        PuffBox(leaving = f.id in vanishing, appearing = f.id in fresh, modifier = Modifier.glidesWhenMoved().padding(start = (depth * 16).dp)) {
         val carried = LocalLibraryHold.current?.item == HoldItem.Folder(f.id)
         Box(Modifier.graphicsLayer { alpha = if (carried) 0.35f else 1f }.holdToCarry(HoldItem.Folder(f.id), { menu }, { menu = false })) {
           NavRow(
@@ -1122,7 +1134,7 @@ private fun Sidebar(
           )
         }
         }
-      }
+      } }
     }
     if (trashCount > 0) {
       NavRow(
