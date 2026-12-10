@@ -37,6 +37,7 @@ If the name is taken, try "Tali's Notes – Handwriting" or "Tali's Notes for St
   collect data from this app**.
   Why this is accurate: notes, pictures, recordings and settings stay on the device; a Google Drive
   backup goes from the device to the user's own Drive under their own Google account, never to us;
+  an iCloud backup goes to the user's own iCloud Drive under their Apple Account, which we can't read;
   crash reports leave only as an email the user sees and sends. Apple's definition of "collect" is
   data sent off the device to the developer or partners in a way they can access.
 - Then *Publish*.
@@ -75,7 +76,7 @@ If the name is taken, try "Tali's Notes – Handwriting" or "Tali's Notes for St
 > • Five colour themes, light and dark
 >
 > SAFE
-> • Everything stays on your device. Back up to a file you choose, or automatically to your own Google Drive, and restore on a new device
+> • Everything stays on your device. Back up automatically to your own iCloud or Google Drive, or to a file you choose, and restore on a new device
 > • No ads, no account, no tracking
 >
 > In English, Hebrew, Arabic, Spanish, French and Portuguese.
@@ -95,7 +96,7 @@ Export compliance is already answered in the app (no non-exempt encryption), so 
 - Sign-in required: **No**
 - Contact: your name, phone and email (Apple only)
 - Notes:
-  > No account is needed. To try the main features: tap + › Notebook › Create, then write with Apple Pencil or a finger. Draw a rough rectangle and hold still at the end to snap it into a shape. Google Drive backup (Settings › Backups) is optional and uses the user's own Google account.
+  > No account is needed. To try the main features: tap + › Notebook › Create, then write with Apple Pencil or a finger. Draw a rough rectangle and hold still at the end to snap it into a shape. Backups (Settings › Backups) are optional: iCloud uses the user's own iCloud Drive, Google Drive the user's own Google account.
 
 **Version release:** *Automatically release this version* (or *Manually*, if you want to pick the day).
 
