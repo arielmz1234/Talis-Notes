@@ -157,18 +157,27 @@ struct ICloudFolder: CloudFolder {
     await Task.detached { for u in urls { try? FileManager.default.startDownloadingUbiquitousItem(at: u) } }.value
   }
 
+  /// Only real files whose bytes are on this device count: not the `Backup files` folder inside
+  /// Documents, nor iCloud's stand-ins (`.name.icloud`) for files another device sent that haven't
+  /// come down here, which are up already but never say "uploaded". (Counting them kept the backup
+  /// "waiting" for ever, 10 Dec 2026.)
   private static func uploadState(in dirs: [URL]) -> CloudUpload {
-    let keys: [URLResourceKey] = [.ubiquitousItemIsUploadedKey, .ubiquitousItemIsUploadingKey, .ubiquitousItemUploadingErrorKey]
+    let keys: [URLResourceKey] = [
+      .isRegularFileKey, .isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey,
+      .ubiquitousItemIsUploadedKey, .ubiquitousItemIsUploadingKey, .ubiquitousItemUploadingErrorKey,
+    ]
     var done = true, moving = false
     for dir in dirs {
       let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys)) ?? []
-      for f in files {
+      for f in files where !f.lastPathComponent.hasPrefix(".") {
         var u = f
         u.removeAllCachedResourceValues()
-        guard let v = try? u.resourceValues(forKeys: Set(keys)) else { continue }
+        guard let v = try? u.resourceValues(forKeys: Set(keys)), v.isRegularFile == true, v.isUbiquitousItem == true else { continue }
+        // Not on this device (another device's file): it's in iCloud already.
+        if let d = v.ubiquitousItemDownloadingStatus, d == .notDownloaded { continue }
         if let e = v.ubiquitousItemUploadingError, isQuota(e) { return .full }
-        if v.ubiquitousItemIsUploaded != true { done = false }
         if v.ubiquitousItemIsUploading == true { moving = true }
+        if v.ubiquitousItemIsUploaded == false { done = false }
       }
     }
     return done ? .done : moving ? .uploading : .waiting

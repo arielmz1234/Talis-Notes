@@ -27,6 +27,9 @@
   Backups and the side menu say *Saved. iCloud is uploading it…* (`icloud_uploading`, grey, not red), then *Last
   backup: just now*. *Probably full* only after 150 s with nothing moving while online; a quota error says full at
   once. Restore starts every file downloading together (`prefetch`) instead of one after another.
+- The real reason it never settled: the upload check counted the `Backup files` folder (inside Documents) and
+  iCloud's stand-ins (`.name.icloud`) for another device's files, which never report "uploaded". Now only real
+  files whose bytes are on this device are checked.
 - The owner asked to see the backups in Files: they're now in iCloud Drive › Tali's Notes › *Backup files*,
   named after the notebook with its properties in brackets (`Statics [n~id~updated~device].zip`,
   `ICloudNames.data(title:)`, `backupFolder`); the query searches the Documents scope too. Older hidden ones in
