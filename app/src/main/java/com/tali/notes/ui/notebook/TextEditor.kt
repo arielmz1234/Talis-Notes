@@ -125,8 +125,9 @@ fun TextEditorOverlay(
   val at = canvas.screenOf(edit.origin)
   val pad = with(density) { 6.dp.toPx() }
   val w = edit.width * scale
-  // The smallest box: about one letter wide, so an empty box still shows where she's typing.
-  val least = edit.fontSize * scale * 0.9f
+  // The smallest box: about one letter wide, so an empty box still shows where she's typing. A new,
+  // empty one being typed in starts as a line to write on (the owner, 10 Dec 2026), then hugs her words.
+  val least = if (typing && !edit.sized && value.text.isEmpty()) minOf(edit.width * scale, edit.fontSize * scale * LINE_LETTERS) else edit.fontSize * scale * 0.9f
   // The box keeps its top-left corner whatever the language: Hebrew lined up on the right of the
   // field moved it across as she typed (the owner, 2 Dec 2026). One line is set from the left (the
   // box hugs it, so the page draws it in the same place); wrapped lines reach the right edge.
@@ -434,3 +435,6 @@ private const val MAX_TEXT_SIZE = 160f
 
 /** How tall a text box can be set, in world units (an A4 page is 1871 tall). */
 private const val MAX_TEXT_HEIGHT = 4000f
+
+/** How long an empty new text box is, in letters of its size. */
+private const val LINE_LETTERS = 12f
