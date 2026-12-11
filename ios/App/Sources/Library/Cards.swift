@@ -214,7 +214,7 @@ struct Sidebar: View {
       HoldMenu { folderMenu(f, .actions) } side: { folderMenu(f, .side) }
       .environment(\.tali, c)
     }
-    .puffBox(leaving: vanishing.contains(f.id), appearing: fresh.contains(f.id))
+    .puffBox(leaving: vanishing.contains(f.id), appearing: fresh.contains(f.id) || lib.arrivedBySync(f.id))
     .accessibilityIdentifier("sidebar-folder-\(f.name)")
   }
 

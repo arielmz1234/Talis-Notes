@@ -218,7 +218,9 @@ final class CloudBackup {
     let r = try await serial { try await self.restoreNow(folder) }
     if turnOn { setEnabled(true) }
     // The library says it too, as for the automatic catch-up.
-    if r.trashed.count + r.restored.count + r.removedFolders.count + r.foldersChanged.count > 0 { synced = r }
+    var counted = r
+    counted.updated = r.added + r.updated
+    if counted.updated + r.trashed.count + r.restored.count + r.removedFolders.count + r.foldersChanged.count > 0 { synced = counted }
     return r
   }
 
@@ -412,7 +414,7 @@ final class CloudBackup {
     }
     if let s = remote.first(where: { $0.kind == CloudPlan.Kind.settings })?.updated { store.set(Double(s), forKey: k("SettingsSeen")) }
     markSent(total.changed, in: lib)
-    lib.reload()
+    lib.reloadAfterSync()
     return total
   }
 
@@ -446,9 +448,8 @@ final class CloudBackup {
       markSent(result.changed, in: lib)
       changed = true
     }
-    // What another device deleted stays on screen until the library has puffed it away.
-    lib.lingering.formUnion(news.trashed.union(news.removedFolders))
-    if changed { lib.reload() }
+    // What left the shelf on screen stays until the library has puffed it away; what came in arrives on mist.
+    if changed { lib.reloadAfterSync() }
     return news
   }
 

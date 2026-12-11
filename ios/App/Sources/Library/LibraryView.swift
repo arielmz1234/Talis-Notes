@@ -479,7 +479,8 @@ struct LibraryView: View {
       news.foldersChanged.count > 0 ? L("sync_n_folders_changed", news.foldersChanged.count) : nil,
     ].compactMap { $0 }
     if !parts.isEmpty { adding.say(L(key, parts.joined(separator: ", "))) }
-    for id in news.trashed.union(news.removedFolders) { vanish(id) { lib.letGo(id) } }
+    // What left the shelf on screen (deleted, moved away, brought back) puffs away where it was.
+    for id in lib.lingering where !vanishing.contains(id) { vanish(id) { lib.letGo(id) } }
   }
 
   /// Plays [id]'s puff of mist, then does [then] once it has gone (Android's `vanish`).
@@ -505,6 +506,8 @@ struct LibraryView: View {
 
   /// Opening the folder something was moved to, it arrives there on a puff of mist (as on Android).
   private func arrives(_ id: String) -> Bool {
+    // Another device's changes brought it onto this shelf just now.
+    if lib.arrivedBySync(id) { return true }
     if case .folder(let here) = lib.shelf { return arrived[id] == here }
     if lib.shelf == .allFolders { return arrived[id] == Self.allFoldersKey }
     return false

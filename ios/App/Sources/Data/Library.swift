@@ -18,8 +18,30 @@ final class Library {
   private(set) var notebooks: [NotebookMeta] = []
   private(set) var trash: [NotebookMeta] = []
   private(set) var folders: [Folder] = []
-  /// Notebooks and folders another device deleted that the library is still puffing away (see `reload`).
+  /// Notebooks and folders another device's changes took out of what's on screen (deleted, moved
+  /// away, brought back out of Recently deleted), kept as they were while they puff away (see `reload`).
   @ObservationIgnored var lingering: Set<String> = []
+  /// What another device's changes brought into what's on screen, and when: it arrives on mist.
+  @ObservationIgnored private var cameIn: Set<String> = []
+  @ObservationIgnored private var cameInAt = Date.distantPast
+
+  /// Came into view with the last sync (only just now, not when scrolled back to later).
+  func arrivedBySync(_ id: String) -> Bool { cameIn.contains(id) && Date().timeIntervalSince(cameInAt) < 1.5 }
+
+  /// After another device's changes were merged in: what left the shelf on screen lingers to puff
+  /// away, what came onto it arrives on mist, all at once (Android's `SeenLists.show`).
+  func reloadAfterSync() {
+    let before = Set(shown.map(\.id)), beforeFolders = Set(folders.map(\.id))
+    reload()
+    let after = Set(shown.map(\.id)), afterFolders = Set(folders.map(\.id))
+    let gone = before.subtracting(after).union(beforeFolders.subtracting(afterFolders))
+    cameIn = after.subtracting(before).union(afterFolders.subtracting(beforeFolders))
+    cameInAt = Date()
+    if !gone.isEmpty {
+      lingering.formUnion(gone)
+      reload()
+    }
+  }
 
   /// [id] has puffed away: gone from the lists now.
   func letGo(_ id: String) {
@@ -116,14 +138,15 @@ final class Library {
     let all = (try? db.notebooks()) ?? []
     var live = all.filter { $0.deleted == nil && !$0.draft }
     var liveFolders = (try? db.folders()) ?? []
-    // Deleted on another device, still puffing away here: kept as they were for a moment.
+    var gone = all.filter { $0.deleted != nil }
+    // Taken away by another device, still puffing away here: kept exactly as they were for a moment.
     if !lingering.isEmpty {
-      let here = Set(live.map(\.id)), hereFolders = Set(liveFolders.map(\.id))
-      live += notebooks.filter { lingering.contains($0.id) && !here.contains($0.id) }
-      liveFolders += folders.filter { lingering.contains($0.id) && !hereFolders.contains($0.id) }
+      live = live.filter { !lingering.contains($0.id) } + notebooks.filter { lingering.contains($0.id) }
+      gone = gone.filter { !lingering.contains($0.id) } + trash.filter { lingering.contains($0.id) }
+      liveFolders = liveFolders.filter { !lingering.contains($0.id) } + folders.filter { lingering.contains($0.id) }
     }
     notebooks = live
-    trash = all.filter { $0.deleted != nil && !lingering.contains($0.id) }.sorted { ($0.deleted ?? 0) > ($1.deleted ?? 0) }
+    trash = gone.sorted { ($0.deleted ?? 0) > ($1.deleted ?? 0) }
     folders = liveFolders
     if shelf == .trash && trash.isEmpty { shelf = .all }
     // Something changed in the library (made, deleted, moved, renamed, a folder): onto Google Drive
