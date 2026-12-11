@@ -217,6 +217,8 @@ final class CloudBackup {
     let folder = try await destination.folder(interactive: true, create: false)
     let r = try await serial { try await self.restoreNow(folder) }
     if turnOn { setEnabled(true) }
+    // The library says it too, as for the automatic catch-up.
+    if r.trashed.count + r.restored.count + r.removedFolders.count + r.foldersChanged.count > 0 { synced = r }
     return r
   }
 

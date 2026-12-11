@@ -184,6 +184,12 @@ struct BackupCard: View {
     var parts: [String] = []
     if summary.added > 0 { parts.append(summary.added == 1 ? L("t_1_notebook_added") : L("n_notebooks_added", summary.added)) }
     if summary.updated > 0 { parts.append(summary.updated == 1 ? L("t_1_notebook_updated") : L("n_notebooks_updated", summary.updated)) }
+    // What another device deleted, brought back or changed in the folders (a restore that only did
+    // that used to say everything was already here).
+    let deleted = summary.trashed.count + summary.removedFolders.count
+    if deleted > 0 { parts.append(L("sync_n_deleted", deleted)) }
+    if !summary.restored.isEmpty { parts.append(L("sync_n_brought_back", summary.restored.count)) }
+    if !summary.foldersChanged.isEmpty { parts.append(L("sync_n_folders_changed", summary.foldersChanged.count)) }
     if parts.isEmpty { parts.append(L("everything_in_the_backup_was_already")) }
     return parts.joined(separator: ", ")
   }
