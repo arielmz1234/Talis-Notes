@@ -448,7 +448,7 @@ object DriveBackup {
         val auth = runCatching { authorize(app) }.getOrNull() as? Auth.Token ?: return@launch
         val news = syncNow(app, auth.value)
         prefs(app).edit().putLong("synced_at", System.currentTimeMillis()).apply()
-        if (news.updated + news.trashed.size + news.restored.size + news.goneFolders.size > 0) synced.value = news
+        if (news.updated + news.trashed.size + news.restored.size + news.goneFolders.size + news.foldersChanged.size > 0) synced.value = news
       } catch (t: Throwable) {
         if (t !is IOException) CrashLog.recovered(app, t)
       } finally {
@@ -477,7 +477,7 @@ object DriveBackup {
         val at = s.updated ?: return@let
         if (s.device != null && s.device != me && at > p.getLong("settings_seen", 0L)) {
           val r = download(token, s.id) { BackupArchive.restore(context, it) }
-          news = news.copy(goneFolders = r.goneFolders)
+          news = news.copy(goneFolders = r.goneFolders, foldersChanged = r.foldersChanged)
           p.edit().putLong("settings_seen", at).apply()
         }
       }

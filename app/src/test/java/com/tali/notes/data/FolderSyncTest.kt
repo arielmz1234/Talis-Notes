@@ -60,7 +60,8 @@ class FolderSyncTest {
       db.execSQL("UPDATE folders SET position = 2, name = 'Statics I', color = 7, updated = ? WHERE id = ?", arrayOf<Any>(later, a.id))
     }
 
-    repo.mergeFrom(other)
+    val r = repo.mergeFrom(other)
+    assert(a.id in r.foldersChanged && c.id in r.foldersChanged) { "reported, so the library says folders changed" }
     assertEquals(listOf("Fluids", "Dynamics", "Statics I"), order(repo))
     assertEquals(7, repo.folders.value.first { it.id == a.id }.color)
   }

@@ -847,9 +847,12 @@ class NotesRepository(private val context: Context) {
   data class MergeResult(
     val added: Int, val updated: Int, val kept: Int, val changed: Set<String>,
     val trashed: Set<String> = emptySet(), val restored: Set<String> = emptySet(), val goneFolders: Set<String> = emptySet(),
+    /** Folders new here or changed (renamed, recoloured, moved, reordered) from the backup. */
+    val foldersChanged: Set<String> = emptySet(),
   ) {
     operator fun plus(o: MergeResult) = MergeResult(
       added + o.added, updated + o.updated, kept + o.kept, changed + o.changed, trashed + o.trashed, restored + o.restored, goneFolders + o.goneFolders,
+      foldersChanged + o.foldersChanged,
     )
   }
 
@@ -871,6 +874,7 @@ class NotesRepository(private val context: Context) {
         val nowTrashed = mutableSetOf<String>()
         val nowRestored = mutableSetOf<String>()
         val foldersGone = mutableSetOf<String>()
+        val foldersChanged = mutableSetOf<String>()
         w.beginTransaction()
         try {
           // Backups made before pages, dark paper and nested folders existed lack those columns.
@@ -883,11 +887,16 @@ class NotesRepository(private val context: Context) {
           val bkFolders = columns(w, "folders")
           val parentCol = if ("parent_id" in bkFolders) "parent_id" else "NULL"
           val updatedCol = if ("updated" in bkFolders) "updated" else "0"
+          w.rawQuery("SELECT id FROM bk.folders WHERE id NOT IN (SELECT id FROM main.folders)", null).use { c -> while (c.moveToNext()) foldersChanged += c.getString(0) }
           w.execSQL("INSERT OR IGNORE INTO folders (id,name,color,created,position,parent_id,updated) SELECT id,name,color,created,position,$parentCol,$updatedCol FROM bk.folders")
           // A folder both have takes the other device's name, colour, place and order when it
           // changed them more recently (backups from before 1.0.89 have no times and never win).
           if ("updated" in bkFolders) {
             fun from(col: String) = "(SELECT b.$col FROM bk.folders b WHERE b.id = main.folders.id)"
+            w.rawQuery(
+              "SELECT b.id FROM bk.folders b JOIN main.folders m ON m.id = b.id WHERE b.updated > m.updated AND " +
+                "(b.name IS NOT m.name OR b.color IS NOT m.color OR b.position IS NOT m.position OR b.$parentCol IS NOT m.parent_id)", null,
+            ).use { c -> while (c.moveToNext()) foldersChanged += c.getString(0) }
             w.execSQL(
               "UPDATE main.folders SET name = ${from("name")}, color = ${from("color")}, position = ${from("position")}, parent_id = ${from(parentCol)}, updated = ${from("updated")} " +
                 "WHERE id IN (SELECT b.id FROM bk.folders b JOIN main.folders m ON m.id = b.id WHERE b.updated > m.updated)"
@@ -953,7 +962,7 @@ class NotesRepository(private val context: Context) {
         separateNames()
         reload()
         _revision.value++
-        MergeResult(added, updated, kept, incoming.map { it.first }.toSet(), nowTrashed, nowRestored, foldersGone)
+        MergeResult(added, updated, kept, incoming.map { it.first }.toSet(), nowTrashed, nowRestored, foldersGone, foldersChanged - deletedFolderIds().toSet())
       } finally {
         w.execSQL("DETACH DATABASE bk")
       }

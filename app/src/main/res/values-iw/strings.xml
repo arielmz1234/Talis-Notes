@@ -786,6 +786,7 @@
     <string name="sync_n_updated">%1$d עודכנו</string>
     <string name="sync_n_deleted">%1$d נמחקו</string>
     <string name="sync_n_brought_back">%1$d הוחזרו</string>
+    <string name="sync_n_folders_changed">%1$d תיקיות השתנו</string>
     <string name="made_by_n">נוצר על ידי %1$s</string>
     <string name="colours_lilac">לילך</string>
     <string name="colours_sky">שמיים</string>

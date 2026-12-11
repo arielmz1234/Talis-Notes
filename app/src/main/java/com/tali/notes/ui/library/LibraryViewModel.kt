@@ -295,6 +295,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
       news.updated.takeIf { it > 0 }?.let { com.tali.notes.tr(R.string.sync_n_updated, it) },
       deleted.takeIf { it > 0 }?.let { com.tali.notes.tr(R.string.sync_n_deleted, it) },
       news.restored.size.takeIf { it > 0 }?.let { com.tali.notes.tr(R.string.sync_n_brought_back, it) },
+      (news.foldersChanged - news.goneFolders).size.takeIf { it > 0 }?.let { com.tali.notes.tr(R.string.sync_n_folders_changed, it) },
     )
     if (parts.isEmpty()) return
     adding.value = Adding(com.tali.notes.later(R.string.up_to_date_with_drive_s, parts.joinToString(", ")), busy = false)

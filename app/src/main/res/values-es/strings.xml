@@ -785,6 +785,7 @@
     <string name="sync_n_updated">%1$d actualizados</string>
     <string name="sync_n_deleted">%1$d eliminados</string>
     <string name="sync_n_brought_back">%1$d recuperados</string>
+    <string name="sync_n_folders_changed">%1$d carpetas cambiadas</string>
     <string name="made_by_n">Hecho por %1$s</string>
     <string name="colours_lilac">Lila</string>
     <string name="colours_sky">Cielo</string>
