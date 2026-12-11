@@ -37,7 +37,7 @@ If the name is taken, try "Tali's Notes – Handwriting" or "Tali's Notes for St
   collect data from this app**.
   Why this is accurate: notes, pictures, recordings and settings stay on the device; a Google Drive
   backup goes from the device to the user's own Drive under their own Google account, never to us;
-  an iCloud backup goes to the user's own iCloud Drive under their Apple Account, which we can't read;
+  an iCloud backup goes to the user's own private iCloud under their Apple Account, which we can't read;
   crash reports leave only as an email the user sees and sends. Apple's definition of "collect" is
   data sent off the device to the developer or partners in a way they can access.
 - Then *Publish*.
