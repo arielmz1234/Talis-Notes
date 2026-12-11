@@ -81,6 +81,12 @@ fun BackupDialog(onDismiss: () -> Unit) {
     val parts = buildList {
       if (r.added > 0) add(if (r.added == 1) later(R.string.t_1_notebook_added) else later(R.string.n_notebooks_added, r.added))
       if (r.updated > 0) add(if (r.updated == 1) later(R.string.t_1_notebook_updated) else later(R.string.n_notebooks_updated, r.updated))
+      // What another device deleted, brought back or changed in the folders: a restore that only did
+      // that used to say everything was already here.
+      val deleted = r.trashed.size + r.goneFolders.size
+      if (deleted > 0) add(later(R.string.sync_n_deleted, deleted))
+      if (r.restored.isNotEmpty()) add(later(R.string.sync_n_brought_back, r.restored.size))
+      (r.foldersChanged - r.goneFolders).size.takeIf { it > 0 }?.let { add(later(R.string.sync_n_folders_changed, it)) }
     }
     return if (parts.isEmpty()) later(R.string.everything_in_the_backup_was_already) else parts.joinToString(", ") + "."
   }
@@ -392,6 +398,8 @@ private fun DriveCard(onRun: (String, suspend () -> String) -> Unit, describe: (
           // and the banner still said Drive wasn't connected).
           val r = DriveBackup.restore(context, token)
           DriveBackup.enable(context)
+          // The library behind says it too, and what was deleted puffs away there, as for the automatic catch-up.
+          if (r.trashed.size + r.restored.size + r.goneFolders.size + r.foldersChanged.size > 0) DriveBackup.synced.value = r
           describe(r)
         }
       }

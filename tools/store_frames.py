@@ -191,7 +191,7 @@ SUBJECTS = ['Civil engineering', 'Mechanical', 'Electrical', 'Computer science',
 FREE = ('Free, and it stays free', 'Every feature is free. No subscriptions, no ads, ever.',
         [('Every feature, free', 'Pens, shapes, PDFs, voice memos, backups'), ('No ads', 'Nothing between you and your notes'),
          ('No account needed', 'Open the app and start writing'), ('Nothing tracked or sold', 'Your notes stay yours')])
-STUDENTS = ('Made by students, for students', 'Built around real lectures, problem sheets and exams',
+STUDENTS = ('Made for students', 'Built around real lectures, problem sheets and exams',
             None, SUBJECTS, 'Shapes and papers for every subject')
 BACKUP_IOS = ('Your notes, always safe', 'Backs up by itself whenever you leave a notebook',
               [('iCloud', 'Private to your Apple Account, on all your devices'), ('Google Drive', 'One file per notebook, in your own Drive'),
