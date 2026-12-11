@@ -279,7 +279,7 @@ final class CloudBackup {
         let folder = try await self.destination.folder(interactive: false, create: false)
         let news = try await self.serial { try await self.syncNow(folder) }
         self.store.set(Double(nowMillis()), forKey: self.k("SyncedAt"))
-        if news.updated + news.trashed.count + news.restored.count + news.removedFolders.count > 0 { self.synced = news }
+        if news.updated + news.trashed.count + news.restored.count + news.removedFolders.count + news.foldersChanged.count > 0 { self.synced = news }
       } catch {
         if !self.transient(error), !(error is NeedsUser) { CrashLog.shared.recovered(error) }
       }
@@ -422,7 +422,9 @@ final class CloudBackup {
     var changed = false
     // Settings and folders another device sent since this one last saw them.
     if let s = CloudPlan.settingsToBring(remote: remote, me: me, seen: Int64(store.double(forKey: k("SettingsSeen")))) {
-      news.removedFolders = try await merge(try await cloud.get(s.id), into: lib).removedFolders
+      let r = try await merge(try await cloud.get(s.id), into: lib)
+      news.removedFolders = r.removedFolders
+      news.foldersChanged = r.foldersChanged
       store.set(Double(s.updated ?? 0), forKey: k("SettingsSeen"))
       changed = true
     }
@@ -436,6 +438,7 @@ final class CloudBackup {
       counted.updated = result.added + result.updated
       counted.added = 0
       counted.removedFolders = []
+      counted.foldersChanged = []
       news.add(counted)
       // It now matches the cloud: nothing to send back for it.
       markSent(result.changed, in: lib)

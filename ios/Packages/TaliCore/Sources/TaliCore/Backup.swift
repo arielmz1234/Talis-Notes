@@ -14,6 +14,8 @@ public struct MergeResult: Sendable, Equatable {
   public var trashed: Set<String> = []
   public var restored: Set<String> = []
   public var removedFolders: Set<String> = []
+  /// Folders new here or changed (renamed, recoloured, moved, reordered) from the backup.
+  public var foldersChanged: Set<String> = []
   public init() {}
 
   public mutating func add(_ o: MergeResult) {
@@ -25,6 +27,7 @@ public struct MergeResult: Sendable, Equatable {
     trashed.formUnion(o.trashed)
     restored.formUnion(o.restored)
     removedFolders.formUnion(o.removedFolders)
+    foldersChanged.formUnion(o.foldersChanged)
   }
 }
 
@@ -49,11 +52,17 @@ extension NotesDb {
       if !folderCols.isEmpty {
         let parent = folderCols.contains("parent_id") ? "parent_id" : "NULL"
         let updated = folderCols.contains("updated") ? "updated" : "0"
+        result.foldersChanged.formUnion(try query("SELECT id FROM bk.folders WHERE id NOT IN (SELECT id FROM main.folders)", []) { $0.text(0) ?? "" })
         try exec("INSERT OR IGNORE INTO folders (id,name,color,created,position,parent_id,updated) SELECT id,name,color,created,position,\(parent),\(updated) FROM bk.folders")
         // A folder both have takes the other device's name, colour, place and order when it changed
         // them more recently (backups from before 10 Dec 2026 have no times and never win; Android's rule).
         if folderCols.contains("updated") {
           func from(_ c: String) -> String { "(SELECT b.\(c) FROM bk.folders b WHERE b.id = main.folders.id)" }
+          result.foldersChanged.formUnion(
+            try query(
+              "SELECT b.id FROM bk.folders b JOIN main.folders m ON m.id = b.id WHERE b.updated > m.updated AND "
+                + "(b.name IS NOT m.name OR b.color IS NOT m.color OR b.position IS NOT m.position OR b.\(parent) IS NOT m.parent_id)", []
+            ) { $0.text(0) ?? "" })
           try exec(
             "UPDATE main.folders SET name = \(from("name")), color = \(from("color")), position = \(from("position")), parent_id = \(from(parent)), updated = \(from("updated")) "
               + "WHERE id IN (SELECT b.id FROM bk.folders b JOIN main.folders m ON m.id = b.id WHERE b.updated > m.updated)")
@@ -109,6 +118,7 @@ extension NotesDb {
         try run("UPDATE main.folders SET parent_id = NULL WHERE parent_id = ?", [.text(id)])
         try run("UPDATE main.notebooks SET folder_id = NULL WHERE folder_id = ?", [.text(id)])
       }
+      result.foldersChanged.subtract(deletedFolders.union(result.goneFolders.keys))
       try exec("COMMIT")
     } catch {
       try? exec("ROLLBACK")

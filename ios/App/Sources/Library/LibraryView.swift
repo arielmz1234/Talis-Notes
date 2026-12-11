@@ -476,6 +476,7 @@ struct LibraryView: View {
       news.updated > 0 ? L("sync_n_updated", news.updated) : nil,
       deleted > 0 ? L("sync_n_deleted", deleted) : nil,
       news.restored.count > 0 ? L("sync_n_brought_back", news.restored.count) : nil,
+      news.foldersChanged.count > 0 ? L("sync_n_folders_changed", news.foldersChanged.count) : nil,
     ].compactMap { $0 }
     if !parts.isEmpty { adding.say(L(key, parts.joined(separator: ", "))) }
     for id in news.trashed.union(news.removedFolders) { vanish(id) { lib.letGo(id) } }
