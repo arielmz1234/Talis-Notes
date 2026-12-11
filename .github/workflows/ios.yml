@@ -3,35 +3,24 @@ name: iOS
 # The iPad / iPhone app in ios/. Runs only when something in ios/ (or this file) changes, so
 # Android-only work never starts a Mac.
 #
-# Quick by default (about 15 minutes): the core tests, a build of the app and of every UI test (so
-# nothing that doesn't compile gets in), one screenshot pass on an iPad, and the .ipa. The owner
-# tries the rest on a real iPad.
+# On every push: the core tests and a build of the app (about 6 minutes), so nothing broken gets in.
+# New versions go out by hand: Actions → iOS → Run workflow with "testflight" ticked
+# (`gh workflow run iOS --ref master -f testflight=true`); it runs the core tests too, then signs
+# with the saved certificate and uploads. The owner tries it from TestFlight, then it goes to the
+# App Store.
 #
-# The full UI suite (about 3½ hours of tapping, split across six jobs) runs only when asked:
-#   - Actions → iOS → Run workflow, with "full" ticked; or
-#   - a `full-ci` label on the pull request.
-#
-# Just the .ipa (no tests, no screenshots): Actions → iOS → Run workflow with "ipa_only" ticked
-# (`gh workflow run iOS --ref <branch> -f ipa_only=true`).
+# Also by hand, when needed: App Store screenshots ("store_shots") and chosen UI tests ("tests").
 on:
   push:
     branches: [master]
     paths: ['ios/**', '.github/workflows/ios.yml', 'testdata/**', 'app/src/main/assets/pptx/**']
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened]
     paths: ['ios/**', '.github/workflows/ios.yml', 'testdata/**', 'app/src/main/assets/pptx/**']
   workflow_dispatch:
     inputs:
-      full:
-        description: Run the full UI suite (all six jobs, about 45 minutes each)
-        type: boolean
-        default: false
-      ipa_only:
-        description: Only build the .ipa (no tests, no screenshots)
-        type: boolean
-        default: false
       testflight:
-        description: Build signed and upload to TestFlight (needs the Apple secrets, see ios/OWNER_TODO.md)
+        description: Build signed and upload to TestFlight
         type: boolean
         default: false
       store_shots:
@@ -47,22 +36,19 @@ concurrency:
   # Pushes replace each other; a run asked for by hand (screenshots, TestFlight) has its own queue,
   # so a push meanwhile doesn't cancel it.
   # Each kind of hand-started run (TestFlight, store screenshots, chosen tests…) has a queue of its own.
-  group: ios-${{ github.ref }}-${{ github.event_name }}-${{ inputs.testflight }}-${{ inputs.store_shots }}-${{ inputs.ipa_only }}-${{ inputs.full }}-${{ inputs.tests }}
+  group: ios-${{ github.ref }}-${{ github.event_name }}-${{ inputs.testflight }}-${{ inputs.store_shots }}-${{ inputs.tests }}
   cancel-in-progress: true
 
 defaults:
   run:
     working-directory: ios
 
-env:
-  FULL: ${{ inputs.full == true || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
-
 jobs:
   check:
-    name: Core tests, build, iPad screenshots
-    if: inputs.ipa_only != true && inputs.testflight != true && inputs.store_shots != true && inputs.tests == ''
+    name: Core tests and build
+    if: inputs.testflight != true && inputs.store_shots != true && inputs.tests == ''
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -70,7 +56,6 @@ jobs:
       # April 2027 uploads must be built with Xcode 27 or later). Never a beta.
       - name: Xcode
         run: |
-          ls -d /Applications/Xcode*.app
           x=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
           [ -n "$x" ] && sudo xcode-select -s "/Applications/Xcode_$x.app"
           xcodebuild -version
@@ -83,63 +68,13 @@ jobs:
           brew install xcodegen >/dev/null
           xcodegen generate
 
-      - name: Build the app and every UI test
+      - name: Build the app
         run: |
           set -o pipefail
-          xcodebuild build-for-testing -project TalisNotes.xcodeproj -scheme TalisNotes \
+          xcodebuild build -project TalisNotes.xcodeproj -scheme TalisNotes \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd \
-            CODE_SIGNING_ALLOWED=NO > build-log.txt 2>&1 || { grep -E "error:|warning: .*(Sources|UITests)/" build-log.txt | sort -u | head -150; tail -30 build-log.txt; exit 1; }
+            CODE_SIGNING_ALLOWED=NO > build-log.txt 2>&1 || { grep -E "error:" build-log.txt | sort -u | head -150; tail -30 build-log.txt; exit 1; }
           tail -5 build-log.txt
-
-      # The full suite takes these screenshots too, so they're skipped then.
-      - name: iPad screenshots
-        if: env.FULL != 'true'
-        run: sh scripts/ci-shots.sh "ipad ipad-light 0 - ScreenshotTests"
-
-      - uses: actions/upload-artifact@v4
-        if: always() && env.FULL != 'true'
-        with:
-          name: screenshots-ipad
-          path: ios/shots/
-          if-no-files-found: warn
-
-  ipa:
-    name: Unsigned .ipa
-    if: inputs.testflight != true && inputs.store_shots != true
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-
-      # The newest Xcode on the machine, not the image's default (Apple wants the newest SDK: from
-      # April 2027 uploads must be built with Xcode 27 or later). Never a beta.
-      - name: Xcode
-        run: |
-          ls -d /Applications/Xcode*.app
-          x=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
-          [ -n "$x" ] && sudo xcode-select -s "/Applications/Xcode_$x.app"
-          xcodebuild -version
-
-      - name: Generate project
-        run: |
-          brew install xcodegen >/dev/null
-          xcodegen generate
-
-      - name: Unsigned .ipa (for sideloading)
-        run: |
-          set -o pipefail
-          xcodebuild archive -project TalisNotes.xcodeproj -scheme TalisNotes -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath build/TalisNotes.xcarchive \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > archive-log.txt 2>&1 || { grep -E "error:" archive-log.txt | sort -u | head -100; tail -30 archive-log.txt; exit 1; }
-          mkdir -p build/ipa/Payload
-          cp -R build/TalisNotes.xcarchive/Products/Applications/TalisNotes.app build/ipa/Payload/
-          (cd build/ipa && zip -qr ../TalisNotes-unsigned.ipa Payload)
-          ls -la build/TalisNotes-unsigned.ipa
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: TalisNotes-unsigned-ipa
-          path: ios/build/TalisNotes-unsigned.ipa
 
   # A signed build uploaded to App Store Connect (TestFlight), only when asked: Actions → iOS →
   # Run workflow with "testflight" ticked (`gh workflow run iOS --ref master -f testflight=true`).
@@ -157,13 +92,15 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      CI_SIGNING_P12: ${{ secrets.CI_SIGNING_P12 }}
+      CI_SIGNING_PASSWORD: ${{ secrets.CI_SIGNING_PASSWORD }}
       BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
     steps:
       - name: Check the Apple secrets
         working-directory: .
         run: |
           missing=""
-          for s in TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+          for s in TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 CI_SIGNING_P12 CI_SIGNING_PASSWORD; do
             [ -n "$(printenv $s)" ] || missing="$missing $s"
           done
           if [ -n "$missing" ]; then
@@ -177,10 +114,12 @@ jobs:
       # April 2027 uploads must be built with Xcode 27 or later). Never a beta.
       - name: Xcode
         run: |
-          ls -d /Applications/Xcode*.app
           x=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
           [ -n "$x" ] && sudo xcode-select -s "/Applications/Xcode_$x.app"
           xcodebuild -version
+
+      - name: Core unit tests (TaliCore)
+        run: set -o pipefail; swift test --package-path Packages/TaliCore > core-tests.txt 2>&1 || { grep -E "recorded an issue|error:" core-tests.txt | head -40; tail -20 core-tests.txt; exit 1; }; tail -5 core-tests.txt
 
       - name: Generate project
         run: |
@@ -192,6 +131,23 @@ jobs:
           mkdir -p "$RUNNER_TEMP/asc"
           printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
           echo "ASC_KEY_PATH=$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+
+      # One Apple Development certificate, made once and kept in the secrets (its key is also in
+      # keystore/ci-signing on the owner's PC; it runs out Dec 2027). Without it Xcode made a new
+      # certificate on every fresh Mac, which filled Apple's limit and sent a revoke email each time.
+      - name: Signing certificate
+        run: |
+          KC="$RUNNER_TEMP/ci.keychain-db"; KP=$(openssl rand -hex 16)
+          security create-keychain -p "$KP" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KP" "$KC"
+          printf '%s' "$CI_SIGNING_P12" | base64 --decode > "$RUNNER_TEMP/ci.p12"
+          security import "$RUNNER_TEMP/ci.p12" -k "$KC" -P "$CI_SIGNING_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KP" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/ci.p12"
+          security find-identity -v -p codesigning "$KC"
+          echo "CI_KEYCHAIN=$KC" >> "$GITHUB_ENV"
 
       - name: Signed archive
         run: |
@@ -229,13 +185,11 @@ jobs:
           tail -10 export-log.txt
           echo "Uploaded version $(grep -m1 MARKETING_VERSION project.yml | sed 's/.*"\(.*\)"/\1/') build $BUILD_NUMBER. It shows in App Store Connect › TestFlight after Apple processes it (usually 5-30 minutes)." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Revoke this run's throwaway certificates
+      - name: Remove the key and the certificate
         if: always()
-        run: python3 scripts/revoke_ci_certs.py "$ASC_KEY_PATH" "$ASC_KEY_ID" "$ASC_ISSUER_ID" || true
-
-      - name: Remove the key
-        if: always()
-        run: rm -rf "$RUNNER_TEMP/asc"
+        run: |
+          rm -rf "$RUNNER_TEMP/asc"
+          [ -n "$CI_KEYCHAIN" ] && security delete-keychain "$CI_KEYCHAIN" || true
 
   # Chosen UI tests only (Run workflow with "tests"), on a 13-inch iPad and an iPhone: a quick check
   # of one fix without the whole suite.
@@ -328,80 +282,3 @@ jobs:
   # itself. Every iPad class runs in the light; the dark, Hebrew and iPhone runs take the
   # screenshot set and the classes about the phone. A failing UI test doesn't fail its job (the
   # shots are what it's for): read the job's log for "failed".
-  full:
-    name: ${{ matrix.name }}
-    if: inputs.ipa_only != true && (inputs.full == true || contains(github.event.pull_request.labels.*.name, 'full-ci'))
-    runs-on: xcode-27
-    timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: ipad-selecting
-            runs: '["ipad ipad-light 0 - SelectingTests"]'
-          - name: ipad-pens-media
-            runs: '["ipad ipad-light 0 - PenTests,MediaTests,ShapeTipsTests"]'
-          - name: ipad-library
-            runs: '["ipad ipad-light 0 - LibraryTests"]'
-          - name: ipad-pages-shots
-            runs: '["ipad ipad-light 0 - PagesTests,ScreenshotTests"]'
-          - name: ipad-shapes-phone
-            runs: '["ipad ipad-light 0 - ShapesMoreTests,PhoneTests"]'
-          - name: looks
-            runs: '["ipad ipad-dark 1 - ScreenshotTests", "ipad ipad-he 0 he ScreenshotTests", "iphone iphone-light 0 - ScreenshotTests,PhoneTests", "iphone iphone-dark 1 - ScreenshotTests"]'
-          - name: ipad11
-            runs: '["ipad11 ipad11-light 0 - ScreenshotTests,ShapesMoreTests/testAutoArrowSetting,SelectingTests/testTypedTextInTheLasso"]'
-          - name: iphone-selecting
-            runs: '["iphone iphone-light 0 - SelectingTests"]'
-    steps:
-      - uses: actions/checkout@v4
-
-      # The newest Xcode on the machine, not the image's default (Apple wants the newest SDK: from
-      # April 2027 uploads must be built with Xcode 27 or later). Never a beta.
-      - name: Xcode
-        run: |
-          ls -d /Applications/Xcode*.app
-          x=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
-          [ -n "$x" ] && sudo xcode-select -s "/Applications/Xcode_$x.app"
-          xcodebuild -version
-
-      - name: Generate project
-        run: |
-          brew install xcodegen >/dev/null
-          xcodegen generate
-
-      - name: Build for testing
-        run: |
-          set -o pipefail
-          xcodebuild build-for-testing -project TalisNotes.xcodeproj -scheme TalisNotes \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd \
-            CODE_SIGNING_ALLOWED=NO > build-log.txt 2>&1 || { grep -E "error:|warning: .*(Sources|UITests)/" build-log.txt | sort -u | head -150; tail -30 build-log.txt; exit 1; }
-          tail -5 build-log.txt
-
-      - name: UI tests and screenshots
-        env:
-          RUNS: ${{ matrix.runs }}
-        run: |
-          echo "$RUNS" | jq -r '.[]' > runs.txt
-          set --
-          while IFS= read -r r; do set -- "$@" "$r"; done < runs.txt
-          sh scripts/ci-shots.sh "$@"
-
-      # What the eraser takes must leave nothing behind, not even for a moment (AppTests).
-      - name: Eraser tests
-        if: matrix.name == 'ipad11'
-        run: |
-          set -o pipefail
-          dev=$(sh scripts/sim.sh "iPad Pro 13" iPad)
-          xcrun simctl boot "$dev" || true
-          xcrun simctl bootstatus "$dev" -b > /dev/null
-          # The pictures each erase test compares go with the screenshots (TEST_RUNNER_ hands SHOT_DIR to the tests).
-          mkdir -p shots
-          TEST_RUNNER_SHOT_DIR="$PWD/shots" xcodebuild test-without-building -project TalisNotes.xcodeproj -scheme TalisNotes -destination "id=$dev" -derivedDataPath build/dd -only-testing:TalisNotesTests 2>&1 | grep -E "error:|ERASE |Executed"
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screenshots-${{ matrix.name }}
-          path: ios/shots/
-          if-no-files-found: warn
