@@ -29,7 +29,7 @@ Play asks how to sign the app. Choose **"Use a different key"** › **"Export an
 > Handwritten notes for students: pens, PDFs, shapes, voice memos and backups.
 
 **Full description** (4000 max)
-> Tali's Notes is a handwriting notes app made for tablets and the pen. It started as an app for a civil engineering student, so it's built around how students really take notes: lecture slides, problem sheets, sketches and formulas.
+> Tali's Notes is a handwriting notes app made for the pen, on tablets and phones. It started as an app for a civil engineering student, so it's built around how students really take notes: lecture slides, problem sheets, sketches and formulas.
 >
 > WRITE NATURALLY
 > • Smooth, low-latency ink for the S Pen and other styluses
@@ -53,10 +53,11 @@ Play asks how to sign the app. Choose **"Use a different key"** › **"Export an
 > • Voice memos beside the page, typed text, page overview with drag to reorder
 >
 > SAFE
-> • Everything stays on your tablet. Back up automatically to a file you choose, or to your own Google Drive, and restore on a new device
+> • Everything stays on your device. Back up automatically to a file you choose, or to your own Google Drive, and restore on a new device
+> • With Google Drive on, your tablet and phone stay in sync: new notebooks, changes, folders and deletes follow you within seconds
 > • No ads, no account, no tracking
 >
-> In English, Hebrew, Arabic, Spanish, French and Portuguese.
+> In English, Hebrew, Arabic, Spanish, French and Portuguese. Also on the App Store for iPad and iPhone.
 
 **App category:** Productivity  ·  **Tags:** Note taking, Education
 **Contact email:** your choice (shown publicly)  ·  **Website:** https://talisnotes.github.io/
