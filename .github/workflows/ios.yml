@@ -229,6 +229,10 @@ jobs:
           tail -10 export-log.txt
           echo "Uploaded version $(grep -m1 MARKETING_VERSION project.yml | sed 's/.*"\(.*\)"/\1/') build $BUILD_NUMBER. It shows in App Store Connect › TestFlight after Apple processes it (usually 5-30 minutes)." >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Revoke this run's throwaway certificates
+        if: always()
+        run: python3 scripts/revoke_ci_certs.py "$ASC_KEY_PATH" "$ASC_KEY_ID" "$ASC_ISSUER_ID" || true
+
       - name: Remove the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/asc"
