@@ -169,7 +169,7 @@ object AutoBackup {
     WorkManager.getInstance(context)
       .enqueueUniqueWork(
         SOON,
-        ExistingWorkPolicy.REPLACE,
+        ExistingWorkPolicy.APPEND_OR_REPLACE,
         OneTimeWorkRequestBuilder<Worker>()
           .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
           .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
@@ -183,7 +183,12 @@ object AutoBackup {
   class Worker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
       val ctx = applicationContext
-      if (!flow(ctx).value.enabled || !isDirty(ctx)) return Result.success()
+      if (!flow(ctx).value.enabled) return Result.success()
+      if (!isDirty(ctx)) {
+        // Nothing waiting means the last backup went through: an old error no longer holds.
+        if (flow(ctx).value.error != null) save(ctx) { it.copy(error = null, running = false) }
+        return Result.success()
+      }
       return if (backupNow(ctx) || flow(ctx).value.uri == null) Result.success() else Result.retry()
     }
   }
@@ -207,6 +212,11 @@ object AutoBackup {
           writeInto(context, uri, tmp)
           save(context) { it.copy(lastSuccess = System.currentTimeMillis(), error = null, running = false) }
           true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+          // A newer backup replaced this one: not a failure, and it runs next.
+          markDirty(context)
+          save(context) { it.copy(running = false) }
+          throw e
         } catch (e: SecurityException) {
           markDirty(context)
           save(context) { it.copy(error = later(R.string.the_app_can_t_reach_the), running = false) }
@@ -214,7 +224,8 @@ object AutoBackup {
         } catch (e: IOException) {
           markDirty(context)
           val gone = e is java.io.FileNotFoundException
-          save(context) { it.copy(error = if (gone) later(R.string.the_backup_file_was_moved_or) else later(R.string.couldn_t_save_the_backup_will), running = false) }
+          // A save that didn't go through is tried again by itself: only red once it's been failing a while.
+          save(context) { s -> s.copy(error = if (gone) later(R.string.the_backup_file_was_moved_or) else if (DriveBackup.stale(s.lastSuccess)) later(R.string.couldn_t_save_the_backup_will) else s.error, running = false) }
           false
         } catch (t: Throwable) {
           CrashLog.recovered(context, t)

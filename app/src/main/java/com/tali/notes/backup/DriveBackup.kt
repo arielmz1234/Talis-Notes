@@ -161,10 +161,13 @@ object DriveBackup {
    */
   fun backupSoon(context: Context, delaySeconds: Long = QUICK_S) {
     if (!available || !flow(context).value.enabled) return
+    // Queued after a backup that's already running, never replacing it: replacing cancelled it
+    // partway, so on a big account (Tali's) a backup could keep being stopped by the next change
+    // and show "Job was cancelled" in red.
     WorkManager.getInstance(context)
       .enqueueUniqueWork(
         SOON,
-        ExistingWorkPolicy.REPLACE,
+        ExistingWorkPolicy.APPEND_OR_REPLACE,
         OneTimeWorkRequestBuilder<BackupWorker>()
           .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
           .setConstraints(constraints(batteryNotLow = false))
@@ -172,6 +175,11 @@ object DriveBackup {
           .build(),
       )
   }
+
+  /** Whether backups have been failing long enough to tell her (a day without one, or never one). */
+  internal fun stale(lastSuccess: Long, now: Long = System.currentTimeMillis()) = now - lastSuccess > STALE_MS
+
+  private const val STALE_MS = 24 * 60 * 60 * 1000L
 
   private fun constraints(batteryNotLow: Boolean) = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(batteryNotLow).build()
 
@@ -181,7 +189,11 @@ object DriveBackup {
     override suspend fun doWork(): Result {
       val ctx = applicationContext
       if (!available || !flow(ctx).value.enabled) return Result.success()
-      if (!isDirty(ctx)) return Result.success()
+      if (!isDirty(ctx)) {
+        // Nothing waiting means the last backup went through: an old error no longer holds.
+        if (flow(ctx).value.error != null) save(ctx) { it.copy(error = null, running = false) }
+        return Result.success()
+      }
       return try {
         when (val auth = authorize(ctx)) {
           is Auth.NeedsConsent -> {
@@ -193,8 +205,14 @@ object DriveBackup {
             Result.success()
           }
         }
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        // A newer backup replaced this one (every change asks for one): not a failure, and it runs next.
+        save(ctx) { it.copy(running = false) }
+        throw e
       } catch (e: IOException) {
-        save(ctx) { it.copy(error = later(R.string.couldn_t_reach_google_drive_will), running = false) }
+        // No network for a moment is normal and it tries again by itself: only say so once backups
+        // have been failing for a while, so a passing blip never shows as a red error.
+        save(ctx) { s -> s.copy(error = if (stale(s.lastSuccess)) later(R.string.couldn_t_reach_google_drive_will) else s.error, running = false) }
         Result.retry()
       } catch (e: DriveFull) {
         // Not a crash: it says so in Backups, and the next backup tries again.
@@ -380,12 +398,23 @@ object DriveBackup {
       val files = parts.map { it.id }.ifEmpty { listOfNotNull(findBackup(token)) }
       if (files.isEmpty()) throw BackupArchive.InvalidBackup(later(R.string.there_s_no_backup_in_this))
       var total = NotesRepository.MergeResult(0, 0, 0, emptySet())
+      var failed: Throwable? = null
+      var restored = 0
       for (id in files) {
-        val conn = open("$API/files/$id?alt=media", token)
-        check(conn)
-        val r = conn.inputStream.use { BackupArchive.restore(context, it) }
-        total += r
+        // One file that can't be read doesn't stop the others coming in.
+        try {
+          val conn = open("$API/files/$id?alt=media", token)
+          check(conn)
+          total += conn.inputStream.use { BackupArchive.restore(context, it) }
+          restored++
+        } catch (e: kotlinx.coroutines.CancellationException) {
+          throw e
+        } catch (t: Throwable) {
+          if (t !is IOException) CrashLog.recovered(context, t)
+          failed = t
+        }
       }
+      if (restored == 0 && failed != null) throw failed
       total
     }
 

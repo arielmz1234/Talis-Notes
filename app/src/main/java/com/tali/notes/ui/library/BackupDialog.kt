@@ -96,6 +96,8 @@ fun BackupDialog(onDismiss: () -> Unit) {
           block()
         } catch (e: BackupArchive.InvalidBackup) {
           e.message
+        } catch (e: kotlinx.coroutines.CancellationException) {
+          throw e
         } catch (t: Throwable) {
           CrashLog.recovered(context, t)
           later(R.string.something_went_wrong_n, t.message ?: t.javaClass.simpleName)
