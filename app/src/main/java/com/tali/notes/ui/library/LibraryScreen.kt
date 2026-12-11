@@ -202,10 +202,12 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   var ghosts by remember { mutableStateOf(emptySet<String>()) }
   val seenNotebooks = remember { SeenLists<NotebookMeta>() }
   val seenFolders = remember { SeenLists<Folder>() }
-  val notebooks = seenNotebooks.withGhosts(liveNotebooks, ghosts) { it.id }
-  val folders = seenFolders.withGhosts(liveFolders, ghosts) { it.id }
   val selected by vm.selectedFolder.collectAsState()
   val query by vm.query.collectAsState()
+  // While another device's changes are merged in, the library holds still; then it all lands at once.
+  val merging by com.tali.notes.backup.DriveBackup.merging.collectAsState()
+  val notebooks = seenNotebooks.show(liveNotebooks, ghosts, merging, selected to query) { it.id }
+  val folders = seenFolders.show(liveFolders, ghosts, merging, Unit) { it.id }
   val settings by vm.settings.collectAsState()
   var creating by remember { mutableStateOf(false) }
   var editing by remember { mutableStateOf<NotebookMeta?>(null) }
@@ -436,7 +438,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       onEditFolder = { editingFolder = it },
       onMoveFolder = { movingFolder = it },
       vanishing = vanishing,
-      fresh = freshFolders,
+      fresh = freshFolders + folders.map { it.id }.filter { seenFolders.arrived(it) },
       onDeleteFolder = { deletingFolder = it },
       onBackup = { backups = true; drawer = false },
       onSettings = { showSettings = true; drawer = false },
@@ -692,7 +694,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
             if ((currentFolder != null || inAllFolders) && !inTrash && query.isBlank()) {
               item(key = "folders-label", span = { GridItemSpan(maxLineSpan) }) { SectionLabel(stringResource(R.string.folders)) }
               items(subfolders, key = { "folder-" + it.id }) { f ->
-                PuffBox(leaving = f.id in vanishing || f.id in leavingGrid, appearing = f.id in freshFolders || arrived[f.id] == selected, modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null).landsFrom(landing?.takeIf { it.first == f.id }?.second) { if (landing?.first == f.id) landing = null }) {
+                PuffBox(leaving = f.id in vanishing || f.id in leavingGrid, appearing = f.id in freshFolders || arrived[f.id] == selected || seenFolders.arrived(f.id), modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null).landsFrom(landing?.takeIf { it.first == f.id }?.second) { if (landing?.first == f.id) landing = null }) {
                 val key = folderPick(f.id)
                 FolderTile(
                   f,
@@ -724,7 +726,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
               }
             }
             items(notebooks, key = { it.id }) { nb ->
-              PuffBox(leaving = nb.id in vanishing || nb.id in leavingGrid, appearing = (nb.id == adding?.added && nb.id != shownAdded) || (currentFolder != null && arrived[nb.id] == currentFolder.id)) {
+              PuffBox(leaving = nb.id in vanishing || nb.id in leavingGrid, appearing = (nb.id == adding?.added && nb.id != shownAdded) || (currentFolder != null && arrived[nb.id] == currentFolder.id) || seenNotebooks.arrived(nb.id)) {
               val chosen = picked
               NotebookCard(
                 nb,
@@ -754,11 +756,13 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       val news = fromDrive ?: return@LaunchedEffect
       com.tali.notes.backup.DriveBackup.synced.value = null
       vm.broughtFromDrive(news)
-      val gone = news.trashed + news.goneFolders
-      if (gone.isNotEmpty()) {
-        ghosts = ghosts + gone
-        gone.forEach { id -> vanish(id) { ghosts = ghosts - id } }
-      }
+    }
+    // What another device deleted or moved out of this view puffs away where it was.
+    LaunchedEffect(seenNotebooks.releases, seenFolders.releases) {
+      val gone = seenNotebooks.takeDepartures() + seenFolders.takeDepartures()
+      if (gone.isEmpty()) return@LaunchedEffect
+      ghosts = ghosts + gone
+      gone.forEach { id -> vanish(id) { ghosts = ghosts - id } }
     }
     AddingPill(adding, onOpen = { id -> vm.dismissAdding(); onOpen(id) }, onDismiss = vm::dismissAdding, onUndo = vm::undoAdding, modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 24.dp))
     }
@@ -2285,9 +2289,45 @@ private fun Modifier.collapsing(on: Boolean, header: CollapsingHeader, skyTop: (
  */
 private class SeenLists<T> {
   private val recent = ArrayDeque<List<T>>()
+  private var held: List<T>? = null
+  private var heldKey: Any? = null
+  private var pending: Set<String> = emptySet()
+  private var arrivals: Set<String> = emptySet()
+  private var arrivedAt = 0L
+  /** Counts the syncs that changed this view, for the screen to puff away what left. */
+  var releases = 0
+    private set
 
-  fun withGhosts(live: List<T>, ghosts: Set<String>, id: (T) -> String): List<T> {
-    if (recent.lastOrNull() !== live) {
+  /**
+   * What to show. While another device's changes are being merged ([hold]) the list stays as it was,
+   * so nothing vanishes before the library knows why. When the merge is done, what left this view
+   * (deleted or moved away elsewhere) stays in place until [takeDepartures] hands it to the screen's
+   * mist, and what came in (added, moved here, brought back) [arrived], all in the same frame.
+   */
+  fun show(live: List<T>, ghosts: Set<String>, hold: Boolean, key: Any?, id: (T) -> String): List<T> {
+    if (hold && held == null) { held = recent.lastOrNull() ?: live; heldKey = key }
+    if (held != null && key != heldKey) held = null // she went elsewhere meanwhile: nothing to show there
+    held?.let { before ->
+      if (hold) return withGhosts(before, ghosts, id, record = false)
+      val was = before.map(id).toSet()
+      val now = live.map(id).toSet()
+      arrivals = now - was
+      arrivedAt = System.currentTimeMillis()
+      pending = was - now
+      if (pending.isNotEmpty()) releases++
+      held = null
+    }
+    return withGhosts(live, ghosts + pending, id)
+  }
+
+  /** Came into this view with the last sync: it arrives on mist (only just now, not when scrolled back to). */
+  fun arrived(id: String) = id in arrivals && System.currentTimeMillis() - arrivedAt < 1500
+
+  /** What the last sync took out of this view, for the screen to keep as ghosts while they puff away. */
+  fun takeDepartures(): Set<String> = pending.also { pending = emptySet() }
+
+  fun withGhosts(live: List<T>, ghosts: Set<String>, id: (T) -> String, record: Boolean = true): List<T> {
+    if (record && recent.lastOrNull() !== live) {
       recent.addLast(live)
       while (recent.size > 4) recent.removeFirst()
     }
@@ -2297,7 +2337,12 @@ private class SeenLists<T> {
     if (missing.isEmpty()) return live
     val old = recent.lastOrNull { l -> l.any { id(it) in missing } } ?: return live
     val out = live.toMutableList()
-    old.forEachIndexed { i, item -> if (id(item) in missing) out.add(i.coerceAtMost(out.size), item) }
+    // Each goes back right after what was before it, so nothing changes places while it puffs away.
+    old.forEachIndexed { i, item ->
+      if (id(item) !in missing) return@forEachIndexed
+      val after = (i - 1 downTo 0).firstNotNullOfOrNull { j -> out.indexOfFirst { id(it) == id(old[j]) }.takeIf { it >= 0 } }
+      out.add(if (after == null) 0 else after + 1, item)
+    }
     return out
   }
 }

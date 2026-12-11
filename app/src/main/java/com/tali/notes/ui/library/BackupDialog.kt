@@ -398,8 +398,6 @@ private fun DriveCard(onRun: (String, suspend () -> String) -> Unit, describe: (
           // and the banner still said Drive wasn't connected).
           val r = DriveBackup.restore(context, token)
           DriveBackup.enable(context)
-          // The library behind says it too, and what was deleted puffs away there, as for the automatic catch-up.
-          if (r.trashed.size + r.restored.size + r.goneFolders.size + r.foldersChanged.size > 0) DriveBackup.synced.value = r
           describe(r)
         }
       }

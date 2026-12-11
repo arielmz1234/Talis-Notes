@@ -400,21 +400,28 @@ object DriveBackup {
       var total = NotesRepository.MergeResult(0, 0, 0, emptySet())
       var failed: Throwable? = null
       var restored = 0
-      for (id in files) {
-        // One file that can't be read doesn't stop the others coming in.
-        try {
-          val conn = open("$API/files/$id?alt=media", token)
-          check(conn)
-          total += conn.inputStream.use { BackupArchive.restore(context, it) }
-          restored++
-        } catch (e: kotlinx.coroutines.CancellationException) {
-          throw e
-        } catch (t: Throwable) {
-          if (t !is IOException) CrashLog.recovered(context, t)
-          failed = t
+      merging.value = true
+      try {
+        for (id in files) {
+          // One file that can't be read doesn't stop the others coming in.
+          try {
+            val conn = open("$API/files/$id?alt=media", token)
+            check(conn)
+            total += conn.inputStream.use { BackupArchive.restore(context, it) }
+            restored++
+          } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+          } catch (t: Throwable) {
+            if (t !is IOException) CrashLog.recovered(context, t)
+            failed = t
+          }
         }
+        if (restored == 0 && failed != null) throw failed
+        // The library says what came in and puffs away what left, as for the automatic catch-up.
+        report(total.copy(updated = total.added + total.updated))
+      } finally {
+        merging.value = false
       }
-      if (restored == 0 && failed != null) throw failed
       total
     }
 
@@ -477,10 +484,11 @@ object DriveBackup {
         val auth = runCatching { authorize(app) }.getOrNull() as? Auth.Token ?: return@launch
         val news = syncNow(app, auth.value)
         prefs(app).edit().putLong("synced_at", System.currentTimeMillis()).apply()
-        if (news.updated + news.trashed.size + news.restored.size + news.goneFolders.size + news.foldersChanged.size > 0) synced.value = news
+        report(news)
       } catch (t: Throwable) {
         if (t !is IOException) CrashLog.recovered(app, t)
       } finally {
+        merging.value = false
         syncing.set(false)
       }
     }
@@ -492,6 +500,17 @@ object DriveBackup {
    * or brought back, which the library puffs away.
    */
   val synced = MutableStateFlow<NotesRepository.MergeResult?>(null)
+
+  /**
+   * True while another device's changes are being merged in: the library holds what it shows, so a
+   * deleted notebook doesn't vanish before the library knows to puff it away. Set before the first
+   * merge, cleared after [synced] (so the message, the mist and the list change land together).
+   */
+  val merging = MutableStateFlow(false)
+
+  private fun report(news: NotesRepository.MergeResult) {
+    if (news.updated + news.trashed.size + news.restored.size + news.goneFolders.size + news.foldersChanged.size > 0) synced.value = news
+  }
 
   private suspend fun syncNow(context: Context, token: String): NotesRepository.MergeResult =
     withContext(Dispatchers.IO) {
@@ -505,6 +524,7 @@ object DriveBackup {
       remote.firstOrNull { it.kind == SETTINGS }?.let { s ->
         val at = s.updated ?: return@let
         if (s.device != null && s.device != me && at > p.getLong("settings_seen", 0L)) {
+          merging.value = true
           val r = download(token, s.id) { BackupArchive.restore(context, it) }
           news = news.copy(goneFolders = r.goneFolders, foldersChanged = r.foldersChanged)
           p.edit().putLong("settings_seen", at).apply()
@@ -520,6 +540,7 @@ object DriveBackup {
         if (here == null && id in sent) continue
         if (here != null && here.updated >= r.updated!!) continue
         // One notebook's file failing doesn't stop the others.
+        merging.value = true
         val result = runCatching { download(token, r.id) { BackupArchive.restore(context, it) } }.getOrElse { e ->
           if (e !is IOException && e !is BackupArchive.InvalidBackup) CrashLog.recovered(context, e)
           continue
