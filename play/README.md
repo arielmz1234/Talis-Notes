@@ -57,7 +57,7 @@ Play asks how to sign the app. Choose **"Use a different key"** › **"Export an
 > • With Google Drive on, your tablet and phone stay in sync: new notebooks, changes, folders and deletes follow you within seconds
 > • No ads, no account, no tracking
 >
-> In English, Hebrew, Arabic, Spanish, French and Portuguese. Also on the App Store for iPad and iPhone.
+> In English, Hebrew, Arabic, Spanish, French and Portuguese.
 
 **App category:** Productivity  ·  **Tags:** Note taking, Education
 **Contact email:** your choice (shown publicly)  ·  **Website:** https://talisnotes.github.io/
