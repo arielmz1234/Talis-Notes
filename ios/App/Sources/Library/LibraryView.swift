@@ -105,15 +105,15 @@ struct LibraryView: View {
       .onChange(of: CloudBackup.icloud.enabled) { _, _ in checkNudge() }
       .onChange(of: dialog == nil) { _, _ in checkNudge() }
       // A catch-up with Google Drive brought notebooks in: say so once.
-      .onChange(of: CloudBackup.drive.synced) { _, n in
-        guard n > 0 else { return }
-        adding.say(L("updated_from_drive_n", n))
-        CloudBackup.drive.synced = 0
+      .onChange(of: CloudBackup.drive.synced) { _, news in
+        guard let news else { return }
+        CloudBackup.drive.synced = nil
+        synced(news, "up_to_date_with_drive_s")
       }
-      .onChange(of: CloudBackup.icloud.synced) { _, n in
-        guard n > 0 else { return }
-        adding.say(L("updated_from_icloud_n", n))
-        CloudBackup.icloud.synced = 0
+      .onChange(of: CloudBackup.icloud.synced) { _, news in
+        guard let news else { return }
+        CloudBackup.icloud.synced = nil
+        synced(news, "up_to_date_with_icloud_s")
       }
       .onAppear {
         carry.accepts = { item, target in accepts(item, on: target) }
@@ -466,6 +466,19 @@ struct LibraryView: View {
     } else {
       lib.move(id, to: folder)
     }
+  }
+
+  /// A catch-up brought in what another device changed: say so ("Up to date with iCloud: 2 updated,
+  /// 1 deleted"), and puff away what it deleted (Android's `broughtFromDrive`).
+  private func synced(_ news: MergeResult, _ key: String) {
+    let deleted = news.trashed.count + news.removedFolders.count
+    let parts = [
+      news.updated > 0 ? L("sync_n_updated", news.updated) : nil,
+      deleted > 0 ? L("sync_n_deleted", deleted) : nil,
+      news.restored.count > 0 ? L("sync_n_brought_back", news.restored.count) : nil,
+    ].compactMap { $0 }
+    if !parts.isEmpty { adding.say(L(key, parts.joined(separator: ", "))) }
+    for id in news.trashed.union(news.removedFolders) { vanish(id) { lib.letGo(id) } }
   }
 
   /// Plays [id]'s puff of mist, then does [then] once it has gone (Android's `vanish`).

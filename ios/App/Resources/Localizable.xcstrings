@@ -30669,6 +30669,129 @@
         }
       }
     },
+    "sync_n_brought_back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld brought back"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld recuperados"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld récupérés"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld restaurados"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld مستعاد"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld הוחזרו"
+          }
+        }
+      }
+    },
+    "sync_n_deleted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld deleted"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld eliminados"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld supprimés"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld excluídos"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld محذوف"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld נמחקו"
+          }
+        }
+      }
+    },
+    "sync_n_updated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld updated"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld actualizados"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld mis à jour"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld atualizados"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld محدّث"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld עודכנו"
+          }
+        }
+      }
+    },
     "system_default": {
       "extractionState": "manual",
       "localizations": {
@@ -35548,84 +35671,84 @@
         }
       }
     },
-    "updated_from_drive_n": {
+    "up_to_date_with_drive_s": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Up to date with Google Drive: %1$lld updated"
+            "value": "Up to date with Google Drive: %1$@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Al día con Google Drive: %1$lld actualizados"
+            "value": "Al día con Google Drive: %1$@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "À jour avec Google Drive : %1$lld mis à jour"
+            "value": "À jour avec Google Drive : %1$@"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Em dia com o Google Drive: %1$lld atualizados"
+            "value": "Em dia com o Google Drive: %1$@"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "محدّث مع Google Drive: %1$lld"
+            "value": "محدّث مع Google Drive: %1$@"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "מעודכן מול Google Drive: %1$lld עודכנו"
+            "value": "מעודכן מול Google Drive: %1$@"
           }
         }
       }
     },
-    "updated_from_icloud_n": {
+    "up_to_date_with_icloud_s": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Up to date with iCloud: %lld updated"
+            "value": "Up to date with iCloud: %@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Al día con iCloud: %lld actualizadas"
+            "value": "Al día con iCloud: %@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "À jour avec iCloud : %lld mis à jour"
+            "value": "À jour avec iCloud : %@"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Em dia com o iCloud: %lld atualizados"
+            "value": "Em dia com o iCloud: %@"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "محدَّث مع iCloud: تم تحديث %lld"
+            "value": "محدَّث مع iCloud: %@"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "מעודכן מול iCloud: %lld עודכנו"
+            "value": "מעודכן מול iCloud: %@"
           }
         }
       }

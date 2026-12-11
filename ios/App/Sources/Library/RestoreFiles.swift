@@ -19,11 +19,7 @@ enum RestoreFiles {
         defer { if open { url.stopAccessingSecurityScopedResource() } }
         do {
           let (r, s) = try BackupArchive.restore(try Data(contentsOf: url), into: db, folders: folders, deletedFolders: gone)
-          total.added += r.added
-          total.updated += r.updated
-          total.kept += r.kept
-          total.changed.formUnion(r.changed)
-          total.goneFolders.merge(r.goneFolders) { max($0, $1) }
+          total.add(r)
           if let s { settings.append(s) }
         } catch {
           failed = true

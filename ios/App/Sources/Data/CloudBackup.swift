@@ -93,8 +93,9 @@ final class CloudBackup {
       backupSoon(after: 0)
     }
   }
-  /// How many notebooks the last catch-up brought in (the library says so once, then clears it).
-  var synced = 0
+  /// What the last catch-up changed (the library says so once and puffs away what another device
+  /// deleted, then clears it): `updated` counts notebooks brought in or updated.
+  var synced: MergeResult?
   /// The notebook open on screen: never replaced from the cloud underneath her.
   @ObservationIgnored var openNotebook: String?
 
@@ -276,9 +277,9 @@ final class CloudBackup {
       defer { self.syncing = false }
       do {
         let folder = try await self.destination.folder(interactive: false, create: false)
-        let brought = try await self.serial { try await self.syncNow(folder) }
+        let news = try await self.serial { try await self.syncNow(folder) }
         self.store.set(Double(nowMillis()), forKey: self.k("SyncedAt"))
-        if brought > 0 { self.synced = brought }
+        if news.updated + news.trashed.count + news.restored.count + news.removedFolders.count > 0 { self.synced = news }
       } catch {
         if !self.transient(error), !(error is NeedsUser) { CrashLog.shared.recovered(error) }
       }
@@ -405,11 +406,7 @@ final class CloudBackup {
     await cloud.prefetch(ids)
     var total = MergeResult()
     for id in ids {
-      let r = try await merge(try await cloud.get(id), into: lib)
-      total.added += r.added
-      total.updated += r.updated
-      total.kept += r.kept
-      total.changed.formUnion(r.changed)
+      total.add(try await merge(try await cloud.get(id), into: lib))
     }
     if let s = remote.first(where: { $0.kind == CloudPlan.Kind.settings })?.updated { store.set(Double(s), forKey: k("SettingsSeen")) }
     markSent(total.changed, in: lib)
@@ -417,31 +414,37 @@ final class CloudBackup {
     return total
   }
 
-  private func syncNow(_ cloud: any CloudFolder) async throws -> Int {
-    guard let lib = library else { return 0 }
+  private func syncNow(_ cloud: any CloudFolder) async throws -> MergeResult {
+    var news = MergeResult()
+    guard let lib = library else { return news }
     let remote = try await cloud.list()
     let me = Self.deviceId
     var changed = false
     // Settings and folders another device sent since this one last saw them.
     if let s = CloudPlan.settingsToBring(remote: remote, me: me, seen: Int64(store.double(forKey: k("SettingsSeen")))) {
-      _ = try await merge(try await cloud.get(s.id), into: lib)
+      news.removedFolders = try await merge(try await cloud.get(s.id), into: lib).removedFolders
       store.set(Double(s.updated ?? 0), forKey: k("SettingsSeen"))
       changed = true
     }
     let all = ((try? lib.db.notebooks()) ?? []).filter { !$0.draft }
     let local = Dictionary(all.map { ($0.id, $0.updated) }, uniquingKeysWith: max)
-    var brought = 0
     for r in CloudPlan.toBring(remote: remote, local: local, sent: sent, me: me, open: openNotebook) {
       // Opened meanwhile: left alone.
       if r.notebook == openNotebook { continue }
       let result = try await merge(try await cloud.get(r.id), into: lib)
-      if result.added + result.updated > 0 { brought += 1 }
+      var counted = result
+      counted.updated = result.added + result.updated
+      counted.added = 0
+      counted.removedFolders = []
+      news.add(counted)
       // It now matches the cloud: nothing to send back for it.
       markSent(result.changed, in: lib)
       changed = true
     }
+    // What another device deleted stays on screen until the library has puffed it away.
+    lib.lingering.formUnion(news.trashed.union(news.removedFolders))
     if changed { lib.reload() }
-    return brought
+    return news
   }
 
   /// Merges one backup file into the library (off the main thread), then any settings it carries.

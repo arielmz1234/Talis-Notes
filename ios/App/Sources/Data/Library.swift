@@ -18,6 +18,14 @@ final class Library {
   private(set) var notebooks: [NotebookMeta] = []
   private(set) var trash: [NotebookMeta] = []
   private(set) var folders: [Folder] = []
+  /// Notebooks and folders another device deleted that the library is still puffing away (see `reload`).
+  @ObservationIgnored var lingering: Set<String> = []
+
+  /// [id] has puffed away: gone from the lists now.
+  func letGo(_ id: String) {
+    guard lingering.remove(id) != nil else { return }
+    reload()
+  }
   var shelf: Shelf = .all
   /// The shelves she opened before this one, for going back (the owner, 6 Dec 2026: the edge swipe
   /// goes to where she was, as Android's Back does). Places she was sent out of (a folder deleted,
@@ -106,9 +114,17 @@ final class Library {
 
   func reload() {
     let all = (try? db.notebooks()) ?? []
-    notebooks = all.filter { $0.deleted == nil && !$0.draft }
-    trash = all.filter { $0.deleted != nil }.sorted { ($0.deleted ?? 0) > ($1.deleted ?? 0) }
-    folders = (try? db.folders()) ?? []
+    var live = all.filter { $0.deleted == nil && !$0.draft }
+    var liveFolders = (try? db.folders()) ?? []
+    // Deleted on another device, still puffing away here: kept as they were for a moment.
+    if !lingering.isEmpty {
+      let here = Set(live.map(\.id)), hereFolders = Set(liveFolders.map(\.id))
+      live += notebooks.filter { lingering.contains($0.id) && !here.contains($0.id) }
+      liveFolders += folders.filter { lingering.contains($0.id) && !hereFolders.contains($0.id) }
+    }
+    notebooks = live
+    trash = all.filter { $0.deleted != nil && !lingering.contains($0.id) }.sorted { ($0.deleted ?? 0) > ($1.deleted ?? 0) }
+    folders = liveFolders
     if shelf == .trash && trash.isEmpty { shelf = .all }
     // Something changed in the library (made, deleted, moved, renamed, a folder): onto Google Drive
     // in a few seconds. Nothing is sent if nothing changed.

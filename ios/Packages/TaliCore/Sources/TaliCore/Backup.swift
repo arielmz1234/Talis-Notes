@@ -9,7 +9,23 @@ public struct MergeResult: Sendable, Equatable {
   public var changed: Set<String> = []
   /// Folders the backup's device deleted that were deleted here too (id → when): remember them.
   public var goneFolders: [String: Int64] = [:]
+  /// Notebooks the backup moved into Recently deleted here, ones it brought back, and folders here it
+  /// deleted: the library puffs them away (Android's `MergeResult.trashed` and the rest).
+  public var trashed: Set<String> = []
+  public var restored: Set<String> = []
+  public var removedFolders: Set<String> = []
   public init() {}
+
+  public mutating func add(_ o: MergeResult) {
+    added += o.added
+    updated += o.updated
+    kept += o.kept
+    changed.formUnion(o.changed)
+    goneFolders.merge(o.goneFolders) { max($0, $1) }
+    trashed.formUnion(o.trashed)
+    restored.formUnion(o.restored)
+    removedFolders.formUnion(o.removedFolders)
+  }
 }
 
 extension NotesDb {
@@ -46,18 +62,20 @@ extension NotesDb {
       }
       let notDraft = nbCols.contains("draft") ? " AND b.draft = 0" : ""
       let incoming = try query(
-        "SELECT b.id, m.id IS NOT NULL, b.updated > IFNULL(m.updated, 0), b.deleted IS NOT NULL FROM bk.notebooks b LEFT JOIN main.notebooks m ON m.id = b.id WHERE 1\(notDraft)",
+        "SELECT b.id, m.id IS NOT NULL, b.updated > IFNULL(m.updated, 0), b.deleted IS NOT NULL, m.deleted IS NOT NULL FROM bk.notebooks b LEFT JOIN main.notebooks m ON m.id = b.id WHERE 1\(notDraft)",
         []
-      ) { r in (r.text(0) ?? "", r.int(1) == 1, r.int(2) == 1, r.int(3) == 1) }
+      ) { r in (r.text(0) ?? "", r.int(1) == 1, r.int(2) == 1, r.int(3) == 1, r.int(4) == 1) }
       var bring: [(String, Bool)] = []
       // Notebooks in Recently deleted come and go quietly (not counted as added or updated).
-      for (id, exists, newer, trashed) in incoming {
+      for (id, exists, newer, trashed, trashedHere) in incoming {
         if !exists {
           bring.append((id, false))
           if !trashed { result.added += 1 }
         } else if newer {
           bring.append((id, true))
-          if !trashed { result.updated += 1 }
+          if trashed && !trashedHere { result.trashed.insert(id) }
+          else if !trashed && trashedHere { result.restored.insert(id) }
+          else if !trashed { result.updated += 1 }
         } else if !trashed {
           result.kept += 1
         }
@@ -84,6 +102,7 @@ extension NotesDb {
       for (id, at) in goneElsewhere {
         let local = try query("SELECT updated FROM main.folders WHERE id = ?", [.text(id)]) { $0.int(0) }.first
         if local == nil || local! <= at { result.goneFolders[id] = at }
+        if let local, local <= at { result.removedFolders.insert(id) }
       }
       for id in deletedFolders.union(result.goneFolders.keys) {
         try run("DELETE FROM main.folders WHERE id = ?", [.text(id)])

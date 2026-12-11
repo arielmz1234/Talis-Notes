@@ -159,13 +159,13 @@
     "ar": "تعذّر الوصول إلى iCloud، ستتم المحاولة مرة أخرى",
     "he": "אין חיבור ל-iCloud, ננסה שוב"
   },
-  "updated_from_icloud_n": {
-    "en": "Up to date with iCloud: %lld updated",
-    "es": "Al día con iCloud: %lld actualizadas",
-    "fr": "À jour avec iCloud : %lld mis à jour",
-    "pt-BR": "Em dia com o iCloud: %lld atualizados",
-    "ar": "محدَّث مع iCloud: تم تحديث %lld",
-    "he": "מעודכן מול iCloud: %lld עודכנו"
+  "up_to_date_with_icloud_s": {
+    "en": "Up to date with iCloud: %@",
+    "es": "Al día con iCloud: %@",
+    "fr": "À jour avec iCloud : %@",
+    "pt-BR": "Em dia com o iCloud: %@",
+    "ar": "محدَّث مع iCloud: %@",
+    "he": "מעודכן מול iCloud: %@"
   },
   "there_s_no_backup_in_icloud": {
     "en": "There's no backup in this iCloud yet. Back up from your other device first, then try again.",

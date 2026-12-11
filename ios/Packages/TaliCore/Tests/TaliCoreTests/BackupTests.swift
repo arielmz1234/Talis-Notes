@@ -54,7 +54,9 @@ struct BackupTests {
     try there.setDeleted("b", nil, at: 30)
     try there.setDeleted("c", 20, at: 20)
     let zip = try BackupArchive.write(db: there, settingsJSON: nil, folders: folders(), now: 1)
-    _ = try BackupArchive.restore(zip, into: here, folders: folders())
+    let (r, _) = try BackupArchive.restore(zip, into: here, folders: folders())
+    #expect(r.trashed == ["a"], "reported, so the library puffs it away")
+    #expect(r.restored == ["b"])
     let got = Dictionary(uniqueKeysWithValues: try here.notebooks().map { ($0.id, $0) })
     #expect(got["a"]?.deleted == 20, "deleted there: in Recently deleted here")
     #expect(got["b"]?.deleted == nil, "brought back there: back here")
@@ -75,6 +77,7 @@ struct BackupTests {
     let (r, _) = try BackupArchive.restore(zip, into: here, folders: folders())
     #expect(try here.folders().map(\.id) == ["k"])
     #expect(r.goneFolders == ["f": 200])
+    #expect(r.removedFolders == ["f"])
   }
 
   /// Folders follow the newest change across devices (10 Dec 2026): a newer copy brings its order,
