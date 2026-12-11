@@ -351,6 +351,8 @@ class NotesRepository(private val context: Context) {
         ContentValues().apply {
           put("folder_id", folderId)
           put("title", freeTitle(title, folderId, except = id))
+          // A move counts as a change, so other devices move it too (a newer copy wins in a merge).
+          put("updated", System.currentTimeMillis())
         },
         "id=?",
         arrayOf(id),

@@ -80,6 +80,19 @@ class DeleteSyncTest {
   }
 
   @Test
+  fun movingToAFolderMovesItsTimeOn() = runBlocking {
+    val repo = NotesRepository(context)
+    val f = repo.createFolder("Math", 0, null)
+    val n = repo.create("Statics", PaperStyle.GRID)
+    Thread.sleep(5)
+    repo.moveToFolder(n.id, f.id)
+    settle(repo)
+    val moved = repo.notebooks.value.first { it.id == n.id }
+    assertEquals(f.id, moved.folderId)
+    assert(moved.updated > n.updated) { "a move counts as a change, so other devices move it too" }
+  }
+
+  @Test
   fun aFolderDeletedElsewhereGoesHereUnlessChangedSince() = runBlocking {
     val repo = NotesRepository(context)
     val a = repo.createFolder("Statics", 0, null)
