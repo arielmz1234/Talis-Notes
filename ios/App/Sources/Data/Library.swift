@@ -256,9 +256,10 @@ final class Library {
 
   func move(_ id: String, to folder: String?) {
     guard let n = notebooks.first(where: { $0.id == id }) else { return }
-    try? db.setFolder(id, folder)
+    let now = nowMillis()
+    try? db.setFolder(id, folder, at: now)
     let name = Names.numbered(n.title, taken: takenTitles(in: folder, except: id))
-    if name != n.title { try? db.setTitle(id, name, at: n.updated) }
+    if name != n.title { try? db.setTitle(id, name, at: now) }
     reload()
   }
 

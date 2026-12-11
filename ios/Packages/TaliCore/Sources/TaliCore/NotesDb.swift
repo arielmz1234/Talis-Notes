@@ -131,8 +131,9 @@ public final class NotesDb: @unchecked Sendable {
     try run("UPDATE notebooks SET deleted=?, updated=? WHERE id=?", [when.map(Value.int) ?? .null, .int(now), .text(id)])
   }
 
-  public func setFolder(_ id: String, _ folder: String?) throws {
-    try run("UPDATE notebooks SET folder_id=? WHERE id=?", [folder.map(Value.text) ?? .null, .text(id)])
+  /// A move counts as a change ([now]), so other devices move it too (a newer copy wins in a merge).
+  public func setFolder(_ id: String, _ folder: String?, at now: Int64) throws {
+    try run("UPDATE notebooks SET folder_id=?, updated=? WHERE id=?", [folder.map(Value.text) ?? .null, .int(now), .text(id)])
   }
 
   public func erase(_ id: String) throws { try run("DELETE FROM notebooks WHERE id=?", [.text(id)]) }
