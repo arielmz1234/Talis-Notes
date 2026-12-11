@@ -1,24 +1,100 @@
-# Tali's Notes
+<p align="center">
+  <img src="site/logo-120.png" width="96" height="96" alt="Tali's Notes icon">
+</p>
 
-A handwriting notes app made for a civil-engineering student writing with a stylus. It has paged or endless notebooks, a lilac-and-sky look with cartoon clouds, and everything stays on the device (apart from backups to the user's own Google Drive). It is free on Google Play for Android tablets and phones.
+<h1 align="center">Tali's Notes</h1>
 
-## Two apps in one repository
+<p align="center">
+  <b>Handwritten notes, made for the pen.</b><br>
+  A free note-taking app for iPad, iPhone and Android, built for students.
+</p>
+
+<p align="center">
+  <a href="https://apps.apple.com/app/id6845514054"><img alt="Download on the App Store" src="https://img.shields.io/badge/App_Store-iPad_%26_iPhone-0D96F6?style=for-the-badge&logo=apple&logoColor=white"></a>
+  <a href="https://play.google.com/store/apps/details?id=com.tali.notes"><img alt="Get it on Google Play" src="https://img.shields.io/badge/Google_Play-Android-34A853?style=for-the-badge&logo=googleplay&logoColor=white"></a>
+  <a href="https://talisnotes.github.io/"><img alt="Website" src="https://img.shields.io/badge/Website-talisnotes.github.io-7C5CFF?style=for-the-badge"></a>
+</p>
+
+<p align="center">
+  Free forever · No ads · No account · Nothing tracked<br>
+  English · Español · Français · Português · العربية · עברית
+</p>
+
+<p align="center"><img src="docs/readme/hero-ipad.jpg" alt="Writing beam calculations by hand on a grid page on iPad, with a drawn beam, supports and a distributed load" width="900"></p>
+
+## What it is
+
+Tali's Notes started as an app for one civil-engineering student writing with an S Pen, and grew into a full handwriting notes app for anyone who studies. It is built around how students actually take notes: lecture slides, problem sheets, sketches, diagrams and formulas.
+
+<p align="center"><img src="docs/readme/iphone.jpg" alt="iPhone: the library, a notebook, iPad and iPhone in sync, and the backup options" width="900"></p>
+
+## Highlights
+
+**Writing that feels like paper.** Low-latency ink for Apple Pencil, the S Pen and other styluses (or a finger), with pressure. Fineliner, fountain pen, pencil, calligraphy and highlighter, dotted and dashed lines, three thicknesses per pen, your own colours, a laser pointer, and an eraser that rubs out exactly what it touches.
+
+**Shapes that snap clean.** Draw a rough shape, hold the pen still, and it becomes a perfect one. Lines lock to tidy angles, shapes line up with each other as you move them, and every shape can be reshaped by its dots with live angles and lengths. Arrows written by hand can tidy themselves up too.
+
+**Diagrams for eleven subjects.** Ready-made shapes for civil and mechanical engineering (supports, loads, trusses), electrical circuits, computer science, economics graphs, biology, business, law, psychology, design and more, most with joints you can drag.
+
+**Your slides, your notes.** Open lecture PDFs and PowerPoint files and write right on them, sharp at any zoom. Export any notebook back to PDF at the quality you choose.
+
+**Organised.** Folders inside folders with colours, starred notebooks, search, A4 pages or an endless canvas, papers for every subject (lined, grid, dots, engineering, Cornell, isometric or your own), voice memos beside the page, typed text, pictures and photos.
+
+**Fast to edit.** Lasso to move, resize, turn, recolour, mirror, copy or lock. Scribble over something to delete it. Hold a finger on a shape to pick it up. Two-finger undo, three-finger redo.
+
+**Yours to style.** Light and dark, five colour families, and a Cloudy or Minimal look (plus Glass on iPad and iPhone).
+
+<p align="center"><img src="docs/readme/ipad-pdf-diagrams.jpg" alt="iPad: writing on lecture slides, and an RC circuit drawn with circuit symbols" width="900"></p>
+<p align="center"><img src="docs/readme/ipad-dark-shapes.jpg" alt="iPad: the library in dark mode, and the shapes panel" width="900"></p>
+
+## How backups and sync work
+
+Notebooks are saved on the device first, and the app works fully offline. Backups are optional and go only where you choose:
+
+| | What it does | Where it's available |
+| --- | --- | --- |
+| **iCloud** | Backs up into your own private iCloud, under your Apple Account. | iPad and iPhone |
+| **Google Drive** | One file per notebook in a "Tali's Notes" folder in your own Drive. The app can only see the files it made there. | iPad, iPhone and Android |
+| **Back up by itself** | Keeps one backup file of your choice up to date (Drive, OneDrive, Dropbox or the device). | Android |
+| **Backup file** | One file with everything, saved wherever you like. Restoring merges; it never deletes anything. | iPad, iPhone and Android |
+
+With iCloud or Google Drive switched on, the app keeps your devices in step:
+
+- **A backup goes up by itself** a moment after you leave a notebook or the app, and a few seconds after a change in the library. Only notebooks that changed are sent.
+- **Other devices catch up on their own.** While the app is open it looks for news every 10 seconds, and as soon as it's opened. A notebook you have open is never changed under your pen; it updates when you go back to the library.
+- **The newest change wins**, for notebooks and for folders (names, colours, order and which folder they're in).
+- **Deleting follows you safely.** A notebook deleted on one device goes to *Recently deleted* on the others, where it can be brought back for 30 days, and bringing it back brings it back everywhere. Erasing for good only ever happens on the device where you do it.
+- **You're told what changed**, for example *"Up to date with Google Drive: 2 updated, 1 deleted"*, and things deleted elsewhere fade away in the library.
+- **A new device restores everything in one tap** from its welcome screen.
+
+## Privacy
+
+There are no ads, no analytics and no account. Everything you write stays on your device, and backups go straight from your device to your own iCloud or Google Drive; they never pass through us. The full details are in the [privacy policy](https://talisnotes.github.io/privacy.html).
+
+<p align="center"><img src="docs/readme/free-students.jpg" alt="Free, and it stays free; made for students" width="900"></p>
+
+---
+
+## For developers
+
+### Two apps in one repository
 
 | Folder | App | Notes |
 | --- | --- | --- |
-| repo root (`app/`, Gradle) | **Android** (Kotlin, Jetpack Compose, androidx.ink). The reference app: the other one follows its behaviour and numbers. | This README, [CLAUDE.md](CLAUDE.md), [BACKUP_SETUP.md](BACKUP_SETUP.md) |
-| [`ios/`](ios/) | **iPad and iPhone** (Swift, SwiftUI, PencilKit) | [ios/README.md](ios/README.md), [ios/CLAUDE.md](ios/CLAUDE.md), `ios/PROGRESS.md`, `ios/PLAN.md` |
+| repo root (`app/`, Gradle) | **Android**: Kotlin, Jetpack Compose, androidx.ink. The reference app: the other one follows its behaviour and numbers. | This README, [CLAUDE.md](CLAUDE.md), [BACKUP_SETUP.md](BACKUP_SETUP.md) |
+| [`ios/`](ios/) | **iPad and iPhone**: Swift, SwiftUI, PencilKit, CloudKit | [ios/README.md](ios/README.md), [ios/CLAUDE.md](ios/CLAUDE.md), `ios/PROGRESS.md` |
 
-The iPad app had its own repository (`Talis-Notes-iOS`) until 25 Nov 2026; it was joined here with all its history, and the old repository is archived.
+<p align="center"><img src="docs/readme/android-tablet.jpg" alt="Android tablet: the library, and a tablet and phone in sync" width="900"></p>
 
-- Change one app at a time, each in its own commit; start the message with `iOS:` when a change is for the iPad app and that isn't obvious.
-- **CI** is only for the iPad app (`.github/workflows/ios.yml`, workflow *iOS*). It runs only when something in `ios/` changes: a quick run by default (core tests, a build, iPad screenshots, an unsigned `.ipa`), and the full UI suite on request (*Actions → iOS → Run workflow* with *full*, or a `full-ci` label on the pull request).
-- The Android app is built and tested locally (see *Building* below). A change only outside `ios/` starts no CI.
-- Shared sources: `ios/tools/` reads the Android app's strings, palettes and icon (`tools/icon-source.png`) from the repo root.
+- Change one app at a time, each in its own commit; start the message with `iOS:` when a change is for the iPad and iPhone app and that isn't obvious.
+- **CI** is only for the iPad and iPhone app (`.github/workflows/ios.yml`, workflow *iOS*), and runs only when something in `ios/` changes. Every push runs the core tests and a build. A new version goes to TestFlight by hand (`gh workflow run iOS --ref master -f testflight=true`), is tried there, and is then sent to the App Store together with the Android update. App Store screenshots and chosen UI tests also run by hand.
+- **Android** is built and tested locally (below) and released to Google Play as an app bundle.
+- Shared sources: `ios/tools/` reads the Android app's strings, palettes and icon (`tools/icon-source.png`) from the repo root. Store pictures are made by `tools/store_frames.py`.
 
-The rest of this file is about the Android app.
+### Every feature, in detail
 
-## What it does
+<details>
+<summary>The full list (written for the Android app, the reference; the iPad and iPhone app matches it)</summary>
 
 **Writing**
 - Five pen types: fineliner, fountain pen, pencil, calligraphy and highlighter. She can keep up to 8 pens, and her saved colours are shared by all of them. Changing a pen's type keeps its thickness; thickness shows as a whole number, with − and + buttons that step by one (hold to repeat).
@@ -85,11 +161,13 @@ The rest of this file is about the Android app.
 - **Auto arrow** (Shapes panel): an arrow written by hand becomes a clean arrow shape when the pen lifts.
 - **Voice memos:** record from the toolbar; memos sit beside the page and play back with a sound wave.
 - **Crop pictures** in place, **a box around a selection**, curves with add dots, starred pens cycled with the S Pen button, quick open of recent notebooks, starred notebooks.
-- **Settings:** light or dark, Cloudy or Minimal style, four colour families (Lilac, Sky, Sage, Peach), and six languages (English, Spanish, French, Portuguese, Arabic, Hebrew; the library mirrors in Arabic and Hebrew, notebooks don't).
+- **Settings:** light or dark, Cloudy or Minimal style, five colour families (Lilac, Sky, Sage, Peach, Orange), and six languages (English, Spanish, French, Portuguese, Arabic, Hebrew; the library mirrors in Arabic and Hebrew, notebooks don't).
 - A first-run tour and *Tips and tricks* in Settings explain the hidden features.
 - Phones get their own layout (library drawer, a smaller toolbar) and open items just for looking until *Write* is tapped.
 
-## Building
+</details>
+
+### Building
 
 Requirements:
 - JDK 17 (Android Studio's bundled one works).
@@ -103,7 +181,7 @@ Requirements:
 ./gradlew connectedDebugAndroidTest   # touch tests on a device or emulator
 ```
 
-## Code map
+### Code map (Android)
 
 | Folder | What's there |
 | --- | --- |
