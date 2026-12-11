@@ -782,7 +782,10 @@
     <string name="cam_flash">פלאש</string>
     <string name="cam_flip">החלפת מצלמה</string>
     <string name="cam_take">צילום</string>
-    <string name="updated_from_drive_n">מעודכן מול Google Drive: %1$d עודכנו</string>
+    <string name="up_to_date_with_drive_s">מעודכן מול Google Drive: %1$s</string>
+    <string name="sync_n_updated">%1$d עודכנו</string>
+    <string name="sync_n_deleted">%1$d נמחקו</string>
+    <string name="sync_n_brought_back">%1$d הוחזרו</string>
     <string name="made_by_n">נוצר על ידי %1$s</string>
     <string name="colours_lilac">לילך</string>
     <string name="colours_sky">שמיים</string>

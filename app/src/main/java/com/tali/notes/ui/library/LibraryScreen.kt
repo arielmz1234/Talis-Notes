@@ -191,12 +191,19 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   val vm: LibraryViewModel = viewModel { LibraryViewModel(app) }
   val adding by vm.adding.collectAsState()
   val c = Tali.colors
-  val notebooks by vm.notebooks.collectAsState()
+  val liveNotebooks by vm.notebooks.collectAsState()
   val all by vm.allNotebooks.collectAsState()
   val trash by vm.trash.collectAsState()
   var trashAction by remember { mutableStateOf<NotebookMeta?>(null) }
   var emptyingTrash by remember { mutableStateOf(false) }
-  val folders by vm.folders.collectAsState()
+  val liveFolders by vm.folders.collectAsState()
+  // Notebooks and folders another device deleted (Drive's catch-up) stay on screen a moment longer, in
+  // their old places, and puff away like a delete here.
+  var ghosts by remember { mutableStateOf(emptySet<String>()) }
+  val seenNotebooks = remember { SeenLists<NotebookMeta>() }
+  val seenFolders = remember { SeenLists<Folder>() }
+  val notebooks = seenNotebooks.withGhosts(liveNotebooks, ghosts) { it.id }
+  val folders = seenFolders.withGhosts(liveFolders, ghosts) { it.id }
   val selected by vm.selectedFolder.collectAsState()
   val query by vm.query.collectAsState()
   val settings by vm.settings.collectAsState()
@@ -744,9 +751,13 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     // What the + menu is adding: progress, then "Added …" with Open.
     val fromDrive by com.tali.notes.backup.DriveBackup.synced.collectAsState()
     LaunchedEffect(fromDrive) {
-      if (fromDrive > 0) {
-        vm.broughtFromDrive(fromDrive)
-        com.tali.notes.backup.DriveBackup.synced.value = 0
+      val news = fromDrive ?: return@LaunchedEffect
+      com.tali.notes.backup.DriveBackup.synced.value = null
+      vm.broughtFromDrive(news)
+      val gone = news.trashed + news.goneFolders
+      if (gone.isNotEmpty()) {
+        ghosts = ghosts + gone
+        gone.forEach { id -> vanish(id) { ghosts = ghosts - id } }
       }
     }
     AddingPill(adding, onOpen = { id -> vm.dismissAdding(); onOpen(id) }, onDismiss = vm::dismissAdding, onUndo = vm::undoAdding, modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 24.dp))
@@ -2267,3 +2278,26 @@ private fun Modifier.collapsing(on: Boolean, header: CollapsingHeader, skyTop: (
         layout(p.width, p.height + off) { p.place(0, off) }
       }
   }
+
+/**
+ * The last few lists the library showed, so something that has just left (another device deleted it)
+ * can be shown a moment longer in its old place while it puffs away.
+ */
+private class SeenLists<T> {
+  private val recent = ArrayDeque<List<T>>()
+
+  fun withGhosts(live: List<T>, ghosts: Set<String>, id: (T) -> String): List<T> {
+    if (recent.lastOrNull() !== live) {
+      recent.addLast(live)
+      while (recent.size > 4) recent.removeFirst()
+    }
+    if (ghosts.isEmpty()) return live
+    val here = live.map(id).toSet()
+    val missing = ghosts - here
+    if (missing.isEmpty()) return live
+    val old = recent.lastOrNull { l -> l.any { id(it) in missing } } ?: return live
+    val out = live.toMutableList()
+    old.forEachIndexed { i, item -> if (id(item) in missing) out.add(i.coerceAtMost(out.size), item) }
+    return out
+  }
+}

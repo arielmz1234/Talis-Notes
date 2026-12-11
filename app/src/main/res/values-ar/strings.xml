@@ -781,7 +781,10 @@
     <string name="cam_flash">الفلاش</string>
     <string name="cam_flip">تبديل الكاميرا</string>
     <string name="cam_take">التقاط صورة</string>
-    <string name="updated_from_drive_n">محدّث مع Google Drive: %1$d</string>
+    <string name="up_to_date_with_drive_s">محدّث مع Google Drive: %1$s</string>
+    <string name="sync_n_updated">%1$d محدّث</string>
+    <string name="sync_n_deleted">%1$d محذوف</string>
+    <string name="sync_n_brought_back">%1$d مستعاد</string>
     <string name="made_by_n">من صنع %1$s</string>
     <string name="colours_lilac">ليلكي</string>
     <string name="colours_sky">سماوي</string>

@@ -39,7 +39,8 @@ class DeleteSyncTest {
     val n = repo.create("Statics", PaperStyle.GRID)
     val later = System.currentTimeMillis() + 60_000
     val there = other(repo, "deleted.db") { it.execSQL("UPDATE notebooks SET deleted = ?, updated = ? WHERE id = ?", arrayOf<Any>(later, later, n.id)) }
-    repo.mergeFrom(there)
+    val r = repo.mergeFrom(there)
+    assertEquals("reported, so the library puffs it away", setOf(n.id), r.trashed)
     assertNull(repo.notebooks.value.firstOrNull { it.id == n.id })
     assertNotNull("in Recently deleted", repo.trash.value.firstOrNull { it.id == n.id })
   }
@@ -52,7 +53,8 @@ class DeleteSyncTest {
     settle(repo)
     val later = System.currentTimeMillis() + 60_000
     val there = other(repo, "back.db") { it.execSQL("UPDATE notebooks SET deleted = NULL, updated = ? WHERE id = ?", arrayOf<Any>(later, n.id)) }
-    repo.mergeFrom(there)
+    val r = repo.mergeFrom(there)
+    assertEquals(setOf(n.id), r.restored)
     assertNotNull(repo.notebooks.value.firstOrNull { it.id == n.id })
   }
 
@@ -85,7 +87,8 @@ class DeleteSyncTest {
     val db = other(repo, "folders.db") {}
     val later = System.currentTimeMillis() + 60_000
     // Statics deleted there after anything here; Dynamics "deleted" there before its last change here.
-    repo.mergeFrom(db, goneElsewhere = mapOf(a.id to later, b.id to 1L))
+    val r = repo.mergeFrom(db, goneElsewhere = mapOf(a.id to later, b.id to 1L))
+    assertEquals(setOf(a.id), r.goneFolders)
     assertEquals(listOf("Dynamics"), repo.folders.value.map { it.name })
     // And it stays deleted: an older copy that still has it doesn't bring it back.
     repo.mergeFrom(db)

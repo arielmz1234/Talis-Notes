@@ -14,6 +14,7 @@ import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.serializer
@@ -183,13 +184,14 @@ object BackupArchive {
    * [NotesRepository.mergeFrom]): nothing here is deleted or overwritten with an older copy.
    */
   suspend fun restore(context: Context, input: InputStream): NotesRepository.MergeResult =
-    withContext(Dispatchers.IO) {
+    restoring.withLock { withContext(Dispatchers.IO) {
       val app = context.talisApp
       val repo = app.repository
-      val work = File(context.cacheDir, "restore").apply {
-        deleteRecursively()
-        mkdirs()
-      }
+      // A folder of its own: Drive's catch-up and a restore she started can overlap, and a shared
+      // folder was emptied under the other one ("thumb-….png: open failed", 10 Dec 2026).
+      // Left over from a restore the app was closed in the middle of (only one runs at a time).
+      context.cacheDir.listFiles()?.filter { it.name == "restore" || it.name.startsWith("restore-") }?.forEach { it.deleteRecursively() }
+      val work = File(context.cacheDir, "restore-${java.util.UUID.randomUUID()}").apply { mkdirs() }
       try {
         var sawManifest = false
         var settingsJson: String? = null
@@ -225,14 +227,17 @@ object BackupArchive {
         // Previews for notebooks that came from the backup.
         work.listFiles()?.filter { it.name.startsWith("thumb-") }?.forEach { t ->
           val name = t.name.removePrefix("thumb-")
-          if (name.removeSuffix(".png") in result.changed) t.copyTo(File(repo.thumbsDir, name), overwrite = true)
+          if (name.removeSuffix(".png") in result.changed) runCatching { t.copyTo(File(repo.thumbsDir, name), overwrite = true) }
         }
         settingsJson?.let { mergeSettings(app.settings, it) }
         result
       } finally {
         work.deleteRecursively()
       }
-    }
+    } }
+
+  /** One restore at a time (Drive's catch-up, a restore she started, a file from another app). */
+  private val restoring = kotlinx.coroutines.sync.Mutex()
 
   /** Adds the backup's saved colours, shapes and paper backgrounds to hers; everything else stays as she has it. */
   private fun mergeSettings(store: SettingsStore, json: String) {

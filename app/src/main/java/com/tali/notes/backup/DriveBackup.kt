@@ -384,7 +384,7 @@ object DriveBackup {
         val conn = open("$API/files/$id?alt=media", token)
         check(conn)
         val r = conn.inputStream.use { BackupArchive.restore(context, it) }
-        total = NotesRepository.MergeResult(total.added + r.added, total.updated + r.updated, total.kept + r.kept, total.changed + r.changed)
+        total += r
       }
       total
     }
@@ -411,7 +411,7 @@ object DriveBackup {
     }
   }
 
-  /** While the app is on screen, looks every half minute for what another device sent. */
+  /** While the app is on screen, looks every 10 seconds for what another device sent. */
   fun watching(context: Context, on: Boolean) {
     val app = context.applicationContext
     watcher?.cancel()
@@ -446,9 +446,9 @@ object DriveBackup {
     kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
       try {
         val auth = runCatching { authorize(app) }.getOrNull() as? Auth.Token ?: return@launch
-        val brought = syncNow(app, auth.value)
+        val news = syncNow(app, auth.value)
         prefs(app).edit().putLong("synced_at", System.currentTimeMillis()).apply()
-        if (brought > 0) synced.value = brought
+        if (news.updated + news.trashed.size + news.restored.size + news.goneFolders.size > 0) synced.value = news
       } catch (t: Throwable) {
         if (t !is IOException) CrashLog.recovered(app, t)
       } finally {
@@ -457,27 +457,32 @@ object DriveBackup {
     }
   }
 
-  /** How many notebooks the last catch-up brought in (shown once by the library, then cleared). */
-  val synced = MutableStateFlow(0)
+  /**
+   * What the last catch-up changed (shown once by the library, then cleared): notebooks brought in or
+   * updated ([NotesRepository.MergeResult.updated] counts both here), and what another device deleted
+   * or brought back, which the library puffs away.
+   */
+  val synced = MutableStateFlow<NotesRepository.MergeResult?>(null)
 
-  private suspend fun syncNow(context: Context, token: String): Int =
+  private suspend fun syncNow(context: Context, token: String): NotesRepository.MergeResult =
     withContext(Dispatchers.IO) {
-      val folder = findFolder(token) ?: return@withContext 0
+      val folder = findFolder(token) ?: return@withContext NotesRepository.MergeResult(0, 0, 0, emptySet())
       val remote = listFolder(token, folder)
       val me = deviceId(context)
       val repo = context.talisApp.repository
       val p = prefs(context)
+      var news = NotesRepository.MergeResult(0, 0, 0, emptySet())
       // Settings and folders another device sent since this one last saw them.
       remote.firstOrNull { it.kind == SETTINGS }?.let { s ->
         val at = s.updated ?: return@let
         if (s.device != null && s.device != me && at > p.getLong("settings_seen", 0L)) {
-          download(token, s.id) { BackupArchive.restore(context, it) }
+          val r = download(token, s.id) { BackupArchive.restore(context, it) }
+          news = news.copy(goneFolders = r.goneFolders)
           p.edit().putLong("settings_seen", at).apply()
         }
       }
       val local = (repo.notebooks.value + repo.trash.value).associateBy { it.id }
       val sent = sent(context)
-      var brought = 0
       for (r in remote.filter { it.kind == NOTEBOOK && it.notebook != null && it.updated != null }) {
         val id = r.notebook!!
         if (id == openNotebook || r.device == me) continue
@@ -485,13 +490,17 @@ object DriveBackup {
         // Sent from here and erased since: its Drive file goes on the next backup, don't bring it back.
         if (here == null && id in sent) continue
         if (here != null && here.updated >= r.updated!!) continue
-        val result = download(token, r.id) { BackupArchive.restore(context, it) }
-        if (result.added + result.updated > 0) brought++
+        // One notebook's file failing doesn't stop the others.
+        val result = runCatching { download(token, r.id) { BackupArchive.restore(context, it) } }.getOrElse { e ->
+          if (e !is IOException && e !is BackupArchive.InvalidBackup) CrashLog.recovered(context, e)
+          continue
+        }
+        news += result.copy(updated = result.added + result.updated, added = 0, goneFolders = emptySet())
         // It now matches Drive: nothing to send back for it.
         (repo.notebooks.value + repo.trash.value).firstOrNull { it.id == id }?.let { nb -> sent[id] = Sent(signature(nb), sent[id]?.pdf == true) }
       }
       saveSent(context, sent)
-      brought
+      news
     }
 
   private inline fun <T> download(token: String, id: String, read: (java.io.InputStream) -> T): T {

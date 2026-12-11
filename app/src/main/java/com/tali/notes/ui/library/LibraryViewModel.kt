@@ -285,9 +285,19 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
       }
   }
 
-  /** Notebooks another device backed up were brought in from Drive: say so for a moment. */
-  fun broughtFromDrive(n: Int) {
-    adding.value = Adding(com.tali.notes.later(R.string.updated_from_drive_n, n), busy = false)
+  /**
+   * Drive's catch-up brought in what another device changed: say so for a moment ("Up to date with
+   * Google Drive: 2 updated, 1 deleted"). Folders and notebooks deleted count together.
+   */
+  fun broughtFromDrive(news: com.tali.notes.data.NotesRepository.MergeResult) {
+    val deleted = news.trashed.size + news.goneFolders.size
+    val parts = listOfNotNull(
+      news.updated.takeIf { it > 0 }?.let { com.tali.notes.tr(R.string.sync_n_updated, it) },
+      deleted.takeIf { it > 0 }?.let { com.tali.notes.tr(R.string.sync_n_deleted, it) },
+      news.restored.size.takeIf { it > 0 }?.let { com.tali.notes.tr(R.string.sync_n_brought_back, it) },
+    )
+    if (parts.isEmpty()) return
+    adding.value = Adding(com.tali.notes.later(R.string.up_to_date_with_drive_s, parts.joinToString(", ")), busy = false)
     finishSoon()
   }
 

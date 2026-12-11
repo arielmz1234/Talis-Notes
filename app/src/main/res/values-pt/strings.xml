@@ -781,7 +781,10 @@
     <string name="cam_flash">Flash</string>
     <string name="cam_flip">Trocar câmera</string>
     <string name="cam_take">Tirar foto</string>
-    <string name="updated_from_drive_n">Em dia com o Google Drive: %1$d atualizados</string>
+    <string name="up_to_date_with_drive_s">Em dia com o Google Drive: %1$s</string>
+    <string name="sync_n_updated">%1$d atualizados</string>
+    <string name="sync_n_deleted">%1$d excluídos</string>
+    <string name="sync_n_brought_back">%1$d restaurados</string>
     <string name="made_by_n">Feito por %1$s</string>
     <string name="colours_lilac">Lilás</string>
     <string name="colours_sky">Céu</string>

@@ -840,7 +840,18 @@ class NotesRepository(private val context: Context) {
   }
 
   /** What a restore did, for the message she sees. */
-  data class MergeResult(val added: Int, val updated: Int, val kept: Int, val changed: Set<String>)
+  /**
+   * [trashed]: notebooks the backup moved into Recently deleted here; [restored]: ones it brought back;
+   * [goneFolders]: folders here it deleted (another device deleted them). The library puffs them away.
+   */
+  data class MergeResult(
+    val added: Int, val updated: Int, val kept: Int, val changed: Set<String>,
+    val trashed: Set<String> = emptySet(), val restored: Set<String> = emptySet(), val goneFolders: Set<String> = emptySet(),
+  ) {
+    operator fun plus(o: MergeResult) = MergeResult(
+      added + o.added, updated + o.updated, kept + o.kept, changed + o.changed, trashed + o.trashed, restored + o.restored, goneFolders + o.goneFolders,
+    )
+  }
 
   /**
    * Brings notebooks and folders from a backup database into this one. Nothing on the tablet is
@@ -857,6 +868,9 @@ class NotesRepository(private val context: Context) {
         var updated = 0
         var kept = 0
         val incoming = mutableListOf<Pair<String, Boolean>>()
+        val nowTrashed = mutableSetOf<String>()
+        val nowRestored = mutableSetOf<String>()
+        val foldersGone = mutableSetOf<String>()
         w.beginTransaction()
         try {
           // Backups made before pages, dark paper and nested folders existed lack those columns.
@@ -884,14 +898,20 @@ class NotesRepository(private val context: Context) {
           val notDraft = if ("draft" in bkNotebook) " AND b.draft = 0" else ""
           // Notebooks in Recently deleted come too: deleted on another device, it goes there here;
           // brought back there (a newer copy), it comes back here.
-          w.rawQuery("SELECT b.id, m.id IS NOT NULL, b.updated > IFNULL(m.updated, 0), b.deleted IS NOT NULL FROM bk.notebooks b LEFT JOIN main.notebooks m ON m.id = b.id WHERE 1$notDraft", null).use { c ->
+          w.rawQuery("SELECT b.id, m.id IS NOT NULL, b.updated > IFNULL(m.updated, 0), b.deleted IS NOT NULL, m.deleted IS NOT NULL FROM bk.notebooks b LEFT JOIN main.notebooks m ON m.id = b.id WHERE 1$notDraft", null).use { c ->
             while (c.moveToNext()) {
               val exists = c.getInt(1) == 1
               val newer = c.getInt(2) == 1
               val trashed = c.getInt(3) == 1
+              val trashedHere = c.getInt(4) == 1
               when {
                 !exists -> { incoming += c.getString(0) to false; if (!trashed) added++ }
-                newer -> { incoming += c.getString(0) to true; if (!trashed) updated++ }
+                newer -> {
+                  incoming += c.getString(0) to true
+                  if (trashed && !trashedHere) nowTrashed += c.getString(0)
+                  else if (!trashed && trashedHere) nowRestored += c.getString(0)
+                  else if (!trashed) updated++
+                }
                 else -> if (!trashed) kept++
               }
             }
@@ -909,7 +929,10 @@ class NotesRepository(private val context: Context) {
           }
           // Folders deleted on the device that made the backup go here too, unless changed here since.
           val takeGone = goneElsewhere.filter { (id, at) ->
-            w.rawQuery("SELECT updated FROM main.folders WHERE id = ?", arrayOf(id)).use { c -> !c.moveToFirst() || c.getLong(0) <= at }
+            w.rawQuery("SELECT updated FROM main.folders WHERE id = ?", arrayOf(id)).use { c ->
+              if (c.moveToFirst() && c.getLong(0) <= at) foldersGone += id
+              !c.moveToFirst() || c.getLong(0) <= at
+            }
           }
           if (takeGone.isNotEmpty()) {
             goneFolders.edit().apply { for ((id, at) in takeGone) putLong(id, maxOf(at, goneFolders.getLong(id, 0L))) }.commit()
@@ -930,7 +953,7 @@ class NotesRepository(private val context: Context) {
         separateNames()
         reload()
         _revision.value++
-        MergeResult(added, updated, kept, incoming.map { it.first }.toSet())
+        MergeResult(added, updated, kept, incoming.map { it.first }.toSet(), nowTrashed, nowRestored, foldersGone)
       } finally {
         w.execSQL("DETACH DATABASE bk")
       }

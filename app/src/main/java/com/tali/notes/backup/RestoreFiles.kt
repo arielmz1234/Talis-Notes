@@ -55,7 +55,7 @@ object RestoreFiles {
     for ((uri, _) in ordered) {
       try {
         val r = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri) }?.use { BackupArchive.restore(context, it) } ?: continue
-        total = NotesRepository.MergeResult(total.added + r.added, total.updated + r.updated, total.kept + r.kept, total.changed + r.changed)
+        total += r
         restored++
       } catch (e: BackupArchive.InvalidBackup) {
         // Another file that happened to be in the folder: skip it and carry on with the rest.
