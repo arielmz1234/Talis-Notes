@@ -39,8 +39,8 @@ accepts video files; if it's too big, trim the start and end in Photos).
 
 Paste everything in `NOTES` below, after this line:
 
-> Hello, thank you for the review. The screen recording (an iPad on the latest
-> iPadOS, starting from launching the app) is attached. The information you
+> Hello, thank you for the review. The screen recording (a real device on the latest
+> system version, starting from launching the app) is attached. The information you
 > asked for follows, and it's also in the Notes field of App Review
 > Information.
 
@@ -53,7 +53,7 @@ App Review**, press it.
 
 (Also in App Store Connect › 2.0.1 › App Review Information › Notes.)
 
-1. Screen recording: attached to our reply in App Review (recorded on an iPad, latest iPadOS, starting from launching the app). The app has no account registration or login, no user-generated content shared with other people, and no paid content.
+1. Screen recording: attached to our reply in App Review (recorded on a real device with the latest system version, starting from launching the app). The app has no account registration or login, no user-generated content shared with other people, and no paid content.
 
 2. Purpose and audience: Tali's Notes is a handwriting notes app for students, made first for a civil-engineering student. It replaces paper notebooks: students write lecture notes and solve problem sheets with Apple Pencil or a finger, annotate lecture PDFs and slides, and draw neat diagrams (each held shape snaps into a clean one; there are ready-made shapes for engineering, science, economics and other subjects). Notes stay on the device and can be backed up to the student's own iCloud or Google Drive, so nothing is lost when a device is replaced.
 
