@@ -62,7 +62,7 @@ final class AddingModel {
   }
 
   /// Files picked with + › File: each PDF an item of its own, pictures picked together one Picture item.
-  func addFiles(_ urls: [URL], into lib: Library) {
+  func addFiles(_ urls: [URL], folder: String? = nil, into lib: Library) {
     let pdfs = urls.filter { $0.pathExtension.lowercased() == "pdf" }
     let decks = urls.filter(Incoming.isPresentation)
     let pictures = urls.filter { $0.pathExtension.lowercased() != "pdf" && !Incoming.isPresentation($0) }
@@ -72,7 +72,7 @@ final class AddingModel {
         let name = url.deletingPathExtension().lastPathComponent
         self.state = State(words: L("adding_n", name), busy: true)
         do {
-          last = try await lib.importSlides(url) { done, total in self.state = State(words: L("adding_n_slide_n_of_n", name, done, total), busy: true) }
+          last = try await lib.importSlides(url, folder: folder) { done, total in self.state = State(words: L("adding_n_slide_n_of_n", name, done, total), busy: true) }
         } catch Library.ImportError.message(let m) {
           self.state = State(words: m, busy: false, failed: true)
           if decks.count == 1 && pdfs.isEmpty && pictures.isEmpty { return nil }
@@ -84,7 +84,7 @@ final class AddingModel {
         let name = url.deletingPathExtension().lastPathComponent
         self.state = State(words: L("adding_n", name), busy: true)
         do {
-          last = try await lib.importPDF(url) { done, total in self.state = State(words: L("adding_n_page_n_of_n", name, done, total), busy: true) }
+          last = try await lib.importPDF(url, folder: folder) { done, total in self.state = State(words: L("adding_n_page_n_of_n", name, done, total), busy: true) }
         } catch Library.ImportError.message(let m) {
           self.state = State(words: m, busy: false, failed: true)
           if pdfs.count == 1 && pictures.isEmpty { return nil }
@@ -94,7 +94,7 @@ final class AddingModel {
       }
       if !pictures.isEmpty {
         self.state = State(words: L("adding_pictures"), busy: true)
-        last = await lib.importPictures(pictures) ?? last
+        last = await lib.importPictures(pictures, folder: folder) ?? last
       }
       return last
     }
@@ -105,7 +105,7 @@ final class AddingModel {
     guard !data.isEmpty else { return }
     run {
       self.state = State(words: L("adding_pictures"), busy: true)
-      return await lib.importPictures(data: data)
+      return await lib.importPictures(data: data, folder: lib.openFolder?.id)
     }
   }
 

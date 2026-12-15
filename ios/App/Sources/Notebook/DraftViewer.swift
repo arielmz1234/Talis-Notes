@@ -178,19 +178,7 @@ struct SaveDraftCard: View {
         .accessibilityIdentifier("draft-name")
       if !lib.folders.isEmpty {
         Spacer().frame(height: 14)
-        HStack {
-          Text(L("folder")).font(TaliType.titleSmall).foregroundStyle(c.inkMuted)
-          Spacer()
-          Menu {
-            Button(L("no_folder")) { folder = nil }
-            ForEach(lib.folders) { f in Button(f.name) { folder = f.id } }
-          } label: {
-            HStack(spacing: 6) {
-              Text(lib.folders.first { $0.id == folder }?.name ?? L("no_folder")).font(TaliType.titleSmall).foregroundStyle(c.ink).lineLimit(1)
-              Image(systemName: "chevron.up.chevron.down").font(.system(size: 12)).foregroundStyle(c.inkFaint)
-            }
-          }
-        }
+        FolderBox(folders: lib.folders, chosen: $folder)
       }
       Spacer().frame(height: 24)
       HStack(spacing: 8) {

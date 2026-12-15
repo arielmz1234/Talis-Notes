@@ -566,7 +566,7 @@ struct NoteCanvas: UIViewRepresentable {
     v.overrideUserInterfaceStyle = settings.dark ? .dark : .light
     // Tap 2 fingers to undo, 3 to redo (Android's smart undo), when it's on.
     for n in [2, 3] {
-      let tap = UITapGestureRecognizer(target: c, action: n == 2 ? #selector(Coordinator.twoFingerTap) : #selector(Coordinator.threeFingerTap))
+      let tap = FingersTapRecognizer(target: c, action: n == 2 ? #selector(Coordinator.twoFingerTap) : #selector(Coordinator.threeFingerTap))
       tap.numberOfTouchesRequired = n
       tap.cancelsTouchesInView = false
       v.addGestureRecognizer(tap)

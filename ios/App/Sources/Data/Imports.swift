@@ -27,10 +27,10 @@ extension Library {
 
   /// A PDF from her files, named after the file. Throws with a message she can read.
   @discardableResult
-  func importPDF(_ url: URL, draft: Bool = false, progress: (Int, Int) -> Void = { _, _ in }) async throws -> NotebookMeta {
+  func importPDF(_ url: URL, folder: String? = nil, draft: Bool = false, progress: (Int, Int) -> Void = { _, _ in }) async throws -> NotebookMeta {
     let pages = try await renderPDF(url, progress: progress)
     let title = url.deletingPathExtension().lastPathComponent
-    return build(kind: .pdf, title: title.isEmpty ? "PDF" : title, pages: pages, draft: draft)
+    return build(kind: .pdf, title: title.isEmpty ? "PDF" : title, pages: pages, folder: folder, draft: draft)
   }
 
   /// A PDF's pages as pictures in the images folder, the PDF kept beside them so they draw sharp;
@@ -70,7 +70,7 @@ extension Library {
   /// renderer (Slides/, the same rules as Android) into a page of a PDF, as vectors, then made into
   /// an item like an imported PDF (pictures of its pages, the PDF kept beside them for sharp zooming).
   @discardableResult
-  func importSlides(_ url: URL, draft: Bool = false, progress: @escaping (Int, Int) -> Void = { _, _ in }) async throws -> NotebookMeta {
+  func importSlides(_ url: URL, folder: String? = nil, draft: Bool = false, progress: @escaping (Int, Int) -> Void = { _, _ in }) async throws -> NotebookMeta {
     let scoped = url.startAccessingSecurityScopedResource()
     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
     guard let data = try? Data(contentsOf: url) else { throw ImportError.message(L("couldn_t_open_that_file")) }
@@ -97,35 +97,35 @@ extension Library {
     if made == 0 { throw ImportError.message(L("that_presentation_has_no_slides")) }
     let pages = try await renderPDF(pdf, progress: progress)
     let title = url.deletingPathExtension().lastPathComponent
-    return build(kind: .slides, title: title.isEmpty ? English.slides : title, pages: pages, draft: draft)
+    return build(kind: .slides, title: title.isEmpty ? English.slides : title, pages: pages, folder: folder, draft: draft)
   }
 
   /// Pictures picked together: one item, a picture on each page (Android's `Imports.pictures`).
   @discardableResult
-  func importPictures(_ urls: [URL], draft: Bool = false) async -> NotebookMeta? {
+  func importPictures(_ urls: [URL], folder: String? = nil, draft: Bool = false) async -> NotebookMeta? {
     var sources: [CGImageSource] = []
     for url in urls {
       let scoped = url.startAccessingSecurityScopedResource()
       defer { if scoped { url.stopAccessingSecurityScopedResource() } }
       if let src = CGImageSourceCreateWithURL(url as CFURL, nil) { sources.append(src) }
     }
-    return await importPictures(sources, draft: draft)
+    return await importPictures(sources, folder: folder, draft: draft)
   }
 
   /// Photos from the photo picker (their data), as one Picture item.
   @discardableResult
-  func importPictures(data: [Data]) async -> NotebookMeta? {
-    await importPictures(data.compactMap { CGImageSourceCreateWithData($0 as CFData, nil) })
+  func importPictures(data: [Data], folder: String? = nil) async -> NotebookMeta? {
+    await importPictures(data.compactMap { CGImageSourceCreateWithData($0 as CFData, nil) }, folder: folder)
   }
 
-  private func importPictures(_ sources: [CGImageSource], draft: Bool = false) async -> NotebookMeta? {
+  private func importPictures(_ sources: [CGImageSource], folder: String?, draft: Bool = false) async -> NotebookMeta? {
     var pages: [ImportedPage] = []
     for src in sources {
       if let p = Self.savePicture(src) { pages.append(p) }
       await Task.yield()
     }
     guard !pages.isEmpty else { return nil }
-    return build(kind: .picture, title: pages.count > 1 ? English.nPictures(pages.count) : English.picture, pages: pages, draft: draft)
+    return build(kind: .picture, title: pages.count > 1 ? English.nPictures(pages.count) : English.picture, pages: pages, folder: folder, draft: draft)
   }
 
   /// A picture kept in the images folder as an upright JPEG, at most 2400 pixels on its long side.
@@ -156,8 +156,7 @@ extension Library {
   /// shape sits in the middle), every picture a page of its own (`pdfPage`: the lasso never takes it).
   /// [draft]: opened from another app, just for looking until she saves it (kept out of the library;
   /// its name is only made unique when it's saved).
-  private func build(kind: DocKind, title: String, pages: [ImportedPage], draft: Bool = false) -> NotebookMeta {
-    let folder: String? = if case .folder(let id) = shelf { id } else { nil }
+  private func build(kind: DocKind, title: String, pages: [ImportedPage], folder: String?, draft: Bool = false) -> NotebookMeta {
     let first = pages[0]
     let aspect = Float(first.width / first.height)
     let layout = Pages.of(landscape: aspect > 1, aspect: aspect)

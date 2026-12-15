@@ -14,6 +14,8 @@ enum LibraryDialog: Equatable {
   case editFolder(Folder)
   case moveFolder(Folder)
   case deleteFolder(Folder)
+  /// Files picked with + › File, waiting for her to choose their folder.
+  case placeFiles([URL])
 
   /// Confirmations add no tint behind them (Android's `dim = false`).
   var dims: Bool {
@@ -177,7 +179,8 @@ struct LibraryView: View {
     .overlayPreferenceValue(AddButtonBounds.self) { anchor in addLayer(anchor) }
     .puffLayerHost()
     .copyingFilePicker(isPresented: $importing, types: Incoming.pickable, multiple: true) { urls in
-      adding.addFiles(urls, into: lib)
+      // No folders: nothing to choose.
+      if lib.folders.isEmpty { adding.addFiles(urls, into: lib) } else { show(.placeFiles(urls)) }
     }
     .photosPicker(isPresented: $pickingPhotos, selection: $photos, maxSelectionCount: 30, matching: .images)
     .onChange(of: photos) { _, items in
@@ -311,11 +314,16 @@ struct LibraryView: View {
   @ViewBuilder private func card(for d: LibraryDialog) -> some View {
     switch d {
     case .newNotebook:
-      NewNotebookCard(onClose: { close() }, folderName: lib.openFolder?.name, suggestedName: lib.freeNotebookName, defaultCover: lib.nextCover) {
-        title, paper, pages, landscape, dark, cover in
-        let n = lib.create(title: title, paper: paper, pages: pages, landscape: landscape, dark: dark, cover: cover)
+      NewNotebookCard(onClose: { close() }, folders: lib.folders, startFolder: lib.openFolder?.id, nameFor: { lib.freeNotebookName(in: $0) }, defaultCover: lib.nextCover) {
+        title, paper, pages, landscape, dark, cover, folder in
+        let n = lib.create(title: title, paper: paper, pages: pages, landscape: landscape, dark: dark, cover: cover, folder: folder)
         close()
         onOpen(n)
+      }
+    case .placeFiles(let files):
+      AddToFolderCard(files: files, folders: lib.folders, onClose: { close() }) { folder in
+        close()
+        adding.addFiles(files, folder: folder, into: lib)
       }
     case .backups: BackupCard(onClose: { close() })
     case .settings:

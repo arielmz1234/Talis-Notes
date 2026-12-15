@@ -189,7 +189,7 @@ final class Library {
 
   /// What a new notebook is called when she leaves the name empty: "New notebook", or the next
   /// free one among the notebooks in the folder it goes into.
-  var freeNotebookName: String { Names.numbered(English.newNotebook, taken: takenTitles(in: openFolder?.id)) }
+  func freeNotebookName(in folder: String?) -> String { Names.numbered(English.newNotebook, taken: takenTitles(in: folder)) }
 
   /// The same for a new folder, among the folders beside it.
   func freeFolderName(in parent: String?) -> String {
@@ -210,8 +210,7 @@ final class Library {
   }
 
   @discardableResult
-  func create(title: String, paper: PaperChoice, pages: Bool, landscape: Bool, dark: Bool = false, cover: UInt32) -> NotebookMeta {
-    let folder: String? = if case .folder(let id) = shelf { id } else { nil }
+  func create(title: String, paper: PaperChoice, pages: Bool, landscape: Bool, dark: Bool = false, cover: UInt32, folder: String? = nil) -> NotebookMeta {
     let name = Names.numbered(title.isEmpty ? English.newNotebook : title, taken: takenTitles(in: folder))
     let now = nowMillis()
     let n = NotebookMeta(
@@ -454,7 +453,7 @@ final class Library {
     let titles = ["Beam deflection", "Week 3 lecture", "Truss problems", "Lab report", "Fluid mechanics", "Exam revision"]
     for (i, t) in titles.enumerated() {
       shelf = i < 2 ? .folder(uni.id) : .all
-      let n = create(title: t, paper: .style([.GRID, .LINES, .ENGINEERING, .DOTS][i % 4]), pages: true, landscape: i == 3, cover: Covers.soft[i % Covers.soft.count])
+      let n = create(title: t, paper: .style([.GRID, .LINES, .ENGINEERING, .DOTS][i % 4]), pages: true, landscape: i == 3, cover: Covers.soft[i % Covers.soft.count], folder: openFolder?.id)
       if i == 0 { starred.insert(n.id) }
     }
     shelf = .all

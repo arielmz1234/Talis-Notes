@@ -8,14 +8,17 @@ import TaliCore
 /// are offered with the built-in ones, and Your own turns the card into the paper card until it's saved.
 struct NewNotebookCard: View {
   var onClose: () -> Void = {}
-  /// In the folder being looked at, shown under the title.
-  var folderName: String? = nil
-  /// What it's called if she leaves the name empty (shown as the hint).
-  var suggestedName = English.newNotebook
+  /// Her folders, to choose where it goes; it starts on the one open in the library ([startFolder], nil for No folder).
+  var folders: [Folder] = []
+  var startFolder: String? = nil
+  /// What it's called in a folder if she leaves the name empty (shown as the hint).
+  var nameFor: (String?) -> String = { _ in English.newNotebook }
   var defaultCover = Covers.soft[0]
-  var onCreate: (_ title: String, _ paper: PaperChoice, _ paged: Bool, _ landscape: Bool, _ dark: Bool, _ cover: UInt32) -> Void
+  var onCreate: (_ title: String, _ paper: PaperChoice, _ paged: Bool, _ landscape: Bool, _ dark: Bool, _ cover: UInt32, _ folder: String?) -> Void
   @Environment(\.tali) private var c
   @State private var title = ""
+  @State private var folder: String?
+  @State private var choosingFolder = false
   @AppStorage("defaultPaper") private var paperRaw = PaperStyle.GRID.rawValue
   @AppStorage("defaultLandscape") private var landscape = false
   @AppStorage("defaultPaged") private var paged = true
@@ -59,6 +62,13 @@ struct NewNotebookCard: View {
   }
 
   var body: some View {
+    content.onAppear {
+      cover = defaultCover
+      folder = startFolder
+    }
+  }
+
+  @ViewBuilder private var content: some View {
     if makingPaper {
       NewPaperCard(
         onSave: { p in
@@ -76,16 +86,18 @@ struct NewNotebookCard: View {
   private var notebookCard: some View {
     VStack(alignment: .leading, spacing: 0) {
       CardBody {
-        HStack(alignment: .top) {
-          VStack(alignment: .leading, spacing: 4) {
-            Text(L("new_notebook")).font(TaliType.titleLarge).foregroundStyle(c.ink)
-            if let folderName { Text(L("in_n", folderName)).font(TaliType.bodyMedium).foregroundStyle(c.inkMuted) }
+        HStack {
+          Text(L("new_notebook")).font(TaliType.titleLarge).foregroundStyle(c.ink).lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
+          Spacer(minLength: 10)
+          // Where it goes, beside the title (nothing to choose without folders).
+          if folders.isEmpty {
+            DriftingCloud(width: 64, variant: 2, drift: 4)
+          } else {
+            FolderButton(folders: folders, chosen: folder, open: $choosingFolder)
           }
-          Spacer()
-          DriftingCloud(width: 64, variant: 2, drift: 4)
         }
         Spacer().frame(height: 10)
-        TextField("", text: $title, prompt: Text(suggestedName).foregroundStyle(c.inkFaint))
+        TextField("", text: $title, prompt: Text(nameFor(folder)).foregroundStyle(c.inkFaint))
           .font(TaliType.bodyLarge).foregroundStyle(c.ink).tint(c.accent)
           .focused($nameFocused).submitLabel(.done).onSubmit { nameFocused = false }
           .padding(.horizontal, 16).frame(height: 52)
@@ -126,7 +138,7 @@ struct NewNotebookCard: View {
         Spacer()
         Button(L("cancel"), action: onClose).buttonStyle(QuietButtonStyle())
         Button(L("create")) {
-          onCreate(title.trimmingCharacters(in: .whitespaces).isEmpty ? suggestedName : title, paper.wrappedValue, paged, paged && landscape, dark, cover)
+          onCreate(title.trimmingCharacters(in: .whitespaces).isEmpty ? nameFor(folder) : title, paper.wrappedValue, paged, paged && landscape, dark, cover, folder)
         }
           .buttonStyle(PrimaryButtonStyle())
           .accessibilityIdentifier("create")
@@ -135,7 +147,7 @@ struct NewNotebookCard: View {
     .padding(28)
     .frame(maxWidth: 640)
     .cloudSurface(radius: 24, crown: .none, shadowDepth: 12, card: true)
-    .onAppear { cover = defaultCover }
+    .folderDrop(open: $choosingFolder, folders: folders, chosen: $folder)
   }
 }
 
