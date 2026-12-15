@@ -126,6 +126,7 @@ final class Library {
     let lib = Library(db: try! NotesDb(path: path))
     let args = ProcessInfo.processInfo.arguments
     if args.contains("-seed") { lib.seed() }
+    if args.contains("-conflict") { lib.seedConflict() }
     // The App Store screenshots: the promo video's demo notebooks (a backup the UI test passes in).
     if let i = args.firstIndex(of: "-demo"), i + 1 < args.count {
       let url = URL(fileURLWithPath: args[i + 1])
@@ -479,6 +480,32 @@ final class Library {
       // And a small PowerPoint presentation (testdata/sample-deck, bundled), for the slide viewer.
       if let deck = Self.sampleDeck() { try? await self.importSlides(deck) }
     }
+  }
+
+  /// For a UI test: the first notebook changed here and on another device that shares the backup.
+  private func seedConflict() {
+    guard let n = notebooks.first(where: { $0.title == "Week 3 lecture" }) else { return }
+    let f = AppFiles.folders, temp = FileManager.default.temporaryDirectory.appendingPathComponent("other-\(UUID().uuidString)")
+    func file(of db: NotesDb) throws -> Data {
+      let snap = f.work.appendingPathComponent("\(UUID().uuidString).db")
+      try db.snapshot(to: snap.path)
+      let (data, version) = try BackupArchive.notebookFile(snapshot: snap, notebook: n.id, folders: f, now: nowMillis())
+      if let version { try db.shared(n.id, version.version, version.hash) }
+      return data
+    }
+    func write(_ db: NotesDb, _ id: String, after ms: Int64) throws {
+      try db.put(ItemRow(id: id, z: 1, kind: 99, pen: nil, color: 0, size: 0, payload: Data(id.utf8), l: 0, t: 0, r: 1, b: 1), in: n.id)
+      try db.setTitle(n.id, n.title, at: n.updated + ms)
+    }
+    do {
+      let other = try NotesDb(path: temp.path + ".db")
+      _ = try BackupArchive.restore(try file(of: db), into: other, folders: f)
+      try write(db, "here", after: 1000)
+      try write(other, "there", after: 2000)
+      let zip = temp.appendingPathExtension("zip")
+      try file(of: other).write(to: zip)
+      Task { @MainActor in _ = await RestoreFiles.restore([zip], into: self) }
+    } catch { print("seedConflict: \(error)") }
   }
 
   /// The bundled sample presentation's parts zipped into a .pptx in the temporary folder.

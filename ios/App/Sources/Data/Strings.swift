@@ -1,4 +1,5 @@
 import Foundation
+import TaliCore
 
 /// A string from the catalog by its key, which is the Android resource name (so wording matches).
 func L(_ key: String) -> String {

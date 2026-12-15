@@ -172,6 +172,7 @@ struct AddingPill: View {
             }
             .buttonStyle(PressStyle(scale: 0.9))
             .accessibilityLabel(L("close"))
+            .accessibilityIdentifier("adding-close")
           } else if a.busy {
             Spacer().frame(width: 8)
           }
