@@ -34,6 +34,8 @@ Tali's Notes started as an app for one civil-engineering student writing with an
 
 **Shapes that snap clean.** Draw a rough shape, hold the pen still, and it becomes a perfect one. Lines lock to tidy angles, shapes line up with each other as you move them, and every shape can be reshaped by its dots with live angles and lengths. Arrows written by hand can tidy themselves up too.
 
+**Functions, drawn for you.** Pick x², sin, log and more, and pull a dot for more of the curve, or type your own on a maths keyboard and get it with its axes and title.
+
 **Diagrams for eleven subjects.** Ready-made shapes for civil and mechanical engineering (supports, loads, trusses), electrical circuits, computer science, economics graphs, biology, business, law, psychology, design and more, most with joints you can drag.
 
 **Your slides, your notes.** Open lecture PDFs and PowerPoint files and write right on them, sharp at any zoom. Export any notebook back to PDF at the quality you choose.
@@ -63,6 +65,7 @@ With iCloud or Google Drive switched on, the app keeps your devices in step:
 - **A backup goes up by itself** a moment after you leave a notebook or the app, and a few seconds after a change in the library. Only notebooks that changed are sent.
 - **Other devices catch up on their own.** While the app is open it looks for news every 10 seconds, and as soon as it's opened. A notebook you have open is never changed under your pen; it updates when you go back to the library.
 - **The newest change wins**, for notebooks and for folders (names, colours, order and which folder they're in).
+- **Nothing is overwritten.** A notebook changed on two devices before they saw each other keeps both versions: the other one is added beside it as "Name (conflict)", and the app says so.
 - **Deleting follows you safely.** A notebook deleted on one device goes to *Recently deleted* on the others, where it can be brought back for 30 days, and bringing it back brings it back everywhere. Erasing for good only ever happens on the device where you do it.
 - **You're told what changed**, for example *"Up to date with Google Drive: 2 updated, 1 deleted"*, and things deleted elsewhere fade away in the library.
 - **A new device restores everything in one tap** from its welcome screen.
@@ -106,7 +109,7 @@ There are no ads, no analytics and no account. Everything you write stays on you
 - The S Pen side button erases while held.
 - **Hold to perfect:** pause at the end of a stroke and it snaps into a clean shape: a line (locking onto 45° steps when within 3°), arrow, circle, ellipse, triangle, rectangle, polygon or star. Keep moving without lifting to resize it (a line follows the pen tip).
 - **My shapes:** lasso any drawing and tap *Save as shape*. Holding the pen at the end of a similar one-stroke drawing then snaps to it. Matching uses a point-cloud recognizer, `geometry/ShapeMatcher.kt`.
-- Engineering shapes: pin, roller and fixed supports, point and distributed loads, moment and dimension lines. A dimension line is a line like the others (end dots, angle snapping, its length shown), with arrows and end marks. A distributed load's end dots lengthen it (arrows are added or taken away to keep their spacing) and its middle dot sets the arrows' length.
+- Engineering shapes: pin, roller and fixed supports, point and distributed loads, moment and dimension lines. A dimension line is a line like the others (end dots, angle snapping, its length shown), with a bar and a slash at each end that keep their size. A distributed load's end dots lengthen it (arrows are added or taken away to keep their spacing) and its middle dot sets the arrows' length.
 - **Shapes tool style:** the Shapes panel has two tabs, *Choose* (the shapes) and *Style*: the tool's own outline colour, thickness, opacity, line style, fill and fill opacity, apart from the pen she writes with.
 - **Snapping:** shapes, pictures and text in view lock onto each other when moved, resized or drawn close: a line's end onto another line or corner (keeping its angle) holds firmly, with a small cross; edges and middles lining up hold more softly, with dashed guides. Pull something out of a lock and that lock lets go until you move well away, so things can sit close without touching. Handwriting picked up with the lasso lines up its middle with shapes; nothing snaps to handwriting (*Snap to other shapes* in the Style tab).
 - Small shapes get smaller dots (none when tiny), and the middle of a shape always moves it. A selection has a resize chip at its bottom-right and a move chip at its bottom-left (handy for shapes that are mostly lines and dots). A tap with the Shapes tool draws nothing; slide to draw.
@@ -188,8 +191,8 @@ Requirements:
 | `canvas/` | `NoteCanvasView` (input, tools, selection, fill), `TileCache` (GPU display-list tiles, kept as pictures when zoomed out), `Camera`, `Document` (items and undo), `PaperRenderer`, `ItemRenderer`, `Pages` (portrait/landscape A4 layout), `AreaFill` (flood fill of hand-drawn areas) |
 | `ink/` | Brushes and helpers that build strokes from geometry; `PackedMeshFix` corrects Ink 1.0.0's finished-stroke shader (strokes torn or cut off on some tablets' chips) |
 | `geometry/` | Points and affine maths, `ShapeRecognizer` (hold-to-shape), `ShapeMatcher` (her own shapes), `Lasso` (what a loop touches), `Snap` (shapes locking onto each other) |
-| `model/` | Canvas items, shape geometry, the engineering shapes and `CustomShape` |
-| `data/` | Plain SQLite (`NotesDb`), `NotesRepository` (single writer thread, trash, merge-restore, PDF import), `ImageStore` (lazy, memory-capped pictures), settings |
+| `model/` | Canvas items, shape geometry, the subject shapes (`ShapePacks`), functions (`FunctionShape`, with `MathInput` and `MathText` for typed ones) and `CustomShape` |
+| `data/` | Plain SQLite (`NotesDb`), `NotesRepository` (single writer thread, trash, merge-restore, PDF import), `ImageStore` (lazy, memory-capped pictures), `Conflicts` (keeping both versions of a notebook changed on two devices), settings |
 | `backup/` | `BackupArchive` (the .zip), `AutoBackup` (into a file she picked, WorkManager) and `DriveBackup` (one file per notebook in the user's Drive, REST and WorkManager), `RestoreFiles` (restoring many files or a folder) |
 | `export/` | PDF export and thumbnails |
 | `audio/` | `VoiceRecorder` for voice memos |
