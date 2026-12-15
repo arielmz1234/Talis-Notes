@@ -46,6 +46,18 @@ final class UpdateTests: ShotCase {
     }
   }
 
+  /// A tile in the Shapes panel, scrolled to as she would (on a phone the functions are below the basic shapes).
+  private func tile(_ app: XCUIApplication, _ id: String) -> XCUICoordinate? {
+    let tile = app.buttons[id].firstMatch, panel = app.descendants(matching: .any)["tool-panel"].firstMatch
+    for _ in 0..<5 where !tile.exists || tile.frame.maxY > panel.frame.maxY - 24 {
+      panel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+        .press(forDuration: 0.05, thenDragTo: panel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+      settle()
+    }
+    XCTAssertTrue(tile.exists, "\(id) is in the Shapes panel")
+    return tile.exists ? tile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) : nil
+  }
+
   func testChoosingAFolder() {
     let app = start()
     newNotebookCard(app)
@@ -67,8 +79,8 @@ final class UpdateTests: ShotCase {
     let app = start()
     openNotebook(app)
     shapesPanel(app)
-    let sine = app.buttons["pack-fn-sin"].firstMatch
-    XCTAssertTrue(sine.waitForExistence(timeout: 3), "Functions are starred from the start")
+    // Functions are starred from the start.
+    guard let sine = tile(app, "pack-fn-sin") else { return }
     shot("function-1-tiles")
     sine.tap()
     settle()
@@ -77,8 +89,7 @@ final class UpdateTests: ShotCase {
     drag(app, (0.3, 0.45), (0.6, 0.6))
     shot("function-2-sine")
     shapesPanel(app)
-    let own = app.buttons["pack-custom"].firstMatch
-    XCTAssertTrue(own.waitForExistence(timeout: 3))
+    guard let own = tile(app, "pack-custom") else { return }
     own.tap()
     let draw = app.buttons["function-draw"].firstMatch
     XCTAssertTrue(draw.waitForExistence(timeout: 4), "the function card opens")
@@ -116,11 +127,15 @@ final class UpdateTests: ShotCase {
     drag(app, (0.3, 0.5), (0.6, 0.5))
     let undo = app.buttons["undo"].firstMatch
     XCTAssertTrue(undo.waitForExistence(timeout: 3) && undo.isEnabled, "something to undo")
-    let page = app.windows.firstMatch
-    page.pinch(withScale: 0.8, velocity: -8)
+    // The quick little pinch that used to undo: each finger moves less than UIKit lets a tap wander.
+    app.pinch(withScale: 0.94, velocity: -2)
+    settle()
+    XCTAssertTrue(undo.isEnabled, "a quick pinch keeps the stroke")
+    app.pinch(withScale: 0.6, velocity: -4)
     settle()
     XCTAssertTrue(undo.isEnabled, "a pinch keeps the stroke")
-    page.twoFingerTap()
+    // Two fingers down and up, all but still (the simulator can't work out `twoFingerTap` over the canvas).
+    app.pinch(withScale: 0.995, velocity: -1)
     settle()
     XCTAssertFalse(undo.isEnabled, "a two-finger tap undoes it")
   }
