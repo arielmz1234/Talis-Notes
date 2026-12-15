@@ -36,3 +36,7 @@ replay_pid*.log
 
 # Kotlin compiler session files
 /.kotlin/
+
+# Working notes kept on the owner's PC only
+/ios/BRIEF.md
+/ios/OWNER_TODO.md

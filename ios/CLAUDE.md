@@ -13,7 +13,8 @@ too.
 - **Never change what a basic tap, hold or touch does without the owner asking.**
 - Keep [`PROGRESS.md`](PROGRESS.md) up to date: a dated entry at the top for each piece of work
   (what changed, how it was checked, what wasn't). [`PLAN.md`](PLAN.md) has the milestones,
-  [`BRIEF.md`](BRIEF.md) the original brief, [`OWNER_TODO.md`](OWNER_TODO.md) what only the owner can do.
+  `BRIEF.md` the original brief, `OWNER_TODO.md` what only the owner can do (both kept on the
+  owner's PC, not in git; carry on without them if they're missing).
 
 ## Building and testing
 

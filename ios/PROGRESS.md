@@ -206,7 +206,7 @@
 
 ## 10 Dec 2026: files are picked in copy mode (Google Drive kept loading)
 
-- A friend's iPad: + › File opened files from the iPad and iCloud, but Google Drive in the picker
+- A tester's iPad: + › File opened files from the iPad and iCloud, but Google Drive in the picker
   only showed "Loading" forever. The spinner is inside Apple's picker, waiting for Google Drive's
   storage extension, so it may be Drive's side (signed out, needs opening once, out of date). What
   the app chooses is the picker's mode: `.fileImporter` opens files in place, which asks the
@@ -286,7 +286,7 @@
 
 ## 9 Dec 2026, late: a PDF that crashes iOS is read only once
 
-A friend's sideloaded copy closed at every backup (crash reports: SIGSEGV inside CoreGraphics'
+A tester's copy closed at every backup (crash reports: SIGSEGV inside CoreGraphics'
 `CGPDFScannerScan` under PDFKit's page drawing, on a Swift task). The PDF also crashed Apple Notes:
 a broken (or malicious) PDF hitting a bug in iOS 27.2.1's own PDF reader. With *Also keep a PDF of
 each notebook* on, every backup drew each imported PDF from its file (`CloudBackup.makePdf`, Export
@@ -302,7 +302,7 @@ gives nil, so its pages show, export and back up from the pictures made on impor
 while being added has its files removed. The crash banner says which item (`pdf_unreadable_in`,
 `pdf_unreadable`, `pdf_unreadable_adding`, iOS-only strings in `tools/ios_strings.json`, six
 languages), and the report gets a RECOVERED line naming the PDF. `AppTests/PdfGuardTests`. Built
-and tested in CI only; a real crashing PDF wasn't tried (the friend's file isn't here). The Android
+and tested in CI only; a real crashing PDF wasn't tried (the tester's file isn't here). The Android
 app reads PDFs with `PdfRenderer` in the same process and could get the same guard.
 
 ## 9 Dec 2026, night: a fast zoom out never shows the page empty
@@ -571,7 +571,7 @@ The owner's next list, after trying the morning's build:
 
 ## 6 Dec 2026, overnight: the Glass experiment (branch `ios-liquid-glass`, built in CI)
 
-The owner's experiment (a friend's suggestion): use iOS's own design pieces, Liquid Glass above all, the way
+The owner's experiment: use iOS's own design pieces, Liquid Glass above all, the way
 WhatsApp's new look does, while keeping the app's colours, sky and clouds, and changing nothing that works.
 
 - **Settings › Style › Glass** (new, first, the default on iOS 26; `GlassLook` in `Theme/Glass.swift`). Cloudy and
@@ -1136,7 +1136,7 @@ The Android files are unchanged. CI moved to `../.github/workflows/ios.yml` and 
 screenshot set, the `.ipa`); the full UI suite, unchanged, runs only on request (*Run workflow*
 with *full*, or a `full-ci` label), since the owner tries the rest on a real iPad. The tools that
 read the Android app (`import_strings`, `import_palettes`, `make_icon`, `check_shape_port`) default
-to `../`. Whoever pushes from the Mac (`idanlo`) needs write access to `Talis-Notes` now.
+to `../`. Whoever pushes from the Mac needs write access to `Talis-Notes` now.
 
 ## The owner's second round of 25 Nov 2026 (26 Nov, Mac without Xcode, with the Android emulator)
 
@@ -1459,11 +1459,11 @@ Testing:
 - The Mac is short on disk: each booted simulator is ~2.3 GB. Keep few, delete them after use.
 
 Device: the owner's iPad Air 11 (M2) installs with the free personal team, bundle id
-`com.tali.notes.idan` (build-time override only), when unlocked and plugged in:
-`xcodebuild … -destination generic/platform=iOS DEVELOPMENT_TEAM=R38D6WY53B PRODUCT_BUNDLE_IDENTIFIER=com.tali.notes.idan`
+of your own (build-time override only), when unlocked and plugged in:
+`xcodebuild … -destination generic/platform=iOS DEVELOPMENT_TEAM=<team id> PRODUCT_BUNDLE_IDENTIFIER=<bundle id>`
 then `xcrun devicectl device install app --device <udid> <app>`.
 
-Pushing: `idanlo` has write access to `arielmz1234/Talis-Notes-iOS` since 12 Nov; `main` is pushed.
+Pushing: the Mac's account has write access to `arielmz1234/Talis-Notes-iOS` since 12 Nov; `main` is pushed.
 
 ## On the Mac (session 3, 11 Nov 2026)
 
