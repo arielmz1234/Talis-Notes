@@ -35,6 +35,8 @@ struct NotebookView: View {
   /// The pen last written with, which the Shapes tool can follow.
   @State private var lastPenId: String?
   @State private var browsingShapes = false
+  /// The function being typed in its card.
+  @State private var typingFunction: FunctionEdit?
   /// What's picked up, as the shape being named before it joins My shapes.
   @State private var savingShape: ShapeGeometry?
   /// The tool in use before this one, for Apple Pencil's double-tap to go back to.
@@ -234,7 +236,8 @@ struct NotebookView: View {
           GeometryReader { safe in
             SelectionMenuLayer(
               info: sel, place: selectionPlace, narrow: narrow, bottomInset: safe.safeAreaInsets.bottom, onSaveShape: saveShape,
-              onCrop: { if let p = bridge.coordinator?.pickedItems.first?.picture { crop.start(p) } }
+              onCrop: { if let p = bridge.coordinator?.pickedItems.first?.picture { crop.start(p) } },
+              onEditFunction: { id in typeFunction(id, text: bridge.coordinator?.functionText(id) ?? "") }
             ) { command = $0 }
             .ignoresSafeArea()
           }
@@ -438,6 +441,16 @@ struct NotebookView: View {
         if browsingShapes {
           DialogOverlay(onClose: { withAnimation(.easeOut(duration: 0.16)) { browsingShapes = false } }) {
             ShapePacksCard(picker: shapePicker, size: geo.size) { withAnimation(.easeOut(duration: 0.16)) { browsingShapes = false } }
+          }
+          .transition(.opacity)
+        }
+        if let edit = typingFunction {
+          let close = { withAnimation(.easeOut(duration: 0.16)) { typingFunction = nil } }
+          DialogOverlay(onClose: close) {
+            FunctionCard(edit: edit, onClose: close) { text in
+              command = edit.itemId.map { .retypeFunction($0, text) } ?? .insertFunction(text)
+              close()
+            }
           }
           .transition(.opacity)
         }
@@ -695,13 +708,24 @@ struct NotebookView: View {
 
   /// Choosing a shape switches to the Shapes tool and closes what it was chosen from, so she can draw it straight away.
   private var shapePicker: ShapePicker {
-    ShapePicker(stored: $lastShape, kind: $lastKind, toolOn: tool == .shape) {
-      tool = .shape
-      withAnimation(.easeOut(duration: 0.12)) {
-        panel = nil
-        browsingShapes = false
-      }
+    ShapePicker(
+      stored: $lastShape, kind: $lastKind, toolOn: tool == .shape,
+      onPicked: {
+        tool = .shape
+        withAnimation(.easeOut(duration: 0.12)) {
+          panel = nil
+          browsingShapes = false
+        }
+      }, onTyped: { typeFunction() })
+  }
+
+  /// Opens the card for a function of her own: a new one, or [id] on the page with what was typed for it.
+  private func typeFunction(_ id: String? = nil, text: String = "") {
+    withAnimation(.easeOut(duration: 0.12)) {
+      panel = nil
+      browsingShapes = false
     }
+    withAnimation(Ease.outStrong(duration: 0.24)) { typingFunction = FunctionEdit(itemId: id, text: text) }
   }
 
   private var shapePen: PenSlot {

@@ -37,20 +37,22 @@ struct GeometryIcon: View {
   var geometry: ShapeGeometry
   var color: Color
   var size: CGFloat = 30
+  /// A fixed scale instead of fitting the square, so lettering is one size on every tile.
+  var unit: CGFloat?
 
   var body: some View {
     Canvas { ctx, sz in
       let s = sz.width, m = s * 0.12
       let paths = geometry.paths(CustomShape.referencePen)
       guard let box = Rect.around(paths.joined()) else { return }
-      let k = (s - 2 * m) / CGFloat(max(box.width, box.height, 1))
+      let k = unit ?? (s - 2 * m) / CGFloat(max(box.width, box.height, 1))
       let ox = (s - CGFloat(box.width) * k) / 2 - CGFloat(box.left) * k
       let oy = (s - CGFloat(box.height) * k) / 2 - CGFloat(box.top) * k
       var path = Path()
       for line in paths where line.count > 1 {
         path.addLines(line.map { CGPoint(x: ox + CGFloat($0.x) * k, y: oy + CGFloat($0.y) * k) })
       }
-      ctx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: s * 0.055, lineCap: .round, lineJoin: .round))
+      ctx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: unit == nil ? s * 0.055 : 1.7, lineCap: .round, lineJoin: .round))
     }
     .frame(width: size, height: size)
   }
@@ -83,6 +85,8 @@ struct ShapePicker {
   @Binding var kind: ShapeKind
   var toolOn: Bool
   var onPicked: () -> Void
+  /// The tile for typing a function was tapped: its card opens instead.
+  var onTyped: () -> Void = {}
 
   var choice: ShapeChoice { ShapeChoice(stored: stored) }
 
@@ -94,6 +98,7 @@ struct ShapePicker {
 
   /// A subject's shape: one of the built-in kinds (the civil engineering symbols) or a design of its own.
   func pick(_ shape: PackShape) {
+    if shape.typed { return onTyped() }
     if let k = shape.kind { return pick(k) }
     stored = ShapeChoice.pack(shape.id).stored
     onPicked()
@@ -207,8 +212,16 @@ struct PackTiles: View {
     Spacer().frame(height: 8)
     ShapeTileGrid {
       ForEach(pack.shapes) { shape in
-        ShapeTile(label: subjectShapeName(shape), on: picker.lit(shape), id: "pack-\(shape.id)", action: { picker.pick(shape) }) { tint in
-          if let kind = shape.kind { ShapeIcon(kind: kind, color: tint, size: 30) } else { GeometryIcon(geometry: shape.icon, color: tint) }
+        // A function's tile is its name, written large; the others have their name under the drawing.
+        let written = shape.function != nil
+        ShapeTile(label: shape.typed ? L("your_own") : subjectShapeName(shape), on: picker.lit(shape), id: "pack-\(shape.id)", named: !written, action: { picker.pick(shape) }) { tint in
+          if let kind = shape.kind {
+            ShapeIcon(kind: kind, color: tint, size: 30)
+          } else if written {
+            GeometryIcon(geometry: shape.icon, color: tint, size: 44, unit: 0.46)
+          } else {
+            GeometryIcon(geometry: shape.icon, color: tint)
+          }
         }
       }
     }
@@ -294,11 +307,13 @@ struct ShapeTile<Icon: View>: View {
   var label: String
   var on: Bool
   var id: String
+  /// Its name shows under the icon (not when the icon is the name, as for a function).
+  var named = true
   var action: () -> Void
   @ViewBuilder var icon: (Color) -> Icon
 
   var body: some View {
-    Button(action: action) { ShapeTileLabel(label: label, on: on, icon: icon) }
+    Button(action: action) { ShapeTileLabel(label: label, on: on, named: named, icon: icon) }
       .buttonStyle(PressStyle(scale: 0.95))
       .accessibilityLabel(label)
       .accessibilityAddTraits(on ? .isSelected : [])
@@ -310,16 +325,17 @@ struct ShapeTile<Icon: View>: View {
 struct ShapeTileLabel<Icon: View>: View {
   var label: String
   var on: Bool
+  var named = true
   @ViewBuilder var icon: (Color) -> Icon
   @Environment(\.tali) private var c
 
   var body: some View {
     VStack(spacing: 4) {
       icon(on ? c.blue : c.ink)
-      Text(label).font(TaliType.labelSmall).foregroundStyle(on ? c.blue : c.inkMuted).lineLimit(1).padding(.horizontal, 2)
+      if named { Text(label).font(TaliType.labelSmall).foregroundStyle(on ? c.blue : c.inkMuted).lineLimit(1).padding(.horizontal, 2) }
     }
     .padding(.vertical, 8)
-    .frame(maxWidth: .infinity)
+    .frame(maxWidth: .infinity, minHeight: 63)
     .background(RoundedRectangle(cornerRadius: 14).fill(on ? c.blueSoft : c.background))
     .contentShape(Rectangle())
     .animation(.easeOut(duration: 0.22), value: on)

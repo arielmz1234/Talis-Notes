@@ -102,6 +102,7 @@ extension ShapeGeometry {
     case let .group(_, turn): turn
     case let .curve(points): points.count > 1 ? (points[points.count - 1] - points[0]).angle() : nil
     case let .param(p): p.place.mapAngle(0)
+    case let .function(f): f.place.mapAngle(0)
     case .arc, .sector: nil
     }
   }

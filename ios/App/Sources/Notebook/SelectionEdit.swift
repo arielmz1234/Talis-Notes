@@ -30,6 +30,8 @@ struct SelectionInfo: Equatable {
   var hasDrawing = false
   /// The one text box picked up, if that's all there is.
   var textId: String?
+  /// The one typed function picked up, if that's all there is (it can be edited).
+  var functionId: String?
   var color: UInt32?
   var lineSize: Float?
   var line: String?

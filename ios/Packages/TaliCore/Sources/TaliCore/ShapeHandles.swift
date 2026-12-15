@@ -99,6 +99,7 @@ extension ShapeGeometry {
     case let .triangle(a, b, c, _): return [a, b, c]
     case let .load(a, b, depth, _): return [a, b, a + (b - a) * 0.5 + Self.across(a, b) * depth]
     case let .param(p): return p.handles()
+    case let .function(f): return f.handles()
     case .group: return []
     }
   }
@@ -199,6 +200,7 @@ extension ShapeGeometry {
       let keepSide: Float = Self.across(na, nb).dot(across) < 0 ? -1 : 1
       return .load(a: na, b: nb, depth: depth * keepSide, count: ShapeKind.loadArrows(na.dist(nb)))
     case let .param(p): return .param(p.withHandle(index, p0))
+    case let .function(f): return .function(f.withHandle(index, p0))
     case .group: return self
     }
   }

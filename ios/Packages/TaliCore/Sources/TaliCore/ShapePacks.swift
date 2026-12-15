@@ -28,20 +28,25 @@ public struct PackShape: Sendable, Identifiable {
   let design: ShapeGeometry?
   public let kind: ShapeKind?
   public let template: ShapeTemplate?
+  public let function: FunctionKind?
   private let frame: Rect
 
-  init(id: String, label: String, mode: PackMode, design: ShapeGeometry? = nil, kind: ShapeKind? = nil, template: ShapeTemplate? = nil) {
+  init(id: String, label: String, mode: PackMode, design: ShapeGeometry? = nil, kind: ShapeKind? = nil, template: ShapeTemplate? = nil, function: FunctionKind? = nil) {
     self.id = id
     self.label = label
     self.mode = mode
     self.design = design
     self.kind = kind
     self.template = template
+    self.function = function
     frame = design.flatMap { Rect.around($0.paths(1).joined()) } ?? Rect(0, 0, 1, 1)
   }
 
   /// For the panel's tile.
-  public var icon: ShapeGeometry { design ?? template?.tile ?? kind!.inBox(Pt(0, 0), Pt(100, 100)) }
+  public var icon: ShapeGeometry { design ?? template?.tile ?? function?.icon ?? kind!.inBox(Pt(0, 0), Pt(100, 100)) }
+
+  /// The tile that opens the card for typing a function, rather than a shape to draw.
+  public var typed: Bool { id == FunctionShape.custom }
 
   public var drawnAsLine: Bool { kind?.drawnAsLine ?? (mode == .line) }
 
@@ -61,6 +66,7 @@ public struct PackShape: Sendable, Identifiable {
   public func create(_ p0: Pt, _ p1: Pt) -> ShapeGeometry {
     if let kind { return kind.create(p0, p1) }
     if let template { return .param(template.create(p0, p1)) }
+    if let function { return .function(function.create(p0, p1)) }
     guard let design else { return .group([]) }
     let w = max(abs(p1.x - p0.x), 8), h = max(abs(p1.y - p0.y), 8)
     let s = min(w / max(frame.width, 1), h / max(frame.height, 1))
@@ -425,8 +431,16 @@ public enum ShapePacks {
       },
     ])
 
+  /// The subject of functions: its tiles are the functions' names, and the last one is for typing any other.
+  public static let functionsId = "functions"
+
+  private static let functions = ShapePack(
+    id: functionsId, name: "Functions",
+    shapes: FunctionKind.allCases.map { PackShape(id: $0.id, label: $0.label, mode: .symbol, function: $0) }
+      + [PackShape(id: FunctionShape.custom, label: "Your own function", mode: .symbol, design: FunctionKind.written("f(x)"))])
+
   /// Every subject, in the order the "More shapes" window lists them.
-  public static let all: [ShapePack] = [social, business, computing, law, health, mechanical, civil, electrical, psychology, economics, design]
+  public static let all: [ShapePack] = [functions, social, business, computing, law, health, mechanical, civil, electrical, psychology, economics, design]
 
   private static let byId: [String: PackShape] = Dictionary(all.flatMap(\.shapes).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
 

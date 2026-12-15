@@ -79,21 +79,28 @@ public indirect enum ShapeGeometry: Sendable, Equatable {
   case group([ShapeGeometry], turn: Float = 0)
   /// A subject shape with joints, rebuilt from its template (ParamShape.swift).
   case param(ParamShape)
+  /// A function's curve, worked out again as it's stretched (FunctionShape.swift).
+  case function(FunctionShape)
 
   /// Polylines to ink, each one continuous stroke. [penSize] sizes arrowheads.
   public func paths(_ penSize: Float) -> [[Pt]] {
     switch self {
     case let .line(a, b, arrowStart, arrowEnd, ticks, head):
       var out = [[a, b]]
-      if arrowEnd { out += Arrow.head(a, b, penSize, drawn: head) }
-      if arrowStart { out += Arrow.head(b, a, penSize, drawn: head) }
+      // A dimension line, as on an engineering drawing: at each end a short bar across the line and
+      // a slash through the same point, always the same size however long the line is. It has no
+      // arrowheads (the arrows it's saved with are from before 15 Dec 2026).
       if ticks {
         let dir = (b - a).normalized()
         if dir != .zero {
-          let n = Pt(-dir.y, dir.x) * max(tick, penSize * 2.5)
-          out += [[a - n, a + n], [b - n, b + n]]
+          let reach = max(tick, penSize * 3)
+          let along = dir * reach, across = Pt(-dir.y, dir.x) * reach
+          for end in [a, b] { out += [[end - across, end + across], [end - along + across, end + along - across]] }
         }
+        return out
       }
+      if arrowEnd { out += Arrow.head(a, b, penSize, drawn: head) }
+      if arrowStart { out += Arrow.head(b, a, penSize, drawn: head) }
       return out
     case let .poly(points, closed, smooth, _, _):
       guard let first = points.first else { return [] }
@@ -135,6 +142,8 @@ public indirect enum ShapeGeometry: Sendable, Equatable {
       return parts.flatMap { $0.paths(penSize) }
     case let .param(p):
       return p.paths(penSize)
+    case let .function(f):
+      return f.paths(penSize)
     }
   }
 
@@ -184,6 +193,7 @@ public indirect enum ShapeGeometry: Sendable, Equatable {
       return .load(a: a, b: bb, depth: f("depth"), count: Int(f("count", 2)))
     case "group": return .group(((o["parts"] as? [Any]) ?? []).compactMap(decode), turn: f("turn"))
     case "param": return ParamShape(json: o).map(ShapeGeometry.param)
+    case "function": return FunctionShape(json: o).map(ShapeGeometry.function)
     default: return nil
     }
   }
@@ -265,6 +275,8 @@ extension ShapeGeometry {
       if turn != 0 { o["turn"] = num(turn) }
     case let .param(p):
       o = p.json
+    case let .function(f):
+      o = f.json
     }
     return o
   }
@@ -274,7 +286,11 @@ extension ShapeGeometry {
 
   /// The box its lines cover, widened by half the pen.
   public func bounds(_ penSize: Float) -> Rect? {
-    guard let r = Rect.around(paths(penSize).joined()) else { return nil }
+    guard let r = Rect.around(paths(penSize).joined()) else {
+      // A function this version doesn't know draws nothing, but still has a place.
+      if case let .function(f) = self { return Rect.around([f.place.apply(.zero)])?.outset(penSize) }
+      return nil
+    }
     return r.outset(max(penSize, 0.5) / 2)
   }
 
@@ -298,6 +314,7 @@ extension ShapeGeometry {
     case let .load(a, b, depth, count): return .load(a: m.apply(a), b: m.apply(b), depth: depth * s * (m.mirrors ? -1 : 1), count: count)
     case let .group(parts, turn): return .group(parts.map { $0.transformed(m) }, turn: m.mapAngle(turn))
     case let .param(p): return .param(p.transformed(m))
+    case let .function(f): return .function(f.transformed(m))
     }
   }
 }
@@ -334,9 +351,14 @@ extension ShapeRow {
   /// The lines to draw (Android's `StrokeFactory.shapeStrokes`): a dotted or dashed shape is cut
   /// into its pieces, to be drawn with round ends.
   public var strokes: [[Pt]] {
-    let paths = geometry.paths(size).filter { $0.count >= 2 }
-    guard let style = LineStyle(rawValue: line), style != .SOLID else { return paths }
-    return paths.flatMap { Dashes.cut($0, size: size, line: style) }
+    guard let style = LineStyle(rawValue: line), style != .SOLID else { return geometry.paths(size).filter { $0.count >= 2 } }
+    var cut = geometry.paths(size), solid: [[Pt]] = []
+    // A function's axes and writing stay solid whatever its curve's line.
+    if case let .function(f) = geometry, f.isCustom {
+      cut = f.curve()
+      solid = f.around(size)
+    }
+    return (cut.filter { $0.count >= 2 }.flatMap { Dashes.cut($0, size: size, line: style) } + solid).filter { $0.count >= 2 }
   }
 
   /// Its outline as drawn (Android's `ShapeOutline.pieces`): the lines of [strokes], each marked

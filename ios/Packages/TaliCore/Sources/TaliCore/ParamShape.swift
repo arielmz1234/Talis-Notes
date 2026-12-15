@@ -80,30 +80,42 @@ public struct ParamShape: Sendable, Equatable {
   init?(json o: [String: Any]) {
     guard let template = o["template"] as? String else { return nil }
     func f(_ v: Any?, _ d: Float) -> Float { (v as? NSNumber)?.floatValue ?? d }
-    let p = o["place"] as? [String: Any] ?? [:]
     self.init(
       template: template,
-      place: Affine(a: f(p["a"], 1), b: f(p["b"], 0), c: f(p["c"], 0), d: f(p["d"], 1), tx: f(p["tx"], 0), ty: f(p["ty"], 0)),
+      place: Affine(stored: o["place"]),
       w: f(o["w"], 0), h: f(o["h"], 0), v: ((o["v"] as? [Any]) ?? []).map { f($0, 0) })
   }
 
   var json: [String: Any] {
     func num(_ x: Float) -> Double { Double("\(x)") ?? Double(x) }
-    var p: [String: Any] = [:]
-    let unit = Affine.identity
-    if place.a != unit.a { p["a"] = num(place.a) }
-    if place.b != unit.b { p["b"] = num(place.b) }
-    if place.c != unit.c { p["c"] = num(place.c) }
-    if place.d != unit.d { p["d"] = num(place.d) }
-    if place.tx != unit.tx { p["tx"] = num(place.tx) }
-    if place.ty != unit.ty { p["ty"] = num(place.ty) }
-    var o: [String: Any] = ["type": "param", "template": template, "place": p, "w": num(w), "h": num(h)]
+    var o: [String: Any] = ["type": "param", "template": template, "place": place.stored, "w": num(w), "h": num(h)]
     if !v.isEmpty { o["v"] = v.map(num) }
     return o
   }
 }
 
 extension Affine {
+  /// As kotlinx writes it: the parts that aren't the identity's.
+  init(stored: Any?) {
+    let p = stored as? [String: Any] ?? [:]
+    func f(_ k: String, _ d: Float) -> Float { (p[k] as? NSNumber)?.floatValue ?? d }
+    self.init(a: f("a", 1), b: f("b", 0), c: f("c", 0), d: f("d", 1), tx: f("tx", 0), ty: f("ty", 0))
+  }
+
+  var stored: [String: Any] {
+    var p: [String: Any] = [:]
+    func put(_ k: String, _ x: Float, _ usual: Float) {
+      if x != usual { p[k] = Double("\(x)") ?? Double(x) }
+    }
+    put("a", a, 1)
+    put("b", b, 0)
+    put("c", c, 0)
+    put("d", d, 1)
+    put("tx", tx, 0)
+    put("ty", ty, 0)
+    return p
+  }
+
   static func rotation(_ angle: Float) -> Affine {
     let c = cosf(angle), s = sinf(angle)
     return Affine(a: c, b: s, c: -s, d: c)

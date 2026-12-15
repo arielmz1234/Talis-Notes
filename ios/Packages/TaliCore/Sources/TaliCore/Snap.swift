@@ -716,6 +716,8 @@ extension ShapeGeometry {
     case let .param(p):
       // A shape with joints snaps like the drawing it shows.
       return p.drawn().snapFeatures()
+    case let .function(f):
+      return ShapeGeometry.group(f.snapParts).snapFeatures()
     case let .group(parts, _):
       // Engineering symbols: their outlines, ground lines and arrows snap; the hatching under a
       // support (five or more short plain lines) doesn't, or its ends would catch on everything.

@@ -49,7 +49,15 @@ enum ShapeSettings {
   /// The starred subjects' shapes, which hold-to-shape matches as well as hers.
   static var starredShapes: [PackShape] {
     let ids = starred(from: store.string(forKey: Key.starredPacks) ?? "")
-    return ShapePacks.all.filter { ids.contains($0.id) }.flatMap(\.shapes)
+    // Functions are only picked: a wavy line held at its end isn't meant as a sine.
+    return ShapePacks.all.filter { ids.contains($0.id) && $0.id != ShapePacks.functionsId }.flatMap(\.shapes)
+  }
+
+  /// Functions are in the Shapes panel from the start: starred once, as the app opens. Taken out, they stay out.
+  static func starFunctionsOnce() {
+    guard !store.bool(forKey: "functionsStarred") else { return }
+    store.set(list(of: starred(from: store.string(forKey: Key.starredPacks) ?? "").union([ShapePacks.functionsId])), forKey: Key.starredPacks)
+    store.set(true, forKey: "functionsStarred")
   }
 
   // MARK: The Shapes tool's style
@@ -106,5 +114,8 @@ func subjectName(_ pack: ShapePack) -> String { L("subject_" + pack.id.replacing
 
 /// A subject shape's name in the app's language; a built-in symbol uses its own (Android's `PackShape.title`).
 func subjectShapeName(_ shape: PackShape) -> String {
-  shape.kind.map(shapeName) ?? L("subject_shape_" + shape.id.replacingOccurrences(of: "-", with: "_"))
+  // Functions are called what they're written as, in every language.
+  if shape.typed { return L("your_own_function") }
+  if shape.function != nil { return shape.label }
+  return shape.kind.map(shapeName) ?? L("subject_shape_" + shape.id.replacingOccurrences(of: "-", with: "_"))
 }

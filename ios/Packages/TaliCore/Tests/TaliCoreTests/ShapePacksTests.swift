@@ -34,7 +34,7 @@ struct ShapePacksTests {
   }
 
   @Test func everySubjectHasShapesWithUniqueIds() {
-    #expect(ShapePacks.all.count == 11)
+    #expect(ShapePacks.all.count == 12)
     let ids = shapes.map(\.id)
     #expect(ids.count == Set(ids).count)
     for pack in ShapePacks.all { #expect(pack.shapes.count >= 5, "\(pack.name)") }
@@ -63,7 +63,7 @@ struct ShapePacksTests {
 
   @Test func boxShapesStayInTheirBox() throws {
     let p0 = Pt(50, 50), p1 = Pt(250, 170)
-    for s in shapes where s.mode != .line && s.kind == nil {
+    for s in shapes where s.mode != .line && s.kind == nil && s.function == nil {
       let g = s.create(p0, p1)
       let b = try #require(Rect.around(points(g, 1)), "\(s.label)")
       // Arrowheads and a speech bubble's tail may reach a little past.

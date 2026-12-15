@@ -14,6 +14,7 @@ struct SelectionMenu: View {
   @Binding var more: Bool
   var onSaveShape: () -> Void = {}
   var onCrop: () -> Void = {}
+  var onEditFunction: (String) -> Void = { _ in }
   var onCommand: (CanvasCommand) -> Void
   @Environment(\.tali) private var c
   /// Colour or Thickness, dropped down under the row (one at a time).
@@ -29,7 +30,7 @@ struct SelectionMenu: View {
 
   /// How wide the folded buttons are (copy to the arrow): the menu is placed by it, so opening
   /// keeps its left side and the arrow where they were and grows to the right.
-  static func foldedWidth(_ info: SelectionInfo) -> CGFloat { CGFloat(info.croppable ? 6 : 5) * button + arrow }
+  static func foldedWidth(_ info: SelectionInfo) -> CGFloat { CGFloat(info.croppable || info.functionId != nil ? 6 : 5) * button + arrow }
 
   private static func restCount(_ info: SelectionInfo) -> Int {
     5 + (!info.hasImage || info.count > 1 ? 1 : 0) + (info.lineSize != nil ? 1 : 0) + (info.textId != nil ? 1 : 0) + (info.hasDrawing ? 1 : 0)
@@ -89,6 +90,10 @@ struct SelectionMenu: View {
     HStack(spacing: 0) {
       // A picture: cropping first, as it's what's most often wanted right after adding one.
       if info.croppable { ToolIcon(system: "crop", label: L("crop"), action: onCrop).accessibilityIdentifier("selection-crop") }
+      // A typed function: its card again.
+      if let id = info.functionId {
+        ToolIcon(system: "pencil", label: L("edit_function")) { onEditFunction(id) }.accessibilityIdentifier("selection-edit-function")
+      }
       ToolIcon(system: "doc.on.doc", label: L("copy_hold_anywhere_to_paste_it")) { onCommand(.copySelection) }.accessibilityIdentifier("selection-copy")
       ToolIcon(system: "scissors", label: L("cut_hold_anywhere_to_paste_it")) { onCommand(.cutSelection) }.accessibilityIdentifier("selection-cut")
       ToolIcon(system: "plus.square.on.square", label: L("duplicate")) { onCommand(.duplicateSelection) }.accessibilityIdentifier("selection-duplicate")
@@ -231,6 +236,7 @@ struct SelectionMenuLayer: View {
   var bottomInset: CGFloat = 0
   var onSaveShape: () -> Void = {}
   var onCrop: () -> Void = {}
+  var onEditFunction: (String) -> Void = { _ in }
   var onCommand: (CanvasCommand) -> Void
   @State private var more = false
   @State private var height: CGFloat = 52
@@ -259,7 +265,7 @@ struct SelectionMenuLayer: View {
         .allowsHitTesting(false)
       // Equatable: while the page scrolls only its place changes, so its buttons (and their glass)
       // aren't built again every frame, which made scrolling with something picked up stutter.
-      SelectionMenu(info: info, maxWidth: geo.size.width - 2 * gap, more: $more, onSaveShape: onSaveShape, onCrop: onCrop, onCommand: onCommand)
+      SelectionMenu(info: info, maxWidth: geo.size.width - 2 * gap, more: $more, onSaveShape: onSaveShape, onCrop: onCrop, onEditFunction: onEditFunction, onCommand: onCommand)
         .equatable()
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .frame(width: width, alignment: .leading)
