@@ -866,4 +866,26 @@
     <string name="pdf_unreadable">It closed while reading a PDF. That PDF now shows from its page pictures, so it can\'t close the app again.</string>
     <string name="pdf_unreadable_adding">It closed while adding “%1$s”: this device can\'t read that PDF. Your notebooks are saved.</string>
     <string name="tap_where_the_text_goes">Tap where the text goes, or drag to set its width</string>
+    <string name="subject_functions">Functions</string>
+    <string name="your_own_function">Your own function</string>
+    <string name="edit_function">Edit function</string>
+    <string name="draw_function">Draw</string>
+    <string name="function_start">Write a function of x</string>
+    <string name="function_unfinished">Something is missing: fill the empty boxes and finish the last part.</string>
+    <string name="function_bracket">A bracket is missing its other half.</string>
+    <string name="function_unknown_n">“%1$s” can\'t be used here: write the function with x.</string>
+    <string name="function_equation">Write it as y = and then the function.</string>
+    <string name="function_nowhere">This function has no values to draw.</string>
+    <string name="key_backspace">Delete back</string>
+    <string name="key_cursor_left">Cursor left</string>
+    <string name="key_cursor_right">Cursor right</string>
+    <string name="key_clear">Clear</string>
+    <string name="choose_a_folder">Choose a folder</string>
+    <string name="where_should_n_go">Where should “%1$s” go?</string>
+    <string name="where_should_n_files_go">Where should these %1$d files go?</string>
+    <string name="add_here">Add</string>
+    <string name="n_conflict">%1$s (conflict)</string>
+    <string name="n_conflict_n">%1$s (conflict %2$d)</string>
+    <string name="conflict_found_in_n">Backup conflict found. “%1$s” was changed on two devices, so both versions were kept.</string>
+    <string name="conflicts_found_n">Backup conflicts found. %1$d notebooks were changed on two devices, so both versions of each were kept.</string>
 </resources>

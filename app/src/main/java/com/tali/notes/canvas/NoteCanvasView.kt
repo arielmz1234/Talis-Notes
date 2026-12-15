@@ -146,6 +146,8 @@ data class SelectionInfo(
   val hasDrawing: Boolean = true,
   val rotatable: Boolean = false,
   val textId: String? = null,
+  /** One function she typed ([com.tali.notes.model.FunctionShape]), which can be typed again. */
+  val functionId: String? = null,
   /** The colour of the first coloured item, for marking it in the style menu. */
   val color: Int? = null,
   /** Thickness and line style of the first stroke or shape, or null when there are none. */
@@ -3030,7 +3032,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val id = strokeId ?: return
     if (Geo.pathLength(strokePoints) * camera.scale < 24f * density) return
     // Her own shapes and the shapes of the subjects she starred (not every subject's).
-    val packs = com.tali.notes.model.ShapePacks.all.filter { it.id in settings.starredPacks }.flatMap { it.shapes }
+    val packs = com.tali.notes.model.ShapePacks.all.filter { it.id in settings.starredPacks && it.id != com.tali.notes.model.ShapePacks.FUNCTIONS }.flatMap { it.shapes }
     var geometry = ShapeRecognizer.recognize(strokePoints, settings.customShapes, packs) ?: return
     // A line drawn from another shape starts exactly on it.
     snapTargets = gatherSnapTargets(emptySet())
@@ -4229,6 +4231,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         selection.any { it !is ImageItem && it !is TextItem },
         canRotateSelection(),
         textId = (selection.singleOrNull() as? TextItem)?.id,
+        functionId = (selection.singleOrNull() as? ShapeItem)?.takeIf { (it.geometry as? com.tali.notes.model.FunctionShape)?.isCustom == true && !it.locked }?.id,
         color = selection.firstNotNullOfOrNull { (it as? InkItem)?.color ?: (it as? ShapeItem)?.color?.or(0xFF shl 24) ?: (it as? TextItem)?.color },
         lineSize = selection.firstNotNullOfOrNull { (it as? InkItem)?.size ?: (it as? ShapeItem)?.size },
         line = selection.firstNotNullOfOrNull { (it as? InkItem)?.line ?: (it as? ShapeItem)?.line },
@@ -4288,6 +4291,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       is TriangleShape -> g.turn
       is GroupShape -> g.turn
       is com.tali.notes.model.ParamShape -> g.place.mapAngle(0f)
+      is com.tali.notes.model.FunctionShape -> g.place.mapAngle(0f)
       is CurveShape -> (g.points.last() - g.points.first()).angle()
       else -> null
     }
@@ -4457,6 +4461,35 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     d.commit(Change(emptyList(), listOf(frame)))
     selectShape(frame)
   }
+
+  /** Puts the function she typed in the middle of what's on screen (on its page), drawn in the Shapes tool's style and picked up. */
+  fun insertFunction(text: String) {
+    val d = doc ?: return
+    val view = camera.visibleWorld(width, height)
+    val clear = view.copy(top = view.top + topClearance / camera.zoom)
+    val page = pageCount?.let { n -> pageLayout.rect(pageLayout.indexAt(clear.center.y).coerceIn(0, n - 1)) }
+    val seen = if (page == null) clear else Rect(max(clear.left, page.left), max(clear.top, page.top), min(clear.right, page.right), min(clear.bottom, page.bottom)).takeIf { it.width > 1f && it.height > 1f } ?: page
+    val width = min(seen.width * 0.6f, FUNCTION_MAX)
+    val geometry = com.tali.notes.model.FunctionShape.custom(text, seen.center, width) ?: return
+    val look = settings.shapeLook
+    val item = ShapeItem(d.newId(), d.nextZ(), PenType.FINELINER, look.outlineArgb, look.size, geometry, line = look.line)
+    d.commit(Change(emptyList(), listOf(item)))
+    selectSingle(item)
+  }
+
+  /** The function in [id], typed again: same place, size and style. */
+  fun retypeFunction(id: String, text: String) {
+    val d = doc ?: return
+    val old = d[id] as? ShapeItem ?: return
+    val before = old.geometry as? com.tali.notes.model.FunctionShape ?: return
+    if (before.text == text) return
+    val item = old.withGeometry(before.retyped(text) ?: return)
+    d.commit(Change(listOf(old), listOf(item)))
+    selectSingle(item)
+  }
+
+  /** What was typed for the function in [id]. */
+  fun functionText(id: String): String? = ((doc?.get(id) as? ShapeItem)?.geometry as? com.tali.notes.model.FunctionShape)?.text
 
   fun duplicateSelection() {
     val d = doc ?: return
@@ -6958,6 +6991,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
     /** How far a rectangle drawn round a selection stands clear of it (world units, ~2 mm). */
     private const val FRAME_GAP = 12f
+
+    /** The widest a typed function starts out (about half an A4 page). */
+    private const val FUNCTION_MAX = 640f
   }
 }
 

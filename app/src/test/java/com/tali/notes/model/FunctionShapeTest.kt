@@ -1,0 +1,180 @@
+package com.tali.notes.model
+
+import com.tali.notes.data.ItemCodec
+import com.tali.notes.geometry.Affine
+import com.tali.notes.geometry.Pt
+import java.awt.BasicStroke
+import java.awt.Color
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.sin
+import kotlin.math.sqrt
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Reading a typed function, editing it, and the curves drawn from it. */
+class FunctionShapeTest {
+  private fun at(text: String, x: Double): Double = MathReader.read(text).let { r -> r.function?.at(x) ?: error("$text: ${r.problem} ${r.detail}") }
+
+  private fun same(want: Double, text: String, x: Double) = assertEquals("$text at $x", want, at(text, x), 1e-9)
+
+  @Test
+  fun readsWhatSheTypes() {
+    same(9.0, "x^{2}", 3.0)
+    same(-9.0, "−x^{2}", 3.0)
+    same(2 * 3 + 1.0, "2x+1", 3.0)
+    same(3 * sin(3.0), "xsinx", 3.0)
+    same(sin(6.0), "sin(2x)", 3.0)
+    same(0.5, "\\f{1}{x}", 2.0)
+    same(sqrt(5.0), "\\r{}{x+2}", 3.0)
+    same(2.0, "\\r{3}{x}", 8.0)
+    same(-2.0, "\\r{3}{x}", -8.0)
+    same(exp(-2.0), "e^{−x}", 2.0)
+    same(ln(4.0), "ln(x)", 4.0)
+    same(3.0, "\\l{2}(x)", 8.0)
+    same(2.0, "log(x)", 100.0)
+    same(4.0, "\\a{x}", -4.0)
+    same(PI * 2, "2π", 1.0)
+    same(4.0, "y=x+1", 3.0)
+    same(4.0, "f(x)=x+1", 3.0)
+    assertTrue(at("\\r{}{x}", -1.0).isNaN())
+  }
+
+  @Test
+  fun saysWhatsWrong() {
+    fun problem(t: String) = FunctionShape.problem(t).problem
+    assertEquals(MathProblem.EMPTY, problem(""))
+    assertEquals(MathProblem.UNFINISHED, problem("x+"))
+    assertEquals(MathProblem.UNFINISHED, problem("x^{}"))
+    assertEquals(MathProblem.BRACKET, problem("(x+1"))
+    assertEquals(MathProblem.EQUATION, problem("x^{2}+y^{2}=1"))
+    assertEquals(MathProblem.UNKNOWN, problem("a+x"))
+    assertEquals(MathProblem.NOWHERE, problem("\\r{}{−1−x^{2}}"))
+    assertNull(problem("sin(x)"))
+  }
+
+  @Test
+  fun keysWriteRealMath() {
+    val e = MathEditor()
+    e.type("x")
+    e.power("2")
+    e.type("+")
+    e.piece(MathNode.fraction())
+    e.type("1")
+    e.right()
+    e.type("x")
+    assertEquals("x^{2}+\\f{1}{x}", e.text)
+    // It reads back as it was written, and backspace takes it apart again.
+    assertEquals(e.text, MathEditor(e.text).text)
+    repeat(20) { e.backspace() }
+    assertEquals("", e.text)
+  }
+
+  @Test
+  fun pullingTheStretchDotShowsMoreOfTheAxisAtTheSameScale() {
+    for (k in FunctionKind.entries) {
+      val s = k.create(Pt(0f, 0f), Pt(120f, 100f))
+      val dot = s.handles()[0]
+      val more = s.withHandle(0, Pt(dot.x + if (k.growsLeft) -12f else 12f, dot.y)) as FunctionShape
+      assertTrue("${k.id} reaches further", more.v[0] > s.v[0] || s.v[0] == k.most)
+      assertEquals(s.kx, more.kx, 1e-4f)
+      assertEquals(s.ky, more.ky, 1e-4f)
+      assertEquals("the origin stays", s.place, more.place)
+      // Dropped where it is, nothing creeps.
+      val still = s.withHandle(0, dot) as FunctionShape
+      assertEquals(k.id, s.v[0], still.v[0], s.v[0] * 1e-3f)
+    }
+  }
+
+  @Test
+  fun wavesHaveAHeightAndAWavelength() {
+    for (k in listOf(FunctionKind.SIN, FunctionKind.COS, FunctionKind.TAN)) {
+      val s = k.create(Pt(0f, 0f), Pt(200f, 60f))
+      assertEquals(3, s.handles().size)
+      val wide = s.bounds(0f).width
+      val (_, height, length) = s.handles()
+      val tall = s.withHandle(1, Pt(height.x, height.y - 20f)) as FunctionShape
+      assertTrue(abs(tall.ky) > abs(s.ky))
+      // (tan's outer pieces lean in a little when they are steeper.)
+      if (k != FunctionKind.TAN) assertEquals("as long as before", wide, tall.bounds(0f).width, 1.5f)
+      val shorter = s.withHandle(2, Pt(s.place.tx + (length.x - s.place.tx) * 0.6f, length.y)) as FunctionShape
+      assertTrue("more waves in the same length", shorter.v[0] > s.v[0])
+      if (k != FunctionKind.TAN) assertEquals(wide, shorter.bounds(0f).width, 1.5f)
+    }
+  }
+
+  @Test
+  fun jumpsAreNeverJoined() {
+    // 1/x and tan have pieces; no drawn line crosses from one to the next.
+    assertEquals(2, FunctionKind.INVERSE.create(Pt(0f, 0f), Pt(100f, 100f)).curve().size)
+    assertEquals(3, FunctionKind.TAN.create(Pt(0f, 0f), Pt(100f, 100f)).curve().size)
+    assertEquals(2, FunctionShape.custom("\\f{1}{x}", Pt(0f, 0f), 300f)!!.curve().size)
+  }
+
+  @Test
+  fun aPeakIsNeverCut() {
+    for (t in listOf("\\f{x}{x^{2}+1}", "sin(2x)", "3cos(x+1)", "x^{3}−4x", "e^{−(x−1)^{2}}")) {
+      val s = FunctionShape.custom(t, Pt(300f, 200f), 300f)!!
+      for (reach in listOf(1f, 1.31f, 1.79f, 2.3f)) assertEquals("$t × $reach", 1, s.copy(v = listOf(s.v[0] * reach)).curve().filter { it.size > 1 }.let { if (t.startsWith("x^")) 1 else it.size })
+    }
+  }
+
+  @Test
+  fun aTypedFunctionIsStoredAndTypedAgainInPlace() {
+    val s = FunctionShape.custom("x^{2}", Pt(300f, 200f), 300f)!!.transformed(Affine.translate(10f, 20f)) as FunctionShape
+    val json = ItemCodec.json.encodeToString(ShapeGeometry.serializer(), s)
+    assertEquals(s, ItemCodec.json.decodeFromString(ShapeGeometry.serializer(), json))
+    val again = s.retyped("x^{3}")!!
+    assertEquals(s.place, again.place)
+    assertEquals(s.kx, again.kx, 1e-3f)
+    assertNull(s.retyped("x+"))
+    assertNotNull(again.handles().single())
+  }
+
+  /** Every function and a few typed ones on one sheet (app/build/functions.png), dots in red. */
+  @Test
+  fun sheet() {
+    val cell = 190
+    val typed = listOf("x^{2}", "sin(2x)", "\\f{1}{x}", "\\r{}{x}", "\\f{x^{2}−1}{x+2}", "e^{−x^{2}}", "ln(x)", "y=3x+2", "x^{3}−4x", "tan(x)", "\\a{x}−2", "2^{x}")
+    val img = BufferedImage(7 * cell, 8 * cell, BufferedImage.TYPE_INT_RGB)
+    val g = img.createGraphics()
+    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+    g.color = Color.WHITE
+    g.fillRect(0, 0, img.width, img.height)
+    fun draw(s: ShapeGeometry, dots: Boolean = true) {
+      g.color = Color(40, 40, 60)
+      g.stroke = BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+      s.paths(2f).forEach { p -> for (i in 1 until p.size) g.draw(java.awt.geom.Line2D.Float(p[i - 1].x, p[i - 1].y, p[i].x, p[i].y)) }
+      g.color = Color(220, 40, 60)
+      if (dots) s.handles().forEach { g.fillOval(it.x.toInt() - 3, it.y.toInt() - 3, 7, 7) }
+    }
+    FunctionKind.entries.forEachIndexed { i, k ->
+      val x = i % 7 * cell + 25f
+      val y = i / 7 * cell + 25f
+      draw(k.create(Pt(x, y), Pt(x + 140, y + 120)))
+      // Its tile.
+      draw(k.icon.transformed(Affine.translate(i % 7 * cell + 60f, 4 * cell + i / 7 * cell / 2 + 60f)), dots = false)
+    }
+    typed.forEachIndexed { i, t ->
+      draw(FunctionShape.custom(t, Pt(i % 6 * 215f + 115f, 2 * cell + i / 6 * cell + cell / 2f), 130f)!!)
+    }
+    // sin pulled out, and made taller with a shorter wave.
+    val s = FunctionKind.SIN.create(Pt(30f, 5f * cell + 60), Pt(170f, 5f * cell + 140))
+    draw(s.withHandle(0, Pt(620f, 0f)))
+    val s2 = FunctionKind.SIN.create(Pt(680f, 5f * cell + 60), Pt(1180f, 5f * cell + 140))
+    draw(s2.withHandle(2, Pt(1000f, 0f)))
+    listOf(60f, 160f, 360f).forEachIndexed { i, w -> draw(ShapeKind.DIMENSION.create(Pt(40f + i * 250f, 6f * cell + 60), Pt(40f + i * 250f + w, 6f * cell + 60))) }
+    draw(ShapeKind.DIMENSION.create(Pt(900f, 6f * cell + 20), Pt(1020f, 6f * cell + 140)))
+    draw(ShapeKind.DIMENSION.create(Pt(1150f, 6f * cell + 20), Pt(1150f, 6f * cell + 140)))
+    ImageIO.write(img, "png", File("build/functions.png"))
+  }
+}

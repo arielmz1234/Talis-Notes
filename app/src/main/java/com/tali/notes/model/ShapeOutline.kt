@@ -23,9 +23,7 @@ object ShapeOutline {
 
   /** The lines of [geometry] drawn [size] thick in [line] style. */
   fun pieces(geometry: ShapeGeometry, size: Float, line: LineStyle): List<Piece> {
-    val paths = geometry.paths(size).filter { it.size >= 2 }
-    val parts = if (line == LineStyle.SOLID) paths else paths.flatMap { StrokeFactory.dashes(it, size, line) }
-    return parts.map { p ->
+    return StrokeFactory.lines(geometry, size, line).map { p ->
       val closed = p.size >= 4 && p.first().dist(p.last()) < 0.01f
       Piece(if (closed) p.dropLast(1) else p, closed)
     }

@@ -104,9 +104,11 @@ data class AppSettings(
   val customShapes: List<CustomShape> = emptyList(),
   /**
    * Subjects whose shapes she starred ([com.tali.notes.model.ShapePacks]): they join the Shapes
-   * panel and hold-to-shape. None at first: the panel starts with the standard shapes and hers.
+   * panel and hold-to-shape (Functions only the panel). Functions is starred from the start, the rest aren't.
    */
   val starredPacks: Set<String> = emptySet(),
+  /** The Functions subject was starred for her once ([migrated]), so it's seen; taking the star off is then kept. */
+  val functionsStarred: Boolean = false,
   /** Paper backgrounds she made (pictures or designed patterns), offered in every notebook. */
   val customPapers: List<CustomPaper> = emptyList(),
   /** The paper new notebooks start with when it's one of hers, otherwise [defaultPaper]. */
@@ -188,6 +190,7 @@ data class AppSettings(
     if (s.pens.any { it.type == PenType.PENCIL }) {
       s = s.copy(pens = s.pens.map { if (it.type == PenType.PENCIL) it.copy(type = PenType.FOUNTAIN) else it })
     }
+    if (!s.functionsStarred) s = s.copy(functionsStarred = true, starredPacks = s.starredPacks + com.tali.notes.model.ShapePacks.FUNCTIONS)
     // Every pen needs its own id (a change to one pen, like a star, must not reach the others).
     if (s.pens.map { it.id }.toSet().size != s.pens.size) {
       val seen = HashSet<String>()
@@ -243,7 +246,7 @@ class SettingsStore(context: Context) {
   val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
   private fun load(): AppSettings =
-    prefs.getString("json", null)?.let { runCatching { ItemCodec.json.decodeFromString(AppSettings.serializer(), it).migrated() }.getOrNull() } ?: AppSettings()
+    prefs.getString("json", null)?.let { runCatching { ItemCodec.json.decodeFromString(AppSettings.serializer(), it).migrated() }.getOrNull() } ?: AppSettings().migrated()
 
   fun update(transform: (AppSettings) -> AppSettings) {
     val next = transform(_settings.value)

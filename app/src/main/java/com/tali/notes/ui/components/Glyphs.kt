@@ -171,18 +171,18 @@ fun ShapeIcon(kind: ShapeKind, color: Color, modifier: Modifier = Modifier, size
   }
 }
 
-/** Any shape geometry (such as one of her saved shapes), scaled to fit the icon. */
+/** Any shape geometry (such as one of her saved shapes), scaled to fit the icon; [unit] gives it a fixed scale instead (so lettering is one size). */
 @Composable
-fun GeometryIcon(geometry: ShapeGeometry, color: Color, modifier: Modifier = Modifier, size: Dp = 30.dp) {
+fun GeometryIcon(geometry: ShapeGeometry, color: Color, modifier: Modifier = Modifier, size: Dp = 30.dp, unit: Dp? = null) {
   Canvas(modifier.size(size)) {
     val s = this.size.width
     val m = s * 0.12f
     val paths = geometry.paths(CustomShape.REFERENCE_PEN)
     val box = Rect.around(paths.flatten()) ?: return@Canvas
-    val k = (s - 2 * m) / maxOf(box.width, box.height, 1f)
+    val k = unit?.toPx() ?: ((s - 2 * m) / maxOf(box.width, box.height, 1f))
     val ox = (s - box.width * k) / 2f - box.left * k
     val oy = (s - box.height * k) / 2f - box.top * k
-    val stroke = Stroke(width = s * 0.055f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val stroke = Stroke(width = if (unit != null) 1.7.dp.toPx() else s * 0.055f, cap = StrokeCap.Round, join = StrokeJoin.Round)
     paths.forEach { pts ->
       if (pts.size < 2) return@forEach
       val path = Path().apply {

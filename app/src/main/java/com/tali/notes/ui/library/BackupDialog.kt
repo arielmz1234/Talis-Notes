@@ -88,7 +88,7 @@ fun BackupDialog(onDismiss: () -> Unit) {
       if (r.restored.isNotEmpty()) add(later(R.string.sync_n_brought_back, r.restored.size))
       (r.foldersChanged - r.goneFolders).size.takeIf { it > 0 }?.let { add(later(R.string.sync_n_folders_changed, it)) }
     }
-    return if (parts.isEmpty()) later(R.string.everything_in_the_backup_was_already) else parts.joinToString(", ") + "."
+    return (if (parts.isEmpty()) later(R.string.everything_in_the_backup_was_already) else parts.joinToString(", ") + ".") + conflictWords(r.conflicts).let { if (it.isEmpty()) "" else " $it" }
   }
 
   fun run(label: String, from: String = "file", block: suspend () -> String) {

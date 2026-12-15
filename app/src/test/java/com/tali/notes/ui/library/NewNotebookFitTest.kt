@@ -26,7 +26,7 @@ class NewNotebookFitTest {
   fun landscape() {
     rule.setContent {
       TaliTheme(darkTheme = false) {
-        NewNotebookDialog(AppSettings(), folderName = "Statics", defaultCover = 0xFF9B6BF2.toInt(), onDismiss = {}, importImage = { null }, onAddPaper = {}, onRemovePaper = {}, onCreate = {})
+        NewNotebookDialog(AppSettings(), defaultCover = 0xFF9B6BF2.toInt(), onDismiss = {}, importImage = { null }, onAddPaper = {}, onRemovePaper = {}, onCreate = {})
       }
     }
     rule.waitForIdle()

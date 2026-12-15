@@ -192,6 +192,8 @@ data class NewNotebook(
   val cover: Int,
   /** A4 pages on their side. */
   val landscape: Boolean = false,
+  /** The folder it goes into; null for none. */
+  val folderId: String? = null,
 )
 
 /**
@@ -201,9 +203,11 @@ data class NewNotebook(
 @Composable
 fun NewNotebookDialog(
   settings: AppSettings,
-  folderName: String? = null,
-  /** What it's called if she leaves the name empty (shown as the hint). */
-  suggestedName: String = com.tali.notes.english(R.string.new_notebook),
+  /** Her folders, to choose where it goes; it starts on the one open in the library ([startFolder], null for No folder). */
+  folders: List<com.tali.notes.data.Folder> = emptyList(),
+  startFolder: String? = null,
+  /** What it's called in a folder if she leaves the name empty (shown as the hint). */
+  nameFor: (String?) -> String = { com.tali.notes.english(R.string.new_notebook) },
   defaultCover: Int,
   onDismiss: () -> Unit,
   importImage: suspend (android.net.Uri) -> String?,
@@ -213,6 +217,8 @@ fun NewNotebookDialog(
 ) {
   val c = Tali.colors
   var title by remember { mutableStateOf(TextFieldValue("")) }
+  var folder by remember { mutableStateOf(startFolder) }
+  val suggestedName = remember(folder) { nameFor(folder) }
   var paper by remember { mutableStateOf(settings.defaultPaper) }
   var custom by remember { mutableStateOf(settings.defaultCustomPaper?.takeIf { id -> settings.customPapers.any { it.id == id } }) }
   var paged by remember { mutableStateOf(settings.defaultPaged) }
@@ -220,19 +226,15 @@ fun NewNotebookDialog(
   var landscape by remember { mutableStateOf(settings.defaultLandscape) }
   var cover by remember { mutableIntStateOf(defaultCover) }
   var makingPaper by remember { mutableStateOf(false) }
-  val create = { onCreate(NewNotebook(title.text.ifBlank { suggestedName }, paper, custom, paged, dark, cover, landscape = paged && landscape)) }
+  val create = { onCreate(NewNotebook(title.text.ifBlank { suggestedName }, paper, custom, paged, dark, cover, landscape = paged && landscape, folderId = folder)) }
   DialogCard(onDismiss, width = 640) {
     // The choices scroll and give way first, so Cancel and Create below always fit on screen.
     Column(if (LocalWholeCard.current) Modifier else Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-      Row(verticalAlignment = Alignment.Top) {
-        Column(Modifier.weight(1f)) {
-          Text(stringResource(R.string.new_notebook), style = MaterialTheme.typography.titleLarge, color = c.ink)
-          if (folderName != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(stringResource(R.string.in_n, folderName), style = MaterialTheme.typography.bodyMedium, color = c.inkMuted)
-          }
-        }
-        com.tali.notes.ui.components.DriftingCloud(width = 64.dp, variant = 2, driftDp = 4f)
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        com.tali.notes.ui.components.FitText(stringResource(R.string.new_notebook), style = MaterialTheme.typography.titleLarge, color = c.ink, modifier = Modifier.weight(1f).padding(end = 10.dp))
+        // Where it goes, beside the title (nothing to choose without folders).
+        if (folders.isNotEmpty()) FolderButton(folders, folder) { folder = it }
+        else com.tali.notes.ui.components.DriftingCloud(width = 64.dp, variant = 2, driftDp = 4f)
       }
       Spacer(Modifier.height(10.dp))
       // Done on the keyboard just puts the keyboard away: she keeps choosing the paper and the

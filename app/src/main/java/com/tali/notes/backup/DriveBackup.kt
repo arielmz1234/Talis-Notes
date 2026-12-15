@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -244,7 +245,7 @@ object DriveBackup {
   private const val DEVICE = "device"
 
   /** This install's own id, so a device never pulls back what it sent itself. */
-  private fun deviceId(context: Context): String {
+  internal fun deviceId(context: Context): String {
     val p = prefs(context)
     return p.getString("device", null) ?: java.util.UUID.randomUUID().toString().also { p.edit().putString("device", it).apply() }
   }
@@ -265,10 +266,29 @@ object DriveBackup {
   /** A file in the backup folder, and what it holds (null kind: not one of ours, like the old single backup). */
   private class Remote(val id: String, val name: String, val kind: String?, val notebook: String?, val updated: Long? = null, val device: String? = null)
 
+  /**
+   * Backing up, catching up and restoring take turns: each reads what's on Drive, then changes it or
+   * what's here. Two at once could send a notebook over a version that had only just been read.
+   */
+  private val turn = kotlinx.coroutines.sync.Mutex()
+
+  /**
+   * The first time histories are kept: what this device last sent is the version its notebooks on
+   * Drive grew out of (see [com.tali.notes.data.compareVersions]).
+   */
+  private suspend fun seedHistory(context: Context) {
+    val p = prefs(context)
+    if (p.getBoolean("history", false)) return
+    for ((id, s) in sent(context)) s.sig.substringBefore('|').toLongOrNull()?.let { context.talisApp.repository.shared(id, it, null) }
+    p.edit().putBoolean("history", true).apply()
+  }
+
   private fun fileName(title: String) = title.ifBlank { "Untitled" }.replace('/', '-').replace('\\', '-')
 
   /** Backs up every notebook that changed, her settings and folders, and the PDFs if she wants them. */
-  suspend fun backupNow(context: Context, token: String) =
+  suspend fun backupNow(context: Context, token: String) = turn.withLock { sendAll(context, token) }
+
+  private suspend fun sendAll(context: Context, token: String) =
     withContext(Dispatchers.IO) {
       save(context) { it.copy(running = true) }
       val app = context.talisApp
@@ -278,9 +298,17 @@ object DriveBackup {
       try {
         // Cleared first: an edit made during the upload marks it again.
         prefs(context).edit().putBoolean("dirty", false).apply()
-        repo.snapshotDatabase(snapshot)
+        seedHistory(context)
         val folder = findOrCreateFolder(token)
         val remote = listFolder(token, folder)
+        // A version another device sent that isn't in ours comes in first (changed on both: both are
+        // kept), so sending never covers it up.
+        var news = NotesRepository.MergeResult(0, 0, 0, emptySet())
+        val waiting = mutableSetOf<String>()
+        val mineNow = (repo.notebooks.value + repo.trash.value).map { it.id }.toSet()
+        for (r in remote) if (r.kind == NOTEBOOK && r.notebook in mineNow) bringIn(context, token, r, waiting)?.let { news += it }
+        finishBringing(news)
+        repo.snapshotDatabase(snapshot)
         val sent = sent(context)
         val pdfOn = app.settings.settings.value.drivePdf
         val me = deviceId(context)
@@ -301,11 +329,20 @@ object DriveBackup {
           val before = sent[nb.id]
           val changed = before?.sig != sig
           val zip = remote.firstOrNull { it.kind == NOTEBOOK && it.notebook == nb.id }
+          // Open on screen while Drive has another device's change: both are dealt with once she closes it.
+          if (nb.id in waiting) continue
           val pdf = remote.firstOrNull { it.kind == PDF && it.notebook == nb.id }
           val name = fileName(nb.title)
-          if (changed || zip == null) {
-            tmp.outputStream().use { BackupArchive.writeNotebook(context, snapshot, nb.id, it) }
+          if (changed || zip == null || zip.updated != null && zip.updated != nb.updated) {
+            val version = tmp.outputStream().use { BackupArchive.writeNotebook(context, snapshot, nb.id, it) }
+            // Another device may have sent its own since the list was read: leave that for the next round.
+            val now = zip?.let { current(token, it.id) }
+            if (now != null && now.updated != zip.updated && now.updated != nb.updated) {
+              waiting += nb.id
+              continue
+            }
             upload(token, tmp, zip?.id, folder, "$name.zip", BackupArchive.MIME, mapOf(KIND to NOTEBOOK, NOTEBOOK_ID to nb.id, UPDATED to nb.updated.toString(), DEVICE to me))
+            version?.let { repo.shared(nb.id, it.version, it.hash) }
           }
           var pdfSent = false
           if (pdfOn) {
@@ -320,6 +357,10 @@ object DriveBackup {
           sent[nb.id] = Sent(sig, pdfSent)
           // Kept after each notebook, so an interrupted backup carries on where it stopped.
           saveSent(context, sent)
+        }
+        if (waiting.isNotEmpty()) {
+          markDirty(context)
+          if (waiting.any { it != openNotebook }) backupSoon(context, delaySeconds = 60)
         }
         // A notebook this tablet sent and has since erased for good (not just put in Recently deleted):
         // its files go to Drive's trash, where they can still be found for 30 days. Only ones this
@@ -390,8 +431,11 @@ object DriveBackup {
    * Brings the Drive backup back (a new tablet, or after reinstalling): her settings and folders
    * first, then every notebook, each merged in. Older single-file backups still restore.
    */
-  suspend fun restore(context: Context, token: String): NotesRepository.MergeResult =
+  suspend fun restore(context: Context, token: String): NotesRepository.MergeResult = turn.withLock { restoreAll(context, token) }
+
+  private suspend fun restoreAll(context: Context, token: String): NotesRepository.MergeResult =
     withContext(Dispatchers.IO) {
+      seedHistory(context)
       val folder = findFolder(token)
       val remote = folder?.let { listFolder(token, it) }.orEmpty()
       val parts = remote.filter { it.kind == SETTINGS } + remote.filter { it.kind == NOTEBOOK }
@@ -482,7 +526,9 @@ object DriveBackup {
     kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
       try {
         val auth = runCatching { authorize(app) }.getOrNull() as? Auth.Token ?: return@launch
-        val news = syncNow(app, auth.value)
+        // A backup or restore is running: it looks at what's on Drive itself.
+        if (!turn.tryLock()) return@launch
+        val news = try { syncNow(app, auth.value) } finally { turn.unlock() }
         prefs(app).edit().putLong("synced_at", System.currentTimeMillis()).apply()
         report(news)
       } catch (t: Throwable) {
@@ -512,6 +558,65 @@ object DriveBackup {
     if (news.updated + news.trashed.size + news.restored.size + news.goneFolders.size + news.foldersChanged.size > 0) synced.value = news
   }
 
+  /**
+   * Merges notebook file [r] in if it holds a version that isn't in this device's (null when it
+   * doesn't, or it couldn't be read). One open on screen isn't touched underneath her: it goes into
+   * [waiting]. What's here now is marked as sent only when Drive holds just that.
+   */
+  private suspend fun bringIn(context: Context, token: String, r: Remote, waiting: MutableSet<String>): NotesRepository.MergeResult? {
+    val repo = context.talisApp.repository
+    val id = r.notebook ?: return null
+    val at = r.updated ?: return null
+    if (r.device == deviceId(context)) return null
+    val here = (repo.notebooks.value + repo.trash.value).firstOrNull { it.id == id }
+    if (here != null && (here.updated == at || repo.includes(id, at))) return null
+    // An older one already looked at and left as it was.
+    val looked = prefs(context).getString("looked_$id", null)
+    if (here != null && looked == "$at") return null
+    if (id == openNotebook) {
+      waiting += id
+      return null
+    }
+    merging.value = true
+    val result =
+      try {
+        download(token, r.id) { BackupArchive.restore(context, it) }
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+      } catch (e: Throwable) {
+        // One notebook's file failing doesn't stop the others, and it isn't covered up either, unless
+        // it's broken (not a backup at all): then there's nothing in it to keep.
+        if (e is BackupArchive.InvalidBackup && e !is BackupArchive.NewerBackup) {
+          if (here != null) prefs(context).edit().putString("looked_$id", "$at").apply()
+          return null
+        }
+        if (e !is IOException && e !is BackupArchive.InvalidBackup) CrashLog.recovered(context, e)
+        waiting += id
+        return null
+      }
+    prefs(context).edit().putString("looked_$id", "$at").apply()
+    val sent = sent(context)
+    if (id in result.changed && id !in result.resend) {
+      // It now matches Drive: nothing to send back for it.
+      (repo.notebooks.value + repo.trash.value).firstOrNull { it.id == id }?.let { nb -> sent[id] = Sent(signature(nb), sent[id]?.pdf == true) }
+    } else if (id in result.resend) {
+      // Both devices' changes are in it now: send it, and the version kept beside it.
+      sent[id]?.let { sent[id] = Sent("", false) }
+      markDirty(context)
+    }
+    saveSent(context, sent)
+    return result.copy(updated = result.added + result.updated, added = 0, goneFolders = emptySet())
+  }
+
+  /** Says in the library what a merge from elsewhere changed. */
+  internal fun tell(r: NotesRepository.MergeResult) = report(r.copy(updated = r.added + r.updated, added = 0))
+
+  /** The library shows what was brought in. */
+  private fun finishBringing(news: NotesRepository.MergeResult) {
+    report(news)
+    merging.value = false
+  }
+
   private suspend fun syncNow(context: Context, token: String): NotesRepository.MergeResult =
     withContext(Dispatchers.IO) {
       val folder = findFolder(token) ?: return@withContext NotesRepository.MergeResult(0, 0, 0, emptySet())
@@ -530,28 +635,31 @@ object DriveBackup {
           p.edit().putLong("settings_seen", at).apply()
         }
       }
-      val local = (repo.notebooks.value + repo.trash.value).associateBy { it.id }
-      val sent = sent(context)
-      for (r in remote.filter { it.kind == NOTEBOOK && it.notebook != null && it.updated != null }) {
-        val id = r.notebook!!
-        if (id == openNotebook || r.device == me) continue
-        val here = local[id]
+      seedHistory(context)
+      // What's written on an open page changes a notebook's time without the lists hearing of it.
+      repo.refresh()
+      val local = (repo.notebooks.value + repo.trash.value).map { it.id }.toSet()
+      val sent = sent(context).keys
+      val waiting = mutableSetOf<String>()
+      for (r in remote.filter { it.kind == NOTEBOOK && it.notebook != null }) {
         // Sent from here and erased since: its Drive file goes on the next backup, don't bring it back.
-        if (here == null && id in sent) continue
-        if (here != null && here.updated >= r.updated!!) continue
-        // One notebook's file failing doesn't stop the others.
-        merging.value = true
-        val result = runCatching { download(token, r.id) { BackupArchive.restore(context, it) } }.getOrElse { e ->
-          if (e !is IOException && e !is BackupArchive.InvalidBackup) CrashLog.recovered(context, e)
-          continue
-        }
-        news += result.copy(updated = result.added + result.updated, added = 0, goneFolders = emptySet())
-        // It now matches Drive: nothing to send back for it.
-        (repo.notebooks.value + repo.trash.value).firstOrNull { it.id == id }?.let { nb -> sent[id] = Sent(signature(nb), sent[id]?.pdf == true) }
+        if (r.notebook !in local && r.notebook in sent) continue
+        bringIn(context, token, r, waiting)?.let { news += it }
       }
-      saveSent(context, sent)
+      if (news.resend.isNotEmpty()) backupSoon(context)
       news
     }
+
+  /** What Drive holds for one file right now; null when it's gone. */
+  private fun current(token: String, id: String): Remote? {
+    val conn = open("$API/files/$id?fields=${query("id,name,trashed,appProperties")}", token)
+    try {
+      check(conn)
+    } catch (e: NotFound) {
+      return null
+    }
+    return remote(readJson(conn))
+  }
 
   private inline fun <T> download(token: String, id: String, read: (java.io.InputStream) -> T): T {
     val conn = open("$API/files/$id?alt=media", token)
@@ -618,6 +726,18 @@ object DriveBackup {
     return readJson(conn)["id"]!!.jsonPrimitive.content
   }
 
+  private fun remote(o: JsonObject): Remote {
+    val props = o["appProperties"]?.jsonObject
+    return Remote(
+      o["id"]!!.jsonPrimitive.content,
+      o["name"]?.jsonPrimitive?.content.orEmpty(),
+      props?.get(KIND)?.jsonPrimitive?.content,
+      props?.get(NOTEBOOK_ID)?.jsonPrimitive?.content,
+      props?.get(UPDATED)?.jsonPrimitive?.content?.toLongOrNull(),
+      props?.get(DEVICE)?.jsonPrimitive?.content,
+    )
+  }
+
   /** Every file in the backup folder (the app only ever sees its own files). */
   private fun listFolder(token: String, folder: String): List<Remote> {
     val out = mutableListOf<Remote>()
@@ -627,16 +747,7 @@ object DriveBackup {
       val url = "$API/files?q=${query(q)}&spaces=drive&pageSize=1000&fields=${query("nextPageToken,files(id,name,appProperties)")}" + (page?.let { "&pageToken=${query(it)}" } ?: "")
       val res = open(url, token).also(::check).let(::readJson)
       res["files"]?.jsonArray?.forEach { f ->
-        val o = f.jsonObject
-        val props = o["appProperties"]?.jsonObject
-        out += Remote(
-          o["id"]!!.jsonPrimitive.content,
-          o["name"]?.jsonPrimitive?.content.orEmpty(),
-          props?.get(KIND)?.jsonPrimitive?.content,
-          props?.get(NOTEBOOK_ID)?.jsonPrimitive?.content,
-          props?.get(UPDATED)?.jsonPrimitive?.content?.toLongOrNull(),
-          props?.get(DEVICE)?.jsonPrimitive?.content,
-        )
+        out += remote(f.jsonObject)
       }
       page = res["nextPageToken"]?.jsonPrimitive?.content
     } while (page != null)

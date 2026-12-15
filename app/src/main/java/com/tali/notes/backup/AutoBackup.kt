@@ -208,8 +208,10 @@ object AutoBackup {
         try {
           // Cleared first: an edit made while saving marks it again.
           prefs(context).edit().putBoolean("dirty", false).apply()
-          tmp.outputStream().use { BackupArchive.write(context, it) }
+          bringInOthers(context, uri)
+          val made = tmp.outputStream().use { BackupArchive.write(context, it) }
           writeInto(context, uri, tmp)
+          prefs(context).edit().putLong("wrote", made).apply()
           save(context) { it.copy(lastSuccess = System.currentTimeMillis(), error = null, running = false) }
           true
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -237,6 +239,24 @@ object AutoBackup {
         }
       }
     }
+
+  /**
+   * Another device that backs up into the same file may have saved it since: what it holds is merged
+   * in first, so replacing the file never throws the other device's notes away.
+   */
+  private suspend fun bringInOthers(context: Context, uri: Uri) {
+    if (runCatching { sizeOf(context, uri) }.getOrDefault(0L) <= 0L) return
+    val maker = runCatching { context.contentResolver.openInputStream(uri)?.use { BackupArchive.maker(it) } }.getOrNull() ?: return
+    val p = prefs(context)
+    val last = flow(context).value.lastSuccess
+    val mine =
+      if (maker.device.isNotEmpty()) maker.device == DriveBackup.deviceId(context)
+      // Files from before they named their device: ours if it was made when we last saved.
+      else maker.created == p.getLong("wrote", 0L) || last > 0L && kotlin.math.abs(last - maker.created) < 10 * 60_000L
+    if (mine) return
+    val r = context.contentResolver.openInputStream(uri)?.use { BackupArchive.restore(context, it) } ?: return
+    DriveBackup.tell(r)
+  }
 
   /**
    * Replaces the file's contents with [src]. "wt" empties it first; storage apps that don't offer

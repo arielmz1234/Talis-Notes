@@ -163,6 +163,9 @@ class NotesRepository(private val context: Context) {
     }
   }
 
+  /** Reads the lists again (an edit on a page changes its notebook's time without refreshing them). */
+  suspend fun refresh() = withContext(writer) { reload() }
+
   private fun reload() {
     val list = mutableListOf<NotebookMeta>()
     db.readableDatabase.rawQuery("SELECT id,title,created,updated,cover,paper,viewport,thumb,folder_id,deleted,pages,dark,landscape,draft,kind,page_aspect FROM notebooks ORDER BY updated DESC", null).use { c ->
@@ -562,6 +565,7 @@ class NotesRepository(private val context: Context) {
     val files = imageFilesOf(id)
     val recordings = filesOf(id, ItemCodec.KIND_AUDIO)
     db.writableDatabase.delete("notebooks", "id=?", arrayOf(id))
+    db.writableDatabase.delete("history", "notebook_id=?", arrayOf(id))
     files.forEach { if (!isImageUsedElsewhere(it)) File(imagesDir, it).delete() }
     // A kept PDF goes once no page picture made from it is left.
     // A kept PDF or presentation goes once no page picture made from it is left.
@@ -589,7 +593,7 @@ class NotesRepository(private val context: Context) {
           "INSERT INTO notebooks(id,title,created,updated,cover,paper,viewport,thumb,folder_id,pages,dark,landscape,kind,page_aspect) SELECT ?,?,?,?,cover,paper,viewport,0,folder_id,pages,dark,landscape,kind,page_aspect FROM notebooks WHERE id=?",
           arrayOf<Any>(newId, copyTitle(src.title, src.folderId), now, now, id),
         )
-        readRows(id).forEach { w.insertOrThrow("items", null, it.toValues(newId).apply { put("id", UUID.randomUUID().toString()) }) }
+        copyRows(readRows(id), newId).forEach { w.insertOrThrow("items", null, it.toValues(newId)) }
         w.setTransactionSuccessful()
       } finally {
         w.endTransaction()
@@ -603,9 +607,11 @@ class NotesRepository(private val context: Context) {
   suspend fun loadItems(notebookId: String): List<CanvasItem> =
     withContext(Dispatchers.IO) { readRows(notebookId).mapNotNull(ItemCodec::decode) }
 
-  fun readRows(notebookId: String): List<ItemRow> {
+  fun readRows(notebookId: String): List<ItemRow> = readRows(notebookId, "main")
+
+  private fun readRows(notebookId: String, schema: String): List<ItemRow> {
     val rows = mutableListOf<ItemRow>()
-    db.readableDatabase.rawQuery("SELECT id,z,kind,pen,color,size,payload,l,t,r,b FROM items WHERE notebook_id=? ORDER BY z", arrayOf(notebookId)).use { c ->
+    db.readableDatabase.rawQuery("SELECT id,z,kind,pen,color,size,payload,l,t,r,b FROM $schema.items WHERE notebook_id=? ORDER BY z", arrayOf(notebookId)).use { c ->
       while (c.moveToNext()) {
         rows +=
           ItemRow(
@@ -810,6 +816,8 @@ class NotesRepository(private val context: Context) {
     withContext(writer) {
       db.writableDatabase.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
       databaseFile.copyTo(target, overwrite = true)
+      // The lists say the same as the copy: an edit on the page alone doesn't refresh them.
+      reload()
     }
 
   /**
@@ -841,8 +849,8 @@ class NotesRepository(private val context: Context) {
     }
   }
 
-  /** What a restore did, for the message she sees. */
   /**
+   * What a restore did, for the message she sees.
    * [trashed]: notebooks the backup moved into Recently deleted here; [restored]: ones it brought back;
    * [goneFolders]: folders here it deleted (another device deleted them). The library puffs them away.
    */
@@ -851,17 +859,24 @@ class NotesRepository(private val context: Context) {
     val trashed: Set<String> = emptySet(), val restored: Set<String> = emptySet(), val goneFolders: Set<String> = emptySet(),
     /** Folders new here or changed (renamed, recoloured, moved, reordered) from the backup. */
     val foldersChanged: Set<String> = emptySet(),
+    /** Versions kept beside a notebook that was changed on two devices (see [compareVersions]). */
+    val copies: List<KeptCopy> = emptyList(),
+    /** Notebooks that now hold more than the backup's copy does, so they should be backed up again. */
+    val resend: Set<String> = emptySet(),
   ) {
+    val conflicts: List<KeptCopy> get() = copies.filterNot { it.quiet }
+
     operator fun plus(o: MergeResult) = MergeResult(
       added + o.added, updated + o.updated, kept + o.kept, changed + o.changed, trashed + o.trashed, restored + o.restored, goneFolders + o.goneFolders,
-      foldersChanged + o.foldersChanged,
+      foldersChanged + o.foldersChanged, copies + o.copies, resend + o.resend,
     )
   }
 
   /**
    * Brings notebooks and folders from a backup database into this one. Nothing on the tablet is
-   * lost: a notebook only in the backup is added, one in both is replaced only if the backup copy
-   * was edited more recently, and everything else stays as it is.
+   * lost: a notebook only in the backup is added, one in both takes the copy that includes the
+   * other, and one changed on two devices keeps both versions (the newer under its name, the other
+   * as "Name (conflict)"). Everything else stays as it is.
    */
   suspend fun mergeFrom(backup: File, goneElsewhere: Map<String, Long> = emptyMap()): MergeResult =
     withContext(writer) {
@@ -872,7 +887,9 @@ class NotesRepository(private val context: Context) {
         var added = 0
         var updated = 0
         var kept = 0
-        val incoming = mutableListOf<Pair<String, Boolean>>()
+        val incoming = mutableSetOf<String>()
+        val copies = mutableListOf<KeptCopy>()
+        val resend = mutableSetOf<String>()
         val nowTrashed = mutableSetOf<String>()
         val nowRestored = mutableSetOf<String>()
         val foldersGone = mutableSetOf<String>()
@@ -909,34 +926,106 @@ class NotesRepository(private val context: Context) {
           val notDraft = if ("draft" in bkNotebook) " AND b.draft = 0" else ""
           // Notebooks in Recently deleted come too: deleted on another device, it goes there here;
           // brought back there (a newer copy), it comes back here.
-          w.rawQuery("SELECT b.id, m.id IS NOT NULL, b.updated > IFNULL(m.updated, 0), b.deleted IS NOT NULL, m.deleted IS NOT NULL FROM bk.notebooks b LEFT JOIN main.notebooks m ON m.id = b.id WHERE 1$notDraft", null).use { c ->
-            while (c.moveToNext()) {
-              val exists = c.getInt(1) == 1
-              val newer = c.getInt(2) == 1
-              val trashed = c.getInt(3) == 1
-              val trashedHere = c.getInt(4) == 1
-              when {
-                !exists -> { incoming += c.getString(0) to false; if (!trashed) added++ }
-                newer -> {
-                  incoming += c.getString(0) to true
-                  if (trashed && !trashedHere) nowTrashed += c.getString(0)
-                  else if (!trashed && trashedHere) nowRestored += c.getString(0)
-                  else if (!trashed) updated++
-                }
-                else -> if (!trashed) kept++
-              }
-            }
+          val theirs = w.rawQuery("SELECT b.id, b.updated, b.deleted IS NOT NULL FROM bk.notebooks b WHERE 1$notDraft", null).use { c ->
+            buildList { while (c.moveToNext()) add(Triple(c.getString(0), c.getLong(1), c.getInt(2) == 1)) }
           }
-          for ((id, exists) in incoming) {
-            if (exists) {
-              w.execSQL("DELETE FROM main.items WHERE notebook_id = ?", arrayOf(id))
-              w.execSQL("DELETE FROM main.notebooks WHERE id = ?", arrayOf(id))
-            }
+          fun takeBackup(id: String) {
+            w.execSQL("DELETE FROM main.items WHERE notebook_id = ?", arrayOf(id))
+            w.execSQL("DELETE FROM main.notebooks WHERE id = ?", arrayOf(id))
             w.execSQL(
               "INSERT INTO main.notebooks (id,title,created,updated,cover,paper,viewport,thumb,folder_id,deleted,pages,dark,landscape,kind,page_aspect) SELECT id,title,created,updated,cover,paper,viewport,thumb+1,folder_id,deleted,$pagesCol,$darkCol,$landscapeCol,$kindCol,$aspectCol FROM bk.notebooks WHERE id = ?",
               arrayOf(id),
             )
             w.execSQL("INSERT OR REPLACE INTO main.items SELECT * FROM bk.items WHERE notebook_id = ?", arrayOf(id))
+            incoming += id
+          }
+          /** Keeps one side's version of a notebook as a notebook of its own. */
+          fun keepCopy(id: String, fromBackup: Boolean, version: Long, quiet: Boolean) {
+            val copy = conflictId(id, version)
+            // Kept already (here, or it came from the device that kept it).
+            if (w.rawQuery("SELECT 1 FROM main.notebooks WHERE id = ?", arrayOf(copy)).use { it.moveToFirst() }) return
+            val from = if (fromBackup) "bk" else "main"
+            val (title, folder) = w.rawQuery("SELECT title, folder_id FROM $from.notebooks WHERE id = ?", arrayOf(id)).use { c -> c.moveToFirst(); c.getString(0) to (if (c.isNull(1)) null else c.getString(1)) }
+            val taken = w.rawQuery("SELECT title FROM main.notebooks WHERE deleted IS NULL AND draft = 0 AND IFNULL(folder_id, '') = ?", arrayOf(folder ?: "")).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+            val more = if (fromBackup) "$pagesCol,$darkCol,$landscapeCol,$kindCol,$aspectCol" else "pages,dark,landscape,kind,page_aspect"
+            w.execSQL(
+              "INSERT INTO main.notebooks (id,title,created,updated,cover,paper,viewport,thumb,folder_id,deleted,pages,dark,landscape,kind,page_aspect) SELECT ?,?,created,?,cover,paper,viewport,1,folder_id,deleted,$more FROM $from.notebooks WHERE id = ?",
+              arrayOf<Any>(copy, conflictName(title, taken), version, id),
+            )
+            copyRows(readRows(id, from), copy).forEach { w.insertOrThrow("items", null, it.toValues(copy)) }
+            if (!fromBackup) File(thumbsDir, "$id.png").takeIf { it.exists() }?.let { runCatching { it.copyTo(File(thumbsDir, "$copy.png"), overwrite = true) } }
+            copies += KeptCopy(copy, id, title, fromBackup, quiet)
+          }
+          for ((id, there, trashed) in theirs) {
+            val mine = w.rawQuery("SELECT updated, deleted IS NOT NULL FROM main.notebooks WHERE id = ?", arrayOf(id)).use { c -> if (c.moveToFirst()) c.getLong(0) to (c.getInt(1) == 1) else null }
+            val known = readHistory(w, "bk", id)
+            if (mine == null) {
+              takeBackup(id)
+              addHistory(w, "main", id, known + (there to (known[there] ?: contentHash(w, "bk", id))))
+              if (!trashed) added++
+              continue
+            }
+            val (here, trashedHere) = mine
+            val before = readHistory(w, "main", id)
+            /** The backup's copy is in Recently deleted, or back from it: what the library says about it. */
+            fun tell(nowDeleted: Boolean) {
+              if (nowDeleted && !trashedHere) nowTrashed += id else if (!nowDeleted && trashedHere) nowRestored += id else if (!nowDeleted) updated++
+            }
+            when (compareVersions(here, there, before, known)) {
+              Verdict.SAME -> {
+                addHistory(w, "main", id, known)
+                if (!trashed) kept++
+              }
+              Verdict.KEEP -> if (!trashed) kept++
+              Verdict.TAKE -> {
+                takeBackup(id)
+                addHistory(w, "main", id, known + (here to before[here]) + (there to (known[there] ?: contentHash(w, "main", id))))
+                tell(trashed)
+              }
+              Verdict.CONFLICT -> {
+                val ours = contentHash(w, "main", id)
+                val other = contentHash(w, "bk", id)
+                // What was on the pages when the two last agreed.
+                val common = before.keys.intersect(known.keys).maxOrNull()?.let { before[it] ?: known[it] }
+                val theirsNewer = there > here
+                // The content that stays under the name: the only side that changed it, else the newer
+                // (one still in use before one in Recently deleted).
+                val takeTheirs =
+                  when {
+                    ours == other -> theirsNewer
+                    ours == common -> true
+                    other == common -> false
+                    trashed != trashedHere -> trashedHere
+                    else -> theirsNewer
+                  }
+                if (ours != other && ours != common && other != common && !(trashed && trashedHere)) {
+                  val loserGone = if (takeTheirs) trashedHere else trashed
+                  keepCopy(id, fromBackup = !takeTheirs, version = if (takeTheirs) here else there, quiet = loserGone)
+                }
+                // The name, folder, cover and paper are the newer side's; deleting loses to new writing.
+                val look = w.rawQuery("SELECT title, folder_id, cover, paper, ${if (theirsNewer) darkCol else "dark"} FROM ${if (theirsNewer) "bk" else "main"}.notebooks WHERE id = ?", arrayOf(id)).use { c ->
+                  c.moveToFirst()
+                  ContentValues().apply {
+                    put("title", c.getString(0))
+                    put("folder_id", if (c.isNull(1)) null else c.getString(1))
+                    put("cover", c.getInt(2))
+                    put("paper", c.getString(3))
+                    put("dark", c.getInt(4))
+                  }
+                }
+                if (takeTheirs) takeBackup(id)
+                val sameSide = takeTheirs == theirsNewer
+                val gone = when {
+                  ours == other -> if (theirsNewer) trashed else trashedHere
+                  else -> trashed && trashedHere
+                }
+                if (!sameSide) w.update("notebooks", look.apply { put("updated", maxOf(here, there) + 1); if (!gone) putNull("deleted") }, "id=?", arrayOf(id))
+                else if (!gone) w.update("notebooks", ContentValues().apply { putNull("deleted") }, "id=?", arrayOf(id))
+                addHistory(w, "main", id, before + known + (here to ours) + (there to other))
+                resend += id
+                if (takeTheirs || !sameSide) tell(gone) else if (!gone) kept++
+              }
+            }
           }
           // Folders deleted on the device that made the backup go here too, unless changed here since.
           val takeGone = goneElsewhere.filter { (id, at) ->
@@ -964,11 +1053,52 @@ class NotesRepository(private val context: Context) {
         separateNames()
         reload()
         _revision.value++
-        MergeResult(added, updated, kept, incoming.map { it.first }.toSet(), nowTrashed, nowRestored, foldersGone, foldersChanged - deletedFolderIds().toSet())
+        val result = MergeResult(added, updated, kept, incoming, nowTrashed, nowRestored, foldersGone, foldersChanged - deletedFolderIds().toSet(), copies, resend)
+        if (result.conflicts.isNotEmpty()) {
+          _conflicts.value = _conflicts.value + result.conflicts
+          saveConflicts()
+        }
+        result
       } finally {
         w.execSQL("DETACH DATABASE bk")
       }
     }
+
+  private val conflictPrefs = context.getSharedPreferences("backup_conflicts", Context.MODE_PRIVATE)
+  private val _conflicts = MutableStateFlow(readConflicts())
+
+  /** Conflicts she hasn't been told about yet (kept if the app closes first: backups also run in the background). */
+  val conflicts: StateFlow<List<KeptCopy>> = _conflicts.asStateFlow()
+
+  fun conflictsSeen() {
+    _conflicts.value = emptyList()
+    saveConflicts()
+  }
+
+  private fun readConflicts(): List<KeptCopy> =
+    conflictPrefs.getString("new", null).orEmpty().lines().mapNotNull { line -> line.split('\t', limit = 2).takeIf { it.size == 2 }?.let { (id, title) -> KeptCopy(id, "", title, fromBackup = false, quiet = false) } }
+
+  private fun saveConflicts() = conflictPrefs.edit().putString("new", _conflicts.value.joinToString("\n") { "${it.id}\t${it.title.replace('\n', ' ')}" }).apply()
+
+  /** Whether notebook [id] here already includes [version] (or is it). */
+  suspend fun includes(id: String, version: Long): Boolean =
+    withContext(writer) { db.readableDatabase.rawQuery("SELECT 1 FROM history WHERE notebook_id = ? AND version = ?", arrayOf(id, version.toString())).use { it.moveToFirst() } }
+
+  /** [version] of notebook [id], holding [hash], has gone into a backup that other devices read. */
+  suspend fun shared(id: String, version: Long, hash: String?) = withContext(writer) { addHistory(db.writableDatabase, "main", id, mapOf(version to hash)) }
+
+  /** Copies of [rows] for the notebook [copy], with ids of their own; a fill still knows the outline copied with it. */
+  private fun copyRows(rows: List<ItemRow>, copy: String): List<ItemRow> {
+    val ids = rows.associate { it.id to copiedItemId(copy, it.id) }
+    return rows.map { r ->
+      var payload = r.payload
+      if (r.kind == ItemCodec.KIND_IMAGE) {
+        val text = payload.decodeToString()
+        if ("\"walls\"" in text) payload = Regex("\"([0-9a-fA-F-]{36})\"").replace(text) { m -> "\"${ids[m.groupValues[1]] ?: m.groupValues[1]}\"" }.encodeToByteArray()
+      }
+      ItemRow(ids.getValue(r.id), r.z, r.kind, r.pen, r.color, r.size, payload, r.l, r.t, r.r, r.b)
+    }
+  }
 
   private fun columns(w: android.database.sqlite.SQLiteDatabase, table: String): Set<String> =
     w.rawQuery("PRAGMA bk.table_info($table)", null).use { c -> buildSet { while (c.moveToNext()) add(c.getString(1)) } }

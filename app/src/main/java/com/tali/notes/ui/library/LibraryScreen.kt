@@ -145,6 +145,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tali.notes.CrashLog
 import com.tali.notes.data.Folder
+import com.tali.notes.data.isConflictCopy
 import com.tali.notes.data.NotebookMeta
 import com.tali.notes.model.PaperStyle
 import com.tali.notes.theme.Tali
@@ -764,7 +765,15 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       ghosts = ghosts + gone
       gone.forEach { id -> vanish(id) { ghosts = ghosts - id } }
     }
-    AddingPill(adding, onOpen = { id -> vm.dismissAdding(); onOpen(id) }, onDismiss = vm::dismissAdding, onUndo = vm::undoAdding, modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 24.dp))
+    // Changed on two devices: says so until she has seen it (here, or after a backup in the background).
+    val conflicts by vm.conflicts.collectAsState()
+    AddingPill(
+      if (adding == null && conflicts.isNotEmpty()) LibraryViewModel.Adding(conflictWords(conflicts), busy = false, added = conflicts.singleOrNull()?.id?.takeIf { id -> all.any { it.id == id } }, conflict = true) else null,
+      onOpen = { id -> vm.conflictsSeen(); onOpen(id) },
+      onDismiss = vm::conflictsSeen,
+      modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
+    )
+    AddingPill(adding, onOpen = { id -> vm.dismissAdding(); onOpen(id) }, onDismiss = vm::dismissAdding, onUndo = vm::undoAdding, modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 12.dp, end = 12.dp, bottom = 24.dp))
     }
   }
   // The phone's folder drawer: slides in over a soft tint, which closes it when tapped.
@@ -788,8 +797,9 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   if (creating) {
     NewNotebookDialog(
       settings = settings,
-      folderName = currentFolder?.name,
-      suggestedName = remember { vm.freeNotebookName() },
+      folders = folders,
+      startFolder = remember { vm.folder() },
+      nameFor = vm::freeNotebookName,
       defaultCover = remember { vm.nextCover() },
       onDismiss = { creating = false },
       importImage = vm::importImage,
@@ -798,6 +808,20 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     ) {
       creating = false
       vm.create(it, onOpen)
+    }
+  }
+  // + › File: which folder it goes into, No folder to start with.
+  val placing by vm.filesToPlace.collectAsState()
+  if (placing.isNotEmpty()) {
+    val name = remember(placing) { placing.singleOrNull()?.let(vm::nameOf) }
+    AddToFolderDialog(
+      words = if (name != null) stringResource(R.string.where_should_n_go, name) else if (placing.size == 1) stringResource(R.string.choose_a_folder) else stringResource(R.string.where_should_n_files_go, placing.size),
+      folders = folders,
+      onDismiss = { vm.filesToPlace.value = emptyList() },
+    ) { folder ->
+      val files = placing
+      vm.filesToPlace.value = emptyList()
+      vm.addFiles(files, folder)
     }
   }
   editing?.let { nb ->
@@ -1634,7 +1658,7 @@ private fun NotebookCard(
       }
     }
     Spacer(Modifier.height(10.dp))
-    Text(nb.title, style = MaterialTheme.typography.titleMedium, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 2.dp))
+    Text(nb.title, style = MaterialTheme.typography.titleMedium, color = c.ink, maxLines = 1, overflow = if (isConflictCopy(nb.title)) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis, modifier = Modifier.padding(start = 2.dp))
     val edited = (if (inTrash) stringResource(R.string.deleted) else stringResource(R.string.edited)) + relativeTime(if (inTrash) nb.deleted ?: nb.updated else nb.updated).replaceFirstChar { it.lowercase() }
     // A PDF, picture or scan says what it is first: "PDF · Edited 3 h ago".
     Text(if (document) stringResource(R.string.n_n_2, kindLabel(nb.kind), edited) else edited, style = MaterialTheme.typography.bodySmall, color = c.inkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 2.dp))
@@ -2153,22 +2177,23 @@ private fun AddingPill(adding: LibraryViewModel.Adding?, onOpen: (String) -> Uni
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Icon(
-        if (a.failed) Icons.Outlined.ErrorOutline else if (a.busy) Icons.Outlined.Downloading else Icons.Outlined.CheckCircle,
+        if (a.failed) Icons.Outlined.ErrorOutline else if (a.conflict) Icons.Outlined.ContentCopy else if (a.busy) Icons.Outlined.Downloading else Icons.Outlined.CheckCircle,
         null,
         tint = if (a.failed) c.danger else c.accent,
         modifier = Modifier.size(20.dp),
       )
       Spacer(Modifier.width(10.dp))
-      com.tali.notes.ui.components.WorkingText(a.words, style = MaterialTheme.typography.labelLarge, color = if (a.failed) c.danger else c.ink, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
+      com.tali.notes.ui.components.WorkingText(a.words, style = MaterialTheme.typography.labelLarge, color = if (a.failed) c.danger else c.ink, maxLines = if (a.conflict) 7 else 2, modifier = Modifier.weight(1f, fill = false))
       Spacer(Modifier.width(8.dp))
       val id = a.added
       if (id != null) {
         QuietButton(stringResource(R.string.open)) { onOpen(id) }
-      } else if (!a.busy) {
+      }
+      if (id == null && !a.busy || a.conflict) {
         Box(Modifier.size(36.dp).clip(CircleShape).clickable(onClickLabel = stringResource(R.string.close), onClick = onDismiss), contentAlignment = Alignment.Center) {
           Icon(Icons.Outlined.Close, stringResource(R.string.close), tint = c.inkMuted, modifier = Modifier.size(18.dp))
         }
-      } else {
+      } else if (id == null) {
         Spacer(Modifier.width(8.dp))
       }
     }

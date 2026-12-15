@@ -40,12 +40,16 @@ enum class PackMode {
  * with their own dots and snapping), or a [design]: drawn in its own frame (for [PackMode.LINE],
  * from x = 0 to 100 along y = 0) and fitted to the pen when drawn.
  */
-class PackShape(val id: String, val label: String, val mode: PackMode, private val design: ShapeGeometry? = null, val kind: ShapeKind? = null, val template: ShapeTemplate? = null) {
+class PackShape(val id: String, val label: String, val mode: PackMode, private val design: ShapeGeometry? = null, val kind: ShapeKind? = null, val template: ShapeTemplate? = null, val function: FunctionKind? = null) {
   private val frame: Rect by lazy { design?.let { Rect.around(it.paths(1f).flatten()) } ?: Rect(0f, 0f, 1f, 1f) }
 
   /** For the panel's tile. */
   val icon: ShapeGeometry
-    get() = design ?: template?.tile ?: kind!!.inBox(Pt(0f, 0f), Pt(100f, 100f))
+    get() = design ?: template?.tile ?: function?.icon ?: kind!!.inBox(Pt(0f, 0f), Pt(100f, 100f))
+
+  /** The tile that opens the card for typing a function ([FunctionShape.CUSTOM]), rather than a shape to draw. */
+  val typed: Boolean
+    get() = id == FunctionShape.CUSTOM
 
   val drawnAsLine: Boolean
     get() = kind?.drawnAsLine ?: (mode == PackMode.LINE)
@@ -64,6 +68,7 @@ class PackShape(val id: String, val label: String, val mode: PackMode, private v
   fun create(p0: Pt, p1: Pt): ShapeGeometry {
     kind?.let { return it.create(p0, p1) }
     template?.let { return it.create(p0, p1) }
+    function?.let { return it.create(p0, p1) }
     val d = design!!
     val f = frame
     return when (mode) {
@@ -511,8 +516,18 @@ object ShapePacks {
       ),
     )
 
+  /** The subject of functions: its tiles are the functions' names, and the last one is for typing any other. */
+  const val FUNCTIONS = "functions"
+
+  private val functions =
+    ShapePack(
+      FUNCTIONS,
+      "Functions",
+      FunctionKind.entries.map { PackShape(it.id, it.label, PackMode.SYMBOL, function = it) } + PackShape(FunctionShape.CUSTOM, "Your own function", PackMode.SYMBOL, FunctionKind.written("f(x)")),
+    )
+
   /** Every subject, in the order the "More shapes" window lists them. */
-  val all: List<ShapePack> = listOf(social, business, computing, law, health, mechanical, civil, electrical, psychology, economics, design)
+  val all: List<ShapePack> = listOf(functions, social, business, computing, law, health, mechanical, civil, electrical, psychology, economics, design)
 
   private val byId: Map<String, PackShape> by lazy { all.flatMap { it.shapes }.associateBy { it.id } }
 

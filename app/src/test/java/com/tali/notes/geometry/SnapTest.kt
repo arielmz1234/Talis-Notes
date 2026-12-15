@@ -286,6 +286,10 @@ class SnapTest {
     assertTrue(g is LineShape && g.ticks && g.arrowStart && g.arrowEnd)
     // Dots at its two ends, like any line.
     assertEquals(2, g.handles().size)
+    // A bar and a slash through each end, no arrowheads, the same size however long the line is.
+    fun ends(length: Float) = ShapeKind.DIMENSION.create(Pt(0f, 0f), Pt(length, 0f)).paths(2f).drop(1).map { p -> p.first().dist(p.last()) }
+    assertEquals(4, ends(100f).size)
+    assertEquals(ends(40f), ends(400f))
     // Old ones (three loose lines) load as the same dimension line.
     val old = GroupShape(listOf(LineShape(Pt(0f, 0f), Pt(100f, 0f), arrowStart = true, arrowEnd = true), LineShape(Pt(0f, -8f), Pt(0f, 8f)), LineShape(Pt(100f, -8f), Pt(100f, 8f))))
     assertEquals(LineShape(Pt(0f, 0f), Pt(100f, 0f), arrowStart = true, arrowEnd = true, ticks = true), old.upgraded())

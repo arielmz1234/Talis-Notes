@@ -435,6 +435,15 @@ class NotebookViewModel(app: Application, val notebookId: String) : AndroidViewM
     store.update { it.copy(lastShape = kind.name) }
   }
 
+  /** The card for typing a function, when it's open. */
+  var functionEdit by mutableStateOf<FunctionEdit?>(null)
+
+  /** Opens the function card: for a new one, or for the one on the page with [itemId] and [text]. */
+  fun typeFunction(itemId: String? = null, text: String = "") {
+    panel = null
+    functionEdit = FunctionEdit(itemId, text)
+  }
+
   /** A subject's shape: one of the built-in kinds (civil engineering symbols) or a design of its own. */
   fun pickPackShape(shape: com.tali.notes.model.PackShape) {
     shape.kind?.let {

@@ -866,4 +866,26 @@
     <string name="pdf_unreadable">أُغلق أثناء قراءة ملف PDF. يظهر هذا الملف الآن من صور صفحاته، فلن يغلق التطبيق مرة أخرى.</string>
     <string name="pdf_unreadable_adding">أُغلق أثناء إضافة \"%1$s\": لا يستطيع هذا الجهاز قراءة ملف PDF هذا. دفاترك محفوظة.</string>
     <string name="tap_where_the_text_goes">اضغط حيث تريد النص، أو اسحب لتحديد عرضه</string>
+    <string name="subject_functions">الدوال</string>
+    <string name="your_own_function">دالتك الخاصة</string>
+    <string name="edit_function">تعديل الدالة</string>
+    <string name="draw_function">رسم</string>
+    <string name="function_start">اكتب دالة في x</string>
+    <string name="function_unfinished">هناك شيء ناقص: املأ المربعات الفارغة وأكمل الجزء الأخير.</string>
+    <string name="function_bracket">هناك قوس ينقصه القوس المقابل.</string>
+    <string name="function_unknown_n">لا يمكن استخدام “%1$s” هنا: اكتب الدالة باستخدام x.</string>
+    <string name="function_equation">اكتبها على شكل y = ثم الدالة.</string>
+    <string name="function_nowhere">ليست لهذه الدالة قيم لرسمها.</string>
+    <string name="key_backspace">حذف للخلف</string>
+    <string name="key_cursor_left">المؤشر إلى اليسار</string>
+    <string name="key_cursor_right">المؤشر إلى اليمين</string>
+    <string name="key_clear">مسح الكل</string>
+    <string name="choose_a_folder">اختر مجلدًا</string>
+    <string name="where_should_n_go">أين تريد حفظ “%1$s”؟</string>
+    <string name="where_should_n_files_go">أين تريد حفظ هذه الملفات (%1$d)؟</string>
+    <string name="add_here">إضافة</string>
+    <string name="n_conflict">%1$s (تعارض)</string>
+    <string name="n_conflict_n">%1$s (تعارض %2$d)</string>
+    <string name="conflict_found_in_n">تم العثور على تعارض في النسخ الاحتياطي. تم تعديل “%1$s” على جهازين، لذلك تم الاحتفاظ بالنسختين.</string>
+    <string name="conflicts_found_n">تم العثور على تعارضات في النسخ الاحتياطي. تم تعديل %1$d دفاتر على جهازين، لذلك تم الاحتفاظ بنسختي كل منها.</string>
 </resources>

@@ -866,4 +866,26 @@
     <string name="pdf_unreadable">Se cerró al leer un PDF. Ese PDF ahora se muestra con las imágenes de sus páginas, así que no volverá a cerrar la app.</string>
     <string name="pdf_unreadable_adding">Se cerró al añadir “%1$s”: este dispositivo no puede leer ese PDF. Tus cuadernos están guardados.</string>
     <string name="tap_where_the_text_goes">Toca donde irá el texto, o arrastra para elegir su ancho</string>
+    <string name="subject_functions">Funciones</string>
+    <string name="your_own_function">Tu propia función</string>
+    <string name="edit_function">Editar función</string>
+    <string name="draw_function">Dibujar</string>
+    <string name="function_start">Escribe una función de x</string>
+    <string name="function_unfinished">Falta algo: rellena los recuadros vacíos y termina la última parte.</string>
+    <string name="function_bracket">A un paréntesis le falta su pareja.</string>
+    <string name="function_unknown_n">“%1$s” no se puede usar aquí: escribe la función con x.</string>
+    <string name="function_equation">Escríbela como y = y después la función.</string>
+    <string name="function_nowhere">Esta función no tiene valores que dibujar.</string>
+    <string name="key_backspace">Borrar</string>
+    <string name="key_cursor_left">Cursor a la izquierda</string>
+    <string name="key_cursor_right">Cursor a la derecha</string>
+    <string name="key_clear">Borrar todo</string>
+    <string name="choose_a_folder">Elige una carpeta</string>
+    <string name="where_should_n_go">¿Dónde guardar “%1$s”?</string>
+    <string name="where_should_n_files_go">¿Dónde guardar estos %1$d archivos?</string>
+    <string name="add_here">Añadir</string>
+    <string name="n_conflict">%1$s (conflicto)</string>
+    <string name="n_conflict_n">%1$s (conflicto %2$d)</string>
+    <string name="conflict_found_in_n">Conflicto en la copia de seguridad. “%1$s” se modificó en dos dispositivos y se conservaron ambas versiones.</string>
+    <string name="conflicts_found_n">Conflictos en la copia de seguridad. %1$d cuadernos se modificaron en dos dispositivos y se conservaron ambas versiones de cada uno.</string>
 </resources>

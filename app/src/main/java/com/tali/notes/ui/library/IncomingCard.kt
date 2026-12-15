@@ -61,8 +61,16 @@ fun describeRestore(r: com.tali.notes.data.NotesRepository.MergeResult): String 
     if (r.added > 0) add(if (r.added == 1) later(R.string.t_1_notebook_added) else later(R.string.n_notebooks_added, r.added))
     if (r.updated > 0) add(if (r.updated == 1) later(R.string.t_1_notebook_updated) else later(R.string.n_notebooks_updated, r.updated))
   }
-  return if (parts.isEmpty()) later(R.string.everything_in_the_backup_was_already) else parts.joinToString(", ") + "."
+  return (if (parts.isEmpty()) later(R.string.everything_in_the_backup_was_already) else parts.joinToString(", ") + ".") + conflictWords(r.conflicts).let { if (it.isEmpty()) "" else " $it" }
 }
+
+/** "Backup conflict found. “Statics” was changed on two devices, so both versions were kept." (Nothing for none.) */
+internal fun conflictWords(kept: List<com.tali.notes.data.KeptCopy>): String =
+  when (kept.size) {
+    0 -> ""
+    1 -> later(R.string.conflict_found_in_n, kept[0].title)
+    else -> later(R.string.conflicts_found_n, kept.size)
+  }
 
 /**
  * The first time the app opens with nothing in it (a new tablet, or the app reinstalled): offers to
@@ -223,11 +231,7 @@ private fun RestoreCard(files: Incoming.Files, onDismiss: () -> Unit) {
             result =
               try {
                 val r = context.contentResolver.openInputStream(files.uris.first())?.use { BackupArchive.restore(context, it) } ?: error(later(R.string.couldn_t_open_the_file))
-                val parts = buildList {
-                  if (r.added > 0) add(if (r.added == 1) later(R.string.t_1_notebook_added) else later(R.string.n_notebooks_added, r.added))
-                  if (r.updated > 0) add(if (r.updated == 1) later(R.string.t_1_notebook_updated) else later(R.string.n_notebooks_updated, r.updated))
-                }
-                if (parts.isEmpty()) later(R.string.everything_in_the_backup_was_already) else parts.joinToString(", ") + "."
+                describeRestore(r)
               } catch (e: BackupArchive.InvalidBackup) {
                 e.message
               } catch (t: Throwable) {

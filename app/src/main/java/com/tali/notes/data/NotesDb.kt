@@ -16,6 +16,11 @@ class NotesDb(context: Context, name: String = "notes.db") : SQLiteOpenHelper(co
     db.setForeignKeyConstraintsEnabled(true)
   }
 
+  // Made here, not with a new version, so a backup still opens on a device that has the app from before it.
+  override fun onOpen(db: SQLiteDatabase) {
+    if (!db.isReadOnly) db.execSQL("CREATE TABLE IF NOT EXISTS $HISTORY_TABLE")
+  }
+
   override fun onCreate(db: SQLiteDatabase) {
     db.execSQL(
       """

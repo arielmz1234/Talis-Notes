@@ -866,4 +866,26 @@
     <string name="pdf_unreadable">Ele fechou ao ler um PDF. Agora esse PDF aparece pelas imagens das páginas, então não vai fechar o app de novo.</string>
     <string name="pdf_unreadable_adding">Ele fechou ao adicionar “%1$s”: este dispositivo não consegue ler esse PDF. Seus cadernos estão salvos.</string>
     <string name="tap_where_the_text_goes">Toque onde o texto vai ficar ou arraste para definir a largura</string>
+    <string name="subject_functions">Funções</string>
+    <string name="your_own_function">Sua própria função</string>
+    <string name="edit_function">Editar função</string>
+    <string name="draw_function">Desenhar</string>
+    <string name="function_start">Escreva uma função de x</string>
+    <string name="function_unfinished">Falta algo: preencha os quadros vazios e termine a última parte.</string>
+    <string name="function_bracket">Um parêntese está sem o seu par.</string>
+    <string name="function_unknown_n">“%1$s” não pode ser usado aqui: escreva a função com x.</string>
+    <string name="function_equation">Escreva como y = e depois a função.</string>
+    <string name="function_nowhere">Esta função não tem valores para desenhar.</string>
+    <string name="key_backspace">Apagar</string>
+    <string name="key_cursor_left">Cursor para a esquerda</string>
+    <string name="key_cursor_right">Cursor para a direita</string>
+    <string name="key_clear">Limpar</string>
+    <string name="choose_a_folder">Escolha uma pasta</string>
+    <string name="where_should_n_go">Onde guardar “%1$s”?</string>
+    <string name="where_should_n_files_go">Onde guardar estes %1$d arquivos?</string>
+    <string name="add_here">Adicionar</string>
+    <string name="n_conflict">%1$s (conflito)</string>
+    <string name="n_conflict_n">%1$s (conflito %2$d)</string>
+    <string name="conflict_found_in_n">Conflito de backup encontrado. “%1$s” foi alterado em dois dispositivos, e as duas versões foram mantidas.</string>
+    <string name="conflicts_found_n">Conflitos de backup encontrados. %1$d cadernos foram alterados em dois dispositivos, e as duas versões de cada um foram mantidas.</string>
 </resources>

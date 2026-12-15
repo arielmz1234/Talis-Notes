@@ -866,4 +866,26 @@
     <string name="pdf_unreadable">L\'app s\'est fermée en lisant un PDF. Ce PDF s\'affiche désormais à partir des images de ses pages et ne fermera plus l\'app.</string>
     <string name="pdf_unreadable_adding">L\'app s\'est fermée en ajoutant « %1$s » : cet appareil ne peut pas lire ce PDF. Vos carnets sont enregistrés.</string>
     <string name="tap_where_the_text_goes">Touchez là où ira le texte, ou faites glisser pour choisir sa largeur</string>
+    <string name="subject_functions">Fonctions</string>
+    <string name="your_own_function">Votre propre fonction</string>
+    <string name="edit_function">Modifier la fonction</string>
+    <string name="draw_function">Tracer</string>
+    <string name="function_start">Écrivez une fonction de x</string>
+    <string name="function_unfinished">Il manque quelque chose : remplissez les cases vides et terminez la dernière partie.</string>
+    <string name="function_bracket">Il manque l\'autre moitié d\'une parenthèse.</string>
+    <string name="function_unknown_n">« %1$s » ne peut pas être utilisé ici : écrivez la fonction avec x.</string>
+    <string name="function_equation">Écrivez-la sous la forme y = puis la fonction.</string>
+    <string name="function_nowhere">Cette fonction n\'a aucune valeur à tracer.</string>
+    <string name="key_backspace">Effacer</string>
+    <string name="key_cursor_left">Curseur à gauche</string>
+    <string name="key_cursor_right">Curseur à droite</string>
+    <string name="key_clear">Tout effacer</string>
+    <string name="choose_a_folder">Choisissez un dossier</string>
+    <string name="where_should_n_go">Où ranger « %1$s » ?</string>
+    <string name="where_should_n_files_go">Où ranger ces %1$d fichiers ?</string>
+    <string name="add_here">Ajouter</string>
+    <string name="n_conflict">%1$s (conflit)</string>
+    <string name="n_conflict_n">%1$s (conflit %2$d)</string>
+    <string name="conflict_found_in_n">Conflit de sauvegarde détecté. « %1$s » a été modifié sur deux appareils ; les deux versions ont été conservées.</string>
+    <string name="conflicts_found_n">Conflits de sauvegarde détectés. %1$d carnets ont été modifiés sur deux appareils ; les deux versions de chacun ont été conservées.</string>
 </resources>

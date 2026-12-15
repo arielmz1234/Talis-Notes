@@ -65,6 +65,13 @@ fun english(@androidx.annotation.StringRes id: Int, vararg args: Any): String {
   return c.createConfigurationContext(conf).getString(id, *args)
 }
 
+/** The app's own words as they're written in another of its languages ([tag]), with any gaps left as they are. */
+fun inLanguage(tag: String, @androidx.annotation.StringRes id: Int): String {
+  val c = appContext()
+  val conf = android.content.res.Configuration(c.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(tag)) }
+  return c.createConfigurationContext(conf).getString(id)
+}
+
 /**
  * Words kept for later, such as a backup's saved error or a card's last note: stored by the string's
  * name with its values, and put into words only when shown ([shown]), so they follow a change of

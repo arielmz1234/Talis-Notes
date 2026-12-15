@@ -96,8 +96,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
    * What a new notebook is called when she leaves the name empty: "New notebook", or the next free
    * "New notebook 2" among the notebooks in the folder it goes into. (Her own names may repeat.)
    */
-  fun freeNotebookName(): String {
-    val folder = folder()
+  fun freeNotebookName(folder: String? = folder()): String {
     return nextFreeName(com.tali.notes.english(R.string.new_notebook), repo.notebooks.value.filter { it.folderId == folder }.map { it.title })
   }
 
@@ -108,9 +107,9 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     viewModelScope.launch {
       val meta =
         repo.create(
-          n.title.ifBlank { freeNotebookName() },
+          n.title.ifBlank { freeNotebookName(n.folderId) },
           n.paper,
-          folder(),
+          n.folderId,
           pages = if (n.paged) 1 else null,
           customPaper = n.customPaper,
           dark = n.dark,
@@ -178,7 +177,12 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   /** What the + menu is adding, shown in a pill at the bottom of the library: words (`later`), and whether it went wrong. */
-  data class Adding(val words: String, val busy: Boolean, val failed: Boolean = false, val added: String? = null, val undo: (() -> Unit)? = null)
+  data class Adding(val words: String, val busy: Boolean, val failed: Boolean = false, val added: String? = null, val undo: (() -> Unit)? = null, val conflict: Boolean = false)
+
+  /** Versions kept because a notebook was changed on two devices, until she has seen the message. */
+  val conflicts = repo.conflicts
+
+  fun conflictsSeen() = repo.conflictsSeen()
 
   val adding = MutableStateFlow<Adding?>(null)
   private var addingJob: kotlinx.coroutines.Job? = null
@@ -188,6 +192,17 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
    * Picture item. They're made one after another, with progress in [adding].
    */
   fun addFiles(uris: List<android.net.Uri>) {
+    // No folders: nothing to choose.
+    if (folders.value.isEmpty()) addFiles(uris, null) else filesToPlace.value = uris
+  }
+
+  /** Files picked with + › File, waiting for her to choose their folder. */
+  val filesToPlace = MutableStateFlow<List<android.net.Uri>>(emptyList())
+
+  /** A picked file's name without its ending, for the card that asks where it goes. */
+  fun nameOf(uri: android.net.Uri): String? = com.tali.notes.Incoming.nameOf(getApplication<Application>(), uri)?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+
+  fun addFiles(uris: List<android.net.Uri>, folder: String?) {
     val app = getApplication<Application>().talisApp
     val pdfs = uris.filter { com.tali.notes.Incoming.kindOf(app, it) == com.tali.notes.Incoming.Kind.PDF }
     val pictures = uris.filter { com.tali.notes.Incoming.kindOf(app, it) == com.tali.notes.Incoming.Kind.IMAGE }
@@ -204,7 +219,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
         adding.value = Adding(com.tali.notes.later(R.string.adding_n, name), busy = true)
         last =
           try {
-            com.tali.notes.Imports.pdf(app, uri, folder()) { done, total -> adding.value = Adding(com.tali.notes.later(R.string.adding_n_page_n_of_n, name, done, total), busy = true) }
+            com.tali.notes.Imports.pdf(app, uri, folder) { done, total -> adding.value = Adding(com.tali.notes.later(R.string.adding_n_page_n_of_n, name, done, total), busy = true) }
           } catch (e: com.tali.notes.data.NotesRepository.PdfImportException) {
             adding.value = Adding(e.message.orEmpty(), busy = false, failed = true)
             if (pdfs.size == 1 && pictures.isEmpty()) return@run null
@@ -216,7 +231,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
         adding.value = Adding(com.tali.notes.later(R.string.adding_n, name), busy = true)
         last =
           try {
-            com.tali.notes.Imports.slides(app, uri, folder()) { done, total -> adding.value = Adding(com.tali.notes.later(R.string.adding_n_slide_n_of_n, name, done, total), busy = true) }
+            com.tali.notes.Imports.slides(app, uri, folder) { done, total -> adding.value = Adding(com.tali.notes.later(R.string.adding_n_slide_n_of_n, name, done, total), busy = true) }
           } catch (e: com.tali.notes.data.NotesRepository.PdfImportException) {
             adding.value = Adding(e.message.orEmpty(), busy = false, failed = true)
             if (decks.size == 1 && pdfs.isEmpty() && pictures.isEmpty()) return@run null
@@ -225,7 +240,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
       }
       if (pictures.isNotEmpty()) {
         adding.value = Adding(com.tali.notes.later(R.string.adding_pictures), busy = true)
-        last = com.tali.notes.Imports.pictures(app, pictures, folder()) ?: last
+        last = com.tali.notes.Imports.pictures(app, pictures, folder) ?: last
       }
       last
     }
@@ -263,7 +278,8 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     adding.value = null
   }
 
-  private fun folder(): String? = selectedFolder.value?.takeIf { it != TRASH && it != STARRED && it != ALL_FOLDERS }
+  /** The folder open in the library (none in All notebooks, Starred and the like): where a new notebook starts out. */
+  fun folder(): String? = selectedFolder.value?.takeIf { it != TRASH && it != STARRED && it != ALL_FOLDERS }
 
   /** Runs one adding job at a time; [block] returns what was made (for "Added …" and Open), or null. */
   private fun run(block: suspend () -> NotebookMeta?) {

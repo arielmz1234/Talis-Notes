@@ -142,6 +142,7 @@ val PdfQuality.detailRes: Int
     }
 
 private val subjectNames = mapOf(
+  com.tali.notes.model.ShapePacks.FUNCTIONS to R.string.subject_functions,
   "social" to R.string.subject_social,
   "business" to R.string.subject_business,
   "computing" to R.string.subject_computing,
@@ -156,6 +157,7 @@ private val subjectNames = mapOf(
 )
 
 private val subjectShapeNames = mapOf(
+  com.tali.notes.model.FunctionShape.CUSTOM to R.string.your_own_function,
   "person" to R.string.subject_shape_person,
   "group" to R.string.subject_shape_group,
   "network" to R.string.subject_shape_network,

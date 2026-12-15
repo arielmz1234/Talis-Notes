@@ -30,8 +30,15 @@ object StrokeFactory {
 
   fun shapeStrokes(geometry: ShapeGeometry, pen: PenType, color: Int, size: Float, line: LineStyle = LineStyle.SOLID): List<Stroke> {
     val brush = Brushes.shapeBrush(pen, color, size)
-    val paths = geometry.paths(size).filter { it.size >= 2 }
-    return (if (line == LineStyle.SOLID) paths else paths.flatMap { dashes(it, size, line) }).map { strokeAlong(it, brush) }
+    return lines(geometry, size, line).map { strokeAlong(it, brush) }
+  }
+
+  /** The lines [geometry] is drawn with, [size] thick: cut into pieces for a dotted or dashed [line] (a function's axes and writing stay solid). */
+  fun lines(geometry: ShapeGeometry, size: Float, line: LineStyle): List<List<Pt>> {
+    val solid = if (line != LineStyle.SOLID && geometry is com.tali.notes.model.FunctionShape) geometry.around(size) else emptyList()
+    val paths = if (solid.isNotEmpty()) (geometry as com.tali.notes.model.FunctionShape).curve() else geometry.paths(size)
+    val cut = if (line == LineStyle.SOLID) paths else paths.filter { it.size >= 2 }.flatMap { dashes(it, size, line) }
+    return (cut + solid).filter { it.size >= 2 }
   }
 
   /**

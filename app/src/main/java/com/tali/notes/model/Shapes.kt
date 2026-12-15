@@ -45,23 +45,32 @@ data class LineShape(
   val b: Pt,
   val arrowStart: Boolean = false,
   val arrowEnd: Boolean = false,
-  /** A dimension line: short marks across each end (with arrows both ways), like on a drawing. */
+  /**
+   * A dimension line, as on an engineering drawing: at each end a short bar across the line and a
+   * slash through the same point, always the same size however long the line is. Such a line has no
+   * arrowheads (the arrows it's saved with are from before 15 Dec 2026, and tell older versions apart).
+   */
   val ticks: Boolean = false,
   /** How long its arrowheads' barbs are when sized from a head she drew (*Auto arrow*); 0 = the usual head ([arrowHead]). */
   val head: Float = 0f,
 ) : ShapeGeometry {
   override fun paths(penSize: Float): List<List<Pt>> {
     val out = mutableListOf(listOf(a, b))
-    if (arrowEnd) out += arrowHead(a, b, penSize, head = head)
-    if (arrowStart) out += arrowHead(b, a, penSize, head = head)
     if (ticks) {
       val dir = (b - a).normalized()
       if (dir != Pt.ZERO) {
-        val n = Pt(-dir.y, dir.x) * max(TICK, penSize * 2.5f)
-        out += listOf(a - n, a + n)
-        out += listOf(b - n, b + n)
+        val reach = max(TICK, penSize * 3f)
+        val along = dir * reach
+        val across = Pt(-dir.y, dir.x) * reach
+        for (end in listOf(a, b)) {
+          out += listOf(end - across, end + across)
+          out += listOf(end - along + across, end + along - across)
+        }
       }
+      return out
     }
+    if (arrowEnd) out += arrowHead(a, b, penSize, head = head)
+    if (arrowStart) out += arrowHead(b, a, penSize, head = head)
     return out
   }
 
@@ -862,10 +871,10 @@ private fun fixedSupport(a: Pt, b: Pt): ShapeGeometry {
 private fun distributedLoad(l: Float, r: Float, t: Float, b: Float): ShapeGeometry =
   LoadShape(Pt(l, t), Pt(r, t), b - t, LoadShape.loadArrows(r - l))
 
-/** A dimension line is a line like any other (end dots, angle snapping, its length shown), with arrows and end marks. */
+/** A dimension line is a line like any other (end dots, angle snapping, its length shown), with a bar and a slash at each end. */
 private fun dimension(p0: Pt, p1: Pt): ShapeGeometry = LineShape(p0, p1, arrowStart = true, arrowEnd = true, ticks = true)
 
-/** How far a dimension line's end marks reach each side (world units). */
+/** How far a dimension line's end marks reach each side of the line, at least (world units). */
 private const val TICK = 8f
 
 /**
@@ -938,6 +947,7 @@ fun ShapeGeometry.snapFeatures(): com.tali.notes.geometry.SnapFeatures {
       }
       // A shape with joints snaps like the drawing it shows.
       is ParamShape -> return drawn().snapFeatures()
+      is FunctionShape -> return GroupShape(snapParts()).snapFeatures()
       // Engineering symbols: their outlines, ground lines and arrows snap; the hatching under a
       // support (five or more short plain lines) doesn't, or its ends would catch on everything.
       is GroupShape -> {

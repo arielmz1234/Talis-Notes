@@ -73,6 +73,8 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tali.notes.data.AppSettings
@@ -542,10 +544,19 @@ private fun PackTiles(pack: com.tali.notes.model.ShapePack, current: ShapeKind, 
       val shapeTool = vm.tool == com.tali.notes.model.Tool.SHAPE
       val kind = shape.kind
       val on = shapeTool && vm.customShapeId == null && (if (kind != null) vm.packShapeId == null && kind == current else vm.packShapeId == shape.id)
-      ShapeTile(shape.title(), on, onClick = {
-        vm.pickPackShape(shape)
+      // A function's tile is its name, written large; the others have their name under the drawing.
+      val written = shape.function != null && !shape.typed
+      ShapeTile(if (shape.typed) stringResource(R.string.your_own) else shape.title(), on, named = !written, onClick = {
+        // Her own function is typed, not drawn: its card opens instead.
+        if (shape.typed) vm.typeFunction() else vm.pickPackShape(shape)
         onPicked()
-      }) { tint -> if (kind != null) ShapeIcon(kind, tint, size = 30.dp) else GeometryIcon(shape.icon, tint, size = 30.dp) }
+      }) { tint ->
+        when {
+          kind != null -> ShapeIcon(kind, tint, size = 30.dp)
+          written -> GeometryIcon(shape.icon, tint, size = 44.dp, unit = 0.46.dp)
+          else -> GeometryIcon(shape.icon, tint, size = 30.dp)
+        }
+      }
     }
   }
 }
@@ -774,7 +785,7 @@ private fun MyShapes(shapes: List<CustomShape>, vm: NotebookViewModel) {
 }
 
 @Composable
-private fun ShapeTile(label: String, on: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, icon: @Composable (Color) -> Unit) {
+private fun ShapeTile(label: String, on: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, named: Boolean = true, icon: @Composable (Color) -> Unit) {
   val c = Tali.colors
   // The tiles are cards of their own, so the choice fades across rather than gliding under them.
   val wash by animateColorAsState(if (on) c.blueSoft else c.background, tween(220), label = "tileWash")
@@ -782,13 +793,17 @@ private fun ShapeTile(label: String, on: Boolean, onClick: () -> Unit, onLongCli
   val label2 by animateColorAsState(if (on) c.blue else c.inkMuted, tween(220), label = "tileLabel")
   Column(
     Modifier.width(93.dp)
+      .heightIn(min = 63.dp)
       .clip(RoundedCornerShape(14.dp))
       .background(wash)
       .combinedClickableCompat(onClick = onClick, onLongClick = onLongClick)
+      .then(if (named) Modifier else Modifier.semantics { contentDescription = label })
       .padding(vertical = 8.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.Center,
   ) {
     icon(ink)
+    if (!named) return@Column
     Spacer(Modifier.height(4.dp))
     Text(label, style = MaterialTheme.typography.labelSmall, color = label2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
   }

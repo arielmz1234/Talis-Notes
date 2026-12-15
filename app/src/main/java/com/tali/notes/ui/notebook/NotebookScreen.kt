@@ -152,6 +152,7 @@ import com.tali.notes.ui.components.Sparkle
 import com.tali.notes.ui.components.cloudSurface
 import com.tali.notes.ui.components.ToolButton
 import com.tali.notes.ui.library.DialogCard
+import com.tali.notes.ui.library.FolderBox
 import com.tali.notes.model.ShapeGeometry
 import com.tali.notes.ui.components.GeometryIcon
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -953,6 +954,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
           onThicknessLive = { size -> holder.view?.previewThickness(size) },
           onSaveShape = { savingShape = holder.view?.selectionGeometry() },
           onEditText = { id -> holder.view?.runSafely { editText(id) } },
+          onEditFunction = { id -> holder.view?.functionText(id)?.let { vm.typeFunction(id, it) } },
           onArrange = { front -> holder.view?.runSafely { arrangeSelection(front) } },
           onMirror = { horizontal -> holder.view?.runSafely { mirrorSelection(horizontal) } },
           onLock = { holder.view?.runSafely { lockSelection() } },
@@ -996,6 +998,12 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     }
   }
 
+  vm.functionEdit?.let { edit ->
+    FunctionCard(edit, onDismiss = { vm.functionEdit = null }) { text ->
+      vm.functionEdit = null
+      holder.view?.runSafely { if (edit.itemId != null) retypeFunction(edit.itemId, text) else insertFunction(text) }
+    }
+  }
   savingShape?.let { geometry ->
     SaveShapeDialog(geometry, onDismiss = { savingShape = null }) { name ->
       vm.saveCustomShape(name, geometry)
@@ -1288,51 +1296,13 @@ private fun SavePdfDialog(title: String, folders: List<com.tali.notes.data.Folde
     Spacer(Modifier.height(16.dp))
     TitleField(name, { name = it }, placeholder = stringResource(R.string.notebook_name))
     if (folders.isNotEmpty()) {
-      Spacer(Modifier.height(14.dp))
-      FolderChoice(folders, folderId) { folderId = it }
+      Spacer(Modifier.height(12.dp))
+      FolderBox(folders, folderId) { folderId = it }
     }
     Spacer(Modifier.height(20.dp))
     ButtonRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
       QuietButton(stringResource(R.string.cancel), onClick = onDismiss)
       PrimaryButton(stringResource(R.string.save)) { onSave(name.text, folderId) }
-    }
-  }
-}
-
-/** *Folder* beside a button naming the chosen one (or No folder), which drops down her folders, nested. */
-@Composable
-private fun FolderChoice(folders: List<com.tali.notes.data.Folder>, chosen: String?, onChoose: (String?) -> Unit) {
-  val c = Tali.colors
-  var open by remember { mutableStateOf(false) }
-  val current = folders.firstOrNull { it.id == chosen }
-  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    Text(stringResource(R.string.folder), style = MaterialTheme.typography.titleSmall, color = c.inkMuted, modifier = Modifier.weight(1f))
-    Box {
-      Row(
-        Modifier.clip(RoundedCornerShape(12.dp)).background(c.accentSoft).clickable { open = true }.padding(horizontal = 12.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Icon(if (current != null) Icons.Outlined.Folder else com.tali.notes.ui.components.TaliIcons.AllNotebooks, null, tint = if (current != null) Color(current.color) else c.inkMuted, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(current?.name ?: stringResource(R.string.no_folder), style = MaterialTheme.typography.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp))
-        Spacer(Modifier.width(4.dp))
-        Icon(Icons.Outlined.KeyboardArrowDown, null, tint = c.inkMuted, modifier = Modifier.size(18.dp))
-      }
-      DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surface) {
-        DropdownMenuItem(
-          text = { Text(stringResource(R.string.no_folder)) },
-          leadingIcon = { Icon(com.tali.notes.ui.components.TaliIcons.AllNotebooks, null, tint = c.inkMuted) },
-          onClick = { onChoose(null); open = false },
-        )
-        com.tali.notes.ui.library.folderTree(folders).forEach { (f, depth) ->
-          DropdownMenuItem(
-            text = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            leadingIcon = { Icon(Icons.Outlined.Folder, null, tint = Color(f.color)) },
-            onClick = { onChoose(f.id); open = false },
-            modifier = Modifier.padding(start = (depth * 18).dp),
-          )
-        }
-      }
     }
   }
 }
@@ -1709,7 +1679,7 @@ private fun PasteBubble(offer: com.tali.notes.canvas.PasteOffer, onDismiss: () -
 }
 
 @Composable
-internal fun SelectionMenu(sel: SelectionInfo, narrow: Boolean, colors: List<Int>, onDelete: () -> Unit, onDuplicate: () -> Unit, onFrame: () -> Unit, onCopy: () -> Unit, onCut: () -> Unit, onColor: (Int) -> Unit, onRestyle: (Float?, LineStyle?) -> Unit, onSaveShape: () -> Unit, onEditText: (String) -> Unit, onArrange: (toFront: Boolean) -> Unit, onLock: () -> Unit, onMirror: (horizontal: Boolean) -> Unit, onThicknessLive: (Float) -> Unit = {}, onCrop: () -> Unit = {}) {
+internal fun SelectionMenu(sel: SelectionInfo, narrow: Boolean, colors: List<Int>, onDelete: () -> Unit, onDuplicate: () -> Unit, onFrame: () -> Unit, onCopy: () -> Unit, onCut: () -> Unit, onColor: (Int) -> Unit, onRestyle: (Float?, LineStyle?) -> Unit, onSaveShape: () -> Unit, onEditText: (String) -> Unit, onArrange: (toFront: Boolean) -> Unit, onLock: () -> Unit, onMirror: (horizontal: Boolean) -> Unit, onThicknessLive: (Float) -> Unit = {}, onCrop: () -> Unit = {}, onEditFunction: (String) -> Unit = {}) {
   val c = Tali.colors
   val density = LocalDensity.current
   // Folded: just the everyday actions. ⋯ opens the bigger card with style and everything else.
@@ -1754,6 +1724,8 @@ internal fun SelectionMenu(sel: SelectionInfo, narrow: Boolean, colors: List<Int
         Row(Modifier.onSizeChanged { foldedWidth = it.width }, verticalAlignment = Alignment.CenterVertically) {
           // A picture: cropping first, as it's what's most often wanted right after adding one.
           if (sel.croppable) ToolButton(Icons.Outlined.Crop, stringResource(R.string.crop), onClick = onCrop)
+          // A typed function: typing it again, first for the same reason.
+          sel.functionId?.let { id -> ToolButton(Icons.Outlined.Edit, stringResource(R.string.edit_function)) { onEditFunction(id) } }
           ToolButton(Icons.Outlined.ContentCopy, stringResource(R.string.copy_hold_anywhere_to_paste_it), onClick = onCopy)
           ToolButton(Icons.Outlined.ContentCut, stringResource(R.string.cut_hold_anywhere_to_paste_it), onClick = onCut)
           ToolButton(Icons.Outlined.LibraryAdd, stringResource(R.string.duplicate), onClick = onDuplicate)
