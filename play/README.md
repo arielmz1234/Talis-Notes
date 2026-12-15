@@ -4,7 +4,7 @@ Files to upload are in `store/`:
 
 | What | File | Where in the Play Console |
 | --- | --- | --- |
-| App bundle | `store/Talis-Notes-1.0.9.aab` (version 1.0.9, code 19; each upload needs a code higher than any uploaded before) | Test and release › Closed testing › Alpha › Create new release › Upload |
+| App bundle | `store/talis-notes-2.0.2.aab` (version 2.0.2, code 204; each upload needs a code higher than any uploaded before) | Test and release › Closed testing › Alpha › Create new release › Upload |
 | App icon (512 × 512) | `store/icon-512.png` | Grow › Store listing › App icon |
 | Feature graphic (1024 × 500) | `store/feature-graphic.png` | Store listing › Feature graphic |
 | Phone screenshots | `store/phone/1-library.png`, `2-notes.png` | Store listing › Phone screenshots |
@@ -26,7 +26,7 @@ Play asks how to sign the app. Choose **"Use a different key"** › **"Export an
 > Tali's Notes
 
 **Short description** (80 max)
-> Handwritten notes for students: pens, PDFs, shapes, voice memos and backups.
+> Handwritten notes for students: pens, PDFs, shapes, functions and backups.
 
 **Full description** (4000 max)
 > Tali's Notes is a handwriting notes app made for the pen, on tablets and phones. It started as an app for a civil engineering student, so it's built around how students really take notes: lecture slides, problem sheets, sketches and formulas.
@@ -42,6 +42,10 @@ Play asks how to sign the app. Choose **"Use a different key"** › **"Export an
 > • Shapes for your subject: supports, loads and trusses for engineering, circuits, graphs, diagrams and more
 > • Shapes line up with each other as you move them
 >
+> FUNCTIONS, DRAWN FOR YOU
+> • Pick x², √x, sin, cos, log and more, and pull a dot to see more of the curve
+> • Type your own on a maths keyboard and get it drawn with its axes and title
+>
 > PDFS AND PICTURES
 > • Open lecture slides and PDFs and write right on them; text stays sharp at any zoom
 > • Add photos from the camera or your gallery
@@ -55,6 +59,7 @@ Play asks how to sign the app. Choose **"Use a different key"** › **"Export an
 > SAFE
 > • Everything stays on your device. Back up automatically to a file you choose, or to your own Google Drive, and restore on a new device
 > • With Google Drive on, your tablet and phone stay in sync: new notebooks, changes, folders and deletes follow you within seconds
+> • Changed the same notebook on two devices? Both versions are kept
 > • No ads, no account, no tracking
 >
 > In English, Hebrew, Arabic, Spanish, French and Portuguese.
