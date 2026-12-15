@@ -29,6 +29,7 @@ enum RestoreFiles {
     }.value
     for s in settings { AppFiles.mergeSettings(s) }
     Library.remember(goneFolders: total.goneFolders)
+    lib.found(conflicts: total.conflicts)
     lib.reload()
     return (total, failed)
   }

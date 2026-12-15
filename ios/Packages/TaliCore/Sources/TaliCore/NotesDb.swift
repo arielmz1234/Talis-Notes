@@ -83,6 +83,7 @@ public final class NotesDb: @unchecked Sendable {
       if v < 9 { try exec("ALTER TABLE folders ADD COLUMN updated INTEGER NOT NULL DEFAULT 0") }
     }
     try exec("PRAGMA user_version = \(NotesDb.version)")
+    try exec("CREATE TABLE IF NOT EXISTS \(NotesDb.historyTable)")
   }
 
   // MARK: Notebooks
@@ -136,7 +137,10 @@ public final class NotesDb: @unchecked Sendable {
     try run("UPDATE notebooks SET folder_id=?, updated=? WHERE id=?", [folder.map(Value.text) ?? .null, .int(now), .text(id)])
   }
 
-  public func erase(_ id: String) throws { try run("DELETE FROM notebooks WHERE id=?", [.text(id)]) }
+  public func erase(_ id: String) throws {
+    try run("DELETE FROM notebooks WHERE id=?", [.text(id)])
+    try run("DELETE FROM history WHERE notebook_id=?", [.text(id)])
+  }
 
   // MARK: Folders
 
@@ -171,8 +175,10 @@ public final class NotesDb: @unchecked Sendable {
 
   // MARK: Items
 
-  public func items(of notebook: String) throws -> [ItemRow] {
-    try query("SELECT id, z, kind, pen, color, size, payload, l, t, r, b FROM items WHERE notebook_id=? ORDER BY z", [.text(notebook)]) { r in
+  public func items(of notebook: String) throws -> [ItemRow] { try items(of: notebook, in: "main") }
+
+  func items(of notebook: String, in schema: String) throws -> [ItemRow] {
+    try query("SELECT id, z, kind, pen, color, size, payload, l, t, r, b FROM \(schema).items WHERE notebook_id=? ORDER BY z", [.text(notebook)]) { r in
       ItemRow(
         id: r.text(0) ?? "", z: r.int(1), kind: Int(r.int(2)), pen: r.text(3), color: Int32(truncatingIfNeeded: r.int(4)), size: Float(r.double(5)),
         payload: r.blob(6), l: Float(r.double(7)), t: Float(r.double(8)), r: Float(r.double(9)), b: Float(r.double(10)))

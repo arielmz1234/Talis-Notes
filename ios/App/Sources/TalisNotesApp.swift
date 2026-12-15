@@ -8,6 +8,7 @@ struct TalisNotesApp: App {
   init() {
     CrashLog.shared.install()
     SlideFonts.setUp()
+    ConflictNames.useAppLanguage()
     ShapeSettings.starFunctionsOnce()
     // Glass is the look on iPad and iPhone (the owner, 6 Dec 2026): once, a device that had picked
     // Cloudy or Minimal before is put on Glass; what she picks in Settings after that stays.

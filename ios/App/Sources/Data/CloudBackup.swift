@@ -15,6 +15,8 @@ protocol CloudFolder: Sendable {
   @discardableResult
   func put(_ data: Data, replacing: String?, name: String, mime: String, props: [String: String]) async throws -> String
   func get(_ id: String) async throws -> Data
+  /// The file as it is right now (nil: gone, or this place can't say), read just before replacing it.
+  func current(_ id: String) async throws -> CloudPlan.Remote?
   /// Moves a file to the trash (where the place has one); already gone is fine.
   func trash(_ id: String) async throws
   /// A single backup file from before per-notebook backups (only Android's Google Drive had them).
@@ -25,6 +27,7 @@ protocol CloudFolder: Sendable {
 
 extension CloudFolder {
   func prefetch(_ ids: [String]) async {}
+  func current(_ id: String) async throws -> CloudPlan.Remote? { nil }
 }
 
 
@@ -65,6 +68,9 @@ protocol CloudDestination: AnyObject {
 ///   device backed up that are newer there, or new here, are merged in (never the one open on screen),
 ///   and settings and folders another device changed. Quiet: no sign-in page, nothing shown if it
 ///   can't be reached.
+/// - A notebook changed on two devices keeps both versions, the newer under its name and the other as
+///   "Name (conflict)" (TaliCore's `compareVersions`): a version another device sent is always merged
+///   in before this device sends its own over it.
 /// - Restoring merges, as every restore does: nothing here is deleted or replaced by an older copy.
 @MainActor @Observable
 final class CloudBackup {
@@ -220,7 +226,7 @@ final class CloudBackup {
     // The library says it too, as for the automatic catch-up.
     var counted = r
     counted.updated = r.added + r.updated
-    if counted.updated + r.trashed.count + r.restored.count + r.removedFolders.count + r.foldersChanged.count > 0 { synced = counted }
+    report(counted)
     return r
   }
 
@@ -283,7 +289,7 @@ final class CloudBackup {
         let folder = try await self.destination.folder(interactive: false, create: false)
         let news = try await self.serial { try await self.syncNow(folder) }
         self.store.set(Double(nowMillis()), forKey: self.k("SyncedAt"))
-        if news.updated + news.trashed.count + news.restored.count + news.removedFolders.count + news.foldersChanged.count > 0 { self.synced = news }
+        self.report(news)
       } catch {
         if !self.transient(error), !(error is NeedsUser) { CrashLog.shared.recovered(error) }
       }
@@ -323,6 +329,24 @@ final class CloudBackup {
     running = true
     defer { running = false }
     let db = lib.db, folders = AppFiles.folders, me = Self.deviceId
+    seedHistory(lib)
+    let remote = try await cloud.list()
+    // A version another device sent that isn't in ours comes in first (changed on both: both are
+    // kept), so sending never covers it up.
+    var waiting: Set<String> = []
+    var news = MergeResult()
+    let mine = Dictionary(((try? db.notebooks()) ?? []).filter { !$0.draft }.map { ($0.id, $0.updated) }, uniquingKeysWith: max)
+    var brought = false
+    for r in toBring(remote, local: mine, db: db) where r.notebook.map({ mine[$0] != nil }) == true {
+      if let result = try await bringIn(r, from: cloud, into: lib, waiting: &waiting) {
+        news.add(result)
+        brought = true
+      }
+    }
+    if brought {
+      lib.reloadAfterSync()
+      report(news)
+    }
     let settingsJSON = AppFiles.settingsJSON(pens: false)
     let gone = Library.deletedFolderTimes
     let settingsSig = Self.settingsSignature(settingsJSON, db: db)
@@ -334,7 +358,6 @@ final class CloudBackup {
     try await Task.detached { try db.snapshot(to: snap.path) }.value
     defer { try? FileManager.default.removeItem(at: snap) }
 
-    let remote = try await cloud.list()
     var sent = self.sent
 
     // Her settings and folders, when they changed (or aren't there yet).
@@ -351,18 +374,26 @@ final class CloudBackup {
 
     let pdfOn = pdf
     for n in live {
+      // Open on screen while the backup has another device's change: both are dealt with once it's closed.
+      if waiting.contains(n.id) { continue }
       let sig = CloudPlan.signature(n)
       let before = sent[n.id]
       let changed = before?.sig != sig
       let zip = remote.first { $0.kind == CloudPlan.Kind.notebook && $0.notebook == n.id }
       let pdfFile = remote.first { $0.kind == CloudPlan.Kind.pdf && $0.notebook == n.id }
       let name = CloudPlan.fileName(n.title)
-      if changed || zip == nil {
+      if changed || zip == nil || zip?.updated.map({ $0 != n.updated }) == true {
         let id = n.id, at = nowMillis()
-        let data = try await Task.detached { try BackupArchive.writeNotebook(snapshot: snap, notebook: id, folders: folders, now: at) }.value
+        let (data, version) = try await Task.detached { try BackupArchive.notebookFile(snapshot: snap, notebook: id, folders: folders, now: at) }.value
+        // Another device may have sent its own since the list was read: that comes in first, next time round.
+        if let zip, let now = try await cloud.current(zip.id), now.updated != zip.updated, now.updated != n.updated {
+          waiting.insert(n.id)
+          continue
+        }
         try await cloud.put(
           data, replacing: zip?.id, name: name + ".zip", mime: "application/zip",
-          props: [CloudPlan.Key.kind: CloudPlan.Kind.notebook, CloudPlan.Key.notebookId: n.id, CloudPlan.Key.updated: "\(n.updated)", CloudPlan.Key.device: me])
+          props: [CloudPlan.Key.kind: CloudPlan.Kind.notebook, CloudPlan.Key.notebookId: n.id, CloudPlan.Key.updated: "\(version?.version ?? n.updated)", CloudPlan.Key.device: me])
+        if let version { try? db.shared(id, version.version, version.hash) }
       }
       var pdfSent = false
       if pdfOn {
@@ -388,6 +419,7 @@ final class CloudBackup {
     self.sent = sent
     // Android's old single backup file is replaced by these (it stays in the trash for 30 days).
     for r in remote where r.kind == nil && r.name == CloudPlan.oldFileName { try await cloud.trash(r.id) }
+    if waiting.contains(where: { $0 != openNotebook }) { backupSoon(after: 60) }
     lastSuccess = nowMillis()
     store.set(Double(lastSuccess), forKey: k("LastSuccess"))
     note(nil)
@@ -402,6 +434,7 @@ final class CloudBackup {
 
   private func restoreNow(_ cloud: any CloudFolder) async throws -> MergeResult {
     guard let lib = library else { return MergeResult() }
+    seedHistory(lib)
     let remote = try await cloud.list()
     var ids = CloudPlan.restoreOrder(remote).map(\.id)
     if ids.isEmpty, let old = try await cloud.oldBackup() { ids = [old] }
@@ -413,7 +446,7 @@ final class CloudBackup {
       total.add(try await merge(try await cloud.get(id), into: lib))
     }
     if let s = remote.first(where: { $0.kind == CloudPlan.Kind.settings })?.updated { store.set(Double(s), forKey: k("SettingsSeen")) }
-    markSent(total.changed, in: lib)
+    markSent(total, in: lib)
     lib.reloadAfterSync()
     return total
   }
@@ -421,6 +454,7 @@ final class CloudBackup {
   private func syncNow(_ cloud: any CloudFolder) async throws -> MergeResult {
     var news = MergeResult()
     guard let lib = library else { return news }
+    seedHistory(lib)
     let remote = try await cloud.list()
     let me = Self.deviceId
     var changed = false
@@ -434,18 +468,10 @@ final class CloudBackup {
     }
     let all = ((try? lib.db.notebooks()) ?? []).filter { !$0.draft }
     let local = Dictionary(all.map { ($0.id, $0.updated) }, uniquingKeysWith: max)
-    for r in CloudPlan.toBring(remote: remote, local: local, sent: sent, me: me, open: openNotebook) {
-      // Opened meanwhile: left alone.
-      if r.notebook == openNotebook { continue }
-      let result = try await merge(try await cloud.get(r.id), into: lib)
-      var counted = result
-      counted.updated = result.added + result.updated
-      counted.added = 0
-      counted.removedFolders = []
-      counted.foldersChanged = []
-      news.add(counted)
-      // It now matches the cloud: nothing to send back for it.
-      markSent(result.changed, in: lib)
+    var waiting: Set<String> = []
+    for r in toBring(remote, local: local, db: lib.db) {
+      guard let result = try await bringIn(r, from: cloud, into: lib, waiting: &waiting) else { continue }
+      news.add(result)
       changed = true
     }
     // What left the shelf on screen stays until the library has puffed it away; what came in arrives on mist.
@@ -453,19 +479,82 @@ final class CloudBackup {
     return news
   }
 
+  private func toBring(_ remote: [CloudPlan.Remote], local: [String: Int64], db: NotesDb) -> [CloudPlan.Remote] {
+    CloudPlan.toBring(remote: remote, local: local, sent: sent, me: Self.deviceId, looked: looked) { db.includes($0, $1) }
+  }
+
+  /// Merges another device's notebook file in (nil when it couldn't be read, or its notebook is open on
+  /// screen, which isn't touched underneath her: that one goes into [waiting]). What's here now is
+  /// marked as sent only when the cloud holds just that.
+  private func bringIn(_ r: CloudPlan.Remote, from cloud: any CloudFolder, into lib: Library, waiting: inout Set<String>) async throws -> MergeResult? {
+    guard let id = r.notebook, let at = r.updated else { return nil }
+    if id == openNotebook {
+      waiting.insert(id)
+      return nil
+    }
+    let result: MergeResult
+    do {
+      let data = try await cloud.get(r.id)
+      // Opened while it came down.
+      if id == openNotebook {
+        waiting.insert(id)
+        return nil
+      }
+      result = try await merge(data, into: lib)
+    } catch BackupArchive.Failure.notABackup {
+      // Broken: there's nothing in it to keep, and nothing worth waiting for.
+      looked[id] = at
+      return nil
+    } catch BackupArchive.Failure.tooNew {
+      waiting.insert(id)
+      return nil
+    } catch where transient(error) || error is CancellationError || destination.words(for: error) != nil {
+      throw error
+    } catch {
+      // One notebook's file failing doesn't stop the others, and it isn't covered up either.
+      CrashLog.shared.recovered(error)
+      waiting.insert(id)
+      return nil
+    }
+    looked[id] = at
+    markSent(result, in: lib)
+    var counted = result
+    counted.updated = result.added + result.updated
+    counted.added = 0
+    counted.removedFolders = []
+    counted.foldersChanged = []
+    return counted
+  }
+
+  private func report(_ news: MergeResult) {
+    if news.updated + news.trashed.count + news.restored.count + news.removedFolders.count + news.foldersChanged.count > 0 { synced = news }
+  }
+
+  /// The first time histories are kept: what this device last sent is the version its notebooks in the
+  /// cloud grew out of (see TaliCore's `compareVersions`).
+  private func seedHistory(_ lib: Library) {
+    guard !store.bool(forKey: k("History")) else { return }
+    for (id, s) in sent { if let at = s.sig.split(separator: "|").first.flatMap({ Int64($0) }) { try? lib.db.shared(id, at, nil) } }
+    store.set(true, forKey: k("History"))
+  }
+
   /// Merges one backup file into the library (off the main thread), then any settings it carries.
   private func merge(_ data: Data, into lib: Library) async throws -> MergeResult {
     let db = lib.db, folders = AppFiles.folders, gone = Library.deletedFolders
     let (result, settings) = try await Task.detached { try BackupArchive.restore(data, into: db, folders: folders, deletedFolders: gone) }.value
     Library.remember(goneFolders: result.goneFolders)
+    lib.found(conflicts: result.conflicts)
     if let settings { AppFiles.mergeSettings(settings) }
     return result
   }
 
-  /// Notebooks brought in match the cloud now: nothing to send back for them.
-  private func markSent(_ ids: Set<String>, in lib: Library) {
-    guard !ids.isEmpty else { return }
+  /// Notebooks brought in match the cloud now: nothing to send back for them, unless both devices'
+  /// changes are in them now (those go up again, and the versions kept beside them).
+  private func markSent(_ result: MergeResult, in lib: Library) {
+    let ids = result.changed.subtracting(result.resend)
+    guard !ids.isEmpty || !result.resend.isEmpty else { return }
     var sent = self.sent
+    for id in result.resend where sent[id] != nil { sent[id] = CloudPlan.Sent(sig: "") }
     for n in (try? lib.db.notebooks()) ?? [] where ids.contains(n.id) {
       sent[n.id] = CloudPlan.Sent(sig: CloudPlan.signature(n), pdf: sent[n.id]?.pdf ?? false)
     }
@@ -492,6 +581,12 @@ final class CloudBackup {
   private var sent: [String: CloudPlan.Sent] {
     get { store.data(forKey: k("Sent")).flatMap { try? JSONDecoder().decode([String: CloudPlan.Sent].self, from: $0) } ?? [:] }
     set { store.set(try? JSONEncoder().encode(newValue), forKey: k("Sent")) }
+  }
+
+  /// The last version of each notebook another device sent that was merged in, whatever came of it.
+  private var looked: [String: Int64] {
+    get { store.data(forKey: k("Looked")).flatMap { try? JSONDecoder().decode([String: Int64].self, from: $0) } ?? [:] }
+    set { store.set(try? JSONEncoder().encode(newValue), forKey: k("Looked")) }
   }
 
   /// This install's own id (the same for every destination), so a device never pulls back what it sent itself.

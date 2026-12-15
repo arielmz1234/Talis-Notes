@@ -65,6 +65,7 @@ struct DriveFolder: CloudFolder {
   }
 
   func get(_ file: String) async throws -> Data { try await api.download(file) }
+  func current(_ file: String) async throws -> CloudPlan.Remote? { try await api.current(file) }
   func trash(_ file: String) async throws { try await api.trash(file) }
   func oldBackup() async throws -> String? { try await api.findOldBackup() }
 }

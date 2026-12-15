@@ -29,6 +29,28 @@ enum English {
   static let slides = "Slides"
 }
 
+extension ConflictNames {
+  /// What a notebook's other version is called, in the app's language, and how to know one named in another of its languages.
+  static func useAppLanguage() {
+    func words(_ bundle: Bundle) -> (String, String) {
+      func text(_ key: String) -> String { bundle.localizedString(forKey: key, value: nil, table: nil) }
+      let one = text("n_conflict").replacingOccurrences(of: #"%(1\$)?@"#, with: "%@", options: .regularExpression)
+      let more = text("n_conflict_n").replacingOccurrences(of: #"%(1\$)?@"#, with: "%@", options: .regularExpression)
+        .replacingOccurrences(of: #"%(2\$)?l{0,2}[du]"#, with: "%#", options: .regularExpression)
+      return (one, more)
+    }
+    let marks = Bundle.main.localizations.compactMap { l -> String? in
+      guard let b = Bundle.main.path(forResource: l, ofType: "lproj").flatMap(Bundle.init(path:)) else { return nil }
+      let one = words(b).0
+      guard let open = one.lastIndex(of: "("), one.hasSuffix(")") else { return nil }
+      return String(one[one.index(after: open)...].dropLast())
+    }
+    let (one, more) = words(.main)
+    guard one.contains("%@"), more.contains("%@"), more.contains("%#") else { return }
+    current = ConflictNames(one: one, more: more, words: Array(Set(marks + ["conflict"])))
+  }
+}
+
 func nowMillis() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
 
 func newId() -> String { UUID().uuidString.lowercased() }

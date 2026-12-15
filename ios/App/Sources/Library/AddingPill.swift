@@ -13,6 +13,8 @@ final class AddingModel {
     var added: String?
     /// A second, quieter line ("Tap to undo") when tapping the pill does something.
     var detail: String?
+    /// A notebook changed on two devices kept both versions: stays until she closes it.
+    var conflict = false
   }
 
   private(set) var state: State?
@@ -130,34 +132,47 @@ struct AddingPill: View {
   var adding: AddingModel
   var onOpen: (String) -> Void
   @Environment(\.tali) private var c
+  @Environment(Library.self) private var lib
+
+  /// What's being added, else backup conflicts she hasn't been told about yet.
+  private var shown: AddingModel.State? {
+    if let a = adding.state { return a }
+    guard let words = BackupCard.conflictWords(lib.conflicts) else { return nil }
+    let one = lib.conflicts.count == 1 ? lib.conflicts[0].id : nil
+    return .init(words: words, busy: false, added: lib.notebooks.contains { $0.id == one } ? one : nil, conflict: true)
+  }
+
+  private func close(_ a: AddingModel.State) { if a.conflict { lib.conflictsSeen() } else { adding.dismiss() } }
 
   var body: some View {
     ZStack {
-      if let a = adding.state {
+      if let a = shown {
         HStack(spacing: 0) {
-          Image(systemName: a.failed ? "exclamationmark.circle" : (a.busy ? "arrow.down.circle" : "checkmark.circle"))
+          Image(systemName: a.failed ? "exclamationmark.circle" : a.conflict ? "doc.on.doc" : (a.busy ? "arrow.down.circle" : "checkmark.circle"))
             .font(.system(size: 18)).foregroundStyle(a.failed ? c.danger : c.accent)
           Spacer().frame(width: 10)
           VStack(alignment: .leading, spacing: 1) {
-            Text(a.words).font(TaliType.labelLarge).foregroundStyle(a.failed ? c.danger : c.ink).lineLimit(2)
+            Text(a.words).font(TaliType.labelLarge).foregroundStyle(a.failed ? c.danger : c.ink).lineLimit(a.conflict ? 7 : 2)
+              .fixedSize(horizontal: false, vertical: a.conflict)
               .accessibilityIdentifier("adding-words")
             if let detail = a.detail { Text(detail).font(TaliType.bodySmall).foregroundStyle(c.accent) }
           }
           Spacer().frame(width: 8)
           if let id = a.added {
             Button(L("open")) {
-              adding.dismiss()
+              close(a)
               onOpen(id)
             }
             .buttonStyle(QuietButtonStyle())
             .accessibilityIdentifier("adding-open")
-          } else if !a.busy {
-            Button { withAnimation(.easeOut(duration: 0.16)) { adding.dismiss() } } label: {
+          }
+          if a.added == nil && !a.busy || a.conflict {
+            Button { withAnimation(.easeOut(duration: 0.16)) { close(a) } } label: {
               Image(systemName: "xmark").font(.system(size: 15)).foregroundStyle(c.inkMuted).frame(width: 36, height: 36)
             }
             .buttonStyle(PressStyle(scale: 0.9))
             .accessibilityLabel(L("close"))
-          } else {
+          } else if a.busy {
             Spacer().frame(width: 8)
           }
         }
@@ -172,7 +187,7 @@ struct AddingPill: View {
         .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 24)).animation(Ease.outStrong(duration: 0.26)), removal: .opacity.animation(.easeOut(duration: 0.16))))
       }
     }
-    .animation(.easeOut(duration: 0.16), value: adding.state)
+    .animation(.easeOut(duration: 0.16), value: shown)
     .padding(.horizontal, 16)
     .padding(.bottom, 24)
   }

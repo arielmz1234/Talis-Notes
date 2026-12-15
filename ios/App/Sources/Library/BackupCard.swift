@@ -156,9 +156,9 @@ struct BackupCard: View {
   private func save() {
     busy = true
     show(L("saving_backup"))
-    let db = lib.db, settings = AppFiles.settingsJSON(), folders = AppFiles.folders
+    let db = lib.db, settings = AppFiles.settingsJSON(), folders = AppFiles.folders, device = CloudBackup.deviceId
     Task {
-      let result = await Task.detached { Result { try BackupArchive.write(db: db, settingsJSON: settings, folders: folders, now: nowMillis()) } }.value
+      let result = await Task.detached { Result { try BackupArchive.write(db: db, settingsJSON: settings, folders: folders, now: nowMillis(), device: device) } }.value
       busy = false
       switch result {
       case .success(let d): saving = BackupDocument(data: d)
@@ -191,7 +191,18 @@ struct BackupCard: View {
     if !summary.restored.isEmpty { parts.append(L("sync_n_brought_back", summary.restored.count)) }
     if !summary.foldersChanged.isEmpty { parts.append(L("sync_n_folders_changed", summary.foldersChanged.count)) }
     if parts.isEmpty { parts.append(L("everything_in_the_backup_was_already")) }
-    return parts.joined(separator: ", ")
+    let words = parts.joined(separator: ", ")
+    guard let conflicts = conflictWords(summary.conflicts) else { return words }
+    return words + (words.hasSuffix(".") ? " " : ". ") + conflicts
+  }
+
+  /// "Backup conflict found. “Statics” was changed on two devices, so both versions were kept." (nil for none.)
+  static func conflictWords(_ kept: [KeptCopy]) -> String? {
+    switch kept.count {
+    case 0: nil
+    case 1: L("conflict_found_in_n", kept[0].title)
+    default: L("conflicts_found_n", kept.count)
+    }
   }
 }
 

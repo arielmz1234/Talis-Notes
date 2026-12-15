@@ -64,6 +64,13 @@ struct DriveAPI: Sendable {
     try await send(get(Self.api + "/files/\(id)", ["alt": "media"]))
   }
 
+  /// The file's name and properties as they are now; nil if it's gone.
+  func current(_ id: String) async throws -> CloudPlan.Remote? {
+    do {
+      return CloudPlan.Remote(json: try await json(get(Self.api + "/files/\(id)", ["fields": "id,name,appProperties"])))
+    } catch Failure.notFound { return nil }
+  }
+
   /// Moves a file to Drive's trash (it can be brought back there for 30 days). Already gone is fine.
   func trash(_ id: String) async throws {
     var req = request(Self.api + "/files/\(id)", ["fields": "id"], method: "PATCH")

@@ -452,7 +452,9 @@ struct NotebookCard: View {
       .animation(.spring(response: 0.3, dampingFraction: 0.5), value: starred)
       .scaleEffect(picked ? 0.955 : 1)
       Spacer().frame(height: 10)
-      Text(notebook.title).font(TaliType.titleMedium).foregroundStyle(c.ink).lineLimit(1).padding(.leading, 2)
+      Text(notebook.title).font(TaliType.titleMedium).foregroundStyle(c.ink).lineLimit(1)
+        // A kept version's "(conflict)" stays in sight in a long name.
+        .truncationMode(ConflictNames.current.stem(notebook.title) != nil ? .middle : .tail).padding(.leading, 2)
       // A PDF, picture or scan says what it is first: "PDF · Edited 3 h ago".
       Text(document ? L("n_n_2", KindBadge.label(notebook.kind), subtitle) : subtitle).font(TaliType.bodySmall).foregroundStyle(c.inkFaint).lineLimit(1)
         .padding(.leading, 2)

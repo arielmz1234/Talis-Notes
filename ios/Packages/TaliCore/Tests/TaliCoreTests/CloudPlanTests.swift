@@ -106,11 +106,13 @@ struct CloudPlanTests {
       CloudPlan.Remote(id: "6", name: "F.zip", kind: "notebook", notebook: "f", updated: 50, device: "tablet"),
       CloudPlan.Remote(id: "7", name: "F.pdf", kind: "pdf", notebook: "f"),
     ]
-    let local: [String: Int64] = ["a": 10, "b": 90, "c": 10]
+    let local: [String: Int64] = ["a": 10, "b": 90, "c": 10, "f": 60]
     let sent = ["e": CloudPlan.Sent(sig: "x")]
-    let bring = CloudPlan.toBring(remote: remote, local: local, sent: sent, me: "ipad", open: "f").map(\.notebook)
-    // a: newer there; b: newer here; c: sent from here; d: new here; e: erased here; f: open.
+    let bring = CloudPlan.toBring(remote: remote, local: local, sent: sent, me: "ipad", looked: ["f": 50]) { id, v in id == "b" && v == 50 }.map(\.notebook)
+    // a: not seen here; b: already part of the one here; c: sent from here; d: new here; e: erased here; f: looked at already.
     #expect(bring == ["a", "d"])
+    // An older version this device never saw may hold another device's writing: it's looked at too.
+    #expect(CloudPlan.toBring(remote: remote, local: local, sent: sent, me: "ipad").map(\.notebook) == ["a", "b", "d", "f"])
   }
 
   @Test func settingsComeInOnlyFromAnotherDeviceAndOnlyOnce() {

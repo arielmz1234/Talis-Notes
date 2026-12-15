@@ -201,6 +201,18 @@ class ConflictTest {
     assertEquals(setOf("first", "here"), words(repo, n.id))
   }
 
+  /** The iPad and iPhone app works these out too (its `ConflictTests` has the same values): the two share backups. */
+  @Test
+  fun theSameValuesAsOnIPad() {
+    assertEquals("652738f4-a76c-3832-b617-a50a4c0d2b3b", conflictId("nb", 42))
+    SQLiteDatabase.create(null).use { db ->
+      db.execSQL("CREATE TABLE items(id TEXT, notebook_id TEXT, z INTEGER, kind INTEGER, pen TEXT, color INTEGER, size REAL, payload BLOB)")
+      db.execSQL("INSERT INTO items VALUES('b', 'nb', -2, 4, NULL, 7, 0, ?)", arrayOf<Any>("{}".toByteArray()))
+      db.execSQL("INSERT INTO items VALUES('a', 'nb', 1, 0, 'BALLPOINT', -16777216, 2.5, ?)", arrayOf<Any>(byteArrayOf(1, 2, 3)))
+      assertEquals("e6826f2ee647a864d942272212c7ff75", contentHash(db, "main", "nb"))
+    }
+  }
+
   @Test
   fun namesInTheAppsLanguage() {
     assertEquals("Statics (conflict)", conflictName("Statics", emptyList()))

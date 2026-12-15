@@ -100,16 +100,19 @@ public enum CloudPlan {
     sent.keys.filter { !everywhere.contains($0) }.sorted()
   }
 
-  /// The notebook files to bring in when catching up with Drive: ones another device sent that are
-  /// newer there or new here. Never the notebook open on screen, never one this device sent itself,
-  /// and never one it sent and has since erased (its Drive file goes on the next backup).
-  /// [local]: every notebook here (Recently deleted too) by id, with its last edit.
-  public static func toBring(remote: [Remote], local: [String: Int64], sent: [String: Sent], me: String, open: String?) -> [Remote] {
+  /// The notebook files to bring in: ones another device sent that hold a version this device's copy
+  /// doesn't include, or that are new here. Never one this device sent itself, and never one it sent
+  /// and has since erased (its file goes on the next backup).
+  /// [local]: every notebook here (Recently deleted too) by id, with its last edit; [includes]: whether
+  /// the notebook here grew out of a version (`NotesDb.includes`); [looked]: the last version of each
+  /// that was merged in already, whatever came of it.
+  public static func toBring(
+    remote: [Remote], local: [String: Int64], sent: [String: Sent], me: String, looked: [String: Int64] = [:], includes: (String, Int64) -> Bool = { _, _ in false }
+  ) -> [Remote] {
     remote.filter { r in
-      guard r.kind == Kind.notebook, let id = r.notebook, let updated = r.updated else { return false }
-      if id == open || r.device == me { return false }
+      guard r.kind == Kind.notebook, let id = r.notebook, let updated = r.updated, r.device != me else { return false }
       guard let here = local[id] else { return sent[id] == nil }
-      return here < updated
+      return here != updated && looked[id] != updated && !includes(id, updated)
     }
   }
 

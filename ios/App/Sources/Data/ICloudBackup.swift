@@ -146,6 +146,11 @@ struct ICloudFolder: CloudFolder {
     return try await Self.read(root.appendingPathComponent(id))
   }
 
+  func current(_ id: String) async throws -> CloudPlan.Remote? {
+    guard let record = ICloudRecords.record(ofId: id) else { return nil }
+    return try await records.current(record)
+  }
+
   func trash(_ id: String) async throws {
     if let record = ICloudRecords.record(ofId: id) {
       try await records.delete(record)
@@ -349,10 +354,7 @@ struct ICloudRecords: Sendable {
         let changes = try await db.recordZoneChanges(inZoneWith: Self.zone, since: token, desiredKeys: Self.fields)
         for (_, result) in changes.modificationResultsByID {
           guard let r = try? result.get().record else { continue }
-          out.append(
-            CloudPlan.Remote(
-              id: "ck:" + r.recordID.recordName, name: r["name"] as? String ?? "", kind: r["kind"] as? String,
-              notebook: r["notebook"] as? String, updated: (r["updated"] as? NSNumber)?.int64Value, device: r["device"] as? String))
+          out.append(Self.remote(r))
         }
         token = changes.changeToken
         if !changes.moreComing { break }
@@ -362,6 +364,21 @@ struct ICloudRecords: Sendable {
       return []
     }
     return out
+  }
+
+  private static func remote(_ r: CKRecord) -> CloudPlan.Remote {
+    CloudPlan.Remote(
+      id: "ck:" + r.recordID.recordName, name: r["name"] as? String ?? "", kind: r["kind"] as? String,
+      notebook: r["notebook"] as? String, updated: (r["updated"] as? NSNumber)?.int64Value, device: r["device"] as? String)
+  }
+
+  /// One backup's record as it is now, without its file; nil if it's gone.
+  func current(_ recordName: String) async throws -> CloudPlan.Remote? {
+    let id = CKRecord.ID(recordName: recordName, zoneID: Self.zone)
+    do {
+      guard let result = try await db.records(for: [id], desiredKeys: Self.fields)[id] else { return nil }
+      return Self.remote(try result.get())
+    } catch where Self.code(error) == .unknownItem || Self.code(error) == .zoneNotFound { return nil }
   }
 
   /// Saves the backup over the last one for the same notebook (or settings); returns its id.

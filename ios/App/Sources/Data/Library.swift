@@ -411,6 +411,26 @@ final class Library {
     if !changed.isEmpty || !renamed.isEmpty { reload() }
   }
 
+  // MARK: Backup conflicts
+
+  /// Notebooks changed on two devices whose other version was kept beside them, until she's been told
+  /// (kept even if the app closes first).
+  private(set) var conflicts: [KeptCopy] = Library.savedConflicts {
+    didSet { UserDefaults.standard.set(conflicts.isEmpty ? nil : (try? JSONEncoder().encode(conflicts)), forKey: "backupConflicts") }
+  }
+
+  private static var savedConflicts: [KeptCopy] {
+    if ProcessInfo.processInfo.arguments.contains("-uitest") { return [] }
+    return UserDefaults.standard.data(forKey: "backupConflicts").flatMap { try? JSONDecoder().decode([KeptCopy].self, from: $0) } ?? []
+  }
+
+  func found(conflicts new: [KeptCopy]) {
+    let fresh = new.filter { n in !conflicts.contains { $0.id == n.id } }
+    if !fresh.isEmpty { conflicts += fresh }
+  }
+
+  func conflictsSeen() { conflicts = [] }
+
   func noteOpened(_ id: String) {
     opened = [id] + opened.filter { $0 != id }.prefix(79)
   }
