@@ -81,6 +81,8 @@ public indirect enum ShapeGeometry: Sendable, Equatable {
   case param(ParamShape)
   /// A function's curve, worked out again as it's stretched (FunctionShape.swift).
   case function(FunctionShape)
+  /// A table, with its own columns, rows and filled cells (TableShape.swift).
+  case table(TableShape)
 
   /// Polylines to ink, each one continuous stroke. [penSize] sizes arrowheads.
   public func paths(_ penSize: Float) -> [[Pt]] {
@@ -144,6 +146,8 @@ public indirect enum ShapeGeometry: Sendable, Equatable {
       return p.paths(penSize)
     case let .function(f):
       return f.paths(penSize)
+    case let .table(t):
+      return t.paths()
     }
   }
 
@@ -194,6 +198,7 @@ public indirect enum ShapeGeometry: Sendable, Equatable {
     case "group": return .group(((o["parts"] as? [Any]) ?? []).compactMap(decode), turn: f("turn"))
     case "param": return ParamShape(json: o).map(ShapeGeometry.param)
     case "function": return FunctionShape(json: o).map(ShapeGeometry.function)
+    case "table": return TableShape(json: o).map(ShapeGeometry.table)
     default: return nil
     }
   }
@@ -277,6 +282,8 @@ extension ShapeGeometry {
       o = p.json
     case let .function(f):
       o = f.json
+    case let .table(t):
+      o = t.json
     }
     return o
   }
@@ -315,6 +322,7 @@ extension ShapeGeometry {
     case let .group(parts, turn): return .group(parts.map { $0.transformed(m) }, turn: m.mapAngle(turn))
     case let .param(p): return .param(p.transformed(m))
     case let .function(f): return .function(f.transformed(m))
+    case let .table(t): return .table(t.transformed(m))
     }
   }
 }

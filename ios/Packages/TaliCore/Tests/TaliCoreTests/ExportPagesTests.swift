@@ -8,6 +8,21 @@ struct ExportPagesTests {
     #expect(pages == Pages.portrait.all(3))
   }
 
+  @Test func chosenPagesComeInOrderWithNoGaps() {
+    let each = ExportPages.sheets(.a4Pages, items: [], pages: .portrait, pageCount: 6, only: [4, 1, 9])
+    #expect(each == [[Pages.portrait.rect(1)], [Pages.portrait.rect(4)]])
+    // As one long page they're joined, as many as a PDF page can hold.
+    let long = ExportPages.sheets(.onePage, items: [], pages: .portrait, pageCount: 40, only: Set(0..<20))
+    #expect(long.map(\.count) == [16, 4])
+    #expect(long.allSatisfy { $0.reduce(0) { $0 + $1.height } <= ExportPages.maxSide })
+    #expect(ExportPages.sheets(.a4Pages, items: [], pages: .portrait, pageCount: 3, only: nil).count == 3)
+  }
+
+  @Test func pickedPagesReadAsAList() {
+    #expect(ExportPages.list([0, 3, 4, 5]) == "1, 4–6")
+    #expect(ExportPages.list([0, 2, 4, 6, 8, 10]) == nil)
+  }
+
   @Test func a4PagesAreExactlyA4InPoints() {
     #expect(ExportPages.points(Pages.portrait.rect(0)) == (595, 842))
     #expect(ExportPages.points(Pages.landscape.rect(2)) == (842, 595))

@@ -47,6 +47,27 @@ public enum ExportPages {
     }
   }
 
+  /// What goes on each page of the PDF: usually one of `pages`. With [only] (pages of a paged
+  /// notebook, counted from 0) just those, in the notebook's order; as one long page they're joined
+  /// one under the other, with no gaps.
+  public static func sheets(_ layout: PdfLayout, items: [Item], pages: Pages, pageCount: Int?, fixedGrid: Bool = false, only: Set<Int>? = nil) -> [[Rect]] {
+    let chosen = pageCount.flatMap { n in only?.filter { (0..<n).contains($0) }.sorted().map(pages.rect) } ?? []
+    if chosen.isEmpty { return Self.pages(layout, items: items, pages: pages, pageCount: pageCount, fixedGrid: fixedGrid).map { [$0] } }
+    if layout != .onePage { return chosen.map { [$0] } }
+    let fit = max(Int(maxSide / pages.height), 1)
+    return stride(from: 0, to: chosen.count, by: fit).map { Array(chosen[$0..<min($0 + fit, chosen.count)]) }
+  }
+
+  /// Pages (counted from 0) as a short list, "1, 4–6"; nil when that gets long.
+  public static func list(_ picked: Set<Int>) -> String? {
+    var runs: [ClosedRange<Int>] = []
+    for i in picked.sorted() {
+      if let last = runs.last, last.upperBound == i - 1 { runs[runs.count - 1] = last.lowerBound...i } else { runs.append(i...i) }
+    }
+    let text = runs.map { $0.count == 1 ? "\($0.lowerBound + 1)" : "\($0.lowerBound + 1)–\($0.upperBound + 1)" }.joined(separator: ", ")
+    return text.count > 14 ? nil : text
+  }
+
   /// A page's size in PDF points, rounded up, so an A4 page is exactly 595 × 842 wherever it sits
   /// (a page far down the column is a hair over in Float).
   public static func points(_ page: Rect) -> (width: Int, height: Int) {

@@ -111,6 +111,8 @@ struct PagesOverview: View {
   @State private var thumbs: [Int: UIImage] = [:]
   @State private var version = 0
 
+  fileprivate static var columns: [GridItem] { [GridItem(.adaptive(minimum: UIScreen.main.bounds.width < 400 ? 112 : 132), spacing: 18)] }
+
   /// A drag let go outside the pages never drops, and SwiftUI doesn't say so: an order left over
   /// from it counts only while it still lists every page, and goes at the next tap.
   private var shown: [Int] {
@@ -125,7 +127,7 @@ struct PagesOverview: View {
         ScrollView {
           // 132 across, as on Android; on a narrow phone (an iPhone SE, 375) a little less, so two
           // columns still fit and a page isn't one giant tile.
-          LazyVGrid(columns: [GridItem(.adaptive(minimum: UIScreen.main.bounds.width < 400 ? 112 : 132), spacing: 18)], spacing: 18) {
+          LazyVGrid(columns: Self.columns, spacing: 18) {
             ForEach(Array(shown.enumerated()), id: \.element) { at, i in
               PageTile(
                 index: i, number: at + 1, aspect: aspect, selected: isCurrent(i, at: at), picking: picked != nil,
@@ -497,6 +499,86 @@ struct PagesOverview: View {
     }
     // New pictures are made once the notebook says it has moved them (`pagesChanged`), never before.
     DispatchQueue.main.async { onRearrange(o, l.message) }
+  }
+}
+
+/// The pages of a notebook, to pick which ones to export (Android's `ChoosePages`): the same card and
+/// tiles as [PagesOverview], but a tap only picks. Done hands back what's picked.
+struct ChoosePages: View {
+  var count: Int
+  var current: Int
+  var aspect: CGFloat
+  var bridge: CanvasBridge
+  var already: Set<Int>
+  var onClose: () -> Void
+  var onChoose: (Set<Int>) -> Void
+  @Environment(\.tali) private var c
+  @State private var picked: Set<Int> = []
+  @State private var thumbs: [Int: UIImage] = [:]
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      ViewThatFits(in: .horizontal) {
+        HStack(alignment: .center) {
+          title
+          Spacer(minLength: 12)
+          buttons(side: nil)
+        }
+        VStack(alignment: .leading, spacing: 10) {
+          title
+          buttons(side: 10).frame(maxWidth: .infinity, alignment: .trailing)
+        }
+      }
+      ScrollViewReader { scroll in
+        ScrollView {
+          LazyVGrid(columns: PagesOverview.columns, spacing: 18) {
+            ForEach(0..<count, id: \.self) { i in
+              PageTile(
+                index: i, number: i + 1, aspect: aspect, selected: false, picking: true, picked: picked.contains(i), lifted: false, picture: thumbs[i],
+                bridge: bridge, version: 0, onPicture: { thumbs[i] = $0 }
+              ) {
+                if picked.contains(i) { picked.remove(i) } else { picked.insert(i) }
+              }
+            }
+          }
+          .padding(4)
+        }
+        .onAppear {
+          picked = already
+          scroll.scrollTo(already.min() ?? current, anchor: .top)
+        }
+      }
+    }
+    .padding(24)
+    .frame(maxWidth: 900, maxHeight: .infinity)
+    .cloudSurface(radius: 24, crown: .none, shadowDepth: 12, card: true)
+    .padding(24)
+  }
+
+  private var title: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(L("pages_to_export")).font(TaliType.titleLarge).foregroundStyle(c.ink)
+      Text(picked.isEmpty ? L("tap_pages_to_pick_them") : picked.count == 1 ? L("t_1_selected") : L("n_selected", picked.count))
+        .font(TaliType.bodyMedium).foregroundStyle(c.inkMuted)
+    }
+  }
+
+  private func buttons(side: CGFloat?) -> some View {
+    let all = picked.count == count
+    let quiet = side.map { QuietButtonStyle(side: $0) } ?? QuietButtonStyle()
+    return HStack(spacing: 8) {
+      Button { picked = all ? [] : Set(0..<count) } label: {
+        // As wide as the longer of its two words, so nothing moves as it changes.
+        ZStack {
+          Text(L("select_all")).hidden()
+          Text(L("select_none")).hidden()
+          Text(all ? L("select_none") : L("select_all"))
+        }
+      }
+      .buttonStyle(quiet).fixedSize()
+      Button(L("cancel"), action: onClose).buttonStyle(quiet).fixedSize()
+      Button(L("done")) { onChoose(picked) }.buttonStyle(PrimaryButtonStyle()).fixedSize().accessibilityIdentifier("choose-pages-done")
+    }
   }
 }
 

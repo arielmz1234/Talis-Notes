@@ -23,6 +23,15 @@ public enum FillTap {
     }.max { $0.z < $1.z }
   }
 
+  /// The table cell [p] is in: it takes the colour itself, so it moves and changes size with the
+  /// table. Nil when a closed shape drawn over the table is what's tapped.
+  public static func cell(at p: Pt, in shapes: [ShapeRow]) -> (shape: ShapeRow, table: TableShape, row: Int, col: Int)? {
+    let under = shapes.filter { !$0.locked && $0.table?.cell(at: p) != nil }.max { $0.z < $1.z }
+    guard let under, let table = under.table, let at = table.cell(at: p) else { return nil }
+    if let over = shape(at: p, in: shapes), over.z > under.z { return nil }
+    return (under, table, at.row, at.col)
+  }
+
   /// Whether writing ([ink]: each stroke's points) or another shape runs through the inside of
   /// [shape] (a line across a box), so a tap there means the part it splits off, not the whole shape.
   public static func runsThrough(_ shape: ShapeRow, ink: [[Pt]], shapes: [ShapeRow]) -> Bool {

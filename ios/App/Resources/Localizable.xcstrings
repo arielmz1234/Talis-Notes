@@ -247,88 +247,6 @@
         }
       }
     },
-    "a_pdf_you_open_with_tali": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A PDF you open with Tali's Notes goes straight into your notebooks, ready to write on."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un PDF que abras con Tali's Notes va directo a tus cuadernos, listo para escribir en él."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un PDF ouvert avec Tali's Notes va directement dans vos carnets, prêt à être annoté."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um PDF aberto com o Tali's Notes vai direto para seus cadernos, pronto para você escrever nele."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ملف PDF تفتحه باستخدام Tali's Notes يذهب مباشرة إلى دفاترك، جاهزًا للكتابة عليه."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "קובץ PDF שנפתח ב-Tali's Notes נכנס ישר למחברות שלך, מוכן לכתיבה."
-          }
-        }
-      }
-    },
-    "a_pdf_you_open_with_tali_2": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A PDF you open with Tali's Notes opens just for looking. Tap Save to keep it and write on it."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un PDF que abras con Tali's Notes se abre solo para mirarlo. Toca Guardar para conservarlo y escribir en él."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un PDF ouvert avec Tali's Notes s'ouvre juste pour être consulté. Touchez Enregistrer pour le garder et écrire dessus."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um PDF aberto com o Tali's Notes abre só para visualizar. Toque em Salvar para guardá-lo e escrever nele."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ملف PDF تفتحه باستخدام Tali's Notes يُفتح للعرض فقط. اضغط «حفظ» للاحتفاظ به والكتابة عليه."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "קובץ PDF שנפתח ב-Tali's Notes נפתח לצפייה בלבד. אפשר להקיש על \"שמירה\" כדי לשמור אותו ולכתוב עליו."
-          }
-        }
-      }
-    },
     "a_photo_of_the_board_or_a_page": {
       "extractionState": "manual",
       "localizations": {
@@ -534,6 +452,47 @@
         }
       }
     },
+    "add_a_column": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a column"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir una columna"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter une colonne"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar uma coluna"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة عمود"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הוספת עמודה"
+          }
+        }
+      }
+    },
     "add_a_page": {
       "extractionState": "manual",
       "localizations": {
@@ -612,6 +571,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "הוספת עט"
+          }
+        }
+      }
+    },
+    "add_a_row": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a row"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir una fila"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter une ligne"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar uma linha"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة صف"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הוספת שורה"
           }
         }
       }
@@ -899,47 +899,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "סריקה"
-          }
-        }
-      }
-    },
-    "add_them_to_my_notebooks": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add them to my notebooks"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añadirlos a mis cuadernos"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les ajouter à mes carnets"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adicionar aos meus cadernos"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إضافتها إلى دفاتري"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "להוסיף למחברות שלי"
           }
         }
       }
@@ -4388,6 +4347,47 @@
         }
       }
     },
+    "choose_pages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose pages"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir páginas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir des pages"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher páginas"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار صفحات"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "בחירת עמודים"
+          }
+        }
+      }
+    },
     "choose_where_to_save": {
       "extractionState": "manual",
       "localizations": {
@@ -5245,6 +5245,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "כתום"
+          }
+        }
+      }
+    },
+    "columns": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Columns"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Columnas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colonnes"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colunas"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأعمدة"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "עמודות"
           }
         }
       }
@@ -9222,6 +9263,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "כל מה שעליהם יימחק ויישאר עמוד ריק אחד. ביטול הפעולה מחזיר אותם."
+          }
+        }
+      }
+    },
+    "export_all_pages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All pages"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las páginas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toutes les pages"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas as páginas"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كل الصفحات"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כל העמודים"
           }
         }
       }
@@ -19394,6 +19476,47 @@
         }
       }
     },
+    "only_the_pages_you_chose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the pages you chose, one after the other. "
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo las páginas que elegiste, una tras otra. "
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seulement les pages choisies, l’une après l’autre. "
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só as páginas que você escolheu, uma após a outra. "
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصفحات التي اخترتها فقط، واحدة تلو الأخرى. "
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "רק העמודים שבחרת, אחד אחרי השני. "
+          }
+        }
+      }
+    },
     "opacity": {
       "extractionState": "manual",
       "localizations": {
@@ -20128,6 +20251,88 @@
           "stringUnit": {
             "state": "translated",
             "value": "העמודים נוקו — ביטול הפעולה מחזיר אותם"
+          }
+        }
+      }
+    },
+    "pages_n": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pages %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Páginas %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pages %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Páginas %1$@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصفحات %1$@"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "עמודים %1$@"
+          }
+        }
+      }
+    },
+    "pages_to_export": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pages to export"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Páginas para exportar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pages à exporter"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Páginas para exportar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصفحات المراد تصديرها"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "עמודים לייצוא"
           }
         }
       }
@@ -21399,47 +21604,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "האפליקציה נסגרה בזמן קריאת ה-PDF שב\"%1$@\". מעכשיו ה-PDF הזה מוצג מתמונות העמודים שלו, כך שהוא לא יסגור את האפליקציה שוב."
-          }
-        }
-      }
-    },
-    "pdfs_from_other_apps": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PDFs from other apps"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PDF de otras apps"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PDF venant d'autres applis"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PDFs de outros apps"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ملفات PDF من تطبيقات أخرى"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "קובצי PDF מאפליקציות אחרות"
           }
         }
       }
@@ -23449,6 +23613,88 @@
           "stringUnit": {
             "state": "translated",
             "value": "עגול"
+          }
+        }
+      }
+    },
+    "rows": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rows"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lignes"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linhas"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصفوف"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שורות"
+          }
+        }
+      }
+    },
+    "rows_and_columns": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rows and columns"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filas y columnas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lignes et colonnes"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linhas e colunas"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصفوف والأعمدة"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שורות ועמודות"
           }
         }
       }
@@ -25745,6 +25991,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "כוכב"
+          }
+        }
+      }
+    },
+    "shape_table": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Table"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tableau"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabela"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جدول"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "טבלה"
           }
         }
       }
@@ -32637,6 +32924,88 @@
         }
       }
     },
+    "take_away_a_column": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove the last column"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar la última columna"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer la dernière colonne"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover a última coluna"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة العمود الأخير"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הסרת העמודה האחרונה"
+          }
+        }
+      }
+    },
+    "take_away_a_row": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove the last row"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar la última fila"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer la dernière ligne"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover a última linha"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة الصف الأخير"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הסרת השורה האחרונה"
+          }
+        }
+      }
+    },
     "take_n_out_of_the_shapes": {
       "extractionState": "manual",
       "localizations": {
@@ -33125,6 +33494,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "מקישים בתוך צורה, או בתוך אזור שהקפת, כדי לצבוע אותו. הכתיבה נשארת מעל."
+          }
+        }
+      }
+    },
+    "tap_or_drag_a_plus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap a + to add a column or row, or drag it for more · the dots move the lines"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca un + para añadir una columna o fila, o arrástralo para añadir más · los puntos mueven las líneas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touchez un + pour ajouter une colonne ou une ligne, ou faites-le glisser pour en ajouter plus · les points déplacent les traits"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque em um + para adicionar uma coluna ou linha, ou arraste para adicionar mais · os pontos movem as linhas"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط على + لإضافة عمود أو صف، أو اسحبه لإضافة المزيد · النقاط تحرّك الخطوط"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הקישו על + כדי להוסיף עמודה או שורה, או גררו אותו להוספת כמה · הנקודות מזיזות את הקווים"
           }
         }
       }

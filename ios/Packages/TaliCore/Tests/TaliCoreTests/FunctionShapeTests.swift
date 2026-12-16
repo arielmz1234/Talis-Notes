@@ -114,6 +114,23 @@ struct FunctionShapeTests {
     }
   }
 
+  /// 1/x has a dot at the top of its steep side, which runs further up (and down) without changing how
+  /// far it goes sideways.
+  @Test func oneOverXIsPulledUpItsSteepSide() throws {
+    let s = try kind("fn-inverse").create(Pt(0, 0), Pt(200, 200))
+    let hs = s.handles()
+    #expect(hs.count == 2)
+    #expect(abs(hs[1].y) < 0.1 && hs[1].x < hs[0].x && hs[1].x > 100)
+    let up = s.withHandle(1, hs[1] + Pt(0, -100))
+    #expect(abs(up.handles()[1].y + 100) < 0.1 && abs(up.handles()[0].x - hs[0].x) < 0.01)
+    let ys = up.curve().flatMap { $0 }.map(\.y)
+    #expect(abs((ys.min() ?? 0) + 100) < 0.5 && abs((ys.max() ?? 0) - 300) < 0.5)
+    let along = up.withHandle(0, hs[0] + Pt(50, 0))
+    #expect(abs(along.handles()[1].y + 100) < 0.1)
+    for d in 0...1 { #expect(s.withHandle(d, hs[d]).handles()[d].dist(hs[d]) < 0.2) }
+    #expect(FunctionShape(json: up.json) == up)
+  }
+
   /// Typed waves do the same, by their own cycle.
   @Test func typedWavesStartAtOneCycle() throws {
     let cases: [(String, Float, Float)] = [

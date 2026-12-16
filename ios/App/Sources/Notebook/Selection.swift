@@ -28,6 +28,9 @@ struct LassoState {
   /// the drawing before it began.
   var drag: SelectionDrag?
   var transform = Affine.identity
+  /// Where the touch on a dot landed (world units), and whether it has really been dragged since.
+  var dotFrom = Pt.zero
+  var dotMoved = false
   var before: PKDrawing?
   /// The shape picked itself up when it was drawn: the pen still writes inside it (Android's `softSelection`).
   var soft = false
@@ -371,6 +374,7 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
     }
     if items.count == 1, case .text(let t) = items[0] { info.textId = t.id }
     if items.count == 1, case .shape(let s) = items[0], !s.locked, case .function(let f) = s.geometry, f.isCustom { info.functionId = s.id }
+    if items.count == 1, case .shape(let s) = items[0], !s.locked, let t = s.table { info.table = TableInfo(id: s.id, rows: t.rows.count, cols: t.cols.count) }
     if items.count == 1, case .picture(let p) = items[0] { info.croppable = CropEdit.croppable(p) && !p.isFill }
     info.locked = !items.isEmpty && items.allSatisfy(\.locked)
     parent.onSelection(info)

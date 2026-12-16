@@ -124,7 +124,7 @@ extension NoteCanvas.Coordinator {
   static func drawnShapes(_ shapes: [ShapeRow], dark: Bool) -> [CAShapeLayer] {
     var out: [CAShapeLayer] = []
     for s in shapes {
-      if let fill = s.fill, s.geometry.closed, let outline = s.geometry.paths(s.size).first, outline.count > 2 {
+      for (outline, fill) in s.filledAreas {
         let f = CGMutablePath()
         f.addLines(between: outline.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) })
         f.closeSubpath()
@@ -163,7 +163,7 @@ extension NoteCanvas.Coordinator {
       for (path, width) in p.lines { out.append(outline(path, width: width, fill: false)) }
     }
     for shape in shapes {
-      out.append(outline(shape.outlinePath(), width: CGFloat(shape.size) * 2, fill: shape.fill != nil && shape.geometry.closed))
+      out.append(outline(shape.outlinePath(), width: CGFloat(shape.size) * 2, fill: !shape.filledAreas.isEmpty))
     }
     return out
   }
@@ -226,7 +226,7 @@ struct ErasedSpots {
     for f in fills { mark(f) }
     for s in ink { for r in Self.boxes(s.drawnPoints, reach: Self.reach(s.size), step: cell) { mark(r) } }
     for s in shapes {
-      if s.fill != nil, s.geometry.closed, let b = s.geometry.bounds(s.size) {
+      if !s.filledAreas.isEmpty, let b = s.geometry.bounds(s.size) {
         mark(CGRect(b).insetBy(dx: -Self.reach(s.size), dy: -Self.reach(s.size)))
         continue
       }

@@ -200,6 +200,26 @@ extension NoteCanvas.Coordinator {
   }
 
   private func trace(_ s: ShapeRow, on l: CAShapeLayer, zoom z: CGFloat) {
+    // A table's filled cells lie under its lines, so its lines go on a layer of their own over them.
+    if s.table != nil {
+      let cells = s.filledAreas.map { outline, fill in
+        let cell = CAShapeLayer(), path = CGMutablePath()
+        path.addLines(between: outline.map { CGPoint(x: CGFloat($0.x) * z, y: CGFloat($0.y) * z) })
+        path.closeSubpath()
+        cell.path = path
+        cell.fillColor = UIColor(argb: fill).cgColor
+        return cell
+      }
+      let lines = CAShapeLayer()
+      lines.drawsShapes()
+      lines.path = s.outlinePath(scale: z)
+      lines.fillColor = nil
+      lines.strokeColor = UIColor(argb: parent.settings.dark ? DarkInk.onDarkPaper(s.inkColor) : s.inkColor).cgColor
+      lines.lineWidth = CGFloat(s.size) * z
+      l.path = nil
+      l.sublayers = cells + [lines]
+      return
+    }
     l.path = s.outlinePath(scale: z)
     l.strokeColor = UIColor(argb: parent.settings.dark ? DarkInk.onDarkPaper(s.inkColor) : s.inkColor).cgColor
     l.lineWidth = CGFloat(s.size) * z

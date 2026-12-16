@@ -19,6 +19,13 @@ enum SelectionDrag {
   case joint(LineJoint, grab: Pt, base: [ShapeRow], share: Float, live: [ShapeRow])
 }
 
+/// A picked-up table, for the selection menu.
+struct TableInfo: Equatable {
+  var id: String
+  var rows: Int
+  var cols: Int
+}
+
 /// What's picked up, for the selection menu (Android's `SelectionInfo`).
 struct SelectionInfo: Equatable {
   /// Where it is on screen (window coordinates).
@@ -32,6 +39,8 @@ struct SelectionInfo: Equatable {
   var textId: String?
   /// The one typed function picked up, if that's all there is (it can be edited).
   var functionId: String?
+  /// The one table picked up, if that's all there is (its rows and columns can be changed).
+  var table: TableInfo?
   var color: UInt32?
   var lineSize: Float?
   var line: String?
@@ -122,6 +131,19 @@ extension NoteCanvas.Coordinator {
     if case let .dot(_, _, _, live)? = lasso.drag { return live }
     guard lasso.picked.count == 1, let id = lasso.picked.first else { return nil }
     return (lasso.lifted?.shapes ?? shapes).first { $0.id == id }
+  }
+
+  /// How far a dot has to be slid (screen points) before it's a drag and not a tap.
+  private static let dotSlide: Float = 12
+
+  /// The table in [id] with this many rows and columns (the last ones go, new ones come after them).
+  func resizeTable(_ id: String, rows: Int, cols: Int) {
+    guard let old = shapes.first(where: { $0.id == id }), let t = old.table else { return }
+    var new = old
+    new.geometry = .table(t.resized(rows, cols))
+    if new == old { return }
+    commit(remove: [.shape(old)], add: [.shape(new)])
+    selectShape(new)
   }
 
   var fingersDraw: Bool {
@@ -292,6 +314,8 @@ extension NoteCanvas.Coordinator {
     case let .dot(i, shape):
       // Where on the dot she grabbed it is kept, so the shape doesn't jump to the pen tip.
       lasso.drag = .dot(index: i, grab: shape.geometry.handles()[i] - p, base: shape, live: shape)
+      lasso.dotFrom = p
+      lasso.dotMoved = false
       startSnap(skipping: [shape.id])
     case let .joint(j):
       let rows = pickedShapeRows
@@ -381,6 +405,9 @@ extension NoteCanvas.Coordinator {
       lasso.drag = .turn(from: from, pivot: pivot, facing: facing, angle: angle)
       lasso.transform = .rotateAround(pivot, angle)
     case let .dot(index, grab, base, _):
+      if p.dist(lasso.dotFrom) * zoom > Self.dotSlide { lasso.dotMoved = true }
+      // A table's + can be tapped as well as dragged, so a small slip of the pen isn't a drag yet.
+      if base.table != nil, !lasso.dotMoved { return }
       // A dot dragged onto another shape's corner or edge locks on there; else it lines up with
       // other shapes' sides, middles and corners.
       let dragged = base.geometry.dragging(index, to: p + grab, snappingTo: lasso.snap.targets, lasso.snap.session)
@@ -426,7 +453,14 @@ extension NoteCanvas.Coordinator {
     let t0 = CACurrentMediaTime()
     defer { FrameMeter.shared.event("put down \(Int((CACurrentMediaTime() - t0) * 1000))ms") }
     freePage()
-    guard let canvas, let drag = lasso.drag else { return }
+    guard let canvas, var drag = lasso.drag else { return }
+    // A + on a table, tapped: one more column or row.
+    if case let .dot(i, grab, base, _) = drag, !cancelled, !lasso.dotMoved, let t = base.table, i >= t.addColumns {
+      var more = base
+      more.geometry = .table(i == t.addColumns ? t.resized(t.rows.count, t.cols.count + 1) : t.resized(t.rows.count + 1, t.cols.count))
+      drag = .dot(index: i, grab: grab, base: base, live: more)
+      showLive(more)
+    }
     let t = lasso.transform
     let items = pickedItems
     lasso.drag = nil
@@ -612,7 +646,10 @@ extension NoteCanvas.Coordinator {
     case .move?:
       if !alone { c.frame = box(screenFrame(b, by: lasso.transform)) }
       return
-    case let .dot(index, _, _, _)?: reshaping = index
+    case let .dot(index, _, base, live)?:
+      reshaping = index
+      // A table's + dots come after its lines, however many there are by now.
+      if let was = base.table, let now = live.table, index >= was.addColumns { reshaping = now.addColumns + index - was.addColumns }
     case let .joint(j, _, _, share, _)?:
       let pivot = CGPoint(j.pivot * z), end = CGPoint(j.end(at: share) * z)
       c.jointLine = (pivot, end)
@@ -645,7 +682,8 @@ extension NoteCanvas.Coordinator {
     // Smaller dots on a small shape; none on a tiny one (it's moved and resized whole).
     if on.size >= SelectionHandles.tinyShape || reshaping != nil {
       c.dots = on.dots.indices.filter { !on.adds[$0] }.map { CGPoint(on.dots[$0]) }
-      c.addDots = on.dots.indices.filter { on.adds[$0] }.map { CGPoint(on.dots[$0]) }
+      let adds = on.dots.indices.filter { on.adds[$0] }.map { CGPoint(on.dots[$0]) }
+      if shape.table != nil { c.plusDots = adds } else { c.addDots = adds }
       c.dotRadius = CGFloat(SelectionHandles.dotRadius(shapeSize: on.size))
     }
     let origin = Pt(canvas.bounds.origin)

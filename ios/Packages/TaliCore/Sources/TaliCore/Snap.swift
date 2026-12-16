@@ -697,6 +697,12 @@ extension ShapeGeometry {
       let dragged = f.dragging(index, to: raw, targets, s)
       return (.function(dragged.shape), dragged.guides)
     }
+    if case let .table(t) = self {
+      // A line goes only along the table's edge, and lines up from there with other shapes; with
+      // nothing near, it settles where its column or row is as big as the one beside it.
+      let lined = t.track(index, raw).map { Snap.alongAngle($0.from, $0.to, targets, s) } ?? (at: raw, guides: [])
+      return (.table(t.dragged(index, to: lined.at, even: lined.guides.isEmpty)), lined.guides)
+    }
     // A line's or a distributed load's end: the other end, which it turns about.
     let lineFixed: Pt?
     switch self {
@@ -798,6 +804,11 @@ extension ShapeGeometry {
       return p.drawn().snapFeatures()
     case let .function(f):
       return f.snaps()
+    case let .table(t):
+      // Its corners, the ends of its lines round the outside and its middle; every line is an edge.
+      let all = t.paths()
+      points = Array(all[0].dropLast()) + all.dropFirst().joined() + [t.middle]
+      segments = all.flatMap { segs($0) }
     case let .group(parts, _):
       // Engineering symbols: their outlines, ground lines and arrows snap; the hatching under a
       // support (five or more short plain lines) doesn't, or its ends would catch on everything.

@@ -34,7 +34,7 @@ struct StepSlider: View {
 }
 
 /// − or + (Android's `StepButton`): one step as soon as it's touched; held, it repeats after a pause, faster the longer it's held.
-private struct StepButton: View {
+struct StepButton: View {
   var system: String
   var label: String
   var enabled: Bool

@@ -1,5 +1,15 @@
 # Progress
 
+## 16 Dec 2026: tables, exporting chosen pages, files always open with Save (2.0.3)
+
+- Android's items 154-156, same code in step: `TableShape` in TaliCore (dots, +, cells, locking), its cell
+  colours drawn on the page, while carried and on export, *Rows and columns* in the selection menu, the Fill
+  tool on a cell; `ExportPages.sheets(only:)` and the `ChoosePages` card; `Role.rise` on 1/x; the setting for
+  files from other apps removed.
+- Checked: 575 core tests; `testATable`, `testExportingChosenPages`, `testAFileFromAnotherAppAsksForItsFolder`,
+  `testFunctions` and `testExport` on iPad and iPhone, with the pictures looked at. Not tried on iOS: dragging a +,
+  moving or turning a filled table, 1/x's new dot (those by hand on Android's emulator), and any of it on a real device.
+
 ## 16 Dec 2026: a scale for functions, and functions read from a picture
 
 - *Scale* on the function card: numbers along the axes (Android's item 150, same steps).

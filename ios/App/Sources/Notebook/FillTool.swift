@@ -181,6 +181,15 @@ extension NoteCanvas.Coordinator {
     guard let canvas else { return }
     let colour = ShapeSettings.fillArgb
     let all = shapes
+    // A table's cell takes the colour itself.
+    if let cell = FillTap.cell(at: p, in: all) {
+      if cell.table.fill(cell.row, cell.col) != colour ?? 0 {
+        var new = cell.shape
+        new.geometry = .table(cell.table.filled(cell.row, cell.col, colour))
+        return commitFill(shapes: all.map { $0.id == new.id ? new : $0 }, fills: fills)
+      }
+      if colour != nil { return }
+    }
     // The topmost closed shape the tap is inside. Nothing running through it: it gets a fill of its
     // own. A line (or anything) through it splits it, so the area round the tap is filled instead,
     // unless that turns out to be nearly the whole shape (a label inside it).

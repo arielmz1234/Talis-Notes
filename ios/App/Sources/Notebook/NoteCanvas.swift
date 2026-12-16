@@ -226,7 +226,7 @@ final class PagesLayer: CALayer, @unchecked Sendable {
         guard CGRect(b).insetBy(dx: -reach, dy: -reach).intersects(rect) else { return }
       }
       let path = s.outlinePath()
-      if let fill = s.fill, s.geometry.closed, let outline = s.geometry.paths(s.size).first, outline.count > 2 {
+      for (outline, fill) in s.filledAreas {
         let f = CGMutablePath()
         f.addLines(between: outline.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) })
         f.closeSubpath()
@@ -990,6 +990,7 @@ struct NoteCanvas: UIViewRepresentable {
       case .editText(let id): editPickedText(id)
       case .insertFunction(let text, let scale): insertFunction(text, scale: scale)
       case .retypeFunction(let id, let text, let scale): retypeFunction(id, text, scale: scale)
+      case .resizeTable(let id, let rows, let cols): resizeTable(id, rows: rows, cols: cols)
       case .deletePage(let i): deletePage(i)
       case .rearrangePages(let order): rearrangePages(order)
       case .setEndless(let on): setEndless(on)
@@ -1485,6 +1486,8 @@ enum CanvasCommand: Equatable {
   case previewThickness(Float), lineSelection(String), lockSelection, unlockAll, editText(String)
   /// A function typed in its card: a new one, or one on the page typed again.
   case insertFunction(String, Bool), retypeFunction(String, String, Bool)
+  /// A table on the page with this many rows and columns.
+  case resizeTable(String, rows: Int, cols: Int)
   case deletePage(Int)
   /// The pages laid out again: old page numbers, top to bottom.
   case rearrangePages([Int])

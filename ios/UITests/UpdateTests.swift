@@ -125,17 +125,17 @@ final class UpdateTests: ShotCase {
     XCTAssertEqual(button.value as? String, "No folder")
   }
 
-  /// With *Add them to my notebooks* on, a file opened from another app asks for its folder first.
+  /// A file opened from another app is just for looking until Save, which asks for its folder.
   func testAFileFromAnotherAppAsksForItsFolder() {
-    let app = start(["-pdfsToLibrary", "YES", "-openURL", "Lecture slides.pdf"])
-    let calculus = app.buttons["folder-choice-Calculus"].firstMatch
-    XCTAssertTrue(calculus.waitForExistence(timeout: 8), "it asks which folder")
+    let app = start(["-openURL", "Lecture slides.pdf"])
+    let save = app.buttons["draft-save"].firstMatch
+    XCTAssertTrue(save.waitForExistence(timeout: 10), "it opens with Save")
     settle()
-    shot("file-1-folder")
-    calculus.tap()
-    app.buttons["add-here"].firstMatch.tap()
-    XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: 10), "then it opens")
-    XCTAssertFalse(app.buttons["draft-save"].exists, "already kept")
+    shot("file-1-open")
+    save.tap()
+    XCTAssertTrue(app.textFields["draft-name"].waitForExistence(timeout: 4), "Save asks for its name and folder")
+    settle()
+    shot("file-2-save")
   }
 
   func testFunctions() {
@@ -171,6 +171,77 @@ final class UpdateTests: ShotCase {
   }
 
   /// A function read from a picture (a drawn page stands in for the camera), put in the card, given a scale and drawn.
+  /// A table: drawn, one more of each from its menu, a + tapped, a cell filled.
+  func testATable() {
+    let app = start()
+    openNotebook(app)
+    shapesPanel(app)
+    guard let table = tile(app, "shape-TABLE") else { return }
+    shot("table-1-tile")
+    table.tap()
+    settle()
+    if app.buttons["more-shapes"].exists { tapTool(app, "tool-shapes") }
+    settle()
+    drag(app, (0.3, 0.45), (0.6, 0.65))
+    shot("table-2-drawn")
+    // The + in the middle of the right side.
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.55)).tap()
+    sleep(1)
+    shot("table-3-plus-tapped")
+    let menu = app.buttons["selection-table"].firstMatch
+    XCTAssertTrue(menu.waitForExistence(timeout: 4), "the table's menu")
+    menu.tap()
+    settle()
+    XCTAssertEqual(app.staticTexts["table-columns"].firstMatch.label, "4", "the + added a column")
+    app.buttons["Add a row"].firstMatch.tap()
+    settle()
+    XCTAssertEqual(app.staticTexts["table-rows"].firstMatch.label, "4")
+    shot("table-4-menu")
+    tapTool(app, "tool-fill")
+    settle()
+    if app.descendants(matching: .any)["tool-panel"].exists { tapTool(app, "tool-fill") }
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.48)).tap()
+    sleep(1)
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.48)).tap()
+    sleep(1)
+    shot("table-5-filled")
+  }
+
+  /// Export only some pages.
+  func testExportingChosenPages() {
+    let app = start()
+    openNotebook(app)
+    drag(app, (0.3, 0.45), (0.5, 0.5))
+    for _ in 0..<3 {
+      app.buttons["more"].firstMatch.tap()
+      settle()
+      app.buttons["Pages"].firstMatch.tap()
+      settle()
+      app.buttons["Add a page"].firstMatch.tap()
+      sleep(1)
+      app.buttons["Done"].firstMatch.tap()
+      settle()
+    }
+    app.buttons["more"].firstMatch.tap()
+    settle()
+    app.buttons["Export PDF"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["export-share"].firstMatch.waitForExistence(timeout: 8), "the export card")
+    shot("pages-1-export")
+    app.buttons["Choose pages"].firstMatch.tap()
+    let done = app.buttons["choose-pages-done"].firstMatch
+    XCTAssertTrue(done.waitForExistence(timeout: 4), "the pages to pick")
+    settle()
+    app.buttons["Pick page 1"].firstMatch.tap()
+    app.buttons["Pick page 3"].firstMatch.tap()
+    settle()
+    shot("pages-2-picking")
+    done.tap()
+    settle()
+    XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS '1, 3'")).firstMatch.exists, "says which pages")
+    sleep(3)
+    shot("pages-3-picked")
+  }
+
   func testAFunctionFromAPhoto() {
     let app = start(["-functionPicture"])
     openNotebook(app)

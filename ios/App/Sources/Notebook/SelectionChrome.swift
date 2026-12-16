@@ -10,6 +10,9 @@ struct SelectionChrome {
   var dots: [CGPoint] = []
   /// A curve's add dots: smaller, filled blue with a white rim.
   var addDots: [CGPoint] = []
+  /// A table's + dots: pulled they add columns or rows, tapped they add one.
+  var plusDots: [CGPoint] = []
+  static let plusRadius: CGFloat = 8.5
   var dotRadius: CGFloat = 6.5
   /// The joint of several lines: a dashed line along the longest, its dots (a dot in a halo), and the
   /// fixed end's small ring while one is dragged.
@@ -26,7 +29,7 @@ struct SelectionChrome {
   var zoom: CGFloat = 1
 
   var isEmpty: Bool {
-    frame == nil && outline.isEmpty && resizeChip == nil && moveChip == nil && rotate == nil && dots.isEmpty && addDots.isEmpty && badges.isEmpty && angle == nil && hints.isEmpty
+    frame == nil && outline.isEmpty && resizeChip == nil && moveChip == nil && rotate == nil && dots.isEmpty && addDots.isEmpty && plusDots.isEmpty && badges.isEmpty && angle == nil && hints.isEmpty
       && guides.isEmpty && joints.isEmpty
   }
 
@@ -47,6 +50,7 @@ struct SelectionChrome {
       add(CGPoint(x: r.at.x, y: r.stemFrom), 2)
     }
     for d in dots + addDots { add(d, dotRadius + 4) }
+    for d in plusDots { add(d, Self.plusRadius + 4) }
     for j in joints { add(j, 15) }
     if let l = jointLine {
       add(l.0, 6)
@@ -154,6 +158,7 @@ final class SelectionChromeView: UIView {
     joint(cg, c)
     for d in c.dots { disc(cg, d, c.dotRadius) }
     for d in c.addDots { addDot(cg, d, c.dotRadius * CGFloat(SelectionHandles.addDotScale)) }
+    for d in c.plusDots { plusDot(cg, d) }
     chips(cg, c)
     for b in c.badges { badge(cg, b, Self.badgeFont, extra: 18) }
     if let a = c.angle { badge(cg, a, Self.angleFont, extra: 16) }
@@ -251,6 +256,19 @@ final class SelectionChromeView: UIView {
     cg.fillEllipse(in: CGRect(x: at.x - rim, y: at.y - rim, width: rim * 2, height: rim * 2))
     cg.setFillColor(Self.handle.cgColor)
     cg.fillEllipse(in: CGRect(x: at.x - radius, y: at.y - radius, width: radius * 2, height: radius * 2))
+  }
+
+  private func plusDot(_ cg: CGContext, _ at: CGPoint) {
+    addDot(cg, at, SelectionChrome.plusRadius)
+    let arm = SelectionChrome.plusRadius / 2
+    cg.setStrokeColor(UIColor.white.cgColor)
+    cg.setLineWidth(1.8)
+    cg.setLineCap(.round)
+    cg.move(to: CGPoint(x: at.x - arm, y: at.y))
+    cg.addLine(to: CGPoint(x: at.x + arm, y: at.y))
+    cg.move(to: CGPoint(x: at.x, y: at.y - arm))
+    cg.addLine(to: CGPoint(x: at.x, y: at.y + arm))
+    cg.strokePath()
   }
 
   private func hint(_ cg: CGContext, _ from: CGPoint, _ to: CGPoint, centre: Bool) {

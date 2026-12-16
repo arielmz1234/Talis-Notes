@@ -103,6 +103,9 @@ struct NotebookView: View {
   @State private var bridge = CanvasBridge()
   @State private var showPages = false
   @State private var exporting = false
+  /// The pages picked to export (nil: all), and whether they're being picked.
+  @State private var exportOnly: Set<Int>?
+  @State private var choosingPages = false
   /// Insert's choice, being run (the photo picker, camera or file picker).
   @State private var inserting: InsertChoice?
   @State private var memos = MemoModel()
@@ -491,7 +494,25 @@ struct NotebookView: View {
         }
         if exporting {
           DialogOverlay(onClose: { withAnimation(.easeOut(duration: 0.16)) { exporting = false } }) {
-            ExportCard(bridge: bridge, paged: !endless) { withAnimation(.easeOut(duration: 0.16)) { exporting = false } }
+            ExportCard(
+              bridge: bridge, paged: !endless, pageCount: pageCount, only: $exportOnly,
+              onChoosePages: { withAnimation(Ease.outStrong(duration: 0.24)) { choosingPages = true } }
+            ) { withAnimation(.easeOut(duration: 0.16)) { exporting = false } }
+          }
+          .transition(.opacity)
+          .onDisappear { exportOnly = nil }
+        }
+        if choosingPages {
+          ZStack {
+            c.scrim.ignoresSafeArea().onTapGesture { withAnimation(.easeOut(duration: 0.16)) { choosingPages = false } }
+            ChoosePages(
+              count: pageCount, current: camera.page, aspect: CGFloat(notebook.pageLayout.width / notebook.pageLayout.height), bridge: bridge, already: exportOnly ?? [],
+              onClose: { withAnimation(.easeOut(duration: 0.16)) { choosingPages = false } }
+            ) { picked in
+              // Nothing picked, or everything: all the pages.
+              exportOnly = picked.isEmpty || picked.count == pageCount ? nil : picked
+              withAnimation(.easeOut(duration: 0.16)) { choosingPages = false }
+            }
           }
           .transition(.opacity)
         }

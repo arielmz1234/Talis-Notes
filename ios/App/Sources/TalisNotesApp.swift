@@ -129,12 +129,6 @@ struct RootView: View {
             title: L("restore_this_backup"), message: url.lastPathComponent + "\n\n" + L("nothing_on_this_tablet_is_deleted"), confirm: L("restore"),
             onClose: { incoming.dropBackup() }, onConfirm: { incoming.restoreBackup(into: lib) })
         }
-      } else if let p = incoming.placing.first {
-        // A file from another app going straight into the library: which folder.
-        DialogOverlay(onClose: { incoming.dropPlacing(p) }) {
-          AddToFolderCard(words: AddToFolderCard.words(files: [p.url]), folders: lib.folders, onClose: { incoming.dropPlacing(p) }) { incoming.place(p, in: $0) }
-        }
-        .id(p.id)
       }
     }
     .onOpenURL { url in

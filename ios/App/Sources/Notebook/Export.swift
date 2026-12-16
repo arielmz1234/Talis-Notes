@@ -122,18 +122,19 @@ struct ExportSource: @unchecked Sendable {
   /// 595 × 842), the paper, pictures at [quality]'s resolution, shapes, typed text as real text and the
   /// writing as lines. Best draws an imported PDF's pages from the PDF itself. Balanced and Light put in
   /// pictures of them only when that makes a smaller file: a page of text is far smaller as it is.
-  func pdf(_ layout: PdfLayout, _ quality: PdfQuality) -> Data {
-    if quality != .best, rows.contains(where: { SharpPage.of($0) != nil }), let pictures = make(layout, quality, pagesAsPictures: true) {
-      return make(layout, quality, pagesAsPictures: false, under: pictures.count) ?? pictures
+  /// [only]: just those pages of a paged notebook (counted from 0), in its order.
+  func pdf(_ layout: PdfLayout, _ quality: PdfQuality, only: Set<Int>? = nil) -> Data {
+    if quality != .best, rows.contains(where: { SharpPage.of($0) != nil }), let pictures = make(layout, quality, only, pagesAsPictures: true) {
+      return make(layout, quality, only, pagesAsPictures: false, under: pictures.count) ?? pictures
     }
-    return make(layout, quality, pagesAsPictures: false) ?? Data()
+    return make(layout, quality, only, pagesAsPictures: false) ?? Data()
   }
 
   /// [limit]: gives up (nil) once the file is this big.
-  private func make(_ layout: PdfLayout, _ quality: PdfQuality, pagesAsPictures: Bool, under limit: Int = .max) -> Data? {
+  private func make(_ layout: PdfLayout, _ quality: PdfQuality, _ only: Set<Int>?, pagesAsPictures: Bool, under limit: Int = .max) -> Data? {
     let drawn = rows.filter { $0.kind != MemoRow.kind }
     let items = drawn.map { ExportPages.Item(Rect($0.l, $0.t, $0.r, $0.b), pdfPage: PictureRow($0)?.pdfPage ?? false) }
-    let rects = ExportPages.pages(layout, items: items, pages: self.layout, pageCount: pageCount, fixedGrid: UserDefaults.standard.bool(forKey: "pageGuides"))
+    let sheets = ExportPages.sheets(layout, items: items, pages: self.layout, pageCount: pageCount, fixedGrid: UserDefaults.standard.bool(forKey: "pageGuides"), only: only)
     let layer = PagesLayer()
     layer.layout = self.layout
     layer.count = pageCount ?? 1
@@ -142,7 +143,7 @@ struct ExportSource: @unchecked Sendable {
     let page = CGSize(width: CGFloat(self.layout.width), height: CGFloat(self.layout.height))
     layer.picture = paper.dark ? paper.picture : paper.picture.map { ExportPicture.paper($0, size: page, quality) }
     // A paged notebook's own pages carry their paper; anything else is painted as one sheet.
-    let ownPages = pageCount != nil && layout == .a4Pages
+    let ownPages = pageCount != nil && (layout == .a4Pages || only?.isEmpty == false)
     layer.drawsPaper = ownPages
     var under = UnderItems()
     for row in drawn {
@@ -162,20 +163,26 @@ struct ExportSource: @unchecked Sendable {
     layer.under = under
     let data = NSMutableData()
     UIGraphicsBeginPDFContextToData(data, .zero, nil)
-    for r in rects where data.length < limit {
-      let pts = ExportPages.points(r)
+    for sheet in sheets where data.length < limit {
+      guard let first = sheet.first else { continue }
+      let height = sheet.reduce(0) { $0 + $1.height }
+      let pts = ExportPages.points(Rect(first.left, first.top, first.right, first.top + height))
       let size = CGSize(width: pts.width, height: pts.height)
-      let world = CGRect(r)
       UIGraphicsBeginPDFPageWithInfo(CGRect(origin: .zero, size: size), nil)
       guard let cg = UIGraphicsGetCurrentContext() else { continue }
-      cg.saveGState()
-      let scale = size.width / world.width
-      cg.scaleBy(x: scale, y: size.height / world.height)
-      cg.translateBy(x: -world.minX, y: -world.minY)
-      cg.clip(to: world)
-      if !ownPages { PaperPainter.draw(paper, area: world, endless: pageCount == nil, in: cg, scale: scale, print: true, picture: layer.picture) }
-      layer.paint(in: cg, scale: scale, print: true)
-      cg.restoreGState()
+      let scale = size.width / CGFloat(first.width)
+      var top: CGFloat = 0
+      for r in sheet {
+        let world = CGRect(r)
+        cg.saveGState()
+        cg.scaleBy(x: scale, y: size.height / CGFloat(height))
+        cg.translateBy(x: -world.minX, y: top - world.minY)
+        cg.clip(to: world)
+        if !ownPages { PaperPainter.draw(paper, area: world, endless: pageCount == nil, in: cg, scale: scale, print: true, picture: layer.picture) }
+        layer.paint(in: cg, scale: scale, print: true)
+        cg.restoreGState()
+        top += world.height
+      }
     }
     UIGraphicsEndPDFContext()
     return data.length < limit ? data as Data : nil
@@ -230,6 +237,10 @@ struct ExportedPDF: FileDocument {
 struct ExportCard: View {
   var bridge: CanvasBridge
   var paged: Bool
+  var pageCount = 1
+  /// The pages picked to export, or nil for all of them; [onChoosePages] opens the card to pick them.
+  @Binding var only: Set<Int>?
+  var onChoosePages: () -> Void
   var onClose: () -> Void
   @Environment(\.tali) private var c
   @State private var source: ExportSource?
@@ -241,7 +252,19 @@ struct ExportCard: View {
 
   private var pageLayouts: [PdfLayout] { source?.hasPdfPages == true && !paged ? [.pdfPages, .a4Pages] : [.a4Pages] }
   private var layout: PdfLayout { choice == .long ? .onePage : pagesLayout }
-  private var key: String { "\(layout)-\(choice.quality)" }
+  private var key: String { "\(layout)-\(choice.quality)" + (only.map { "-" + $0.sorted().map(String.init).joined(separator: ".") } ?? "") }
+
+  /// All pages, or some: picking some opens the pages, again too, to change what was picked.
+  private var somePages: Binding<Bool> {
+    Binding(get: { only != nil }, set: { if $0 { onChoosePages() } else { only = nil } })
+  }
+
+  private var pickedLabel: String {
+    guard let only else { return L("choose_pages") }
+    if only.count == 1, let one = only.first { return L("page_n", one + 1) }
+    // The numbers run left to right in Hebrew and Arabic too.
+    return ExportPages.list(only).map { L("pages_n", "\u{2066}\($0)\u{2069}") } ?? L("n_pages", only.count)
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -249,6 +272,10 @@ struct ExportCard: View {
       Spacer().frame(height: 16)
       if pageLayouts.count > 1 && choice != .long {
         Segmented(options: pageLayouts, selected: $pagesLayout) { $0 == .pdfPages ? L("slides_own_pages") : L("a4_pages") }
+        Spacer().frame(height: 14)
+      }
+      if paged, pageCount > 1 {
+        Segmented(options: [false, true], selected: somePages) { $0 ? pickedLabel : L("export_all_pages") }
         Spacer().frame(height: 14)
       }
       Segmented(options: ExportChoice.allCases, selected: $choice) { $0.label }
@@ -275,8 +302,8 @@ struct ExportCard: View {
     }
     .task(id: key) {
       guard made[key] == nil, let source else { return }
-      let (k, l, q) = (key, layout, choice.quality)
-      let d = await Task.detached(priority: .userInitiated) { source.pdf(l, q) }.value
+      let (k, l, q, some) = (key, layout, choice.quality, only)
+      let d = await Task.detached(priority: .userInitiated) { source.pdf(l, q, only: some) }.value
       made[k] = d
       if ProcessInfo.processInfo.arguments.contains("-uitest") { try? d.write(to: FileManager.default.temporaryDirectory.appendingPathComponent("export-\(k).pdf")) }
     }
@@ -290,6 +317,7 @@ struct ExportCard: View {
   }
 
   private var detail: String {
+    if only != nil { return L("only_the_pages_you_chose") + choice.quality.detail }
     if choice == .long { return choice.detail }
     if layout == .pdfPages { return L("each_slide_you_imported_comes_back") + choice.detail }
     return (paged ? L("every_page_of_the_notebook_as") : L("the_canvas_cut_into_a4_pages")) + choice.detail

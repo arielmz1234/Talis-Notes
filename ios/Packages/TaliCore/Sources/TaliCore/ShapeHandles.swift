@@ -100,6 +100,7 @@ extension ShapeGeometry {
     case let .load(a, b, depth, _): return [a, b, a + (b - a) * 0.5 + Self.across(a, b) * depth]
     case let .param(p): return p.handles()
     case let .function(f): return f.handles()
+    case let .table(t): return t.handles()
     case .group: return []
     }
   }
@@ -201,6 +202,7 @@ extension ShapeGeometry {
       return .load(a: na, b: nb, depth: depth * keepSide, count: ShapeKind.loadArrows(na.dist(nb)))
     case let .param(p): return .param(p.withHandle(index, p0))
     case let .function(f): return .function(f.withHandle(index, p0))
+    case let .table(t): return .table(t.withHandle(index, p0))
     case .group: return self
     }
   }
@@ -217,10 +219,11 @@ extension ShapeGeometry {
     return .line(a: index == 1 ? a : tidy(b, a), b: index == 1 ? tidy(a, b) : b, arrowStart: arrowStart, arrowEnd: arrowEnd, ticks: ticks, head: head)
   }
 
-  /// Whether dot [index] adds a new point where it's dragged (a curve's add dot, drawn smaller)
-  /// rather than moving one.
+  /// Whether dot [index] adds a new point where it's dragged (a curve's add dot, drawn smaller, or a
+  /// table's + dot) rather than moving one.
   public func addsPoint(_ index: Int) -> Bool {
     if case .curve = self { return index % 2 == 1 }
+    if case let .table(t) = self { return index >= t.addColumns }
     return false
   }
 

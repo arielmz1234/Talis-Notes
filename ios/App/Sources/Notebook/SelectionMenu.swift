@@ -15,13 +15,15 @@ struct SelectionMenu: View {
   var onSaveShape: () -> Void = {}
   var onCrop: () -> Void = {}
   var onEditFunction: (String) -> Void = { _ in }
+  /// A table's rows and columns were opened or closed.
+  var onTableOpen: (Bool) -> Void = { _ in }
   var onCommand: (CanvasCommand) -> Void
   @Environment(\.tali) private var c
   /// Colour or Thickness, dropped down under the row (one at a time).
   @State private var extra: Extra?
   @State private var thickness: Float = 2.5
 
-  enum Extra { case colour, thickness }
+  enum Extra { case colour, thickness, table }
 
   static let button: CGFloat = 44
   /// The hairline and the arrow after the folded buttons.
@@ -30,7 +32,7 @@ struct SelectionMenu: View {
 
   /// How wide the folded buttons are (copy to the arrow): the menu is placed by it, so opening
   /// keeps its left side and the arrow where they were and grows to the right.
-  static func foldedWidth(_ info: SelectionInfo) -> CGFloat { CGFloat(info.croppable || info.functionId != nil ? 6 : 5) * button + arrow }
+  static func foldedWidth(_ info: SelectionInfo) -> CGFloat { CGFloat(info.croppable || info.functionId != nil || info.table != nil ? 6 : 5) * button + arrow }
 
   private static func restCount(_ info: SelectionInfo) -> Int {
     5 + (!info.hasImage || info.count > 1 ? 1 : 0) + (info.lineSize != nil ? 1 : 0) + (info.textId != nil ? 1 : 0) + (info.hasDrawing ? 1 : 0)
@@ -56,11 +58,18 @@ struct SelectionMenu: View {
           row
         }
       }
-      if more, let extra {
+      if let table = info.table, extra == .table {
+        TableCounts(table: table) { rows, cols in onCommand(.resizeTable(table.id, rows: rows, cols: cols)) }
+          .frame(width: shownWidth)
+          .padding(.top, 2).padding(.bottom, 6)
+          .transition(.opacity)
+      }
+      if more, let extra, extra != .table {
         Group {
           switch extra {
           case .colour: colours
           case .thickness: thicknessRow
+          case .table: EmptyView()
           }
         }
         .frame(width: shownWidth)
@@ -74,6 +83,8 @@ struct SelectionMenu: View {
       more = false
       extra = nil
     }
+    .onChange(of: info.table?.id) { _, _ in if extra == .table { extra = nil } }
+    .onChange(of: extra == .table) { _, open in onTableOpen(open) }
     .onChange(of: info.lineSize, initial: true) { _, size in thickness = size ?? thickness }
   }
 
@@ -94,6 +105,8 @@ struct SelectionMenu: View {
       if let id = info.functionId {
         ToolIcon(system: "pencil", label: L("edit_function")) { onEditFunction(id) }.accessibilityIdentifier("selection-edit-function")
       }
+      // A table: how many rows and columns it has.
+      if info.table != nil { toggleIcon("tablecells", L("rows_and_columns"), .table).accessibilityIdentifier("selection-table") }
       ToolIcon(system: "doc.on.doc", label: L("copy_hold_anywhere_to_paste_it")) { onCommand(.copySelection) }.accessibilityIdentifier("selection-copy")
       ToolIcon(system: "scissors", label: L("cut_hold_anywhere_to_paste_it")) { onCommand(.cutSelection) }.accessibilityIdentifier("selection-cut")
       ToolIcon(system: "plus.square.on.square", label: L("duplicate")) { onCommand(.duplicateSelection) }.accessibilityIdentifier("selection-duplicate")
@@ -222,6 +235,44 @@ struct SelectionMenu: View {
   }
 }
 
+/// A table's rows and columns (Android's `TableCounts`): − and + on either side of how many there are.
+private struct TableCounts: View {
+  var table: TableInfo
+  var onChange: (_ rows: Int, _ cols: Int) -> Void
+  @Environment(\.tali) private var c
+  /// Kept here as well, so a button held down counts on from the last step.
+  @State private var rows = 1
+  @State private var cols = 1
+
+  var body: some View {
+    VStack(spacing: 6) {
+      count("rows", L("rows"), $rows, fewer: L("take_away_a_row"), more: L("add_a_row"))
+      count("columns", L("columns"), $cols, fewer: L("take_away_a_column"), more: L("add_a_column"))
+    }
+    .padding(.leading, 10).padding(.trailing, 6)
+    .onChange(of: table, initial: true) { _, t in
+      rows = t.rows
+      cols = t.cols
+    }
+  }
+
+  private func count(_ id: String, _ label: String, _ n: Binding<Int>, fewer: String, more: String) -> some View {
+    func step(_ by: Int) {
+      let to = min(max(n.wrappedValue + by, 1), TableShape.most)
+      if to == n.wrappedValue { return }
+      n.wrappedValue = to
+      onChange(rows, cols)
+    }
+    return HStack(spacing: 0) {
+      Text(label).font(TaliType.titleSmall).foregroundStyle(c.ink)
+      Spacer(minLength: 8)
+      StepButton(system: "minus", label: fewer, enabled: n.wrappedValue > 1) { step(-1) } done: {}
+      Text("\(n.wrappedValue)").font(TaliType.titleSmall).foregroundStyle(c.ink).frame(width: 40).accessibilityIdentifier("table-\(id)")
+      StepButton(system: "plus", label: more, enabled: n.wrappedValue < TableShape.most) { step(1) } done: {}
+    }
+  }
+}
+
 /// Places the selection menu by the selection's frame (window coordinates), as Android's layout does:
 /// above it if there's room under the toolbars, else below it, else just inside its top edge. It's
 /// placed by the width of its folded buttons, so opening keeps its left side and the arrow where
@@ -240,11 +291,15 @@ struct SelectionMenuLayer: View {
   var onCommand: (CanvasCommand) -> Void
   @State private var more = false
   @State private var height: CGFloat = 52
+  /// While a table's rows and columns are being changed the menu stays where it was, so − and +
+  /// don't move from under the finger as the table grows.
+  @State private var held: CGRect?
 
   var body: some View {
     GeometryReader { geo in
       let origin = geo.frame(in: .global).origin
-      let rect = (place.rect.isEmpty ? info.rect : place.rect).offsetBy(dx: -origin.x, dy: -origin.y)
+      let now = place.rect.isEmpty ? info.rect : place.rect
+      let rect = (held ?? now).offsetBy(dx: -origin.x, dy: -origin.y)
       let gap: CGFloat = 14
       let width = SelectionMenu.shownWidth(info, more: more, maxWidth: geo.size.width - 2 * gap) + 2 * SelectionMenu.padding
       let topLimit: CGFloat = narrow ? 196 : 128
@@ -265,7 +320,7 @@ struct SelectionMenuLayer: View {
         .allowsHitTesting(false)
       // Equatable: while the page scrolls only its place changes, so its buttons (and their glass)
       // aren't built again every frame, which made scrolling with something picked up stutter.
-      SelectionMenu(info: info, maxWidth: geo.size.width - 2 * gap, more: $more, onSaveShape: onSaveShape, onCrop: onCrop, onEditFunction: onEditFunction, onCommand: onCommand)
+      SelectionMenu(info: info, maxWidth: geo.size.width - 2 * gap, more: $more, onSaveShape: onSaveShape, onCrop: onCrop, onEditFunction: onEditFunction, onTableOpen: { held = $0 ? now : nil }, onCommand: onCommand)
         .equatable()
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .frame(width: width, alignment: .leading)

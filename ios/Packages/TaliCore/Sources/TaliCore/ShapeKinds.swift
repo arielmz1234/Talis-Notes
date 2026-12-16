@@ -4,7 +4,7 @@ import Foundation
 /// the pen landed to where it is. Names match Android's (they're saved in settings as "lastShape").
 public enum ShapeKind: String, CaseIterable, Sendable {
   case LINE, ARROW, DOUBLE_ARROW, CIRCLE, ELLIPSE, ARC, CURVE, PART_CIRCLE, TRIANGLE, SQUARE, RECTANGLE, DIAMOND,
-    PARALLELOGRAM, TRAPEZOID, PENTAGON, HEXAGON, STAR
+    PARALLELOGRAM, TRAPEZOID, PENTAGON, HEXAGON, STAR, TABLE
   case PIN_SUPPORT, ROLLER_SUPPORT, FIXED_SUPPORT, POINT_LOAD, DISTRIBUTED_LOAD, MOMENT, DIMENSION
 
   /// How close (as a share of the side) a rectangle or ellipse snaps to a square or circle.
@@ -97,6 +97,7 @@ public enum ShapeKind: String, CaseIterable, Sendable {
     case .PENTAGON: return ShapeMaker.regularPolygon(c, side / 2, 5).keepingForm
     case .HEXAGON: return ShapeMaker.regularPolygon(c, side / 2, 6).keepingForm
     case .STAR: return ShapeMaker.star(c, side / 2).keepingForm
+    case .TABLE: return .table(.inBox(l, t, w, h))
     case .PIN_SUPPORT: return ShapeKind.pinSupport(c, side)
     case .ROLLER_SUPPORT: return ShapeKind.rollerSupport(c, side)
     case .FIXED_SUPPORT: return ShapeKind.fixedSupport(Pt(c.x, c.y - side / 2), Pt(c.x, c.y + side / 2))

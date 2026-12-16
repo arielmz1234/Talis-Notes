@@ -213,15 +213,18 @@ public struct FunctionShape: Hashable, Sendable {
 
   private func dot(_ x: Double, _ y: Double) -> Pt { place.apply(Pt(Float(x * Double(kx)), -Float(y * Double(ky)))) }
 
-  /// What a dot does: the right end, the left end, a wave's height and its wavelength.
-  private enum Role { case end, start, height, length }
+  /// What a dot does: the right end, the left end, how far 1/x runs up (and down) beside the axis, a
+  /// wave's height and its wavelength.
+  private enum Role { case end, start, rise, height, length }
 
-  /// The stretch dot first (more of x). An exponential has one at its other end too; sin, cos and tan
+  /// The stretch dot first (more of x). An exponential has one at its other end too, 1/x one at the
+  /// top of its steep side; sin, cos and tan
   /// have their height, and their wavelength where there's room.
   private var roles: [Role] {
     let k = kind
     if k == nil, !isCustom { return [] }
     if grows == .each { return [.end, .start] }
+    if k == .inverse { return [.end, .rise] }
     guard let wave = k?.wave else { return [.end] }
     return right >= wave.mark + Self.waveRoom ? [.end, .height, .length] : [.end, .height]
   }
@@ -234,6 +237,7 @@ public struct FunctionShape: Hashable, Sendable {
     switch role {
     case .end: return dot(right, k.endHeight(right))
     case .start: return dot(left, k.endHeight(left))
+    case .rise: return dot(1 / drawn.window.y1, drawn.window.y1)
     case .height:
       let x = heightAt(k.wave)
       return dot(x, k.value(x))
@@ -277,6 +281,8 @@ public struct FunctionShape: Hashable, Sendable {
     case .start:
       out.v = [Float(right)] + v.dropFirst()
       out.from = -min(max(-along, k?.least ?? Self.customLeast), k.map { $0.risesRight ? $0.most : Self.steepest } ?? Self.customMost)
+    case .rise:
+      out.v = [reach, min(max(-local.y / ky, Self.leastRise), Self.mostRise)]
     case .height:
       guard let k else { return self }
       // Taller or flatter; pulled past the axis, it turns over.
@@ -351,7 +357,7 @@ public struct FunctionShape: Hashable, Sendable {
     let roles = roles
     if targets.isEmpty || !roles.indices.contains(index) { return (free, []) }
     let role = roles[index]
-    let way = (place.apply(role == .height ? Pt(0, 1) : Pt(1, 0)) - place.apply(Pt(0, 0))).normalized()
+    let way = (place.apply(role == .height || role == .rise ? Pt(0, 1) : Pt(1, 0)) - place.apply(Pt(0, 0))).normalized()
     func pen(_ i: Float) -> Pt { raw + way * ((i / Float(Self.pathPieces) - 0.5) * 2 * s.reach) }
     // A typed one's dot is on the x axis: no need to work the whole curve out again.
     let typed = kind == nil
@@ -393,6 +399,9 @@ public struct FunctionShape: Hashable, Sendable {
   private static let waveRoom = Double.pi / 4
   /// eˣ stops here (about 55) on its steep side, however far it's pulled.
   private static let steepest: Float = 4
+  /// How far up 1/x can be pulled, in units.
+  private static let leastRise: Float = 2
+  private static let mostRise: Float = 60
   private static let customLeast: Float = 1
   private static let customMost: Float = 200
 
@@ -800,7 +809,10 @@ public enum FunctionKind: String, CaseIterable, Sendable {
     case .ln: return W(x0: 0, x1: reach, y0: -2.5, y1: value(reach))
     case .exp: return W(x0: from, x1: reach, y0: 0, y1: value(reach))
     case .expDown: return W(x0: from, x1: reach, y0: 0, y1: value(from))
-    case .inverse: return W(x0: -reach, x1: reach, y0: -4, y1: 4)
+    case .inverse:
+      // (In units; 0 until its dot is pulled.)
+      let h = tall > 0 ? Double(tall) : 4
+      return W(x0: -reach, x1: reach, y0: -h, y1: h)
     }
   }
 

@@ -109,6 +109,7 @@ extension NoteCanvas.Coordinator {
         self.drawShapePreview()
       }
       pickUpShape(made, soft: true)
+      if made.table != nil { tipOnce("table", L("tap_or_drag_a_plus")) }
     } else {
       drawShapePreview()
     }

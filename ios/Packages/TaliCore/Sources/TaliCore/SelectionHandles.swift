@@ -40,7 +40,8 @@ public enum SelectionHandles {
   /// add dot only while it has room clear of the points either side (zoomed out, or between two
   /// points close together, it would sit on them).
   public static func shown(_ g: ShapeGeometry, dots: [Pt]) -> [Int] {
-    dots.indices.filter { i in
+    if case let .table(t) = g { return t.shown(dots, room: addDotRoom) }
+    return dots.indices.filter { i in
       !g.addsPoint(i) || i == 0 || i == dots.count - 1 || min(dots[i].dist(dots[i - 1]), dots[i].dist(dots[i + 1])) >= addDotRoom
     }
   }
@@ -103,6 +104,7 @@ extension ShapeGeometry {
     case let .curve(points): points.count > 1 ? (points[points.count - 1] - points[0]).angle() : nil
     case let .param(p): p.place.mapAngle(0)
     case let .function(f): f.place.mapAngle(0)
+    case let .table(t): t.place.mapAngle(0)
     case .arc, .sector: nil
     }
   }
@@ -173,6 +175,10 @@ public enum Measure {
       let away = Pt.polar(1, start + sweep / 2) * -1
       let off = abs(away.x) * width(label) / 2 + abs(away.y) * h / 2 + 10
       return [Badge(label: label, at: c + away * off)]
+    case let .table(t):
+      // Pulled by a +: how many rows and columns it has now.
+      guard case let .changing(dot?) = phase, dot >= t.addColumns else { return [] }
+      return [Badge(label: "\(t.rows.count) × \(t.cols.count)", at: toScreen(t.middle))]
     default: return []
     }
   }
