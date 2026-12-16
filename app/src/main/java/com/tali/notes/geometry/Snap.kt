@@ -136,6 +136,9 @@ object Snap {
   private const val TOUCH_BIAS = 0.75f
   private const val POINT_BIAS = 0.5f
 
+  /** On a steep curve a dot goes at most this many times further to touch something than it otherwise would. */
+  private const val STEEP = 3f
+
   /** Middles lining up (a shape centred on another, or inside it) hold firmly and win over a side at the same distance. */
   private const val MIDDLE_BIAS = 0.8f
 
@@ -457,6 +460,73 @@ object Snap {
     if (win.isEmpty()) return to to emptyList()
     return from + dir * (len + best.delta) to show(win, s)
   }
+
+  /**
+   * A dot that can only be somewhere along [path] (a function's curve growing or shrinking), now at
+   * [at]: where the path meets an edge of [targets] near by, or gets to where it lines up with their
+   * sides, middles and corners. Returns how far along the path that is (in pieces: 2.5 is halfway
+   * along the third) and the guides, or null when nothing is near. Touching comes before lining up.
+   *
+   * [pen] is how far the pen goes for one piece of the path. Where the curve is steep, the dot runs
+   * far for a small move of the pen, so how near a touch is counts the pen's way too.
+   */
+  fun alongPath(path: List<Pt>, at: Pt, pen: Float, targets: List<SnapFeatures>, s: SnapSession): Pair<Float, List<SnapGuide>>? {
+    val best = Best()
+    val touches = Best()
+    val reach = s.reach
+    for (i in 0 until path.size - 1) {
+      val p = path[i]
+      val step = path[i + 1] - p
+      val len = step.length()
+      if (len < 1e-6f || distTo(at, p, path[i + 1]) >= reach * STEEP) continue
+
+      // This piece crossing x = v (an upright guide) or y = v (a level one), unless it runs along it.
+      fun line(vertical: Boolean, v: Float, k: Long, middle: Boolean, from: Float, to: Float) {
+        val d = if (vertical) step.x else step.y
+        if (abs(d) < 0.2f * len) return
+        val u = (v - if (vertical) p.x else p.y) / d
+        if (u < 0f || u > 1f) return
+        val q = p + step * u
+        val away = q.dist(at)
+        if (away >= reach || !s.catches(k, away, middle)) return
+        val guide = if (vertical) SnapGuide.Align(true, v, min(q.y, from), max(q.y, to)) else SnapGuide.Align(false, v, min(q.x, from), max(q.x, to))
+        best.offer(away * if (middle) MIDDLE_BIAS else 1f, i + u, guide, k)
+      }
+
+      targets.forEachIndexed { ti, t ->
+        t.box?.let { tb ->
+          floatArrayOf(tb.left, tb.center.x, tb.right).forEachIndexed { vi, v -> line(true, v, key(K_ALIGN_X, ti, vi), vi == 1, tb.top, tb.bottom) }
+          floatArrayOf(tb.top, tb.center.y, tb.bottom).forEachIndexed { vi, v -> line(false, v, key(K_ALIGN_Y, ti, vi), vi == 1, tb.left, tb.right) }
+        }
+        t.points.forEachIndexed { qi, q ->
+          line(true, q.x, key(K_DOT_X, ti, qi), false, q.y, q.y)
+          line(false, q.y, key(K_DOT_Y, ti, qi), false, q.x, q.x)
+        }
+        if (t.box != null && !t.box.outset(reach * STEEP).contains(at)) return@forEachIndexed
+        t.segments.forEachIndexed { si, (a, b) ->
+          val e = b - a
+          val den = step.cross(e)
+          if (abs(den) > 1e-6f) {
+            val u = (a - p).cross(e) / den
+            val w = (a - p).cross(step) / den
+            if (u in 0f..1f && w >= -1e-4f && w <= 1f + 1e-4f) {
+              val q = p + step * u
+              val dot = q.dist(at)
+              val away = min(dot, max(abs(i + u - (path.size - 1) / 2f) * pen, dot / STEEP))
+              val k = key(K_EDGE, ti, si)
+              if (away < reach && s.catches(k, away, true)) touches.offer(away, i + u, SnapGuide.Touch(q), k)
+            }
+          }
+        }
+      }
+    }
+    touches.best?.let { return it.delta to show(touches.winners(), s) }
+    val win = best.winners()
+    if (win.isEmpty()) return null
+    return best.delta to show(win, s)
+  }
+
+  private fun distTo(p: Pt, a: Pt, b: Pt) = p.dist(nearestOn(p, a, b))
 
   fun corner(p: Pt, targets: List<SnapFeatures>, tol: Float): Pt? = corner(p, targets, SnapSession(tol))
 

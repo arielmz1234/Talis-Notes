@@ -893,4 +893,14 @@
     <string name="conflict_found_in_n">Conflicto en la copia de seguridad. “%1$s” se modificó en dos dispositivos y se conservaron ambas versiones.</string>
     <string name="conflicts_found_n">Conflictos en la copia de seguridad. %1$d cuadernos se modificaron en dos dispositivos y se conservaron ambas versiones de cada uno.</string>
     <string name="function_scale">Escala</string>
+    <string name="function_from_camera">Hacer una foto de una función</string>
+    <string name="function_from_gallery">Elegir una foto de una función</string>
+    <string name="function_photo_title">Recorta la función</string>
+    <string name="function_photo_hint">Arrastra el marco para que solo quede dentro la función.</string>
+    <string name="function_photo_reading">Leyendo…</string>
+    <string name="function_photo_none">Aún no se ve ninguna función. Recorta más cerca o haz una foto más nítida.</string>
+    <string name="function_photo_use">Usar esta función</string>
+    <string name="function_photo_fix">Puedes corregir lo que haga falta antes de dibujarla.</string>
+    <string name="function_photo_another">Otra imagen</string>
+    <string name="function_photo_unreadable">No se pudo abrir esta imagen.</string>
 </resources>

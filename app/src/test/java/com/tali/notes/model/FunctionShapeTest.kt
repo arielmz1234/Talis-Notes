@@ -3,6 +3,7 @@ package com.tali.notes.model
 import com.tali.notes.data.ItemCodec
 import com.tali.notes.geometry.Affine
 import com.tali.notes.geometry.Pt
+import com.tali.notes.geometry.Rect
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.RenderingHints
@@ -84,7 +85,7 @@ class FunctionShapeTest {
     for (k in FunctionKind.entries) {
       val s = k.create(Pt(0f, 0f), Pt(120f, 100f))
       val dot = s.handles()[0]
-      val more = s.withHandle(0, Pt(dot.x + if (k.growsLeft) -12f else 12f, dot.y)) as FunctionShape
+      val more = s.withHandle(0, Pt(dot.x + 12f, dot.y)) as FunctionShape
       assertTrue("${k.id} reaches further", more.v[0] > s.v[0] || s.v[0] == k.most)
       assertEquals(s.kx, more.kx, 1e-4f)
       assertEquals(s.ky, more.ky, 1e-4f)
@@ -99,16 +100,91 @@ class FunctionShapeTest {
   fun wavesHaveAHeightAndAWavelength() {
     for (k in listOf(FunctionKind.SIN, FunctionKind.COS, FunctionKind.TAN)) {
       val s = k.create(Pt(0f, 0f), Pt(200f, 60f))
-      assertEquals(3, s.handles().size)
+      // (One cycle of tan is too short for its wavelength dot: it comes with the second.)
+      assertEquals(if (k == FunctionKind.TAN) 2 else 3, s.handles().size)
       val wide = s.bounds(0f).width
-      val (_, height, length) = s.handles()
+      val height = s.handles()[1]
       val tall = s.withHandle(1, Pt(height.x, height.y - 20f)) as FunctionShape
       assertTrue(abs(tall.ky) > abs(s.ky))
       // (tan's outer pieces lean in a little when they are steeper.)
       if (k != FunctionKind.TAN) assertEquals("as long as before", wide, tall.bounds(0f).width, 1.5f)
-      val shorter = s.withHandle(2, Pt(s.place.tx + (length.x - s.place.tx) * 0.6f, length.y)) as FunctionShape
-      assertTrue("more waves in the same length", shorter.v[0] > s.v[0])
-      if (k != FunctionKind.TAN) assertEquals(wide, shorter.bounds(0f).width, 1.5f)
+      val long = (if (k == FunctionKind.TAN) s.withHandle(0, s.handles()[0] + Pt(200f, 0f)) else s) as FunctionShape
+      val length = long.handles()[2]
+      val shorter = long.withHandle(2, Pt(s.place.tx + (length.x - s.place.tx) * 0.6f, length.y)) as FunctionShape
+      assertTrue("more waves in the same length", shorter.v[0] > long.v[0])
+      assertEquals("its right end stays", long.handles()[0].x, shorter.handles()[0].x, 0.01f)
+    }
+  }
+
+  /** sin, cos and tan start at one cycle and only get longer at their right end; sin and cos go down to a quarter. */
+  @Test
+  fun wavesGrowAtOneEnd() {
+    for ((k, cycle) in listOf(FunctionKind.SIN to 2 * PI, FunctionKind.COS to 2 * PI, FunctionKind.TAN to PI)) {
+      val s = k.create(Pt(0f, 0f), Pt(200f, 100f))
+      assertEquals(k.id, cycle, s.v[0] - s.from!!.toDouble(), 1e-3)
+      val box = Rect.around(s.curve().flatten())!!
+      val more = s.withHandle(0, s.handles()[0] + Pt(400f, 0f)) as FunctionShape
+      val now = Rect.around(more.curve().flatten())!!
+      assertEquals("${k.id}: its left end stays", box.left, now.left, 0.05f)
+      assertTrue(now.right > box.right + 350f)
+      val least = s.withHandle(0, s.handles()[0] + Pt(-900f, 0f)) as FunctionShape
+      assertEquals(if (k == FunctionKind.TAN) PI else PI / 2, least.v[0] - least.from!!.toDouble(), 1e-3)
+      // Its dots stay apart, and dropped where they are nothing creeps.
+      least.handles().let { d -> assertTrue("${k.id}: ${d[0].dist(d[1])}", d.size == 2 && d[0].dist(d[1]) > 24f) }
+      for (shape in listOf(s, more, least)) shape.handles().forEachIndexed { i, d -> assertTrue("${k.id} $i", shape.withHandle(i, d).handles()[i].dist(d) < 0.2f) }
+    }
+  }
+
+  /** eˣ and e⁻ˣ have a dot at each end, and each moves its own end only. */
+  @Test
+  fun exponentialsHaveADotAtEachEnd() {
+    val typed = listOf("e^{x}", "2^{−x}", "3e^{x}+1").map { FunctionShape.custom(it, Pt(300f, 200f), 300f)!! }
+    for (s in listOf(FunctionKind.EXP, FunctionKind.EXP_DOWN).map { it.create(Pt(0f, 0f), Pt(200f, 200f)) } + typed) {
+      val (right, left) = s.handles()
+      assertEquals(2, s.handles().size)
+      assertTrue(left.x < right.x)
+      val r = s.withHandle(0, right + Pt(20f, 0f)) as FunctionShape
+      assertEquals(left.x, r.handles()[1].x, 0.01f)
+      assertEquals(right.x + 20f, r.handles()[0].x, 0.01f)
+      val l = s.withHandle(1, left + Pt(-20f, 0f)) as FunctionShape
+      assertEquals(right.x, l.handles()[0].x, 0.01f)
+      assertEquals(left.x - 20f, l.handles()[1].x, 0.01f)
+      for (d in 0..1) assertTrue(s.withHandle(d, s.handles()[d]).handles()[d].dist(s.handles()[d]) < 0.2f)
+      // The flat end never changes how high the steep one goes.
+      val down = s.curve().flatten().first().y < s.curve().flatten().last().y
+      val flat = if (down) r else l
+      assertEquals(s.curve().flatten().minOf { it.y }, flat.curve().flatten().minOf { it.y }, 0.1f)
+    }
+  }
+
+  /** Typed waves do the same, by their own cycle. */
+  @Test
+  fun typedWavesStartAtOneCycle() {
+    fun span(t: String) = FunctionShape.custom(t, Pt(300f, 200f), 300f)!!.let { it.from!!.toDouble() to it.v[0].toDouble() }
+    for ((t, want) in listOf("sin(x)" to (0.0 to 2 * PI), "sin(2x)" to (0.0 to PI), "3cos(x+1)−2" to (0.0 to 2 * PI), "sin(πx)" to (0.0 to 2.0), "tan(x)" to (-PI / 2 to PI / 2), "sin(x)+cos(2x)" to (0.0 to 2 * PI), "xsin(x)" to (0.0 to 2 * PI), "sin(x°)" to (0.0 to 360.0))) {
+      assertEquals(t, want.first, span(t).first, 1e-3)
+      assertEquals(t, want.second, span(t).second, 1e-3)
+    }
+    val s = FunctionShape.custom("sin(x)", Pt(300f, 200f), 300f)!!
+    val more = s.withHandle(0, s.handles().single() + Pt(500f, 0f)) as FunctionShape
+    assertEquals(s.curve()[0][0].x, more.curve()[0][0].x, 0.01f)
+    assertEquals("as tall as before", Rect.around(s.curve().flatten())!!.height, Rect.around(more.curve().flatten())!!.height, 0.1f)
+    assertEquals(more.v, more.retyped("2sin(x)")!!.v)
+    assertEquals(PI.toFloat(), more.retyped("sin(2x)")!!.v[0], 1e-3f)
+  }
+
+  /** Ones drawn before this look the same, and from then on only the end she pulls moves. */
+  @Test
+  fun olderOnesKeepTheirLook() {
+    val turn = (2 * PI).toFloat()
+    fun old(fn: String, v: List<Float>, text: String = "") = FunctionShape(fn, Affine.translate(200f, 200f), 20f, 20f, v, text)
+    for (s in listOf(old("fn-sin", listOf(turn)), old("fn-cos", listOf(2 * turn)), old("custom", listOf(turn), "sin(x)"), old("custom", listOf(5f), "e^{x}"), old("fn-exp", listOf(5f)))) {
+      val box = Rect.around(s.curve().flatten())!!
+      assertEquals("${s.fn} ${s.text}", 200f - 20f * s.v[0], box.left, 0.1f)
+      if (s.text != "e^{x}") assertEquals(200f + 20f * (if (s.fn == "fn-exp") 3f else s.v[0]), box.right, 0.1f)
+      val more = s.withHandle(0, s.handles()[0] + Pt(15f, 0f)) as FunctionShape
+      assertEquals(box.left, Rect.around(more.curve().flatten())!!.left, 0.1f)
+      assertEquals(s.handles()[0].x + 15f, more.handles()[0].x, 0.1f)
     }
   }
 
@@ -116,7 +192,7 @@ class FunctionShapeTest {
   fun jumpsAreNeverJoined() {
     // 1/x and tan have pieces; no drawn line crosses from one to the next.
     assertEquals(2, FunctionKind.INVERSE.create(Pt(0f, 0f), Pt(100f, 100f)).curve().size)
-    assertEquals(3, FunctionKind.TAN.create(Pt(0f, 0f), Pt(100f, 100f)).curve().size)
+    assertEquals(1, FunctionKind.TAN.create(Pt(0f, 0f), Pt(100f, 100f)).curve().size)
     assertEquals(2, FunctionShape.custom("\\f{1}{x}", Pt(0f, 0f), 300f)!!.curve().size)
   }
 
@@ -161,7 +237,7 @@ class FunctionShapeTest {
     assertEquals(1.0, step("x", false), 1e-9)
     assertEquals(500.0, step("x^{5}", true), 1e-9)
     assertEquals(1.0, step("x^{5}", false), 1e-9)
-    assertEquals(Math.PI, step("sin(x)", false), 1e-9)
+    assertEquals(Math.PI / 2, step("sin(x)", false), 1e-9)
     val s = FunctionShape.custom("x^{5}", Pt(300f, 200f), 400f, scale = true)!!
     val dot = s.handles().single()
     val longer = s.withHandle(0, Pt(dot.x + 120f, dot.y)) as FunctionShape
@@ -195,7 +271,7 @@ class FunctionShapeTest {
   @Test
   fun sheet() {
     val cell = 190
-    val typed = listOf("x^{2}", "sin(2x)", "\\f{1}{x}", "\\r{}{x}", "\\f{x^{2}−1}{x+2}", "e^{−x^{2}}", "ln(x)", "y=3x+2", "x^{3}−4x", "tan(x)", "\\a{x}−2", "2^{x}")
+    val typed = listOf("x^{2}", "sin(2x)", "\\f{1}{x}", "xsin(x)", "2sin(4x)", "e^{−x^{2}}", "ln(x)", "e^{−x}sin(5x)", "x^{3}−4x", "tan(x)", "cos(x)", "2^{x}")
     val img = BufferedImage(7 * cell, 8 * cell, BufferedImage.TYPE_INT_RGB)
     val g = img.createGraphics()
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)

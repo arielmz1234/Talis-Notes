@@ -894,4 +894,14 @@
     <string name="conflict_found_in_n">נמצאה התנגשות בגיבוי. “%1$s” השתנה בשני מכשירים, ולכן נשמרו שתי הגרסאות.</string>
     <string name="conflicts_found_n">נמצאו התנגשויות בגיבוי. %1$d מחברות השתנו בשני מכשירים, ולכן נשמרו שתי הגרסאות של כל אחת.</string>
     <string name="function_scale">קנה מידה</string>
+    <string name="function_from_camera">צילום פונקציה</string>
+    <string name="function_from_gallery">בחירת תמונה של פונקציה</string>
+    <string name="function_photo_title">חיתוך סביב הפונקציה</string>
+    <string name="function_photo_hint">גררו את המסגרת כך שרק הפונקציה תהיה בתוכה.</string>
+    <string name="function_photo_reading">קורא…</string>
+    <string name="function_photo_none">עוד לא נמצאה כאן פונקציה. אפשר לחתוך קרוב יותר או לצלם תמונה חדה יותר.</string>
+    <string name="function_photo_use">שימוש בפונקציה הזאת</string>
+    <string name="function_photo_fix">אפשר לתקן הכול לפני הציור.</string>
+    <string name="function_photo_another">תמונה אחרת</string>
+    <string name="function_photo_unreadable">לא ניתן לפתוח את התמונה הזאת.</string>
 </resources>

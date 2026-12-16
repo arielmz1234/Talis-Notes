@@ -2867,6 +2867,13 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         val base = doc?.get(shape.id) as? ShapeItem ?: return
         val raw = world(e, idx) + handleGrab
         val bg = base.geometry
+        if (bg is com.tali.notes.model.FunctionShape) {
+          val (g, guides) = bg.dragging(handleIndex, raw, snapTargets, snap)
+          showSnap(guides)
+          liveEdit = base.withGeometry(g)
+          invalidate()
+          return
+        }
         // A dot dragged onto another shape's corner or edge locks on there (a line meeting a line).
         // A line's or a distributed load's end: the other end, which it turns about.
         val lineFixed = when {
@@ -3316,7 +3323,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       parts.isNotEmpty() -> {
         val f = SnapFeatures.of(parts)
         // A big selection just lines up by its box (checking every corner of every part would be slow).
-        if (f.points.size > 80 || f.segments.size > 600) SnapFeatures(emptyList(), emptyList(), f.box) else f
+        if (f.points.size > 300 || f.segments.size > 2000) SnapFeatures(emptyList(), emptyList(), f.box) else f
       }
       selection.isNotEmpty() -> SnapFeatures.middleOf(selection.map { it.bounds }.reduce(Rect::union))
       else -> null

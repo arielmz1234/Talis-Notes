@@ -893,4 +893,14 @@
     <string name="conflict_found_in_n">Conflit de sauvegarde détecté. « %1$s » a été modifié sur deux appareils ; les deux versions ont été conservées.</string>
     <string name="conflicts_found_n">Conflits de sauvegarde détectés. %1$d carnets ont été modifiés sur deux appareils ; les deux versions de chacun ont été conservées.</string>
     <string name="function_scale">Échelle</string>
+    <string name="function_from_camera">Prendre une fonction en photo</string>
+    <string name="function_from_gallery">Choisir une photo de fonction</string>
+    <string name="function_photo_title">Recadrez la fonction</string>
+    <string name="function_photo_hint">Faites glisser le cadre pour ne garder que la fonction.</string>
+    <string name="function_photo_reading">Lecture…</string>
+    <string name="function_photo_none">Aucune fonction trouvée ici. Recadrez de plus près ou prenez une photo plus nette.</string>
+    <string name="function_photo_use">Utiliser cette fonction</string>
+    <string name="function_photo_fix">Vous pourrez tout corriger avant de la tracer.</string>
+    <string name="function_photo_another">Autre image</string>
+    <string name="function_photo_unreadable">Impossible d\'ouvrir cette image.</string>
 </resources>

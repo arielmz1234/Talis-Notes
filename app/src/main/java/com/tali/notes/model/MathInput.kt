@@ -180,6 +180,16 @@ class MathParse(val function: MathFunction?, val problem: MathProblem?, val deta
 class MathFunction internal constructor(private val body: Expr, private val limits: List<Expr>) {
   val isTrig: Boolean = body.any { it is Expr.Call && MathName.isTrig(it.name) }
 
+  /** A number to a power with x in it (eˣ, 2^(−x)). */
+  val isExponential: Boolean =
+    body.any { e ->
+      when (e) {
+        is Expr.Pow -> e.b.any { it === Expr.X } && !e.a.any { it === Expr.X }
+        is Expr.Call -> e.name == "exp" && e.a.any { it === Expr.X }
+        else -> false
+      }
+    }
+
   fun at(x: Double): Double {
     if (limits.any { it.value(x) != 1.0 }) return Double.NaN
     val y = body.value(x)
@@ -694,6 +704,12 @@ class MathEditor(text: String = "") {
   fun clear() {
     root.nodes.clear()
     put(root, 0)
+  }
+
+  /** Puts [text] in place of everything, the cursor at its end. */
+  fun replace(text: String) {
+    clear()
+    MathRow.of(text).nodes.forEach { add(it) }
   }
 
   fun right() {

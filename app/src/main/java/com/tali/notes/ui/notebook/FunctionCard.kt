@@ -1,5 +1,9 @@
 package com.tali.notes.ui.notebook
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -41,6 +45,8 @@ import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -101,6 +107,7 @@ import com.tali.notes.model.MathRow
 import com.tali.notes.model.MathText
 import com.tali.notes.theme.Tali
 import com.tali.notes.tr
+import com.tali.notes.ui.camera.FunctionPhoto
 import com.tali.notes.ui.components.ButtonRow
 import com.tali.notes.ui.components.PrimaryButton
 import com.tali.notes.ui.components.QuietButton
@@ -195,8 +202,19 @@ internal fun FunctionCard(edit: FunctionEdit, onDismiss: () -> Unit, onDraw: (St
     tick++
   }
 
+  var photo by remember { mutableStateOf<FromPhoto?>(null) }
+  val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) photo = FromPhoto(uri) }
+
   val focus = remember { FocusRequester() }
   LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+  photo?.let { from ->
+    FunctionPhoto(from.picture, onClose = { photo = null }) { text ->
+      photo = null
+      editor.replace(text)
+      trouble = null
+      tick++
+    }
+  }
   // A phone's card is nearly as wide as the phone: nine keys across need the room.
   DialogCard(onDismiss, width = if (short) 760 else 820, padding = if (short) 12 else if (phone) 12 else 24) {
     Column(
@@ -239,7 +257,11 @@ internal fun FunctionCard(edit: FunctionEdit, onDismiss: () -> Unit, onDraw: (St
       }
       Spacer(Modifier.height(if (short) 0.dp else 8.dp))
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Segmented(FnTab.entries.toList(), tab, { it.label }, { tab = it }, Modifier.width(if (phone && !short) 150.dp else 190.dp))
+        Segmented(FnTab.entries.toList(), tab, { it.label }, { tab = it }, Modifier.width(if (phone && !short) 130.dp else if (short) 150.dp else 190.dp))
+        Spacer(Modifier.width(if (phone) 4.dp else 8.dp))
+        // Read from a picture instead of typed.
+        PhotoKey(Icons.Outlined.PhotoCamera, stringResource(R.string.function_from_camera)) { photo = FromPhoto(null) }
+        PhotoKey(Icons.Outlined.PhotoLibrary, stringResource(R.string.function_from_gallery)) { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
         Spacer(Modifier.weight(1f))
         if (short) {
           ScaleSwitch(edit)
@@ -271,6 +293,26 @@ internal fun FunctionCard(edit: FunctionEdit, onDismiss: () -> Unit, onDraw: (St
         }
       }
     }
+  }
+}
+
+/** A function being read from a picture: the one chosen in the gallery, or (null) one to take now. */
+private class FromPhoto(val picture: Uri?)
+
+@Composable
+private fun PhotoKey(icon: ImageVector, label: String, onClick: () -> Unit) {
+  Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = label, onClick = onClick), contentAlignment = Alignment.Center) {
+    Icon(icon, label, tint = Tali.colors.accent, modifier = Modifier.size(24.dp))
+  }
+}
+
+/** A function in its writing, as large as fits and centred. */
+@Composable
+internal fun WrittenFunction(text: String, ink: Color, modifier: Modifier) {
+  val written = remember(text) { MathText.of(text) }
+  Canvas(modifier) {
+    val k = minOf(30.dp.toPx(), size.width / written.width.coerceAtLeast(0.5f), size.height / (written.above + written.below))
+    drawMath(written, MathPlace((size.width - written.width * k) / 2f, (size.height - (written.above + written.below) * k) / 2f + written.above * k, k), ink, ink)
   }
 }
 

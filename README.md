@@ -34,7 +34,7 @@ Tali's Notes started as an app for one civil-engineering student writing with an
 
 **Shapes that snap clean.** Draw a rough shape, hold the pen still, and it becomes a perfect one. Lines lock to tidy angles, shapes line up with each other as you move them, and every shape can be reshaped by its dots with live angles and lengths. Arrows written by hand can tidy themselves up too.
 
-**Functions, drawn for you.** Pick x², sin, log and more, and pull a dot for more of the curve, or type your own on a maths keyboard and get it with its axes and title.
+**Functions, drawn for you.** Pick x², sin, log and more, and pull a dot for more of the curve, or type your own on a maths keyboard and get it with its axes and title, with a scale if you like. Or take a picture of a function, written or printed, and it's read into the keyboard for you, on the device itself.
 
 **Diagrams for eleven subjects.** Ready-made shapes for civil and mechanical engineering (supports, loads, trusses), electrical circuits, computer science, economics graphs, biology, business, law, psychology, design and more, most with joints you can drag.
 
@@ -197,5 +197,6 @@ Requirements:
 | `export/` | PDF export and thumbnails |
 | `audio/` | `VoiceRecorder` for voice memos |
 | `theme/` | Colours, colour families (`Palettes.kt`), fonts per language |
+| `reader/` | Reading a function in a photo, on the device: `FunctionNet` (a small network that finds the symbols) and `FunctionReader` (puts them together). How it was trained, and the handwriting sets it learned from ([HASYv2](https://zenodo.org/record/259444), ODbL, and EMNIST, NIST): [`tools/function-reader/`](tools/function-reader/README.md) |
 | `camera/` | `PageImage` (straightening and the Document, Grey and B&W looks) and `Quad` (crop corners), for the camera screen in `ui/camera/` |
 | `ui/` | Compose screens: library, notebook, panels, dialogs, and the cloud components (`Clouds.kt` with bursting sky clouds, `CloudSurface.kt`, `CloudPuff.kt` for the mist things come and go on, `SlidingSelection.kt` for the gliding highlight) |

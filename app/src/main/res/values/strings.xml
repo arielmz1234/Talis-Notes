@@ -893,4 +893,14 @@
     <string name="conflict_found_in_n">Backup conflict found. “%1$s” was changed on two devices, so both versions were kept.</string>
     <string name="conflicts_found_n">Backup conflicts found. %1$d notebooks were changed on two devices, so both versions of each were kept.</string>
     <string name="function_scale">Scale</string>
+    <string name="function_from_camera">Take a picture of a function</string>
+    <string name="function_from_gallery">Choose a picture of a function</string>
+    <string name="function_photo_title">Crop to the function</string>
+    <string name="function_photo_hint">Drag the frame so only the function is inside.</string>
+    <string name="function_photo_reading">Reading…</string>
+    <string name="function_photo_none">No function found here yet. Crop closer, or take a sharper picture.</string>
+    <string name="function_photo_use">Use this function</string>
+    <string name="function_photo_fix">You can fix anything before drawing it.</string>
+    <string name="function_photo_another">Another picture</string>
+    <string name="function_photo_unreadable">This picture couldn\'t be opened.</string>
 </resources>

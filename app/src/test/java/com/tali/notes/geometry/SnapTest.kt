@@ -294,4 +294,78 @@ class SnapTest {
     val old = GroupShape(listOf(LineShape(Pt(0f, 0f), Pt(100f, 0f), arrowStart = true, arrowEnd = true), LineShape(Pt(0f, -8f), Pt(0f, 8f)), LineShape(Pt(100f, -8f), Pt(100f, 8f))))
     assertEquals(LineShape(Pt(0f, 0f), Pt(100f, 0f), arrowStart = true, arrowEnd = true, ticks = true), old.upgraded())
   }
+
+  // ---- Functions ----
+
+  private fun kind(k: com.tali.notes.model.FunctionKind) = k.create(Pt(0f, 0f), Pt(200f, 200f))
+
+  @Test
+  fun aFunctionIsCarriedOntoALineLikeAnyShape() {
+    // x²: its ends at the top corners of 200 × 200, its lowest place (the origin) at the bottom's middle.
+    val f = kind(com.tali.notes.model.FunctionKind.SQUARE).snapFeatures()
+    assertTrue("${f.points.size} points", f.points.size <= 80 && f.segments.size <= 600)
+    val slanted = LineShape(Pt(20f, 126f), Pt(190f, 296f)).snapFeatures()
+    // The origin, at (100, 200), is 6/√2 from the slanted line: it goes onto it.
+    val r = Snap.move(f, listOf(slanted), tol = 10f)
+    assertTrue(r.guides.any { it is SnapGuide.Touch })
+    val o = Pt(100f, 200f) + r.offset
+    assertEquals(o.x - 90f, o.y - 196f, 0.05f)
+  }
+
+  @Test
+  fun everyFunctionStaysLightEnoughToTouch() {
+    for (k in com.tali.notes.model.FunctionKind.entries) {
+      for (far in listOf(0f, 400f, 4000f)) {
+        val g = kind(k).let { s -> if (far == 0f) s else s.withHandle(0, s.handles()[0] + Pt(far, 0f)) }
+        val f = g.snapFeatures()
+        assertTrue("$k at $far: ${f.points.size} points, ${f.segments.size} edges", f.points.size <= 80 && f.segments.size <= 600)
+      }
+    }
+    val typed = com.tali.notes.model.FunctionShape.custom("sin(x)+x", Pt(0f, 0f), 300f)!!.snapFeatures()
+    assertTrue(typed.points.size <= 80 && typed.segments.size <= 600)
+  }
+
+  @Test
+  fun aFunctionsEndStopsOnTheLineItReaches() {
+    val f = kind(com.tali.notes.model.FunctionKind.SQUARE)
+    val end = f.handles()[0]
+    // A level line 8 above its end: the curve grows until its end is exactly on it, not the pen.
+    val level = LineShape(Pt(150f, end.y - 8f), Pt(300f, end.y - 8f)).snapFeatures()
+    val (g, guides) = f.dragging(0, end + Pt(1f, 0f), listOf(level), SnapSession(10f))
+    assertTrue(guides.any { it is SnapGuide.Touch })
+    assertEquals(end.y - 8f, g.handles()[0].y, 0.05f)
+    // An upright one beside it.
+    val wall = LineShape(Pt(end.x + 5f, -500f), Pt(end.x + 5f, 300f)).snapFeatures()
+    assertEquals(end.x + 5f, f.dragging(0, end + Pt(4f, 0f), listOf(wall), SnapSession(10f)).first.handles()[0].x, 0.05f)
+    // Steep there: the wall is 4 from the pen and its end 17 along the curve, and it still touches
+    // rather than lining up with the wall's top.
+    val top = LineShape(Pt(end.x + 5f, end.y - 6f), Pt(end.x + 5f, 300f)).snapFeatures()
+    val steep = f.dragging(0, end + Pt(1f, 0f), listOf(LineShape(Pt(end.x - 3f, end.y - 6f), Pt(end.x - 3f, 300f)).snapFeatures()), SnapSession(10f))
+    assertEquals(end.x - 3f, steep.first.handles()[0].x, 0.05f)
+    assertTrue(steep.second.single() is SnapGuide.Touch)
+    assertTrue(f.dragging(0, end + Pt(1f, 0f), listOf(top), SnapSession(10f)).second.isNotEmpty())
+    // Far from anything it follows the pen.
+    assertTrue(f.dragging(0, end + Pt(-60f, 0f), listOf(level, wall), SnapSession(10f)).second.isEmpty())
+  }
+
+  @Test
+  fun aWavesHeightAndATypedFunctionsAxisLockOnToo() {
+    val sin = kind(com.tali.notes.model.FunctionKind.SIN)
+    val top = sin.handles()[1]
+    val level = LineShape(Pt(-100f, top.y - 7f), Pt(400f, top.y - 7f)).snapFeatures()
+    assertEquals(top.y - 7f, sin.dragging(1, top + Pt(0f, -3f), listOf(level), SnapSession(10f)).first.handles()[1].y, 0.05f)
+    val typed = com.tali.notes.model.FunctionShape.custom("x^{2}", Pt(0f, 0f), 300f)!!
+    val end = typed.handles()[0]
+    val wall = LineShape(Pt(end.x + 6f, -300f), Pt(end.x + 6f, 300f)).snapFeatures()
+    assertEquals(end.x + 6f, typed.dragging(0, end + Pt(2f, 0f), listOf(wall), SnapSession(10f)).first.handles()[0].x, 0.05f)
+  }
+
+  @Test
+  fun noSubjectShapeIsTooFinelyDrawnToTouch() {
+    val heavy = com.tali.notes.model.ShapePacks.all.flatMap { it.shapes }.mapNotNull { s ->
+      val f = s.create(Pt(0f, 0f), Pt(200f, 160f)).snapFeatures()
+      if (f.points.size > 300 || f.segments.size > 2000) "${s.id}: ${f.points.size} points, ${f.segments.size} edges" else null
+    }
+    assertTrue(heavy.joinToString("\n"), heavy.isEmpty())
+  }
 }

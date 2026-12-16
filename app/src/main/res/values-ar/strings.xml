@@ -893,4 +893,14 @@
     <string name="conflict_found_in_n">تم العثور على تعارض في النسخ الاحتياطي. تم تعديل “%1$s” على جهازين، لذلك تم الاحتفاظ بالنسختين.</string>
     <string name="conflicts_found_n">تم العثور على تعارضات في النسخ الاحتياطي. تم تعديل %1$d دفاتر على جهازين، لذلك تم الاحتفاظ بنسختي كل منها.</string>
     <string name="function_scale">المقياس</string>
+    <string name="function_from_camera">تصوير دالة</string>
+    <string name="function_from_gallery">اختيار صورة دالة</string>
+    <string name="function_photo_title">قصّ الصورة حول الدالة</string>
+    <string name="function_photo_hint">اسحب الإطار حتى تبقى الدالة وحدها داخله.</string>
+    <string name="function_photo_reading">جارٍ القراءة…</string>
+    <string name="function_photo_none">لم يُعثر على دالة هنا بعد. قرّب القصّ أو التقط صورة أوضح.</string>
+    <string name="function_photo_use">استخدام هذه الدالة</string>
+    <string name="function_photo_fix">يمكنك تصحيح أي شيء قبل رسمها.</string>
+    <string name="function_photo_another">صورة أخرى</string>
+    <string name="function_photo_unreadable">تعذّر فتح هذه الصورة.</string>
 </resources>

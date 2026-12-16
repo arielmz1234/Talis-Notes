@@ -893,4 +893,14 @@
     <string name="conflict_found_in_n">Conflito de backup encontrado. “%1$s” foi alterado em dois dispositivos, e as duas versões foram mantidas.</string>
     <string name="conflicts_found_n">Conflitos de backup encontrados. %1$d cadernos foram alterados em dois dispositivos, e as duas versões de cada um foram mantidas.</string>
     <string name="function_scale">Escala</string>
+    <string name="function_from_camera">Tirar foto de uma função</string>
+    <string name="function_from_gallery">Escolher foto de uma função</string>
+    <string name="function_photo_title">Recorte a função</string>
+    <string name="function_photo_hint">Arraste a moldura para que só a função fique dentro.</string>
+    <string name="function_photo_reading">Lendo…</string>
+    <string name="function_photo_none">Nenhuma função encontrada aqui ainda. Recorte mais de perto ou tire uma foto mais nítida.</string>
+    <string name="function_photo_use">Usar esta função</string>
+    <string name="function_photo_fix">Você pode corrigir o que quiser antes de desenhar.</string>
+    <string name="function_photo_another">Outra imagem</string>
+    <string name="function_photo_unreadable">Não foi possível abrir esta imagem.</string>
 </resources>

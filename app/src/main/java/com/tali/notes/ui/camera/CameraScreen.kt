@@ -202,9 +202,9 @@ internal fun CameraWindow(content: @Composable () -> Unit) {
 }
 
 /** [held] is the screen's rotation when it was taken; [turns] how many quarter turns she gave it. */
-private data class Shot(val picture: Bitmap, val view: ImageBitmap, val quad: Quad, val look: Look, val held: Int? = null, val turns: Int = 0)
+internal data class Shot(val picture: Bitmap, val view: ImageBitmap, val quad: Quad, val look: Look, val held: Int? = null, val turns: Int = 0)
 
-private class Taken(val file: File, val thumb: ImageBitmap)
+internal class Taken(val file: File, val thumb: ImageBitmap)
 
 private enum class Step { CROP, LOOK }
 
@@ -323,7 +323,7 @@ private fun CameraBody(onClose: () -> Unit, onSave: (List<Uri>) -> Unit) {
 // ——— The camera ———
 
 @Composable
-private fun CameraPart(
+internal fun CameraPart(
   pages: List<Taken>,
   glow: Animatable<Float, *>,
   onClose: () -> Unit,
@@ -808,7 +808,7 @@ private fun EditPanel(
 }
 
 /** The screen's one surface: a faint lilac glass with a hairline edge, no cloud bumps (kept minimal). */
-private fun Modifier.quietSurface() = this.clip(RoundedCornerShape(24.dp)).background(Color(0xFF1A1428)).border(1.dp, Color(0xFFB79CFF).copy(alpha = 0.16f), RoundedCornerShape(24.dp))
+internal fun Modifier.quietSurface() = this.clip(RoundedCornerShape(24.dp)).background(Color(0xFF1A1428)).border(1.dp, Color(0xFFB79CFF).copy(alpha = 0.16f), RoundedCornerShape(24.dp))
 
 /** A smaller button for the two side by side under the looks. */
 @Composable
@@ -977,7 +977,7 @@ private fun DrawScope.drawQuad(q: Quad, r: Rect, alpha: Float, accent: Color, sh
 }
 
 /** Where a picture of [aspect] (width / height) sits when fitted inside [w]×[h]. */
-private fun fitted(w: Float, h: Float, aspect: Float): Rect {
+internal fun fitted(w: Float, h: Float, aspect: Float): Rect {
   if (w <= 0f || h <= 0f) return Rect.Zero
   return if (w / h > aspect) {
     val pw = h * aspect
@@ -1061,7 +1061,7 @@ private fun SavePill(thumb: ImageBitmap, count: Int, onClick: () -> Unit) {
 private fun Modifier.offset(x: Int, y: Int) = this.then(Modifier.graphicsLayer { translationX = x.dp.toPx(); translationY = y.dp.toPx() })
 
 @Composable
-private fun SmallTool(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+internal fun SmallTool(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
   val c = Tali.colors
   Column(
     modifier.clip(RoundedCornerShape(14.dp)).background(c.sunken).clickable(role = Role.Button, onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
@@ -1097,7 +1097,7 @@ private fun showsPicture(preview: PreviewView): Boolean {
 
 private fun learnedTurn(context: Context, held: Int): Int = context.getSharedPreferences("camera", Context.MODE_PRIVATE).getInt("turn$held", 0)
 
-private fun learnTurn(context: Context, held: Int) {
+internal fun learnTurn(context: Context, held: Int) {
   context.getSharedPreferences("camera", Context.MODE_PRIVATE).edit().putInt("turn$held", (learnedTurn(context, held) + 2) % 4).apply()
 }
 

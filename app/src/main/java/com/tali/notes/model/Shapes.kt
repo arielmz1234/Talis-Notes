@@ -914,6 +914,22 @@ private fun loadOf(g: GroupShape): LoadShape? {
 
 private fun Pt.mid(o: Pt) = Pt((x + o.x) / 2f, (y + o.y) / 2f)
 
+/** More corners than this, and it's a curve in short pieces rather than a shape with that many sides. */
+private const val MANY_CORNERS = 12
+
+/** The ends of [points] (when open) and where it really turns (more than 25 degrees). */
+private fun cornersOf(points: List<Pt>, closed: Boolean): List<Pt> {
+  val n = points.size
+  return points.filterIndexed { i, p ->
+    if (!closed && (i == 0 || i == n - 1)) true
+    else {
+      val a = points[(i + n - 1) % n]
+      val b = points[(i + 1) % n]
+      a.dist(p) > 1e-3f && b.dist(p) > 1e-3f && Geo.interiorAngle(a, p, b) < Math.toRadians(155.0)
+    }
+  }
+}
+
 /**
  * What this shape offers for snapping (see [com.tali.notes.geometry.Snap]): its ends, corners,
  * side middles and centre, its edges (a curve as short pieces), and the box of its outline. Arrow
@@ -932,6 +948,9 @@ fun ShapeGeometry.snapFeatures(): com.tali.notes.geometry.SnapFeatures {
       is LineShape -> listOf(a, b, mid(a, b)) to listOf(a to b)
       is PolyShape ->
         if (smooth) listOf(points.first(), points.last()) to segs(Geo.smooth(points))
+        // A curve drawn as many short straight pieces: only its ends and real corners are places to
+        // meet, not every joint between two pieces (the pieces themselves are its edge).
+        else if (points.size > MANY_CORNERS) (cornersOf(points, closed) + if (closed) listOf(Geo.centroid(points)) else emptyList()) to segs(points, closed)
         else (points + segs(points, closed).map { (p, q) -> mid(p, q) } + if (closed) listOf(Geo.centroid(points)) else emptyList()) to segs(points, closed)
       is TriangleShape -> (points + segs(points, true).map { (p, q) -> mid(p, q) }) to segs(points, true)
       is EllipseShape -> listOf(center, point(0f), point(PI.toFloat() / 2f), point(PI.toFloat()), point(1.5f * PI.toFloat())) to segs(paths(1f).first())
@@ -947,7 +966,7 @@ fun ShapeGeometry.snapFeatures(): com.tali.notes.geometry.SnapFeatures {
       }
       // A shape with joints snaps like the drawing it shows.
       is ParamShape -> return drawn().snapFeatures()
-      is FunctionShape -> return GroupShape(snapParts()).snapFeatures()
+      is FunctionShape -> return snaps()
       // Engineering symbols: their outlines, ground lines and arrows snap; the hatching under a
       // support (five or more short plain lines) doesn't, or its ends would catch on everything.
       is GroupShape -> {
