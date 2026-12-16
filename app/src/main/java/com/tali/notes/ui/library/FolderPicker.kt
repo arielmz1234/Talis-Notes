@@ -104,10 +104,17 @@ internal fun FolderList(folders: List<Folder>, chosen: String?, modifier: Modifi
   val glide = rememberSlidingSelection()
   val rowPx = with(LocalDensity.current) { ROW.dp.toPx() }
   // It opens with the chosen folder in sight, two rows down, from its very first frame.
-  val scroll = rememberScrollState(remember { ((at - 2).coerceAtLeast(0) * rowPx).toInt() })
+  val first = remember { (at - 2).coerceAtLeast(0) }
+  val scroll = rememberScrollState((first * rowPx).toInt())
+  // The highlight comes in with its own row, never before it on an empty card.
+  var lit by remember { mutableStateOf(false) }
+  LaunchedEffect(Unit) {
+    delay(arrival(at - first))
+    lit = true
+  }
   Column(
     modifier.verticalScroll(scroll)
-      .slidingHighlight(glide, chosen ?: NO_FOLDER, SolidColor(lerp(c.accentSoft, c.accent, if (c.isDark) 0.2f else 0.08f)), 13.dp)
+      .slidingHighlight(glide, if (lit) chosen ?: NO_FOLDER else null, SolidColor(lerp(c.accentSoft, c.accent, if (c.isDark) 0.2f else 0.08f)), 13.dp)
   ) {
     rows.forEachIndexed { i, (folder, depth) -> key(folder?.id) {
       val inSight = folder == null || folderPath(folders, folder.parentId).none { it.id in folded }
@@ -116,10 +123,10 @@ internal fun FolderList(folders: List<Folder>, chosen: String?, modifier: Modifi
         enter = fadeIn(tween(200, easing = EaseOutStrong)) + expandVertically(tween(240, easing = EaseOutStrong), expandFrom = Alignment.Top),
         exit = fadeOut(tween(110)) + shrinkVertically(tween(180, easing = EaseOutStrong), shrinkTowards = Alignment.Top),
       ) {
-      // Rows drift up into place one after another; the far ones come together.
+      // Rows drift up into place one after another, from the first one in sight; the far ones come together.
       val shown = remember { Animatable(0f) }
       LaunchedEffect(Unit) {
-        delay(30L + minOf(i, 7) * 28L)
+        delay(arrival(i - first))
         shown.animateTo(1f, tween(240, easing = EaseOutStrong))
       }
       Row(
@@ -154,6 +161,9 @@ internal fun FolderList(folders: List<Folder>, chosen: String?, modifier: Modifi
     } }
   }
 }
+
+/** When the [n]th row in sight starts to come in, in ms. */
+private fun arrival(n: Int) = n.coerceIn(0, 7) * 22L
 
 /** Folds or unfolds the folders inside one: pointing down while they show, at its name's far side when folded. */
 @Composable

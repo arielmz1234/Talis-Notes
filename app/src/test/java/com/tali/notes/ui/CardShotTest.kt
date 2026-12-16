@@ -85,6 +85,17 @@ class CardShotTest {
     rule.onNodeWithText("Statics").assertIsDisplayed()
   }
 
+  /** The list opening, frame by frame (app/build/cards/opening-*): the highlight comes in with its row. */
+  @Test fun opening() {
+    val many = (1..14).map { Folder("f$it", "Folder $it", 0xFF4F7BE8.toInt(), it, null) }
+    rule.mainClock.autoAdvance = false
+    rule.setContent { TaliTheme(darkTheme = false) { AddToFolderDialog("Where should this go?", many, {}, start = "f9") {} } }
+    for (i in 0..12) {
+      rule.mainClock.advanceTimeBy(32)
+      rule.onNode(isDialog()).captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, File(File("build/cards").apply { mkdirs() }, "opening-%02d.png".format(i)).outputStream())
+    }
+  }
+
   @Test fun fileDark() = shot("file-dark", dark = true) { AddToFolderDialog("Where should “Lecture 4” go?", folders, {}) {} }
 
   @Test @Config(qualifiers = "iw-$SIDEWAYS") fun fileHebrewSideways() = shot("file-hebrew-sideways") { AddToFolderDialog("לאן להוסיף?", folders, {}) {} }
