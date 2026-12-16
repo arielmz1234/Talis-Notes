@@ -4463,14 +4463,14 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   }
 
   /** Puts the function she typed in the middle of what's on screen (on its page), drawn in the Shapes tool's style and picked up. */
-  fun insertFunction(text: String) {
+  fun insertFunction(text: String, scale: Boolean) {
     val d = doc ?: return
     val view = camera.visibleWorld(width, height)
     val clear = view.copy(top = view.top + topClearance / camera.zoom)
     val page = pageCount?.let { n -> pageLayout.rect(pageLayout.indexAt(clear.center.y).coerceIn(0, n - 1)) }
     val seen = if (page == null) clear else Rect(max(clear.left, page.left), max(clear.top, page.top), min(clear.right, page.right), min(clear.bottom, page.bottom)).takeIf { it.width > 1f && it.height > 1f } ?: page
     val width = min(seen.width * 0.6f, FUNCTION_MAX)
-    val geometry = com.tali.notes.model.FunctionShape.custom(text, seen.center, width) ?: return
+    val geometry = com.tali.notes.model.FunctionShape.custom(text, seen.center, width, scale) ?: return
     val look = settings.shapeLook
     val item = ShapeItem(d.newId(), d.nextZ(), PenType.FINELINER, look.outlineArgb, look.size, geometry, line = look.line)
     d.commit(Change(emptyList(), listOf(item)))
@@ -4478,18 +4478,18 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   }
 
   /** The function in [id], typed again: same place, size and style. */
-  fun retypeFunction(id: String, text: String) {
+  fun retypeFunction(id: String, text: String, scale: Boolean) {
     val d = doc ?: return
     val old = d[id] as? ShapeItem ?: return
     val before = old.geometry as? com.tali.notes.model.FunctionShape ?: return
-    if (before.text == text) return
-    val item = old.withGeometry(before.retyped(text) ?: return)
+    if (before.text == text && before.scale == scale) return
+    val item = old.withGeometry(before.retyped(text, scale) ?: return)
     d.commit(Change(listOf(old), listOf(item)))
     selectSingle(item)
   }
 
-  /** What was typed for the function in [id]. */
-  fun functionText(id: String): String? = ((doc?.get(id) as? ShapeItem)?.geometry as? com.tali.notes.model.FunctionShape)?.text
+  /** The function in [id], to type it again. */
+  fun functionIn(id: String): com.tali.notes.model.FunctionShape? = (doc?.get(id) as? ShapeItem)?.geometry as? com.tali.notes.model.FunctionShape
 
   fun duplicateSelection() {
     val d = doc ?: return

@@ -954,7 +954,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
           onThicknessLive = { size -> holder.view?.previewThickness(size) },
           onSaveShape = { savingShape = holder.view?.selectionGeometry() },
           onEditText = { id -> holder.view?.runSafely { editText(id) } },
-          onEditFunction = { id -> holder.view?.functionText(id)?.let { vm.typeFunction(id, it) } },
+          onEditFunction = { id -> holder.view?.functionIn(id)?.let { vm.typeFunction(id, it.text, it.scale) } },
           onArrange = { front -> holder.view?.runSafely { arrangeSelection(front) } },
           onMirror = { horizontal -> holder.view?.runSafely { mirrorSelection(horizontal) } },
           onLock = { holder.view?.runSafely { lockSelection() } },
@@ -1001,7 +1001,8 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
   vm.functionEdit?.let { edit ->
     FunctionCard(edit, onDismiss = { vm.functionEdit = null }) { text ->
       vm.functionEdit = null
-      holder.view?.runSafely { if (edit.itemId != null) retypeFunction(edit.itemId, text) else insertFunction(text) }
+      if (edit.itemId == null) vm.keepFunctionScale(edit.scale)
+      holder.view?.runSafely { if (edit.itemId != null) retypeFunction(edit.itemId, text, edit.scale) else insertFunction(text, edit.scale) }
     }
   }
   savingShape?.let { geometry ->

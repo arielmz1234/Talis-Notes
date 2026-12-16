@@ -5,7 +5,9 @@ import com.tali.notes.geometry.Pt
 import com.tali.notes.geometry.Rect
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.log10
@@ -24,11 +26,14 @@ import kotlinx.serialization.Serializable
  * it's drawn (and, for tan, how tall). Pulling its stretch dot shows more of x and whatever y that
  * needs, at the same scale; the curve is worked out again, never stretched as a picture.
  *
+ * With [scale], the axes carry numbers ([AxisScale]) as far apart as they need to be readable: pulled
+ * longer or made bigger, more of them come in.
+ *
  * The iPad app has the same in `FunctionShape.swift`: keep the two in step.
  */
 @Serializable
 @SerialName("function")
-data class FunctionShape(val fn: String, val place: Affine, val kx: Float, val ky: Float, val v: List<Float>, val text: String = "") : ShapeGeometry {
+data class FunctionShape(val fn: String, val place: Affine, val kx: Float, val ky: Float, val v: List<Float>, val text: String = "", val scale: Boolean = false) : ShapeGeometry {
   val isCustom: Boolean
     get() = fn == CUSTOM
 
@@ -66,11 +71,14 @@ data class FunctionShape(val fn: String, val place: Affine, val kx: Float, val k
   /** The curve itself, on the page, in one piece or (tan, 1/x) several. */
   fun curve(): List<List<Pt>> = drawn.curve
 
+  /** How far the axes go on past what's drawn; with numbers, far enough that the last one is clear of the arrowhead. */
+  private fun beyond(penSize: Float) = if (scale) max(26f, penSize * 9f) else max(14f, penSize * 5f)
+
   /** The axes as lines from tail to tip, on the page. */
   private fun axes(penSize: Float): List<Pair<Pt, Pt>> {
     if (!isCustom) return emptyList()
     val w = drawn.window
-    val over = max(14f, penSize * 5f) / max(place.scaleFactor(), 1e-3f)
+    val over = beyond(penSize) / max(place.scaleFactor(), 1e-3f)
     fun at(x: Double, y: Double, dx: Float = 0f, dy: Float = 0f) = place.apply(Pt((x * kx).toFloat() + dx, -(y * ky).toFloat() + dy))
     return listOf(at(w.x0, 0.0) to at(w.x1, 0.0, dx = over), at(0.0, w.y0) to at(0.0, w.y1, dy = -over))
   }
@@ -78,7 +86,35 @@ data class FunctionShape(val fn: String, val place: Affine, val kx: Float, val k
   /** Just the axes and their heads (the typing card's preview). */
   fun axesOnly(): List<List<Pt>> = axes(1f).flatMap { (tail, tip) -> listOf(listOf(tail, tip)) + arrowHead(tail, tip, 1f) }
 
-  /** The axes and the function written above them: always solid, whatever the curve's line style. */
+  /** The numbers along the axes, each with its mark across the axis; none without [scale]. */
+  fun marks(penSize: Float): List<List<Pt>> {
+    if (!isCustom || !scale) return emptyList()
+    val w = drawn.window
+    val size = max(place.scaleFactor(), 1e-3f)
+    val letter = max(MARK, penSize * 5.5f) / size
+    val half = max(4f, penSize * 1.6f) / size
+    val out = mutableListOf<List<Pt>>()
+    val flipX = if (place.mirrors) -1f else 1f
+
+    fun write(t: MathText, left: Float, base: Float) {
+      val middle = left + t.width * letter / 2f
+      t.lines.forEach { l -> out += l.map { p -> place.apply(Pt(middle + (left + p.x * letter - middle) * flipX, base + p.y * letter)) } }
+    }
+
+    for (m in AxisScale.marks(w.x0, w.x1, kx.toDouble(), AxisScale.turns(text)) { it.width * letter + letter * 0.85f }) {
+      val x = (m.at * kx).toFloat()
+      out += listOf(place.apply(Pt(x, -half)), place.apply(Pt(x, half)))
+      write(m.text, x - m.text.width * letter / 2f, half + letter * 1.35f)
+    }
+    for (m in AxisScale.marks(w.y0, w.y1, abs(ky).toDouble(), false) { letter * 2.1f }) {
+      val y = -(m.at * ky).toFloat()
+      out += listOf(place.apply(Pt(-half, y)), place.apply(Pt(half, y)))
+      write(m.text, -half - letter * 0.5f - m.text.width * letter, y + letter * 0.5f)
+    }
+    return out
+  }
+
+  /** The axes, their numbers and the function written above them: always solid, whatever the curve's line style. */
   fun around(penSize: Float): List<List<Pt>> {
     if (!isCustom) return emptyList()
     val out = mutableListOf<List<Pt>>()
@@ -86,12 +122,13 @@ data class FunctionShape(val fn: String, val place: Affine, val kx: Float, val k
       out += listOf(tail, tip)
       out += arrowHead(tail, tip, penSize)
     }
+    out += marks(penSize)
     // Written as big as her pen needs to stay readable, turned and placed with the axes.
     val scale = max(place.scaleFactor(), 1e-3f)
     val letter = max(TITLE, penSize * 8f) / scale
     val title = MathText.of(text)
     val w = drawn.window
-    val over = (max(14f, penSize * 5f) + max(16f, penSize * 4f)) / scale
+    val over = (beyond(penSize) + max(16f, penSize * 4f)) / scale
     val x = ((w.x0 + w.x1) / 2 * kx).toFloat() - title.width * letter / 2f
     val y = -(w.y1 * ky).toFloat() - over - title.below * letter
     // Mirrored, the writing keeps the right way round.
@@ -153,11 +190,11 @@ data class FunctionShape(val fn: String, val place: Affine, val kx: Float, val k
   internal fun snapParts(): List<ShapeGeometry> = curve().map { PolyShape(it, closed = false, smooth = false) } + axes(1f).map { (a, b) -> LineShape(a, b) }
 
   /**
-   * This one with [text] instead, typed again: its origin stays where it was, turned and sized as it
+   * This one with [text] (and [scale]) instead, typed again: its origin stays where it was, turned and sized as it
    * was, and it reaches as far along x as before unless the new function starts out differently.
    */
-  fun retyped(text: String): FunctionShape? {
-    val made = custom(text, Pt.ZERO, 100f) ?: return null
+  fun retyped(text: String, scale: Boolean = this.scale): FunctionShape? {
+    val made = custom(text, Pt.ZERO, 100f, scale) ?: return null
     val before = MathReader.read(this.text).function?.let { start(it) }
     val reach = if (before != null && abs(before - made.reach) < 1e-3) this.reach else made.reach
     val unit = kx * this.reach / reach
@@ -169,6 +206,9 @@ data class FunctionShape(val fn: String, val place: Affine, val kx: Float, val k
 
     /** How tall the written function's digits are, at least. */
     private const val TITLE = 22f
+
+    /** How tall the axes' numbers are, at least. */
+    private const val MARK = 13f
     private const val LEAST_HEIGHT = 6f
     private const val LEAST_WAVE = 3f
     private const val CUSTOM_LEAST = 1f
@@ -188,24 +228,37 @@ data class FunctionShape(val fn: String, val place: Affine, val kx: Float, val k
     private fun samples(f: MathFunction, from: Double, to: Double) = DoubleArray(241) { f.at(from + (to - from) * it / 240) }
 
     /** [text] drawn about [width] wide with its box centred on [center]; null if it can't be drawn. */
-    fun custom(text: String, center: Pt, width: Float): FunctionShape? {
+    fun custom(text: String, center: Pt, width: Float, scale: Boolean = false): FunctionShape? {
       val f = MathReader.read(text).function ?: return null
       val x = start(f) ?: return null
       val kx = width / (2f * x.toFloat())
-      val shape = FunctionShape(CUSTOM, Affine.IDENTITY, kx, kx * rise(f, x).toFloat(), listOf(x.toFloat()), text)
+      val shape = FunctionShape(CUSTOM, Affine.IDENTITY, kx, kx * rise(f, x, scale).toFloat(), listOf(x.toFloat()), text, scale)
       val box = Rect.around(shape.paths(2.4f).flatten()) ?: return null
       return shape.copy(place = Affine.translate(center.x - box.center.x, center.y - box.center.y))
     }
 
-    /** How much taller a unit of y is than one of x: the same, unless the curve would then hardly rise or be almost all off the top. */
-    private fun rise(f: MathFunction, x: Double): Double {
+    /**
+     * How much taller a unit of y is than one of x: the same, unless the curve would then hardly rise
+     * or be almost all off the top. With a [scale] to read it by, the whole curve shows however high it
+     * goes (x⁵ up to 3125), as long as it doesn't run off to infinity on the way.
+     */
+    private fun rise(f: MathFunction, x: Double, scale: Boolean): Double {
       val v = samples(f, -x, x).filter { it.isFinite() }
       if (v.isEmpty()) return 1.0
       val span = max(v.max(), 0.0) - min(v.min(), 0.0)
       if (span <= 2 * x) return if (span > 1e-9) max(1.0, 0.8 * x / span) else 1.0
+      val top = v.maxOf { abs(it) }
+      if (scale && top <= HIGHEST) {
+        // Looked at closer, a curve that runs off somewhere gets much higher there; one that doesn't stays.
+        val closer = (0..4000).map { abs(f.at(-x + x * it / 2000)) }.filter { it.isFinite() }.max()
+        if (closer < top * 1.5) return min(1.0, x / top)
+      }
       if (v.count { abs(it) <= x } >= v.size * 0.15) return 1.0
       return x / v.map { abs(it) }.sorted()[(v.size * 0.9).toInt()]
     }
+
+    /** Past this (e to a big power) the whole curve would be a flat line and a wall. */
+    private const val HIGHEST = 1e9
 
     /** The top of [g]'s one hump between [from] and [to]. */
     private fun peak(from: Double, to: Double, g: (Double) -> Double): Double {
@@ -246,6 +299,75 @@ data class FunctionShape(val fn: String, val place: Affine, val kx: Float, val k
       if (y0 > -most * 0.1) y0 = -most * 0.1
       return Window(x0, x1, y0, y1)
     }
+  }
+}
+
+/** The numbers along a function's axes: round ones (1, 2 or 5 and zeros), or parts of π for sin and the like. */
+internal object AxisScale {
+  class Mark(val at: Double, val text: MathText)
+
+  /** Whether [text]'s x is best counted in parts of π: it has a sin or the like, and not of degrees. */
+  fun turns(text: String): Boolean = "°" !in text && MathReader.read(text).function?.isTrig == true
+
+  /**
+   * The marks between [from] and [to] (never at 0, where the axes cross), with a unit [unit] long on
+   * the page: the closest round step at which each has the [room] its number needs.
+   */
+  fun marks(from: Double, to: Double, unit: Double, turns: Boolean, room: (MathText) -> Float): List<Mark> {
+    for ((step, name) in if (turns) TURNS.asSequence() else rounds(unit)) {
+      if (step * unit < LEAST_ROOM) continue
+      val first = ceil(from / step - 1e-6).toLong()
+      val last = floor(to / step + 1e-6).toLong()
+      if (last - first > MOST) continue
+      val marks = (first..last).filter { it != 0L }.map { Mark(it * step, MathText.of(name(it))) }
+      if (marks.all { room(it.text) <= step * unit }) return marks
+    }
+    return emptyList()
+  }
+
+  private const val LEAST_ROOM = 8.0
+  private const val MOST = 400
+
+  /** 1, 2, 5, 10, 20… (and tenths and so on under them), from about where they'd fit. */
+  private fun rounds(unit: Double): Sequence<Pair<Double, (Long) -> String>> {
+    val start = floor(log10(LEAST_ROOM / unit)).toInt()
+    return (start..start + 8).asSequence().flatMap { p -> listOf(1, 2, 5).map { m -> m * 10.0.pow(p) to { n: Long -> round(n * m, p) } }.asSequence() }
+  }
+
+  /** [n] × 10^[p], written out; a very large or small one as a power of ten. */
+  internal fun round(n: Long, p: Int): String {
+    val sign = if (n < 0) "−" else ""
+    var digits = abs(n)
+    var power = p
+    while (digits != 0L && digits % 10 == 0L) {
+      digits /= 10
+      power++
+    }
+    val long = digits.toString().length + power
+    if (power >= 0 && long <= 7) return sign + digits + "0".repeat(power)
+    if (power < 0 && power >= -4) {
+      val s = digits.toString().padStart(1 - power, '0')
+      return sign + s.dropLast(-power) + "." + s.takeLast(-power)
+    }
+    // 1.5×10⁸: one digit before the point.
+    val s = digits.toString()
+    val ten = "10^{" + (if (long < 1) "−" else "") + abs(long - 1) + "}"
+    return sign + if (digits == 1L) ten else s.take(1) + (if (s.length > 1) "." + s.drop(1) else "") + "×" + ten
+  }
+
+  private val TURNS: List<Pair<Double, (Long) -> String>> =
+    listOf(PI / 4 to 4L, PI / 2 to 2L).map { (step, parts) -> step to { n: Long -> turn(n, parts) } } +
+      listOf(1L, 2L, 5L, 10L, 20L, 50L).map { m -> m * PI to { n: Long -> turn(n * m, 1) } }
+
+  /** [n]/[parts] of π: π/2, −3π/4, 2π. */
+  internal fun turn(n: Long, parts: Long): String {
+    var top = abs(n)
+    var under = parts
+    while (under > 1 && top % 2 == 0L) {
+      top /= 2
+      under /= 2
+    }
+    return (if (n < 0) "−" else "") + (if (top == 1L) "" else "$top") + "π" + if (under > 1) "/$under" else ""
   }
 }
 

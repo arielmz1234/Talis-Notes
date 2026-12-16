@@ -140,6 +140,57 @@ class FunctionShapeTest {
     assertNotNull(again.handles().single())
   }
 
+  @Test
+  fun theScalesNumbersAreRound() {
+    assertEquals(listOf("1", "−20", "5000", "1000000", "1.5×10^{8}", "10^{8}", "0.2", "−0.05", "1.5", "10^{−7}"),
+      listOf(AxisScale.round(1, 0), AxisScale.round(-2, 1), AxisScale.round(5, 3), AxisScale.round(1, 6), AxisScale.round(15, 7), AxisScale.round(10, 7), AxisScale.round(2, -1), AxisScale.round(-5, -2), AxisScale.round(15, -1), AxisScale.round(1, -7)))
+    assertEquals(listOf("π/2", "−3π/4", "2π", "−π"), listOf(AxisScale.turn(2, 4), AxisScale.turn(-3, 4), AxisScale.turn(2, 1), AxisScale.turn(-4, 4)))
+  }
+
+  /** The steps follow how high the curve goes, stay put as it's pulled, and more of them come in. */
+  @Test
+  fun theScaleFitsTheFunction() {
+    fun step(t: String, down: Boolean): Double {
+      val s = FunctionShape.custom(t, Pt(300f, 200f), 400f, scale = true)!!
+      val w = s.curve().flatten()
+      val unit = if (down) s.ky.toDouble() else s.kx.toDouble()
+      val end = if (down) w.maxOf { kotlin.math.abs(it.y - s.place.ty) } / unit else 5.0
+      return AxisScale.marks(-end, end, unit, AxisScale.turns(t) && !down) { if (down) 27f else it.width * 13f + 11f }.map { kotlin.math.abs(it.at) }.min()
+    }
+    assertEquals(1.0, step("x", true), 1e-9)
+    assertEquals(1.0, step("x", false), 1e-9)
+    assertEquals(500.0, step("x^{5}", true), 1e-9)
+    assertEquals(1.0, step("x^{5}", false), 1e-9)
+    assertEquals(Math.PI, step("sin(x)", false), 1e-9)
+    val s = FunctionShape.custom("x^{5}", Pt(300f, 200f), 400f, scale = true)!!
+    val dot = s.handles().single()
+    val longer = s.withHandle(0, Pt(dot.x + 120f, dot.y)) as FunctionShape
+    assertEquals(s.ky, longer.ky, 0f)
+    assertTrue(longer.marks(2f).size > s.marks(2f).size)
+    assertTrue("bigger: closer steps", (s.transformed(Affine.scaleAround(Pt(0f, 0f), 3f)) as FunctionShape).marks(2f).size > s.marks(2f).size)
+    assertTrue(s.retyped(s.text, scale = false)!!.marks(2f).isEmpty())
+  }
+
+  /** The axes' numbers on a sheet (app/build/function-scales.png). */
+  @Test
+  fun scales() {
+    val cell = 420
+    val img = BufferedImage(4 * cell, 4 * cell, BufferedImage.TYPE_INT_RGB)
+    val g = img.createGraphics()
+    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+    g.color = Color.WHITE
+    g.fillRect(0, 0, img.width, img.height)
+    g.color = Color(40, 40, 60)
+    g.stroke = BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+    val all = listOf("x", "x^{2}", "x^{5}", "x^{3}−4x", "sin(x)", "3cos(2x)", "tan(x)", "\\f{1}{x}", "\\r{}{x}", "ln(x)", "e^{x}", "0.02x", "\\f{x}{x^{2}+1}", "x^{9}", "1000x+5")
+    (all + "x^{5}").forEachIndexed { i, t ->
+      var s = FunctionShape.custom(t, Pt(i % 4 * cell + cell / 2f, i / 4 * cell + cell / 2f), 300f, scale = true)!!
+      if (i == all.size) s = s.withHandle(0, s.handles()[0].let { Pt(it.x + 40f, it.y) }) as FunctionShape
+      s.paths(2.4f).forEach { p -> for (k in 1 until p.size) g.draw(java.awt.geom.Line2D.Float(p[k - 1].x, p[k - 1].y, p[k].x, p[k].y)) }
+    }
+    ImageIO.write(img, "png", File("build/function-scales.png"))
+  }
+
   /** Every function and a few typed ones on one sheet (app/build/functions.png), dots in red. */
   @Test
   fun sheet() {

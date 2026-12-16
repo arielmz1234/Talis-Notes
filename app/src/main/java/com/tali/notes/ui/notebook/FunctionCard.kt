@@ -32,7 +32,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Backspace
@@ -41,6 +43,8 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,6 +64,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -109,8 +114,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The function being typed in the card: a new one, or ([itemId]) one already on the page. Kept by the view model, so turning the tablet loses nothing. */
-class FunctionEdit(val itemId: String? = null, text: String = "") {
+class FunctionEdit(val itemId: String? = null, text: String = "", scale: Boolean = false) {
   val editor = MathEditor(text)
+
+  /** Numbers along its axes. */
+  var scale by mutableStateOf(scale)
 }
 
 /** One key of the card's keyboard: what's written on it ([sign], in [MathText]'s writing, or an [icon]) and what it does. */
@@ -208,8 +216,11 @@ internal fun FunctionCard(edit: FunctionEdit, onDismiss: () -> Unit, onDraw: (St
       }
     ) {
       if (!short) {
-        Text(stringResource(if (edit.itemId != null) R.string.edit_function else R.string.your_own_function), style = MaterialTheme.typography.titleLarge, color = c.ink)
-        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(stringResource(if (edit.itemId != null) R.string.edit_function else R.string.your_own_function), style = MaterialTheme.typography.titleLarge, color = c.ink, modifier = Modifier.weight(1f))
+          ScaleSwitch(edit)
+        }
+        Spacer(Modifier.height(8.dp))
       }
       // The function and what it looks like: side by side, or on an upright phone one above the other.
       val fieldHeight = if (short) 64.dp else if (phone) 84.dp else 150.dp
@@ -217,12 +228,12 @@ internal fun FunctionCard(edit: FunctionEdit, onDismiss: () -> Unit, onDraw: (St
       if (phone && !short) {
         FunctionField(editor, tick, Modifier.fillMaxWidth().height(fieldHeight)) { tick++ }
         TroubleLine(message)
-        FunctionPreview(editor, tick, Modifier.fillMaxWidth().height(130.dp))
+        FunctionPreview(edit, tick, Modifier.fillMaxWidth().height(130.dp))
       } else {
         Row {
           FunctionField(editor, tick, Modifier.weight(1f).height(fieldHeight)) { tick++ }
           Spacer(Modifier.width(12.dp))
-          FunctionPreview(editor, tick, Modifier.width(if (short) 110.dp else 230.dp).height(fieldHeight))
+          FunctionPreview(edit, tick, Modifier.width(if (short) 110.dp else 230.dp).height(fieldHeight))
         }
         TroubleLine(message)
       }
@@ -231,6 +242,8 @@ internal fun FunctionCard(edit: FunctionEdit, onDismiss: () -> Unit, onDraw: (St
         Segmented(FnTab.entries.toList(), tab, { it.label }, { tab = it }, Modifier.width(if (phone && !short) 150.dp else 190.dp))
         Spacer(Modifier.weight(1f))
         if (short) {
+          ScaleSwitch(edit)
+          Spacer(Modifier.width(8.dp))
           QuietButton(stringResource(R.string.cancel), onClick = onDismiss)
           Spacer(Modifier.width(8.dp))
           PrimaryButton(stringResource(R.string.draw_function), modifier = Modifier.height(44.dp)) { act(DRAW) }
@@ -361,35 +374,57 @@ private fun DrawScope.drawMath(t: MathText, f: MathPlace, ink: Color, box: Color
 
 /** The function as it will be drawn; while it's half typed, the last whole one stays, faded. */
 @Composable
-private fun FunctionPreview(editor: MathEditor, tick: Int, modifier: Modifier) {
+private fun FunctionPreview(edit: FunctionEdit, tick: Int, modifier: Modifier) {
   val c = Tali.colors
-  val shape by produceState<Pair<List<List<Pt>>, Boolean>?>(null, tick) {
-    val text = editor.text
-    val drawn = withContext(Dispatchers.Default) { runCatching { FunctionShape.custom(text, Pt.ZERO, 260f)?.let { it.curve() to it.axesOnly() } }.getOrNull() }
-    value = if (drawn != null) (drawn.second + drawn.first) to true else if (text.isEmpty()) null else value?.let { it.first to false }
+  val scale = edit.scale
+  val shape by produceState<Previewed?>(null, tick, scale) {
+    val text = edit.editor.text
+    val drawn = withContext(Dispatchers.Default) { runCatching { FunctionShape.custom(text, Pt.ZERO, 260f, scale)?.let { Previewed(it.axesOnly(), it.marks(1f), it.curve()) } }.getOrNull() }
+    value = drawn ?: if (text.isEmpty()) null else value?.let { Previewed(it.axes, it.marks, it.curve, whole = false) }
   }
-  val strength by animateFloatAsState(if (shape?.second == true) 1f else 0.3f, tween(160), label = "preview")
+  val strength by animateFloatAsState(if (shape?.whole == true) 1f else 0.3f, tween(160), label = "preview")
   Canvas(modifier.clip(RoundedCornerShape(16.dp)).background(if (c.isDark) c.sunken else c.paper).border(1.dp, c.line, RoundedCornerShape(16.dp))) {
-    val lines = shape?.first ?: return@Canvas
-    val box = Rect.around(lines.flatten()) ?: return@Canvas
+    val s = shape ?: return@Canvas
+    val box = Rect.around((s.axes + s.marks + s.curve).flatten()) ?: return@Canvas
     val room = 10.dp.toPx()
     val k = minOf((size.width - 2 * room) / box.width.coerceAtLeast(1f), (size.height - 2 * room) / box.height.coerceAtLeast(1f))
     val x = (size.width - box.width * k) / 2f - box.left * k
     val y = (size.height - box.height * k) / 2f - box.top * k
-    lines.forEachIndexed { i, l ->
-      if (l.size < 2) return@forEachIndexed
-      val path = Path().apply {
-        moveTo(x + l[0].x * k, y + l[0].y * k)
-        for (p in l.drop(1)) lineTo(x + p.x * k, y + p.y * k)
+    fun draw(lines: List<List<Pt>>, color: Color, width: Float) {
+      val path = Path()
+      for (l in lines) {
+        if (l.size < 2) continue
+        path.moveTo(x + l[0].x * k, y + l[0].y * k)
+        for (p in l.drop(1)) path.lineTo(x + p.x * k, y + p.y * k)
       }
-      val axis = i < AXIS_LINES
-      drawPath(path, (if (axis) c.inkFaint else c.accent).copy(alpha = strength), style = Stroke((if (axis) 1.3f else 2.2f).dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+      drawPath(path, color.copy(alpha = strength), style = Stroke(width.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
+    draw(s.axes, c.inkFaint, 1.3f)
+    draw(s.marks, c.inkMuted, 1.1f)
+    draw(s.curve, c.accent, 2.2f)
   }
 }
 
-/** Two axes, each a line and its head. */
-private const val AXIS_LINES = 4
+private class Previewed(val axes: List<List<Pt>>, val marks: List<List<Pt>>, val curve: List<List<Pt>>, val whole: Boolean = true)
+
+/** Numbers along the axes, or not. */
+@Composable
+private fun ScaleSwitch(edit: FunctionEdit) {
+  Row(
+    Modifier.clip(RoundedCornerShape(12.dp)).toggleable(edit.scale, role = Role.Switch) { edit.scale = it }.heightIn(min = 40.dp).padding(horizontal = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(stringResource(R.string.function_scale), style = MaterialTheme.typography.labelLarge, color = Tali.colors.ink)
+    Spacer(Modifier.width(8.dp))
+    val c = Tali.colors
+    Switch(
+      checked = edit.scale,
+      onCheckedChange = null,
+      modifier = Modifier.scale(0.8f),
+      colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = c.onAccent, uncheckedTrackColor = c.sunken, uncheckedBorderColor = c.line),
+    )
+  }
+}
 
 @Composable
 private fun TwoBlocks(left: List<List<FnKey>>, leftWeight: Float, right: List<List<FnKey>>, rightWeight: Float, height: Dp, act: (FnKey) -> Unit, scope: kotlinx.coroutines.CoroutineScope) {

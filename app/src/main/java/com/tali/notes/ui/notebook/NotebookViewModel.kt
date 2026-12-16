@@ -438,11 +438,13 @@ class NotebookViewModel(app: Application, val notebookId: String) : AndroidViewM
   /** The card for typing a function, when it's open. */
   var functionEdit by mutableStateOf<FunctionEdit?>(null)
 
-  /** Opens the function card: for a new one, or for the one on the page with [itemId] and [text]. */
-  fun typeFunction(itemId: String? = null, text: String = "") {
+  /** Opens the function card: for a new one (with numbers on its axes if the last one had them), or for the one on the page with [itemId] and [text]. */
+  fun typeFunction(itemId: String? = null, text: String = "", scale: Boolean = settings.value.functionScale) {
     panel = null
-    functionEdit = FunctionEdit(itemId, text)
+    functionEdit = FunctionEdit(itemId, text, scale)
   }
+
+  fun keepFunctionScale(on: Boolean) = store.update { it.copy(functionScale = on) }
 
   /** A subject's shape: one of the built-in kinds (civil engineering symbols) or a design of its own. */
   fun pickPackShape(shape: com.tali.notes.model.PackShape) {

@@ -95,6 +95,8 @@ data class AppSettings(
   val shapeStyle: com.tali.notes.model.ShapeStyle? = null,
   /** The Shapes tool takes its colour, size and line from the pen in use instead of its own style. */
   val shapeFollowsPen: Boolean = false,
+  /** Whether the last function she typed had numbers on its axes: the next one starts out the same. */
+  val functionScale: Boolean = false,
   val holdDelayMs: Long = 450L,
   /** null means automatic: fingers draw only on devices without a stylus. */
   val fingerDraws: Boolean? = null,

@@ -892,4 +892,5 @@
     <string name="n_conflict_n">%1$s (conflito %2$d)</string>
     <string name="conflict_found_in_n">Conflito de backup encontrado. “%1$s” foi alterado em dois dispositivos, e as duas versões foram mantidas.</string>
     <string name="conflicts_found_n">Conflitos de backup encontrados. %1$d cadernos foram alterados em dois dispositivos, e as duas versões de cada um foram mantidas.</string>
+    <string name="function_scale">Escala</string>
 </resources>

@@ -43,13 +43,15 @@ class CardShotTest {
     rule.onNode(isDialog()).captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, File(dir, "$name.png").outputStream())
   }
 
-  private fun function(name: String, dark: Boolean = false, text: String = "\\f{x^{2}−1}{x+2}") = shot(name, dark) { FunctionCard(FunctionEdit(text = text), onDismiss = {}, onDraw = {}) }
+  private fun function(name: String, dark: Boolean = false, text: String = "\\f{x^{2}−1}{x+2}", scale: Boolean = false) = shot(name, dark) { FunctionCard(FunctionEdit(text = text, scale = scale), onDismiss = {}, onDraw = {}) }
 
   @Test fun functionTablet() = function("function")
 
-  @Test fun functionDark() = function("function-dark", dark = true, text = "sin(2x)")
+  @Test fun functionDark() = function("function-dark", dark = true, text = "sin(2x)", scale = true)
 
-  @Test @Config(qualifiers = PHONE) fun functionPhone() = function("function-phone", text = "x^{2}+\\r{}{x}")
+  @Test fun functionScale() = function("function-scale", text = "x^{5}", scale = true)
+
+  @Test @Config(qualifiers = PHONE) fun functionPhone() = function("function-phone", text = "x^{2}+\\r{}{x}", scale = true)
 
   @Test @Config(qualifiers = SIDEWAYS) fun functionSideways() = function("function-sideways")
 
