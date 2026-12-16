@@ -46,6 +46,28 @@ enum PageImaging {
     return made.map { UIImage(cgImage: $0) } ?? image
   }
 
+  /// A photo of a page with a function printed on it, for UI tests.
+  static func sampleFunction() -> UIImage {
+    let size = CGSize(width: 2000, height: 1500)
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    return UIGraphicsImageRenderer(size: size, format: format).image { r in
+      UIColor(red: 0.86, green: 0.84, blue: 0.79, alpha: 1).setFill()
+      r.cgContext.fill(CGRect(origin: .zero, size: size))
+      func write(_ s: String, _ x: CGFloat, _ y: CGFloat, _ points: CGFloat, _ font: String = "TimesNewRomanPSMT") {
+        (s as NSString).draw(at: CGPoint(x: x, y: y), withAttributes: [.font: UIFont(name: font, size: points) ?? .systemFont(ofSize: points), .foregroundColor: UIColor(white: 0.15, alpha: 1)])
+      }
+      write("Exercise 4. Sketch the curve", 240, 180, 80)
+      write("y", 560, 640, 150, "TimesNewRomanPS-ItalicMT")
+      write("=", 680, 640, 150)
+      write("x", 820, 640, 150, "TimesNewRomanPS-ItalicMT")
+      write("2", 895, 610, 90)
+      write("−", 980, 640, 150)
+      write("3", 1100, 640, 150)
+      write("and find where it crosses the axis.", 240, 1200, 80)
+    }
+  }
+
   /// A photo of a tilted problem sheet on a dark desk under a warm lamp, for UI tests (the simulator
   /// has no camera).
   static func samplePhoto() -> UIImage {

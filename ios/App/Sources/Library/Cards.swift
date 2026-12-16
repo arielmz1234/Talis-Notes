@@ -542,12 +542,14 @@ struct PressStyle: ButtonStyle {
 /// The main action (Android's `PrimaryButton`): 48 pt, 16 pt corners, violet to blue.
 struct PrimaryButtonStyle: ButtonStyle {
   var side: CGFloat = 20
+  /// As wide as the room it has, not as its words.
+  var fills = false
   @Environment(\.tali) private var c
   @AppStorage(GlassLook.key) private var glass = true
   @Environment(\.glassHere) private var glassHere
   func makeBody(configuration: Configuration) -> some View {
-    configuration.label.font(TaliType.labelLarge).foregroundStyle(c.onAccent).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-      .padding(.horizontal, side).frame(minHeight: 48)
+    configuration.label.font(TaliType.labelLarge).foregroundStyle(c.onAccent).lineLimit(1).minimumScaleFactor(fills ? 0.7 : 1).fixedSize(horizontal: !fills, vertical: false)
+      .padding(.horizontal, side).frame(maxWidth: fills ? .infinity : nil, minHeight: 48)
       // Glass: Apple's prominent glass button, a capsule tinted with the accent.
       .glassOr(glass && glassHere, in: Capsule(), tint: GlassFrost.accent(c), interactive: true) { RoundedRectangle(cornerRadius: 16).fill(c.accentGradient) }
       .scaleEffect(configuration.isPressed ? 0.96 : 1)

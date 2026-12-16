@@ -47,8 +47,7 @@ struct FunctionShapeTests {
     for k in FunctionKind.allCases {
       let s = k.create(Pt(0, 0), Pt(120, 100))
       let dot = s.handles()[0]
-      // Outwards, whichever side the dot is on.
-      let more = s.withHandle(0, Pt(dot.x + (dot.x < s.place.tx ? -12 : 12), dot.y))
+      let more = s.withHandle(0, Pt(dot.x + 12, dot.y))
       #expect(more.v[0] >= s.v[0], "\(k.id)")
       #expect(abs(s.kx - more.kx) < 1e-4 && abs(s.ky - more.ky) < 1e-4, "\(k.id)")
       #expect(s.place == more.place, "\(k.id): the origin stays")
@@ -62,24 +61,92 @@ struct FunctionShapeTests {
   @Test func wavesHaveAHeightAndAWavelength() throws {
     for k in FunctionKind.allCases where ["fn-sin", "fn-cos", "fn-tan"].contains(k.id) {
       let s = k.create(Pt(0, 0), Pt(200, 60)), hs = s.handles()
-      #expect(hs.count == 3)
+      // (One cycle of tan is too short for its wavelength dot: it comes with the second.)
+      #expect(hs.count == (k.id == "fn-tan" ? 2 : 3))
       let tall = s.withHandle(1, Pt(hs[1].x, hs[1].y - 20))
       #expect(abs(tall.ky) > abs(s.ky))
-      let shorter = s.withHandle(2, Pt(s.place.tx + (hs[2].x - s.place.tx) * 0.6, hs[2].y))
-      #expect(shorter.v[0] > s.v[0], "more waves in the same length")
-      if k.id != "fn-tan" {
-        let wide = try width(s)
-        #expect(abs(try width(tall) - wide) < 1.5)
-        #expect(abs(try width(shorter) - wide) < 1.5)
-      }
+      let long = k.id == "fn-tan" ? s.withHandle(0, hs[0] + Pt(200, 0)) : s
+      let length = long.handles()[2]
+      let shorter = long.withHandle(2, Pt(s.place.tx + (length.x - s.place.tx) * 0.6, length.y))
+      #expect(shorter.v[0] > long.v[0], "more waves in the same length")
+      #expect(abs(shorter.handles()[0].x - long.handles()[0].x) < 0.01, "its right end stays")
+      if k.id != "fn-tan" { #expect(abs(try width(tall) - width(s)) < 1.5) }
     }
   }
 
   private func kind(_ id: String) throws -> FunctionKind { try #require(FunctionKind.allCases.first { $0.id == id }) }
 
+  private func box(_ s: FunctionShape) throws -> Rect { try #require(Rect.around(s.curve().joined())) }
+
+  /// sin, cos and tan start at one cycle and only get longer at their right end; sin and cos go down to a quarter.
+  @Test func wavesGrowAtOneEnd() throws {
+    for (id, cycle) in [("fn-sin", 2 * Float.pi), ("fn-cos", 2 * .pi), ("fn-tan", .pi)] {
+      let s = try kind(id).create(Pt(0, 0), Pt(200, 100))
+      #expect(abs(s.v[0] - (s.from ?? -99) - cycle) < 1e-3, "\(id)")
+      let more = s.withHandle(0, s.handles()[0] + Pt(400, 0))
+      #expect(abs(try box(more).left - box(s).left) < 0.05, "\(id): its left end stays")
+      #expect(try box(more).right > box(s).right + 350)
+      let least = s.withHandle(0, s.handles()[0] + Pt(-900, 0))
+      #expect(abs(least.v[0] - (least.from ?? -99) - (id == "fn-tan" ? .pi : .pi / 2)) < 1e-3)
+      #expect(least.handles().count == 2 && least.handles()[0].dist(least.handles()[1]) > 24)
+      for shape in [s, more, least] {
+        for (i, d) in shape.handles().enumerated() { #expect(shape.withHandle(i, d).handles()[i].dist(d) < 0.2, "\(id) \(i)") }
+      }
+    }
+  }
+
+  /// eˣ and e⁻ˣ have a dot at each end, and each moves its own end only.
+  @Test func exponentialsHaveADotAtEachEnd() throws {
+    var all = [try kind("fn-exp"), try kind("fn-exp-down")].map { $0.create(Pt(0, 0), Pt(200, 200)) }
+    for t in ["e^{x}", "2^{−x}", "3e^{x}+1"] { all.append(try #require(FunctionShape.typed(t, center: Pt(300, 200), width: 300))) }
+    for s in all {
+      let hs = s.handles()
+      #expect(hs.count == 2 && hs[1].x < hs[0].x)
+      let r = s.withHandle(0, hs[0] + Pt(20, 0)), l = s.withHandle(1, hs[1] + Pt(-20, 0))
+      #expect(abs(r.handles()[1].x - hs[1].x) < 0.01 && abs(r.handles()[0].x - hs[0].x - 20) < 0.01)
+      #expect(abs(l.handles()[0].x - hs[0].x) < 0.01 && abs(l.handles()[1].x - hs[1].x + 20) < 0.01)
+      for d in 0...1 { #expect(s.withHandle(d, hs[d]).handles()[d].dist(hs[d]) < 0.2) }
+      // The flat end never changes how high the steep one goes.
+      let points = s.curve().flatMap { $0 }
+      let flat = points[0].y < points[points.count - 1].y ? r : l
+      #expect(abs(try box(flat).top - box(s).top) < 0.1)
+      #expect(FunctionShape(json: s.json) == s)
+    }
+  }
+
+  /// Typed waves do the same, by their own cycle.
+  @Test func typedWavesStartAtOneCycle() throws {
+    let cases: [(String, Float, Float)] = [
+      ("sin(x)", 0, 2 * .pi), ("sin(2x)", 0, .pi), ("3cos(x+1)−2", 0, 2 * .pi), ("sin(πx)", 0, 2), ("tan(x)", -.pi / 2, .pi / 2),
+      ("sin(x)+cos(2x)", 0, 2 * .pi), ("xsin(x)", 0, 2 * .pi), ("sin(x°)", 0, 360),
+    ]
+    for (t, from, to) in cases {
+      let s = try #require(FunctionShape.typed(t, center: .zero, width: 300))
+      #expect(abs((s.from ?? -99) - from) < 1e-3 && abs(s.v[0] - to) < 1e-3, "\(t)")
+    }
+    let s = try #require(FunctionShape.typed("sin(x)", center: Pt(300, 200), width: 300))
+    let more = s.withHandle(0, s.handles()[0] + Pt(500, 0))
+    #expect(abs(try box(more).left - box(s).left) < 0.01)
+    #expect(abs(try box(more).height - box(s).height) < 0.1, "as tall as before")
+    #expect(try #require(more.retyped("2sin(x)")).v == more.v)
+    #expect(abs(try #require(more.retyped("sin(2x)")).v[0] - .pi) < 1e-3)
+  }
+
+  /// Ones drawn before this look the same, and from then on only the end she pulls moves.
+  @Test func olderOnesKeepTheirLook() throws {
+    for (fn, reach, text, right) in [("fn-sin", 2 * Float.pi, "", 2 * Float.pi), ("custom", 2 * .pi, "sin(x)", 2 * .pi), ("fn-exp", 5, "", 3)] {
+      let s = FunctionShape(fn: fn, place: .translate(200, 200), kx: 20, ky: 20, v: [reach], text: text)
+      let now = try box(s)
+      #expect(abs(now.left - (200 - 20 * reach)) < 0.1 && abs(now.right - (200 + 20 * right)) < 0.1, "\(fn)")
+      let more = s.withHandle(0, s.handles()[0] + Pt(15, 0))
+      #expect(abs(try box(more).left - now.left) < 0.1)
+      #expect(abs(more.handles()[0].x - s.handles()[0].x - 15) < 0.1)
+    }
+  }
+
   @Test func jumpsAreNeverJoined() throws {
     #expect(try kind("fn-inverse").create(Pt(0, 0), Pt(100, 100)).curve().count == 2)
-    #expect(try kind("fn-tan").create(Pt(0, 0), Pt(100, 100)).curve().count == 3)
+    #expect(try kind("fn-tan").create(Pt(0, 0), Pt(100, 100)).curve().count == 1)
     #expect(try #require(FunctionShape.typed("\\f{1}{x}", center: .zero, width: 300)).curve().count == 2)
   }
 
@@ -132,6 +199,7 @@ struct FunctionShapeTests {
     for json in [
       #"{"type":"function","fn":"custom","place":{"tx":40.0,"ty":60.0},"kx":20.0,"ky":-20.0,"v":[5.0],"text":"x^{2}"}"#,
       #"{"type":"function","fn":"custom","place":{"tx":40.0,"ty":60.0},"kx":20.0,"ky":4.0,"v":[5.0],"text":"x^{2}","scale":true}"#,
+      #"{"type":"function","fn":"fn-sin","place":{"tx":40.0,"ty":60.0},"kx":20.0,"ky":4.0,"v":[7.5],"from":0.0}"#,
       #"{"type":"function","fn":"fn-hologram","place":{"tx":40.0,"ty":60.0},"kx":20.0,"ky":-20.0,"v":[5.0]}"#,
     ] {
       let o = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])

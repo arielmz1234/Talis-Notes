@@ -146,6 +146,8 @@ public enum Snap {
   /// A touch beats a lining-up at the same distance; an end on an end beats an end on an edge.
   private static let touchBias: Float = 0.75
   private static let pointBias: Float = 0.5
+  /// On a steep curve a dot goes at most this many times further to touch something than it otherwise would.
+  private static let steep: Float = 3
   /// Middles lining up hold firmly and win over a side at the same distance.
   private static let middleBias: Float = 0.8
   /// Two snaps this close (world units) land on the same place.
@@ -469,6 +471,68 @@ public enum Snap {
     return (from + dir * (len + best.delta), show(win, s))
   }
 
+  /// A dot that can only be somewhere along [path] (a function's curve growing or shrinking), now at
+  /// [at]: where the path meets an edge of [targets] near by, or gets to where it lines up with their
+  /// sides, middles and corners. Returns how far along the path that is (in pieces: 2.5 is halfway
+  /// along the third) and the guides, or nil when nothing is near. Touching comes before lining up.
+  ///
+  /// [pen] is how far the pen goes for one piece of the path. Where the curve is steep, the dot runs
+  /// far for a small move of the pen, so how near a touch is counts the pen's way too.
+  public static func alongPath(_ path: [Pt], at: Pt, pen: Float, _ targets: [SnapFeatures], _ s: SnapSession) -> (along: Float, guides: [SnapGuide])? {
+    var best = Best(), touches = Best()
+    let reach = s.reach
+    for i in path.indices.dropLast() {
+      let p = path[i]
+      let step = path[i + 1] - p
+      let len = step.length()
+      if len < 1e-6 || at.dist(nearestOn(at, p, path[i + 1])) >= reach * steep { continue }
+
+      // This piece crossing x = v (an upright guide) or y = v (a level one), unless it runs along it.
+      func line(_ vertical: Bool, _ v: Float, _ k: SnapKey, _ middle: Bool, _ from: Float, _ to: Float) {
+        let d = vertical ? step.x : step.y
+        if abs(d) < 0.2 * len { return }
+        let u = (v - (vertical ? p.x : p.y)) / d
+        if u < 0 || u > 1 { return }
+        let q = p + step * u
+        let away = q.dist(at)
+        if away >= reach || !s.catches(k, away, firm: middle) { return }
+        let guide: SnapGuide =
+          vertical ? .align(vertical: true, at: v, from: min(q.y, from), to: max(q.y, to)) : .align(vertical: false, at: v, from: min(q.x, from), to: max(q.x, to))
+        best.offer(away * (middle ? middleBias : 1), Float(i) + u, guide, k)
+      }
+
+      for (ti, t) in targets.enumerated() {
+        if let tb = t.box {
+          for (vi, v) in [tb.left, tb.center.x, tb.right].enumerated() { line(true, v, SnapKey(kind: .alignX, a: ti, b: vi), vi == 1, tb.top, tb.bottom) }
+          for (vi, v) in [tb.top, tb.center.y, tb.bottom].enumerated() { line(false, v, SnapKey(kind: .alignY, a: ti, b: vi), vi == 1, tb.left, tb.right) }
+        }
+        for (qi, q) in t.points.enumerated() {
+          line(true, q.x, SnapKey(kind: .dotX, a: ti, b: qi), false, q.y, q.y)
+          line(false, q.y, SnapKey(kind: .dotY, a: ti, b: qi), false, q.x, q.x)
+        }
+        if let tb = t.box, !tb.outset(reach * steep).contains(at) { continue }
+        for (si, seg) in t.segments.enumerated() {
+          let e = seg.b - seg.a
+          let den = step.cross(e)
+          if abs(den) <= 1e-6 { continue }
+          let u = (seg.a - p).cross(e) / den
+          let w = (seg.a - p).cross(step) / den
+          if u < 0 || u > 1 || w < -1e-4 || w > 1 + 1e-4 { continue }
+          let q = p + step * u
+          let dot = q.dist(at)
+          let shift = abs(Float(i) + u - Float(path.count - 1) / 2) * pen
+          let away = min(dot, max(shift, dot / steep))
+          let k = SnapKey(kind: .edge, a: ti, b: si)
+          if away < reach, s.catches(k, away, firm: true) { touches.offer(away, Float(i) + u, .touch(q), k) }
+        }
+      }
+    }
+    if let touch = touches.best { return (touch.delta, show(touches.winners, s)) }
+    let win = best.winners
+    if win.isEmpty { return nil }
+    return (best.delta, show(win, s))
+  }
+
   public static func corner(_ p: Pt, _ targets: [SnapFeatures], tol: Float) -> Pt? { corner(p, targets, SnapSession(tol)) }
 
   /// The nearest end or corner of [targets] that catches [p].
@@ -629,6 +693,10 @@ extension ShapeGeometry {
   /// meeting a line); else lined up with other shapes' sides, middles and corners (and its own other
   /// corners); else as `dragging(_:to:)` leaves it. Returns the shape and the guides to show.
   public func dragging(_ index: Int, to raw: Pt, snappingTo targets: [SnapFeatures], _ s: SnapSession) -> (shape: ShapeGeometry, guides: [SnapGuide]) {
+    if case let .function(f) = self {
+      let dragged = f.dragging(index, to: raw, targets, s)
+      return (.function(dragged.shape), dragged.guides)
+    }
     // A line's or a distributed load's end: the other end, which it turns about.
     let lineFixed: Pt?
     switch self {
@@ -665,6 +733,16 @@ extension ShapeGeometry {
     }
   }
 
+  /// The ends of [points] (when open) and where it really turns (more than 25 degrees).
+  private static func realCorners(_ points: [Pt], closed: Bool) -> [Pt] {
+    let n = points.count
+    return points.indices.filter { i in
+      if !closed, i == 0 || i == n - 1 { return true }
+      let p = points[i], a = points[(i + n - 1) % n], b = points[(i + 1) % n]
+      return a.dist(p) > 1e-3 && b.dist(p) > 1e-3 && Geo.interiorAngle(a, p, b) < 155 * .pi / 180
+    }.map { points[$0] }
+  }
+
   /// What this shape offers for snapping: its ends, corners, side middles and centre, its edges (a
   /// curve as short pieces), and the box of its outline. Arrow barbs and dimension marks aren't
   /// edges to snap to; the line itself is.
@@ -689,7 +767,9 @@ extension ShapeGeometry {
         segments = segs(Geo.smooth(pts))
       } else {
         let sides = segs(pts, closed: closed)
-        points = pts + sides.map { mid($0.a, $0.b) } + (closed ? [Geo.centroid(pts)] : [])
+        // A curve drawn as many short straight pieces: only its ends and real corners are places to
+        // meet, not every joint between two pieces (the pieces themselves are its edge).
+        points = pts.count > 12 ? Self.realCorners(pts, closed: closed) + (closed ? [Geo.centroid(pts)] : []) : pts + sides.map { mid($0.a, $0.b) } + (closed ? [Geo.centroid(pts)] : [])
         segments = sides
       }
     case let .triangle(a, b, c, _):
@@ -717,7 +797,7 @@ extension ShapeGeometry {
       // A shape with joints snaps like the drawing it shows.
       return p.drawn().snapFeatures()
     case let .function(f):
-      return ShapeGeometry.group(f.snapParts).snapFeatures()
+      return f.snaps()
     case let .group(parts, _):
       // Engineering symbols: their outlines, ground lines and arrows snap; the hatching under a
       // support (five or more short plain lines) doesn't, or its ends would catch on everything.

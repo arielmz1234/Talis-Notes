@@ -1,5 +1,27 @@
 # Progress
 
+## 16 Dec 2026: a scale for functions, and functions read from a picture
+
+- *Scale* on the function card: numbers along the axes (Android's item 150, same steps).
+- A camera and a photos button on the function card (`Camera/FunctionPhoto.swift`): the picture with a crop
+  frame that starts round the writing it finds, what it reads live beside it, *Use this function* puts it in
+  the card. `FunctionNet` (Accelerate) and `FunctionReader` in TaliCore are Android's, line for line, with the
+  same weights file (`../app/src/main/assets/function-reader.bin`, bundled by `project.yml`).
+- Checked: core tests read the same photos as Android's (`FunctionReaderTests`); `testAFunctionFromAPhoto`
+  (a drawn page stands in for the camera, `-functionPicture`) on iPad and iPhone. Not tried: a real camera and
+  real handwriting on a device, and the photo library's picker (the system's own).
+
+## 16 Dec 2026: waves start at one cycle, exponentials grow at either end
+
+- Android's item 153, same code in step (`FunctionShape.from`, `plan`, `roles`; `FunctionKind.grows`).
+- Checked: core tests, and the functions' UI tests on iPad and iPhone. The dots were pulled by hand on Android's emulator only.
+
+## 16 Dec 2026: functions lock onto other shapes
+
+- Android's item 152, same code in step: `FunctionShape.snaps()` and `dragging`, `Snap.alongPath`, real corners
+  only for curves in short pieces, and the higher limit in `Snapping.startMoveSnap`.
+- Checked: core tests (`SnapTests`, functions). Tried by hand on Android's emulator only.
+
 ## 10 Dec 2026: full iCloud or Google Drive says so; Open With from Files
 
 - The owner's iPhone: iCloud backup with no room left still said *Backed up*. Writing into iCloud always

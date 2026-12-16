@@ -296,4 +296,48 @@ struct SnapTests {
     #expect(f.segments.count == 4)
     #expect(f.box == Rect(10, 20, 110, 80))
   }
+
+  // MARK: Functions
+
+  private func function(_ kind: FunctionKind) -> FunctionShape { kind.create(Pt(0, 0), Pt(200, 200)) }
+
+  @Test func aFunctionIsCarriedOntoALineLikeAnyShape() {
+    let f = ShapeGeometry.function(function(.square)).snapFeatures()
+    #expect(f.points.count <= 80 && f.segments.count <= 600)
+    let slanted = line(Pt(20, 126), Pt(190, 296)).snapFeatures()
+    let r = Snap.move(f, [slanted], tol: 10)
+    #expect(r.guides.contains { $0.isTouch })
+    let o = Pt(100, 200) + r.offset
+    #expect(abs((o.x - 90) - (o.y - 196)) < 0.05)
+  }
+
+  @Test func everyFunctionStaysLightEnoughToTouch() {
+    for k in FunctionKind.allCases {
+      for far: Float in [0, 400, 4000] {
+        let s = function(k)
+        let g = far == 0 ? s : s.withHandle(0, s.handles()[0] + Pt(far, 0))
+        let f = ShapeGeometry.function(g).snapFeatures()
+        #expect(f.points.count <= 80 && f.segments.count <= 600, "\(k) at \(far): \(f.points.count) points, \(f.segments.count) edges")
+      }
+    }
+  }
+
+  @Test func aFunctionsDotsLockOntoWhatTheyReach() throws {
+    let f = function(.square)
+    let end = f.handles()[0]
+    let level = line(Pt(150, end.y - 8), Pt(300, end.y - 8)).snapFeatures()
+    let up = ShapeGeometry.function(f).dragging(0, to: end + Pt(1, 0), snappingTo: [level], SnapSession(10))
+    #expect(up.guides.contains { $0.isTouch })
+    #expect(abs(up.shape.handles()[0].y - (end.y - 8)) < 0.05)
+    let free = f.dragging(0, to: end + Pt(-60, 0), [level], SnapSession(10))
+    #expect(free.guides.isEmpty)
+    let sin = function(.sin)
+    let top = sin.handles()[1]
+    let above = line(Pt(-100, top.y - 7), Pt(400, top.y - 7)).snapFeatures()
+    #expect(abs(sin.dragging(1, to: top + Pt(0, -3), [above], SnapSession(10)).shape.handles()[1].y - (top.y - 7)) < 0.05)
+    let typed = try #require(FunctionShape.typed("x^{2}", center: .zero, width: 300, scale: false))
+    let last = typed.handles()[0]
+    let wall = line(Pt(last.x + 6, -300), Pt(last.x + 6, 300)).snapFeatures()
+    #expect(abs(typed.dragging(0, to: last + Pt(2, 0), [wall], SnapSession(10)).shape.handles()[0].x - (last.x + 6)) < 0.05)
+  }
 }

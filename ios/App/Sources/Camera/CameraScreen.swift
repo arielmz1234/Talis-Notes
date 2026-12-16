@@ -27,7 +27,7 @@ struct CameraScreen: View {
 
 /// A photo being finished: the upright picture, a smaller one to show, its crop, look, how the
 /// device was held when it was taken, and how many quarter turns she gave it.
-private struct Shot {
+struct Shot {
   var picture: UIImage
   var view: UIImage
   var quad = Quad.whole()
@@ -125,7 +125,7 @@ private struct CameraBody: View {
 
 /// The live camera and its controls; an iPad held wide has them in a column on the right, upright
 /// in a row at the bottom.
-private struct CameraPart: View {
+struct CameraPart: View {
   var pages: [UIImage]
   var onClose: () -> Void
   var onTaken: (Shot) -> Void
@@ -214,7 +214,7 @@ private struct CameraPart: View {
     }
     // Our screen flash, over everything (the buttons too): a warm white that lights a face kindly.
     .overlay { Color(red: 1, green: 0.985, blue: 0.955).opacity(glow).ignoresSafeArea().allowsHitTesting(false) }
-    .onAppear { if !ProcessInfo.processInfo.arguments.contains("-cameraPicture") { camera.start() } }
+    .onAppear { if !ProcessInfo.processInfo.arguments.contains("-cameraPicture"), !FunctionPhoto.sample { camera.start() } }
     .onDisappear { camera.stop() }
   }
 
@@ -780,16 +780,17 @@ private struct Corners: View {
     .allowsHitTesting(false)
   }
 
-  /// Where a picture of [aspect] (width / height) sits fitted inside [size].
-  private func fitted(_ size: CGSize, _ aspect: CGFloat) -> CGRect {
-    guard size.width > 0, size.height > 0 else { return .zero }
-    if size.width / size.height > aspect {
-      let w = size.height * aspect
-      return CGRect(x: (size.width - w) / 2, y: 0, width: w, height: size.height)
-    }
-    let h = size.width / aspect
-    return CGRect(x: 0, y: (size.height - h) / 2, width: size.width, height: h)
+}
+
+/// Where a picture of [aspect] (width / height) sits fitted inside [size].
+func fitted(_ size: CGSize, _ aspect: CGFloat) -> CGRect {
+  guard size.width > 0, size.height > 0 else { return .zero }
+  if size.width / size.height > aspect {
+    let w = size.height * aspect
+    return CGRect(x: (size.width - w) / 2, y: 0, width: w, height: size.height)
   }
+  let h = size.width / aspect
+  return CGRect(x: 0, y: (size.height - h) / 2, width: size.width, height: h)
 }
 
 // MARK: Pieces
@@ -823,7 +824,7 @@ private struct Shutter: View {
   }
 }
 
-private struct RoundButton: View {
+struct RoundButton: View {
   var icon: String
   var label: String
   var action: () -> Void
@@ -864,7 +865,7 @@ private struct SavePill: View {
   }
 }
 
-private struct SmallTool: View {
+struct SmallTool: View {
   var icon: String
   var label: String
   var action: () -> Void
@@ -907,7 +908,7 @@ private struct CompactButton: View {
 
 extension View {
   /// The camera's one surface: a faint lilac glass with a hairline edge, no cloud bumps.
-  fileprivate func quietSurface() -> some View {
+  func quietSurface() -> some View {
     background(RoundedRectangle(cornerRadius: 24).fill(Color(argb: 0xFF1A_1428)))
       .overlay(RoundedRectangle(cornerRadius: 24).stroke(Color(argb: 0xFFB7_9CFF).opacity(0.16), lineWidth: 1))
   }

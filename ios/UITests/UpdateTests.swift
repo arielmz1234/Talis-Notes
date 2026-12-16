@@ -170,6 +170,40 @@ final class UpdateTests: ShotCase {
     shot("function-4-drawn")
   }
 
+  /// A function read from a picture (a drawn page stands in for the camera), put in the card, given a scale and drawn.
+  func testAFunctionFromAPhoto() {
+    let app = start(["-functionPicture"])
+    openNotebook(app)
+    shapesPanel(app)
+    guard let own = tile(app, "pack-custom") else { return }
+    own.tap()
+    let camera = app.buttons["function-camera"].firstMatch
+    XCTAssertTrue(camera.waitForExistence(timeout: 4), "the card offers the camera")
+    XCTAssertTrue(app.buttons["function-gallery"].exists, "and the photos")
+    settle()
+    shot("photo-1-card")
+    camera.tap()
+    let read = app.descendants(matching: .any)["function-read"].firstMatch
+    XCTAssertTrue(read.waitForExistence(timeout: 15), "it's read")
+    settle()
+    XCTAssertEqual(read.label, "y=x^{2}−3")
+    shot("photo-2-read")
+    app.buttons["function-photo-use"].firstMatch.tap()
+    let field = app.descendants(matching: .any)["function-field"].firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 4), "back in the card")
+    settle()
+    XCTAssertEqual(field.label, "y=x^{2}−3")
+    // The switch itself, at the end of its row: a tap on its words does nothing.
+    let scale = app.switches["function-scale"].firstMatch
+    scale.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -20, dy: 0)).tap()
+    settle()
+    XCTAssertEqual(scale.value as? String, "1", "the scale is on")
+    shot("photo-3-scale")
+    app.buttons["function-draw"].firstMatch.tap()
+    settle()
+    shot("photo-4-drawn")
+  }
+
   func testABackupConflictKeepsBoth() {
     let app = start(["-conflict"])
     let words = app.staticTexts["adding-words"].firstMatch

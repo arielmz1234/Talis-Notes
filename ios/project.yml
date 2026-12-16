@@ -29,6 +29,9 @@ targets:
       - path: ../app/src/main/assets/pptx
         type: folder
         buildPhase: resources
+      # The weights of the network that reads functions in photos, shared with the Android app.
+      - path: ../app/src/main/assets/function-reader.bin
+        buildPhase: resources
       # A small presentation (both apps' tests), seeded for the screenshots.
       - path: ../testdata/sample-deck
         type: folder

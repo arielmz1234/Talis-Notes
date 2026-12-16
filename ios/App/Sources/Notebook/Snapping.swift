@@ -52,7 +52,7 @@ extension NoteCanvas.Coordinator {
     if !parts.isEmpty {
       let all = SnapFeatures.of(parts)
       // A big selection just lines up by its box (checking every corner of every part would be slow).
-      lasso.snap.moving = all.points.count > 80 || all.segments.count > 600 ? SnapFeatures(points: [], segments: [], box: all.box) : all
+      lasso.snap.moving = all.points.count > 300 || all.segments.count > 2000 ? SnapFeatures(points: [], segments: [], box: all.box) : all
     } else if let box = items.map(\.bounds).reduce(nil, { (all: Rect?, r) in all?.union(r) ?? r }) {
       lasso.snap.moving = .middleOf(box)
     }

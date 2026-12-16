@@ -179,6 +179,8 @@ public struct MathFunction: Sendable {
   private let body: Expr
   private let limits: [Expr]
   public let isTrig: Bool
+  /// A number to a power with x in it (eˣ, 2^(−x)).
+  public let isExponential: Bool
 
   fileprivate init(_ body: Expr, _ limits: [Expr]) {
     self.body = body
@@ -186,6 +188,13 @@ public struct MathFunction: Sendable {
     isTrig = body.any {
       if case let .call(name, _) = $0 { return MathName.isTrig(name) }
       return false
+    }
+    isExponential = body.any {
+      switch $0 {
+      case let .pow(a, b, _): b.hasX && !a.hasX
+      case let .call("exp", a): a.hasX
+      default: false
+      }
     }
   }
 
@@ -222,13 +231,14 @@ private indirect enum Expr: Sendable {
 
   func any(_ test: (Expr) -> Bool) -> Bool { test(self) || parts.contains { $0.any(test) } }
 
-  static func power(_ a: Expr, _ b: Expr) -> Expr {
-    let moves = b.any {
+  var hasX: Bool {
+    any {
       if case .x = $0 { return true }
       return false
     }
-    return .pow(a, b, steady: !moves)
   }
+
+  static func power(_ a: Expr, _ b: Expr) -> Expr { .pow(a, b, steady: !b.hasX) }
 
   func value(_ x: Double) -> Double {
     switch self {
@@ -715,6 +725,12 @@ public final class MathEditor {
   public func clear() {
     root.nodes.removeAll()
     put(root, 0)
+  }
+
+  /// Puts [text] in place of everything, the cursor at its end.
+  public func replace(_ text: String) {
+    clear()
+    for node in MathRow.of(text).nodes { add(node) }
   }
 
   public func right() {

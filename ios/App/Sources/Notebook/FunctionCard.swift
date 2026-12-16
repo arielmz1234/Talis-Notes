@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import TaliCore
 
@@ -118,6 +119,10 @@ struct FunctionCard: View {
   @Environment(\.verticalSizeClass) private var heightClass
   @State private var tab = Tab.numbers
   @FocusState private var focused: Bool
+  /// A function being read from a picture.
+  @State private var photo: FunctionSource?
+  @State private var picking = false
+  @State private var picked: PhotosPickerItem?
 
   private enum Tab: Hashable {
     case numbers, functions
@@ -168,7 +173,14 @@ struct FunctionCard: View {
       }
       Spacer().frame(height: short ? 0 : 8)
       HStack(spacing: 8) {
-        Segmented(options: [Tab.numbers, .functions], selected: $tab, label: \.label).frame(width: phone && !short ? 150 : 190)
+        Segmented(options: [Tab.numbers, .functions], selected: $tab, label: \.label).frame(width: phone && !short ? 130 : short ? 150 : 190)
+        // Read from a picture instead of typed.
+        HStack(spacing: 0) {
+          if CameraScreen.available || FunctionPhoto.sample {
+            PhotoKey(icon: "camera", label: L("function_from_camera"), id: "function-camera") { photo = .camera }
+          }
+          PhotoKey(icon: "photo.on.rectangle", label: L("function_from_gallery"), id: "function-gallery") { picking = true }
+        }
         Spacer(minLength: 8)
         if short {
           ScaleSwitch(edit: edit)
@@ -224,6 +236,20 @@ struct FunctionCard: View {
       return .handled
     }
     .onAppear { focused = true }
+    .photosPicker(isPresented: $picking, selection: $picked, matching: .images)
+    .onChange(of: picked) { _, item in
+      guard let item else { return }
+      picked = nil
+      photo = .chosen(item)
+    }
+    .fullScreenCover(item: $photo, onDismiss: { focused = true }) { source in
+      FunctionPhoto(source: source, onClose: { photo = nil }) { text in
+        edit.editor.replace(text)
+        edit.trouble = nil
+        edit.tick += 1
+        photo = nil
+      }
+    }
   }
 
   private func blocks(_ left: [[FnKey]], _ leftWeight: CGFloat, _ right: [[FnKey]], _ rightWeight: CGFloat, _ height: CGFloat) -> some View {
@@ -231,6 +257,42 @@ struct FunctionCard: View {
       KeyBlock(rows: left, height: height, act: act)
       KeyBlock(rows: right, height: height, act: act)
     }
+  }
+}
+
+/// Reads a function from a picture: one taken now, or one from the photo library.
+private struct PhotoKey: View {
+  var icon: String
+  var label: String
+  var id: String
+  var action: () -> Void
+  @Environment(\.tali) private var c
+
+  var body: some View {
+    Button(action: action) {
+      Image(systemName: icon).font(.system(size: 20)).foregroundStyle(c.accent).frame(width: 44, height: 44).contentShape(Rectangle())
+    }
+    .buttonStyle(PressStyle(scale: 0.92))
+    .accessibilityLabel(label)
+    .accessibilityIdentifier(id)
+  }
+}
+
+/// A function in its writing, as large as fits and centred.
+struct WrittenFunction: View {
+  var text: String
+  var ink: Color
+
+  var body: some View {
+    let written = MathText.of(text)
+    Canvas { ctx, size in
+      let tall = CGFloat(written.above + written.below), across = CGFloat(written.width)
+      let k = min(30, size.width / max(across, 0.5), size.height / tall)
+      drawMath(ctx, written, MathPlace(x: (size.width - across * k) / 2, y: (size.height - tall * k) / 2 + CGFloat(written.above) * k, k: k), ink: ink, box: ink)
+    }
+    .accessibilityElement()
+    .accessibilityLabel(text)
+    .accessibilityIdentifier("function-read")
   }
 }
 

@@ -10,6 +10,10 @@ import Foundation
 /// Pulling its stretch dot shows more of x and whatever y that needs, at the same scale; the curve is
 /// worked out again, never stretched as a picture. With [scale], the axes carry numbers ([AxisScale])
 /// as far apart as they need to be readable: pulled longer or made bigger, more of them come in.
+///
+/// Most reach as far left as right. A wave (sin, or a typed one with it) is drawn from [from] on and
+/// only gets longer at its right end; an exponential has a dot at each end, for that end alone. Ones
+/// drawn before that have no [from]: they look as they did until a dot is pulled.
 public struct FunctionShape: Hashable, Sendable {
   public static let custom = "custom"
 
@@ -20,8 +24,9 @@ public struct FunctionShape: Hashable, Sendable {
   public var v: [Float]
   public var text = ""
   public var scale = false
+  public var from: Float?
 
-  public init(fn: String, place: Affine, kx: Float, ky: Float, v: [Float], text: String = "", scale: Bool = false) {
+  public init(fn: String, place: Affine, kx: Float, ky: Float, v: [Float], text: String = "", scale: Bool = false, from: Float? = nil) {
     self.fn = fn
     self.place = place
     self.kx = kx
@@ -29,6 +34,7 @@ public struct FunctionShape: Hashable, Sendable {
     self.v = v
     self.text = text
     self.scale = scale
+    self.from = from
   }
 
   public var isCustom: Bool { fn == Self.custom }
@@ -37,8 +43,24 @@ public struct FunctionShape: Hashable, Sendable {
 
   private func v(_ i: Int, _ d: Float) -> Float { v.indices.contains(i) ? v[i] : d }
 
-  /// How far it's drawn along x, in its own units (both ways, or one way for a root or a logarithm).
+  /// How far it's drawn along x, in its own units: its right end (as far left too, unless [from] says otherwise).
   private var reach: Float { v(0, 1) }
+
+  /// How a typed function is drawn; nil for one of the subject's own.
+  private var plan: Plan? { isCustom ? drawn.plan : nil }
+
+  private var grows: Grows { kind?.grows ?? plan?.grows ?? .alike }
+
+  /// Where the curve starts and ends along x.
+  private var left: Double {
+    if let from { return Double(from) }
+    return kind?.oldSpan(Double(reach)).from ?? -Double(reach)
+  }
+
+  private var right: Double {
+    if from != nil { return Double(reach) }
+    return kind?.oldSpan(Double(reach)).to ?? Double(reach)
+  }
 
   private var size: Float { max(place.scaleFactor, 1e-3) }
 
@@ -50,6 +72,7 @@ public struct FunctionShape: Hashable, Sendable {
   fileprivate struct Drawn: Sendable {
     var window: Window
     var curve: [[Pt]]
+    var plan: Plan?
   }
 
   /// The curves worked out lately: one is asked for again and again while it's drawn, picked up and snapped to.
@@ -77,18 +100,24 @@ public struct FunctionShape: Hashable, Sendable {
 
   private func traced() -> Drawn {
     let w: Window
+    var start: Double
+    var plan: Plan?
     let f: (Double) -> Double
     if let kind {
-      w = kind.window(Double(reach), unit: abs(ky), tall: v(1, 0))
+      w = kind.window(left, right, unit: abs(ky), tall: v(1, 0))
+      start = w.x0
       f = kind.value
     } else if case let .success(typed) = MathReader.read(text) {
-      w = Self.window(typed, Double(reach), Double(kx) / Double(abs(ky)))
+      plan = Self.plan(typed)
+      w = Self.window(typed, plan, left, right, alike: from == nil, Double(kx) / Double(abs(ky)))
+      // (A wave's x axis starts a little before the wave does.)
+      start = max(w.x0, left)
       f = typed.at
     } else {
       return Drawn(window: Window(x0: -1, x1: 1, y0: -1, y1: 1), curve: [])
     }
-    let runs = FunctionCurve.trace(f, x0: w.x0, x1: w.x1, y0: w.y0, y1: w.y1, kx: Double(kx), ky: Double(ky), fine: 0.12 / Double(size))
-    return Drawn(window: w, curve: runs.map { $0.map(place.apply) })
+    let runs = FunctionCurve.trace(f, x0: start, x1: w.x1, y0: w.y0, y1: w.y1, kx: Double(kx), ky: Double(ky), fine: 0.12 / Double(size))
+    return Drawn(window: w, curve: runs.map { $0.map(place.apply) }, plan: plan)
   }
 
   /// The curve itself, on the page, in one piece or (tan, 1/x) several.
@@ -184,69 +213,173 @@ public struct FunctionShape: Hashable, Sendable {
 
   private func dot(_ x: Double, _ y: Double) -> Pt { place.apply(Pt(Float(x * Double(kx)), -Float(y * Double(ky)))) }
 
-  /// The stretch dot first (more of x); sin, cos and tan then have their height and their wavelength.
-  public func handles() -> [Pt] {
-    guard let k = kind else {
-      let w = drawn.window
-      // On the x axis, at the end that has the curve.
-      return isCustom ? [dot(stretchesLeft ? w.x0 : w.x1, 0)] : []
+  /// What a dot does: the right end, the left end, a wave's height and its wavelength.
+  private enum Role { case end, start, height, length }
+
+  /// The stretch dot first (more of x). An exponential has one at its other end too; sin, cos and tan
+  /// have their height, and their wavelength where there's room.
+  private var roles: [Role] {
+    let k = kind
+    if k == nil, !isCustom { return [] }
+    if grows == .each { return [.end, .start] }
+    guard let wave = k?.wave else { return [.end] }
+    return right >= wave.mark + Self.waveRoom ? [.end, .height, .length] : [.end, .height]
+  }
+
+  public func handles() -> [Pt] { roles.map(spot) }
+
+  private func spot(_ role: Role) -> Pt {
+    // A typed one's are on the x axis; one that only exists left of 0 has it there.
+    guard let k = kind else { return dot(role == .start || stretchesLeft ? left : right, 0) }
+    switch role {
+    case .end: return dot(right, k.endHeight(right))
+    case .start: return dot(left, k.endHeight(left))
+    case .height:
+      let x = heightAt(k.wave)
+      return dot(x, k.value(x))
+    case .length: return dot(k.wave?.mark ?? right, k.wave?.markHeight ?? 0)
     }
-    let end = k.end(Double(reach))
-    let stretch = dot(end, k.endHeight(end))
-    guard let wave = k.wave else { return [stretch] }
-    return [stretch, dot(wave.peak, wave.peakHeight), dot(wave.mark, wave.markHeight)]
+  }
+
+  /// Where a wave's height dot is along x: on its top, or halfway up when the curve ends there (a quarter of sin).
+  private func heightAt(_ wave: Wave?) -> Double {
+    let peak = wave?.peak ?? 0
+    return right - peak < 0.6 ? peak / 2 : peak
   }
 
   /// A typed function that only exists left of 0 (√−x) grows that way.
   private var stretchesLeft: Bool {
+    if grows != .alike { return false }
     let w = drawn.window
     return -w.x0 > w.x1
   }
 
   public func withHandle(_ index: Int, _ p: Pt) -> FunctionShape {
-    guard let local = place.inverse()?.apply(p) else { return self }
+    guard let local = place.inverse()?.apply(p), roles.indices.contains(index) else { return self }
     let k = kind
+    let along = local.x / kx
     var out = self
-    if index == 0 {
-      let left = k?.growsLeft ?? stretchesLeft
-      let along = (left ? -local.x : local.x) / kx
-      out.v = [min(max(along, k?.least ?? Self.customLeast), k?.most ?? Self.customMost)] + v.dropFirst()
-      return out
-    }
-    guard let k, let wave = k.wave else { return self }
-    if index == 1 {
+    func reaching(_ x: Float, _ least: Float, _ most: Float) { out.v = [min(max(x, least), most)] + v.dropFirst() }
+    switch roles[index] {
+    case .end:
+      switch grows {
+      case .alike:
+        reaching(stretchesLeft ? -along : along, k?.least ?? Self.customLeast, k?.most ?? Self.customMost)
+      case .right:
+        let cycle = plan?.cycle ?? 2 * .pi
+        let least = k?.least ?? Float(cycle / ((plan?.from ?? 0) < 0 ? 2 : 4))
+        reaching(along, least, k?.most ?? max(Self.customMost, Float(60 * cycle)))
+        out.from = Float(left)
+      case .each:
+        reaching(along, k?.least ?? Self.customLeast, k.map { $0.risesRight ? Self.steepest : $0.most } ?? Self.customMost)
+        out.from = Float(left)
+      }
+    case .start:
+      out.v = [Float(right)] + v.dropFirst()
+      out.from = -min(max(-along, k?.least ?? Self.customLeast), k.map { $0.risesRight ? $0.most : Self.steepest } ?? Self.customMost)
+    case .height:
+      guard let k else { return self }
       // Taller or flatter; pulled past the axis, it turns over.
-      let tall = -local.y / Float(wave.peakHeight)
+      let tall = -local.y / Float(k.value(heightAt(k.wave)))
       out.ky = abs(tall) < Self.leastHeight ? (tall < 0 ? -Self.leastHeight : Self.leastHeight) : tall
-      return out
+    case .length:
+      guard let wave = k?.wave else { return self }
+      // A longer or shorter wave in the same length, as long as the dot itself stays on it.
+      let length = Float(right) * kx
+      let widest = length / Float(wave.mark + Self.waveRoom)
+      let wide = min(max(local.x / Float(wave.mark), min(Self.leastWave, widest)), widest)
+      out.kx = wide
+      out.v = [length / wide] + v.dropFirst()
     }
-    // A longer or shorter wave in the same length: at least one whole drawing of it stays.
-    let length = reach * kx
-    let widest = length / k.least
-    let wide = min(max(local.x / Float(wave.mark), min(Self.leastWave, widest)), widest)
-    out.kx = wide
-    out.v = [length / wide] + v.dropFirst()
     return out
   }
 
-  /// What snaps: the curve's ends, its axes and where they cross (never the writing).
-  var snapParts: [ShapeGeometry] {
-    curve().map { .poly(points: $0, closed: false) } + axes(1).map { .line(a: $0.0, b: $0.1, arrowStart: false, arrowEnd: false, ticks: false) }
+  // MARK: Snapping
+
+  /// How finely a dragged dot's way is looked at, either side of the pen (an even number).
+  private static let pathPieces = 64
+  /// A curve is at most about this many pieces for snapping, and more bends than this aren't places to meet.
+  private static let mostPieces = 300
+  private static let mostTurns = 40
+
+  /// What snaps: the curve itself, its ends and its highest and lowest places, the origin, and the
+  /// axes (never the writing).
+  func snaps() -> SnapFeatures {
+    let back = place.inverse()
+    let curve = curve()
+    var points: [Pt] = []
+    var turns: [Pt] = []
+    for run in curve {
+      guard let first = run.first, let last = run.last else { continue }
+      points += [first, last]
+      guard let back else { continue }
+      var rising = 0
+      for i in run.indices.dropFirst() {
+        let d = back.apply(run[i]).y - back.apply(run[i - 1]).y
+        let way = abs(d) < 1e-4 ? 0 : (d > 0 ? 1 : -1)
+        if way == 0 { continue }
+        if rising != 0, way != rising { turns.append(run[i - 1]) }
+        rising = way
+      }
+    }
+    // As few straight pieces as still lie on the curve: a long wave would otherwise be thousands.
+    var rough: Float = 0.15
+    var runs = curve.map { Geo.simplify($0, rough) }
+    while runs.reduce(0, { $0 + $1.count }) > Self.mostPieces, rough < 3 {
+      rough *= 2
+      runs = curve.map { Geo.simplify($0, rough) }
+    }
+    // So many pieces (a long tan): only where the whole of it begins and ends.
+    if points.count > Self.mostTurns { points = [points[0], points[points.count - 1]] }
+    if turns.count <= Self.mostTurns { points += turns }
+    points.append(place.apply(Pt(0, 0)))
+    var segments: [(a: Pt, b: Pt)] = runs.flatMap { r in r.indices.dropLast().map { (a: r[$0], b: r[$0 + 1]) } }
+    var outline = curve.flatMap { $0 }
+    for axis in axes(1) {
+      points += [axis.0, axis.1]
+      outline += [axis.0, axis.1]
+      segments.append((a: axis.0, b: axis.1))
+    }
+    return SnapFeatures(points: points, segments: segments, box: Rect.around(outline))
+  }
+
+  /// Dot [index] dragged to [raw]. The dot only follows the pen along the curve (or one way), so it's
+  /// where the dot itself gets to that locks on: the curve's end onto a line it reaches, or lined up
+  /// with other shapes.
+  func dragging(_ index: Int, to raw: Pt, _ targets: [SnapFeatures], _ s: SnapSession) -> (shape: FunctionShape, guides: [SnapGuide]) {
+    let free = withHandle(index, raw)
+    let roles = roles
+    if targets.isEmpty || !roles.indices.contains(index) { return (free, []) }
+    let role = roles[index]
+    let way = (place.apply(role == .height ? Pt(0, 1) : Pt(1, 0)) - place.apply(Pt(0, 0))).normalized()
+    func pen(_ i: Float) -> Pt { raw + way * ((i / Float(Self.pathPieces) - 0.5) * 2 * s.reach) }
+    // A typed one's dot is on the x axis: no need to work the whole curve out again.
+    let typed = kind == nil
+    let atLeft = role == .start || (typed && stretchesLeft)
+    let path = (0...Self.pathPieces).map { i -> Pt in
+      let moved = withHandle(index, pen(Float(i)))
+      return typed ? moved.dot(atLeft ? moved.left : moved.right, 0) : moved.spot(role)
+    }
+    guard let found = Snap.alongPath(path, at: path[Self.pathPieces / 2], pen: 2 * s.reach / Float(Self.pathPieces), targets, s) else { return (free, []) }
+    return (withHandle(index, pen(found.along)), found.guides)
   }
 
   /// This one with [text] (and [scale]) instead, typed again: its origin stays where it was, turned and sized as it
   /// was, and it reaches as far along x as before unless the new function starts out differently.
   public func retyped(_ text: String, scale: Bool? = nil) -> FunctionShape? {
     guard var made = Self.typed(text, center: .zero, width: 100, scale: scale ?? self.scale) else { return nil }
-    var before: Double?
-    if case let .success(f) = MathReader.read(self.text) { before = Self.start(f) }
-    let same = before.map { abs($0 - Double(made.reach)) < 1e-3 } ?? false
-    let to = same ? reach : made.reach
-    let unit = kx * reach / to
+    var same = false
+    if let before = plan, let now = made.plan {
+      same = before.grows == now.grows && abs(before.from - now.from) < 1e-3 && abs(before.to - now.to) < 1e-3
+    }
+    let unit = same ? kx : kx * Float((right - left) / (made.right - made.left))
     made.ky = unit * made.ky / made.kx
     made.kx = unit
     made.place = place
-    made.v = [to]
+    if same {
+      made.v = [reach]
+      made.from = from
+    }
     return made
   }
 
@@ -256,6 +389,10 @@ public struct FunctionShape: Hashable, Sendable {
   private static let mark: Float = 13
   private static let leastHeight: Float = 6
   private static let leastWave: Float = 3
+  /// A wave's wavelength dot needs the curve to go on this far past it (an eighth of a turn).
+  private static let waveRoom = Double.pi / 4
+  /// eˣ stops here (about 55) on its steep side, however far it's pulled.
+  private static let steepest: Float = 4
   private static let customLeast: Float = 1
   private static let customMost: Float = 200
 
@@ -263,14 +400,64 @@ public struct FunctionShape: Hashable, Sendable {
   public static func problem(_ text: String) -> MathProblem? {
     switch MathReader.read(text) {
     case let .failure(p): p
-    case let .success(f): start(f) == nil ? .nowhere : nil
+    case let .success(f): plan(f) == nil ? .nowhere : nil
     }
   }
 
-  /// How far along x a typed function starts out: −5..5 (a whole wave or so for sin and the like), further if it only starts there.
-  private static func start(_ f: MathFunction) -> Double? {
+  /// How a typed function starts out, from [from] to [to], and which ends then grow. [cycle] is one turn of a wave, the whole of it when it [repeats].
+  fileprivate struct Plan: Sendable {
+    var grows: Grows, from: Double, to: Double
+    var cycle = 0.0, repeats = false
+  }
+
+  /// One cycle for sin and the like; −5..5 for the rest, further if it only starts there. Nil: it has no value anywhere near.
+  private static func plan(_ f: MathFunction) -> Plan? {
+    if f.isTrig {
+      let found = cycle(f)
+      let cycle = found ?? 2 * .pi
+      func steep(_ x: Double) -> Bool {
+        let y = f.at(x)
+        return !y.isFinite || abs(y) > 1e6
+      }
+      // tan runs off in the middle of 0..π: its one whole piece is around 0.
+      let from = steep(cycle / 2) && !steep(0) ? -cycle / 2 : 0
+      if samples(f, from, from + cycle).filter(\.isFinite).count >= 3 {
+        return Plan(grows: .right, from: from, to: from + cycle, cycle: cycle, repeats: found != nil)
+      }
+    }
     let first: Double = f.isTrig ? 2 * .pi : 5
-    return [first, 20, 100].first { x in samples(f, -x, x).filter(\.isFinite).count >= 3 }
+    guard let x = [first, 20, 100].first(where: { x in samples(f, -x, x).filter(\.isFinite).count >= 3 }) else { return nil }
+    var each = false
+    if f.isExponential {
+      let v = samples(f, -x, x)
+      each = v[0..<120].contains { $0.isFinite } && v[121...240].contains { $0.isFinite }
+    }
+    return Plan(grows: each ? .each : .alike, from: -x, to: x)
+  }
+
+  /// How long [f] takes to repeat: a share or a few times of 2π, 2 (sin πx) or 360 (degrees). Nil when it doesn't.
+  private static func cycle(_ f: MathFunction) -> Double? {
+    let at: [Double] = (0..<40).map { 0.137 + Double($0) * 0.7731 }
+    let v = at.map { f.at($0) }
+    let seen = v.filter(\.isFinite)
+    guard seen.count >= 3, let top = seen.max(), let low = seen.min(), top - low >= 1e-9 else { return nil }
+    var lengths: [Double] = []
+    for b in [2 * Double.pi, 2, 360] {
+      for n in 2...40 { lengths.append(b / Double(n)) }
+      for n in 1...4 { lengths.append(b * Double(n)) }
+    }
+    func repeats(_ c: Double) -> Bool {
+      for i in at.indices {
+        let y = f.at(at[i] + c)
+        if v[i].isFinite && y.isFinite {
+          if abs(y - v[i]) > 1e-6 * (1 + abs(y)) { return false }
+        } else if v[i].isFinite != y.isFinite {
+          return false
+        }
+      }
+      return true
+    }
+    return lengths.sorted().first(where: repeats)
   }
 
   private static func samples(_ f: MathFunction, _ from: Double, _ to: Double) -> [Double] {
@@ -279,25 +466,28 @@ public struct FunctionShape: Hashable, Sendable {
 
   /// [text] drawn about [width] wide with its box centred on [center]; nil if it can't be drawn.
   public static func typed(_ text: String, center: Pt, width: Float, scale: Bool = false) -> FunctionShape? {
-    guard case let .success(f) = MathReader.read(text), let x = start(f) else { return nil }
-    let kx = width / (2 * Float(x))
-    var shape = FunctionShape(fn: custom, place: .identity, kx: kx, ky: kx * Float(rise(f, x, scale)), v: [Float(x)], text: text, scale: scale)
+    guard case let .success(f) = MathReader.read(text), let p = plan(f) else { return nil }
+    let kx = width / Float(p.to - p.from)
+    var shape = FunctionShape(
+      fn: custom, place: .identity, kx: kx, ky: kx * Float(rise(f, p, scale)), v: [Float(p.to)], text: text, scale: scale,
+      from: p.grows == .alike ? nil : Float(p.from))
     guard let box = Rect.around(shape.paths(2.4).joined()) else { return nil }
     shape.place = .translate(center.x - box.center.x, center.y - box.center.y)
     return shape
   }
 
   /// How much taller a unit of y is than one of x: the same, unless the curve would then hardly rise or be almost all off the top.
-  /// With a [scale] to read it by, the whole curve shows however high it goes (x⁵ up to 3125), as long as it doesn't run off to infinity on the way.
-  private static func rise(_ f: MathFunction, _ x: Double, _ scale: Bool) -> Double {
-    let v = samples(f, -x, x).filter(\.isFinite)
+  /// With a [scale] to read it by, the whole curve shows however high it goes (x⁵ up to 3125), as long as it doesn't run off to infinity on the way; a wave always does.
+  private static func rise(_ f: MathFunction, _ p: Plan, _ scale: Bool) -> Double {
+    let x = (p.to - p.from) / 2
+    let v = samples(f, p.from, p.to).filter(\.isFinite)
     guard let least = v.min(), let most = v.max() else { return 1 }
     let span = max(most, 0) - min(least, 0)
     if span <= 2 * x { return span > 1e-9 ? max(1, 0.8 * x / span) : 1 }
     let top = max(abs(least), abs(most))
-    if scale, top <= highest {
+    if scale || p.grows == .right, top <= highest {
       // Looked at closer, a curve that runs off somewhere gets much higher there; one that doesn't stays.
-      let closer = (0...4000).map { abs(f.at(-x + x * Double($0) / 2000)) }.filter(\.isFinite).max() ?? top
+      let closer = (0...4000).map { abs(f.at(p.from + x * Double($0) / 2000)) }.filter(\.isFinite).max() ?? top
       if closer < top * 1.5 { return min(1, x / top) }
     }
     if Double(v.filter { abs($0) <= x }.count) >= Double(v.count) * 0.15 { return 1 }
@@ -318,27 +508,54 @@ public struct FunctionShape: Hashable, Sendable {
     return top.isFinite ? top : g(from)
   }
 
-  /// What's shown of [f] drawn [reach] along x, with a unit of x [flat] times a unit of y: never taller than it's wide, and always with both axes.
-  private static func window(_ f: MathFunction, _ reach: Double, _ flat: Double) -> Window {
-    let v = samples(f, -reach, reach)
-    let left = v[0..<120].contains { $0.isFinite }, right = v[121...240].contains { $0.isFinite }
-    let most = reach * flat
+  /// What's shown of [f] drawn from [from] to [to], with a unit of x [flat] times a unit of y: never much
+  /// taller than it's wide, and always with both axes. [alike]: as far left as right. Lengthening one end
+  /// never changes how the other one looks.
+  private static func window(_ f: MathFunction, _ plan: Plan?, _ from: Double, _ to: Double, alike: Bool, _ flat: Double) -> Window {
+    let far = max(-from, to)
+    let grows = alike ? .alike : plan?.grows ?? .alike
+    let cycle = plan?.cycle ?? 0, repeats = plan?.repeats ?? false
+    // A wave that repeats is as tall however many cycles of it there are.
+    let until = grows == .right && repeats ? min(to, from + cycle) : to
+    let v = samples(f, from, until)
+    let step = (until - from) / 240
+    func x(_ i: Int) -> Double { from + step * Double(i) }
+    var x0 = from, x1 = to
+    if grows == .right {
+      x0 = min(from, -0.12 * cycle)
+    } else {
+      if !v.indices.contains(where: { x($0) < -step / 2 && v[$0].isFinite }) { x0 = -0.12 * far }
+      if !v.indices.contains(where: { x($0) > step / 2 && v[$0].isFinite }) { x1 = 0.12 * far }
+    }
+    var tall = far
+    switch grows {
+    case .alike: break
+    // (tan never stops rising: a little less of it.)
+    case .right: tall = repeats ? ((plan?.from ?? 0) < 0 ? 0.75 * cycle : cycle) : max(far, cycle)
+    case .each:
+      // The steep end says how high it goes.
+      func high(_ x: Double) -> Double {
+        let y = f.at(x)
+        return y.isFinite ? abs(y) : .greatestFiniteMagnitude
+      }
+      if high(to) > 1.5 * high(from) { tall = to } else if high(from) > 1.5 * high(to) { tall = -from }
+    }
+    let most = tall * flat
     let seen = v.filter(\.isFinite)
-    let step = 2 * reach / 240
     var lowest = min(seen.min() ?? 0, 0), highest = max(seen.max() ?? 0, 0)
     // A peak usually falls between two samples: found exactly, or its tip would be cut off.
     for i in 1..<240 {
       let a = v[i - 1], b = v[i], c = v[i + 1]
       if !(a.isFinite && b.isFinite && c.isFinite) { continue }
-      let x = -reach + step * Double(i)
-      if b >= a, b >= c, b < most { highest = max(highest, peak(x - step, x + step) { f.at($0) }) }
-      if b <= a, b <= c, b > -most { lowest = min(lowest, -peak(x - step, x + step) { -f.at($0) }) }
+      let at = x(i)
+      if b >= a, b >= c, b < most { highest = max(highest, peak(at - step, at + step) { f.at($0) }) }
+      if b <= a, b <= c, b > -most { lowest = min(lowest, -peak(at - step, at + step) { -f.at($0) }) }
     }
     var y0 = max(lowest, -most), y1 = min(highest, most)
     // Enough of the y axis to see it's one.
     if y1 - y0 < most * 0.3 { y1 = y0 + most * 0.3 }
     if y0 > -most * 0.1 { y0 = -most * 0.1 }
-    return Window(x0: left ? -reach : -0.12 * reach, x1: right ? reach : 0.12 * reach, y0: y0, y1: y1)
+    return Window(x0: x0, x1: x1, y0: y0, y1: y1)
   }
 
   // MARK: JSON (kotlinx's form: defaults left out)
@@ -348,7 +565,8 @@ public struct FunctionShape: Hashable, Sendable {
     func f(_ v: Any?, _ d: Float) -> Float { (v as? NSNumber)?.floatValue ?? d }
     self.init(
       fn: fn, place: Affine(stored: o["place"]), kx: f(o["kx"], 1), ky: f(o["ky"], 1),
-      v: ((o["v"] as? [Any]) ?? []).map { f($0, 0) }, text: (o["text"] as? String) ?? "", scale: (o["scale"] as? Bool) ?? false)
+      v: ((o["v"] as? [Any]) ?? []).map { f($0, 0) }, text: (o["text"] as? String) ?? "", scale: (o["scale"] as? Bool) ?? false,
+      from: (o["from"] as? NSNumber)?.floatValue)
   }
 
   var json: [String: Any] {
@@ -356,6 +574,7 @@ public struct FunctionShape: Hashable, Sendable {
     var o: [String: Any] = ["type": "function", "fn": fn, "place": place.stored, "kx": num(kx), "ky": num(ky), "v": v.map(num)]
     if !text.isEmpty { o["text"] = text }
     if scale { o["scale"] = true }
+    if let from { o["from"] = num(from) }
     return o
   }
 }
@@ -430,13 +649,16 @@ enum AxisScale {
   }
 }
 
+/// Which way a function gets longer: both ways alike, only at its right end (a wave), or each end by its own dot (an exponential).
+enum Grows: Sendable { case alike, right, each }
+
 /// Where a wave's dots sit, in units: its height at [peak], its length at [mark].
 struct Wave {
-  let peak: Double, peakHeight: Double, mark: Double, markHeight: Double
+  let peak: Double, mark: Double, markHeight: Double
 }
 
-/// The functions in the Functions subject. Each starts [start] along x and can be pulled from
-/// [least] to [most]: the steep ones stop where they'd run off any page.
+/// The functions in the Functions subject. Each starts out to [start] along x (from [from], or as far
+/// left) and can be pulled from [least] to [most]: the steep ones stop where they'd run off any page.
 public enum FunctionKind: String, CaseIterable, Sendable {
   case square = "fn-x2"
   case cube = "fn-x3"
@@ -494,8 +716,8 @@ public enum FunctionKind: String, CaseIterable, Sendable {
     case .cube: return (1.6, 0.5, 3)
     case .fourth: return (1.4, 0.5, 2.4)
     case .root: return (4, 0.5, 200)
-    case .sin, .cos: return (turn, turn, 60 * turn)
-    case .tan: return (0.75 * turn, 0.75 * turn, 60 * turn)
+    case .sin, .cos: return (turn, turn / 4, 60 * turn)
+    case .tan: return (turn / 4, turn / 4, 60 * turn)
     case .log: return (10, 1.5, 1000)
     case .ln: return (6, 1.5, 400)
     case .exp, .expDown: return (2, 0.5, 20)
@@ -524,43 +746,63 @@ public enum FunctionKind: String, CaseIterable, Sendable {
     }
   }
 
-  /// Grows to the left (eˣ: its right end is the steep one).
-  var growsLeft: Bool { self == .exp }
-
-  var wave: Wave? {
+  var grows: Grows {
     switch self {
-    case .sin: Wave(peak: .pi / 2, peakHeight: 1, mark: 1.5 * .pi, markHeight: -1)
-    case .cos: Wave(peak: 0, peakHeight: 1, mark: .pi, markHeight: -1)
-    case .tan: Wave(peak: .pi / 4, peakHeight: 1, mark: .pi, markHeight: 0)
+    case .sin, .cos, .tan: .right
+    case .exp, .expDown: .each
+    default: .alike
+    }
+  }
+
+  /// Where it starts out on the left; nil for as far as on the right.
+  var from: Float? {
+    switch self {
+    case .sin, .cos: 0
+    case .tan: -Self.turn / 4
+    case .exp, .expDown: -2
     default: nil
     }
   }
 
-  /// What's drawn when it reaches [reach] along x. [unit] is how tall a unit of y is and [tall] how tall tan is drawn.
-  fileprivate func window(_ reach: Double, unit: Float, tall: Float) -> FunctionShape.Window {
+  /// eˣ (its right end is the steep one), not e⁻ˣ.
+  var risesRight: Bool { self == .exp }
+
+  /// From where to where one drawn before it had a [from] goes, reaching [reach].
+  func oldSpan(_ reach: Double) -> (from: Double, to: Double) {
+    switch self {
+    case .exp: (-reach, min(reach, Self.oldSteepest))
+    case .expDown: (-min(reach, Self.oldSteepest), reach)
+    default: (-reach, reach)
+    }
+  }
+
+  var wave: Wave? {
+    switch self {
+    case .sin: Wave(peak: .pi / 2, mark: 1.5 * .pi, markHeight: -1)
+    case .cos: Wave(peak: 0, mark: .pi, markHeight: -1)
+    case .tan: Wave(peak: .pi / 4, mark: .pi, markHeight: 0)
+    default: nil
+    }
+  }
+
+  /// What's drawn from [from] to [reach] along x. [unit] is how tall a unit of y is and [tall] how tall tan is drawn.
+  fileprivate func window(_ from: Double, _ reach: Double, unit: Float, tall: Float) -> FunctionShape.Window {
     typealias W = FunctionShape.Window
     switch self {
     case .square, .fourth: return W(x0: -reach, x1: reach, y0: 0, y1: value(reach))
     case .cube: return W(x0: -reach, x1: reach, y0: value(-reach), y1: value(reach))
     case .root: return W(x0: 0, x1: reach, y0: 0, y1: value(reach))
-    case .sin, .cos: return W(x0: -reach, x1: reach, y0: -1, y1: 1)
+    case .sin, .cos: return W(x0: from, x1: reach, y0: -1, y1: 1)
     case .tan:
       let h = Double(max(tall, unit * 1.2) / unit)
-      return W(x0: -reach, x1: reach, y0: -h, y1: h)
+      return W(x0: from, x1: reach, y0: -h, y1: h)
     case .log: return W(x0: 0, x1: reach, y0: -1.2, y1: value(reach))
     case .ln: return W(x0: 0, x1: reach, y0: -2.5, y1: value(reach))
-    case .exp:
-      let r = min(reach, Self.steepest)
-      return W(x0: -reach, x1: r, y0: 0, y1: value(r))
-    case .expDown:
-      let r = min(reach, Self.steepest)
-      return W(x0: -r, x1: reach, y0: 0, y1: value(-r))
+    case .exp: return W(x0: from, x1: reach, y0: 0, y1: value(reach))
+    case .expDown: return W(x0: from, x1: reach, y0: 0, y1: value(from))
     case .inverse: return W(x0: -reach, x1: reach, y0: -4, y1: 4)
     }
   }
-
-  /// Where its stretch dot is along x: the curve's end.
-  func end(_ reach: Double) -> Double { growsLeft ? -reach : reach }
 
   /// How high its stretch dot sits: on the curve's end (tan runs off there: on the axis).
   func endHeight(_ x: Double) -> Double { self == .tan ? 0 : value(x) }
@@ -569,10 +811,10 @@ public enum FunctionKind: String, CaseIterable, Sendable {
   public func create(_ p0: Pt, _ p1: Pt) -> FunctionShape {
     let l = min(p0.x, p1.x), t = min(p0.y, p1.y)
     let w = max(abs(p1.x - p0.x), Self.leastSize), h = max(abs(p1.y - p0.y), Self.leastSize)
-    let box = window(Double(start), unit: 1, tall: Self.tanTall)
+    let box = window(Double(from ?? -start), Double(start), unit: 1, tall: Self.tanTall)
     let kx = w / Float(box.x1 - box.x0), ky = h / Float(box.y1 - box.y0)
     let place = Affine.translate(l - Float(box.x0 * Double(kx)), t + Float(box.y1 * Double(ky)))
-    return FunctionShape(fn: id, place: place, kx: kx, ky: ky, v: self == .tan ? [start, h / 2] : [start])
+    return FunctionShape(fn: id, place: place, kx: kx, ky: ky, v: self == .tan ? [start, h / 2] : [start], from: from)
   }
 
   /// Its tile: the function's name, written out.
@@ -581,8 +823,8 @@ public enum FunctionKind: String, CaseIterable, Sendable {
   private static let leastSize: Float = 24
   /// tan starts out four times as tall as it is an eighth of a turn along.
   private static let tanTall: Float = 4
-  /// eˣ is drawn up to x = 3 (about 20) on its steep side.
-  private static let steepest = 3.0
+  /// eˣ used to be drawn up to x = 3 at most on its steep side.
+  private static let oldSteepest = 3.0
 
   /// [text] as a drawing, for a tile.
   public static func written(_ text: String) -> ShapeGeometry {
