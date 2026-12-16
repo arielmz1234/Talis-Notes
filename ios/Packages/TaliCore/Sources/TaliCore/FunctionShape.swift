@@ -8,7 +8,8 @@ import Foundation
 /// written above). Its frame has x = y = 0 at the origin: one unit is [kx] wide and [ky] tall,
 /// [place] puts it on the page, and [v] holds how far along x it's drawn (and, for tan, how tall).
 /// Pulling its stretch dot shows more of x and whatever y that needs, at the same scale; the curve is
-/// worked out again, never stretched as a picture.
+/// worked out again, never stretched as a picture. With [scale], the axes carry numbers ([AxisScale])
+/// as far apart as they need to be readable: pulled longer or made bigger, more of them come in.
 public struct FunctionShape: Hashable, Sendable {
   public static let custom = "custom"
 
@@ -18,14 +19,16 @@ public struct FunctionShape: Hashable, Sendable {
   public var ky: Float
   public var v: [Float]
   public var text = ""
+  public var scale = false
 
-  public init(fn: String, place: Affine, kx: Float, ky: Float, v: [Float], text: String = "") {
+  public init(fn: String, place: Affine, kx: Float, ky: Float, v: [Float], text: String = "", scale: Bool = false) {
     self.fn = fn
     self.place = place
     self.kx = kx
     self.ky = ky
     self.v = v
     self.text = text
+    self.scale = scale
   }
 
   public var isCustom: Bool { fn == Self.custom }
@@ -91,11 +94,14 @@ public struct FunctionShape: Hashable, Sendable {
   /// The curve itself, on the page, in one piece or (tan, 1/x) several.
   public func curve() -> [[Pt]] { drawn.curve }
 
+  /// How far the axes go on past what's drawn; with numbers, far enough that the last one is clear of the arrowhead.
+  private func beyond(_ penSize: Float) -> Float { scale ? max(26, penSize * 9) : max(14, penSize * 5) }
+
   /// The axes as lines from tail to tip, on the page.
   private func axes(_ penSize: Float) -> [(Pt, Pt)] {
     if !isCustom { return [] }
     let w = drawn.window
-    let over = max(14, penSize * 5) / size
+    let over = beyond(penSize) / size
     func at(_ x: Double, _ y: Double, _ dx: Float = 0, _ dy: Float = 0) -> Pt {
       place.apply(Pt(Float(x * Double(kx)) + dx, -Float(y * Double(ky)) + dy))
     }
@@ -105,7 +111,39 @@ public struct FunctionShape: Hashable, Sendable {
   /// Just the axes and their heads (the typing card's preview).
   public func axesOnly() -> [[Pt]] { axes(1).flatMap { [[$0.0, $0.1]] + Arrow.head($0.0, $0.1, 1) } }
 
-  /// The axes and the function written above them: always solid, whatever the curve's line style.
+  /// The numbers along the axes, each with its mark across the axis; none without [scale].
+  public func marks(_ penSize: Float) -> [[Pt]] {
+    if !isCustom || !scale { return [] }
+    let w = drawn.window
+    let letter = max(Self.mark, penSize * 5.5) / size
+    let half = max(4, penSize * 1.6) / size
+    let flip: Float = place.mirrors ? -1 : 1
+    var out: [[Pt]] = []
+
+    func write(_ t: MathText, _ left: Float, _ base: Float) {
+      let middle = left + t.width * letter / 2
+      for l in t.lines {
+        out.append(l.map { p -> Pt in
+          let along = left + p.x * letter - middle
+          return place.apply(Pt(middle + along * flip, base + p.y * letter))
+        })
+      }
+    }
+
+    for m in AxisScale.marks(w.x0, w.x1, unit: Double(kx), turns: AxisScale.turns(text), room: { $0.width * letter + letter * 0.85 }) {
+      let x = Float(m.at * Double(kx))
+      out.append([place.apply(Pt(x, -half)), place.apply(Pt(x, half))])
+      write(m.text, x - m.text.width * letter / 2, half + letter * 1.35)
+    }
+    for m in AxisScale.marks(w.y0, w.y1, unit: Double(abs(ky)), turns: false, room: { _ in letter * 2.1 }) {
+      let y = -Float(m.at * Double(ky))
+      out.append([place.apply(Pt(-half, y)), place.apply(Pt(half, y))])
+      write(m.text, -half - letter * 0.5 - m.text.width * letter, y + letter * 0.5)
+    }
+    return out
+  }
+
+  /// The axes, their numbers and the function written above them: always solid, whatever the curve's line style.
   public func around(_ penSize: Float) -> [[Pt]] {
     if !isCustom { return [] }
     var out: [[Pt]] = []
@@ -113,11 +151,12 @@ public struct FunctionShape: Hashable, Sendable {
       out.append([tail, tip])
       out += Arrow.head(tail, tip, penSize)
     }
+    out += marks(penSize)
     // Written as big as her pen needs to stay readable, turned and placed with the axes.
     let letter = max(Self.title, penSize * 8) / size
     let title = MathText.of(text)
     let w = drawn.window
-    let over = (max(14, penSize * 5) + max(16, penSize * 4)) / size
+    let over = (beyond(penSize) + max(16, penSize * 4)) / size
     let middle = Float((w.x0 + w.x1) / 2 * Double(kx))
     let x = middle - title.width * letter / 2
     let y = -Float(w.y1 * Double(ky)) - over - title.below * letter
@@ -195,10 +234,10 @@ public struct FunctionShape: Hashable, Sendable {
     curve().map { .poly(points: $0, closed: false) } + axes(1).map { .line(a: $0.0, b: $0.1, arrowStart: false, arrowEnd: false, ticks: false) }
   }
 
-  /// This one with [text] instead, typed again: its origin stays where it was, turned and sized as it
+  /// This one with [text] (and [scale]) instead, typed again: its origin stays where it was, turned and sized as it
   /// was, and it reaches as far along x as before unless the new function starts out differently.
-  public func retyped(_ text: String) -> FunctionShape? {
-    guard var made = Self.typed(text, center: .zero, width: 100) else { return nil }
+  public func retyped(_ text: String, scale: Bool? = nil) -> FunctionShape? {
+    guard var made = Self.typed(text, center: .zero, width: 100, scale: scale ?? self.scale) else { return nil }
     var before: Double?
     if case let .success(f) = MathReader.read(self.text) { before = Self.start(f) }
     let same = before.map { abs($0 - Double(made.reach)) < 1e-3 } ?? false
@@ -213,6 +252,8 @@ public struct FunctionShape: Hashable, Sendable {
 
   /// How tall the written function's digits are, at least.
   private static let title: Float = 22
+  /// How tall the axes' numbers are, at least.
+  private static let mark: Float = 13
   private static let leastHeight: Float = 6
   private static let leastWave: Float = 3
   private static let customLeast: Float = 1
@@ -237,24 +278,34 @@ public struct FunctionShape: Hashable, Sendable {
   }
 
   /// [text] drawn about [width] wide with its box centred on [center]; nil if it can't be drawn.
-  public static func typed(_ text: String, center: Pt, width: Float) -> FunctionShape? {
+  public static func typed(_ text: String, center: Pt, width: Float, scale: Bool = false) -> FunctionShape? {
     guard case let .success(f) = MathReader.read(text), let x = start(f) else { return nil }
     let kx = width / (2 * Float(x))
-    var shape = FunctionShape(fn: custom, place: .identity, kx: kx, ky: kx * Float(rise(f, x)), v: [Float(x)], text: text)
+    var shape = FunctionShape(fn: custom, place: .identity, kx: kx, ky: kx * Float(rise(f, x, scale)), v: [Float(x)], text: text, scale: scale)
     guard let box = Rect.around(shape.paths(2.4).joined()) else { return nil }
     shape.place = .translate(center.x - box.center.x, center.y - box.center.y)
     return shape
   }
 
   /// How much taller a unit of y is than one of x: the same, unless the curve would then hardly rise or be almost all off the top.
-  private static func rise(_ f: MathFunction, _ x: Double) -> Double {
+  /// With a [scale] to read it by, the whole curve shows however high it goes (x⁵ up to 3125), as long as it doesn't run off to infinity on the way.
+  private static func rise(_ f: MathFunction, _ x: Double, _ scale: Bool) -> Double {
     let v = samples(f, -x, x).filter(\.isFinite)
     guard let least = v.min(), let most = v.max() else { return 1 }
     let span = max(most, 0) - min(least, 0)
     if span <= 2 * x { return span > 1e-9 ? max(1, 0.8 * x / span) : 1 }
+    let top = max(abs(least), abs(most))
+    if scale, top <= highest {
+      // Looked at closer, a curve that runs off somewhere gets much higher there; one that doesn't stays.
+      let closer = (0...4000).map { abs(f.at(-x + x * Double($0) / 2000)) }.filter(\.isFinite).max() ?? top
+      if closer < top * 1.5 { return min(1, x / top) }
+    }
     if Double(v.filter { abs($0) <= x }.count) >= Double(v.count) * 0.15 { return 1 }
     return x / v.map { abs($0) }.sorted()[Int(Double(v.count) * 0.9)]
   }
+
+  /// Past this (e to a big power) the whole curve would be a flat line and a wall.
+  private static let highest = 1e9
 
   /// The top of [g]'s one hump between [from] and [to].
   private static func peak(_ from: Double, _ to: Double, _ g: (Double) -> Double) -> Double {
@@ -297,14 +348,85 @@ public struct FunctionShape: Hashable, Sendable {
     func f(_ v: Any?, _ d: Float) -> Float { (v as? NSNumber)?.floatValue ?? d }
     self.init(
       fn: fn, place: Affine(stored: o["place"]), kx: f(o["kx"], 1), ky: f(o["ky"], 1),
-      v: ((o["v"] as? [Any]) ?? []).map { f($0, 0) }, text: (o["text"] as? String) ?? "")
+      v: ((o["v"] as? [Any]) ?? []).map { f($0, 0) }, text: (o["text"] as? String) ?? "", scale: (o["scale"] as? Bool) ?? false)
   }
 
   var json: [String: Any] {
     func num(_ x: Float) -> Double { Double("\(x)") ?? Double(x) }
     var o: [String: Any] = ["type": "function", "fn": fn, "place": place.stored, "kx": num(kx), "ky": num(ky), "v": v.map(num)]
     if !text.isEmpty { o["text"] = text }
+    if scale { o["scale"] = true }
     return o
+  }
+}
+
+/// The numbers along a function's axes: round ones (1, 2 or 5 and zeros), or parts of π for sin and the like.
+enum AxisScale {
+  struct Mark {
+    var at: Double
+    var text: MathText
+  }
+
+  /// Whether [text]'s x is best counted in parts of π: it has a sin or the like, and not of degrees.
+  static func turns(_ text: String) -> Bool {
+    guard !text.contains("°"), case let .success(f) = MathReader.read(text) else { return false }
+    return f.isTrig
+  }
+
+  /// The marks between [from] and [to] (never at 0, where the axes cross), with a unit [unit] long on
+  /// the page: the closest round step at which each has the [room] its number needs.
+  static func marks(_ from: Double, _ to: Double, unit: Double, turns: Bool, room: (MathText) -> Float) -> [Mark] {
+    func tried(_ step: Double, _ name: (Int) -> String) -> [Mark]? {
+      if step * unit < leastRoom || (to - from) / step > 400 { return nil }
+      let first = Int((from / step - 1e-6).rounded(.up)), last = Int((to / step + 1e-6).rounded(.down))
+      if first > last { return [] }
+      let marks = (first...last).filter { $0 != 0 }.map { Mark(at: Double($0) * step, text: MathText.of(name($0))) }
+      return marks.allSatisfy { Double(room($0.text)) <= step * unit } ? marks : nil
+    }
+    if turns {
+      for parts in [4, 2] { if let m = tried(.pi / Double(parts), { turn($0, parts) }) { return m } }
+      for k in [1, 2, 5, 10, 20, 50] { if let m = tried(.pi * Double(k), { turn($0 * k, 1) }) { return m } }
+      return []
+    }
+    // 1, 2, 5, 10, 20… (and tenths and so on under them), from about where they'd fit.
+    let start = Int(log10(leastRoom / unit).rounded(.down))
+    for p in start...(start + 8) {
+      for k in [1, 2, 5] { if let m = tried(Double(k) * pow(10, Double(p)), { round($0 * k, p) }) { return m } }
+    }
+    return []
+  }
+
+  private static let leastRoom = 8.0
+
+  /// [n] × 10^[p], written out; a very large or small one as a power of ten.
+  static func round(_ n: Int, _ p: Int) -> String {
+    let sign = n < 0 ? "−" : ""
+    var digits = abs(n), power = p
+    while digits != 0, digits % 10 == 0 {
+      digits /= 10
+      power += 1
+    }
+    let s = "\(digits)", long = s.count + power
+    if power >= 0, long <= 7 { return sign + s + String(repeating: "0", count: power) }
+    if power < 0, power >= -4 {
+      let padded = String(repeating: "0", count: max(0, 1 - power - s.count)) + s
+      return sign + String(padded.dropLast(-power)) + "." + String(padded.suffix(-power))
+    }
+    // 1.5×10⁸: one digit before the point.
+    let ten = "10^{" + (long < 1 ? "−" : "") + "\(abs(long - 1))}"
+    if digits == 1 { return sign + ten }
+    let rest = s.count > 1 ? "." + String(s.dropFirst()) : ""
+    return sign + String(s.prefix(1)) + rest + "×" + ten
+  }
+
+  /// [n]/[parts] of π: π/2, −3π/4, 2π.
+  static func turn(_ n: Int, _ parts: Int) -> String {
+    var top = abs(n), under = parts
+    while under > 1, top % 2 == 0 {
+      top /= 2
+      under /= 2
+    }
+    return (n < 0 ? "−" : "") + (top == 1 ? "" : "\(top)") + "π" + (under > 1 ? "/\(under)" : "")
   }
 }
 

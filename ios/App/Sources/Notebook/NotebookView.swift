@@ -237,7 +237,7 @@ struct NotebookView: View {
             SelectionMenuLayer(
               info: sel, place: selectionPlace, narrow: narrow, bottomInset: safe.safeAreaInsets.bottom, onSaveShape: saveShape,
               onCrop: { if let p = bridge.coordinator?.pickedItems.first?.picture { crop.start(p) } },
-              onEditFunction: { id in typeFunction(id, text: bridge.coordinator?.functionText(id) ?? "") }
+              onEditFunction: { id in if let f = bridge.coordinator?.functionIn(id) { typeFunction(id, text: f.text, scale: f.scale) } }
             ) { command = $0 }
             .ignoresSafeArea()
           }
@@ -448,7 +448,8 @@ struct NotebookView: View {
           let close = { withAnimation(.easeOut(duration: 0.16)) { typingFunction = nil } }
           DialogOverlay(onClose: close) {
             FunctionCard(edit: edit, onClose: close) { text in
-              command = edit.itemId.map { .retypeFunction($0, text) } ?? .insertFunction(text)
+              edit.keepScale()
+              command = edit.itemId.map { .retypeFunction($0, text, edit.scale) } ?? .insertFunction(text, edit.scale)
               close()
             }
           }
@@ -720,12 +721,12 @@ struct NotebookView: View {
   }
 
   /// Opens the card for a function of her own: a new one, or [id] on the page with what was typed for it.
-  private func typeFunction(_ id: String? = nil, text: String = "") {
+  private func typeFunction(_ id: String? = nil, text: String = "", scale: Bool? = nil) {
     withAnimation(.easeOut(duration: 0.12)) {
       panel = nil
       browsingShapes = false
     }
-    withAnimation(Ease.outStrong(duration: 0.24)) { typingFunction = FunctionEdit(itemId: id, text: text) }
+    withAnimation(Ease.outStrong(duration: 0.24)) { typingFunction = FunctionEdit(itemId: id, text: text, scale: scale) }
   }
 
   private var shapePen: PenSlot {

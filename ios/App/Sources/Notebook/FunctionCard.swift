@@ -10,11 +10,17 @@ final class FunctionEdit {
   @ObservationIgnored let editor: MathEditor
   var tick = 0
   var trouble: MathProblem?
+  /// Numbers along its axes; a new one starts out as the last one was.
+  var scale: Bool
 
-  init(itemId: String? = nil, text: String = "") {
+  init(itemId: String? = nil, text: String = "", scale: Bool? = nil) {
     self.itemId = itemId
+    self.scale = scale ?? UserDefaults.standard.bool(forKey: Self.scaleKey)
     editor = MathEditor(text)
   }
+
+  private static let scaleKey = "functionScale"
+  func keepScale() { if itemId == nil { UserDefaults.standard.set(scale, forKey: Self.scaleKey) } }
 }
 
 /// One key of the card's keyboard: what's written on it ([row], in `MathText`'s writing, or an SF
@@ -140,8 +146,12 @@ struct FunctionCard: View {
     let fieldHeight: CGFloat = short ? 64 : phone ? 84 : 150
     VStack(alignment: .leading, spacing: 0) {
       if !short {
-        Text(L(edit.itemId != nil ? "edit_function" : "your_own_function")).font(TaliType.titleLarge).foregroundStyle(c.ink)
-        Spacer().frame(height: 12)
+        HStack {
+          Text(L(edit.itemId != nil ? "edit_function" : "your_own_function")).font(TaliType.titleLarge).foregroundStyle(c.ink)
+          Spacer(minLength: 8)
+          ScaleSwitch(edit: edit)
+        }
+        Spacer().frame(height: 8)
       }
       // The function and what it looks like: side by side, or on an upright phone one above the other.
       if phone && !short {
@@ -161,6 +171,7 @@ struct FunctionCard: View {
         Segmented(options: [Tab.numbers, .functions], selected: $tab, label: \.label).frame(width: phone && !short ? 150 : 190)
         Spacer(minLength: 8)
         if short {
+          ScaleSwitch(edit: edit)
           Button(L("cancel"), action: onClose).buttonStyle(QuietButtonStyle())
           Button(L("draw_function")) { act(.draw) }.buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("function-draw")
         } else {
@@ -320,17 +331,30 @@ private struct FunctionField: View {
   }
 }
 
+/// Numbers along the axes, or not.
+private struct ScaleSwitch: View {
+  @Bindable var edit: FunctionEdit
+  @Environment(\.tali) private var c
+
+  var body: some View {
+    Toggle(isOn: $edit.scale) { Text(L("function_scale")).font(TaliType.labelLarge).foregroundStyle(c.ink) }
+      .toggleStyle(.switch).tint(c.accent).fixedSize()
+      .accessibilityIdentifier("function-scale")
+  }
+}
+
 /// The function as it will be drawn; while it's half typed, the last whole one stays, faded.
 private struct FunctionPreview: View {
   var edit: FunctionEdit
   @Environment(\.tali) private var c
   @State private var axes: [[Pt]] = []
+  @State private var marks: [[Pt]] = []
   @State private var curve: [[Pt]] = []
   @State private var whole = false
 
   var body: some View {
     Canvas { ctx, size in
-      guard let box = TaliCore.Rect.around((axes + curve).joined()) else { return }
+      guard let box = TaliCore.Rect.around((axes + marks + curve).joined()) else { return }
       let room: CGFloat = 10
       let k = min((size.width - 2 * room) / CGFloat(max(box.width, 1)), (size.height - 2 * room) / CGFloat(max(box.height, 1)))
       let f = MathPlace(x: (size.width - CGFloat(box.width) * k) / 2 - CGFloat(box.left) * k, y: (size.height - CGFloat(box.height) * k) / 2 - CGFloat(box.top) * k, k: k)
@@ -340,6 +364,7 @@ private struct FunctionPreview: View {
         ctx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
       }
       stroke(axes, c.inkFaint, 1.3)
+      stroke(marks, c.inkMuted, 1.1)
       stroke(curve, c.accent, 2.2)
     }
     .opacity(whole ? 1 : 0.3)
@@ -348,17 +373,19 @@ private struct FunctionPreview: View {
     .clipShape(RoundedRectangle(cornerRadius: 16))
     .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(c.line, lineWidth: 1))
     .accessibilityHidden(true)
-    .task(id: edit.tick) {
-      let text = edit.editor.text
-      let drawn = await Task.detached(priority: .userInitiated) { () -> (axes: [[Pt]], curve: [[Pt]])? in
-        FunctionShape.typed(text, center: .zero, width: 260).map { ($0.axesOnly(), $0.curve()) }
+    .task(id: [edit.tick, edit.scale ? 1 : 0]) {
+      let text = edit.editor.text, scale = edit.scale
+      let drawn = await Task.detached(priority: .userInitiated) { () -> (axes: [[Pt]], marks: [[Pt]], curve: [[Pt]])? in
+        FunctionShape.typed(text, center: .zero, width: 260, scale: scale).map { ($0.axesOnly(), $0.marks(1), $0.curve()) }
       }.value
       guard !Task.isCancelled else { return }
       if let drawn {
         axes = drawn.axes
+        marks = drawn.marks
         curve = drawn.curve
       } else if text.isEmpty {
         axes = []
+        marks = []
         curve = []
       }
       whole = drawn != nil
@@ -493,7 +520,7 @@ private struct KeyStyle: ButtonStyle {
 extension NoteCanvas.Coordinator {
   /// Puts the function she typed in the middle of what's on screen (on its page), drawn in the Shapes
   /// tool's style and picked up (Android's `insertFunction`).
-  func insertFunction(_ text: String) {
+  func insertFunction(_ text: String, scale: Bool) {
     guard let canvas else { return }
     var seen = visibleWorld
     seen.top += Float(parent.topClearance / max(canvas.zoomScale, 0.01))
@@ -502,22 +529,22 @@ extension NoteCanvas.Coordinator {
       let part = TaliCore.Rect(max(seen.left, page.left), max(seen.top, page.top), min(seen.right, page.right), min(seen.bottom, page.bottom))
       seen = part.width > 1 && part.height > 1 ? part : page
     }
-    guard let f = FunctionShape.typed(text, center: seen.center, width: min(seen.width * 0.6, 640)) else { return }
+    guard let f = FunctionShape.typed(text, center: seen.center, width: min(seen.width * 0.6, 640), scale: scale) else { return }
     selectShape(addShape(shapeLook.row(.function(f))))
   }
 
   /// The function in [id], typed again: same place, size and style.
-  func retypeFunction(_ id: String, _ text: String) {
-    guard let old = shapes.first(where: { $0.id == id }), case let .function(f) = old.geometry, f.text != text, let again = f.retyped(text) else { return }
+  func retypeFunction(_ id: String, _ text: String, scale: Bool) {
+    guard let old = shapes.first(where: { $0.id == id }), case let .function(f) = old.geometry, f.text != text || f.scale != scale, let again = f.retyped(text, scale: scale) else { return }
     var new = old
     new.geometry = .function(again)
     commit(remove: [.shape(old)], add: [.shape(new)])
     selectShape(new)
   }
 
-  /// What was typed for the function in [id].
-  func functionText(_ id: String) -> String? {
+  /// The function in [id], to type it again.
+  func functionIn(_ id: String) -> FunctionShape? {
     guard case let .function(f)? = pickedShapeRows.first(where: { $0.id == id })?.geometry else { return nil }
-    return f.text
+    return f
   }
 }

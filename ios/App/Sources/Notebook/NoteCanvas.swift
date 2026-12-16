@@ -988,8 +988,8 @@ struct NoteCanvas: UIViewRepresentable {
       case .lockSelection: lockSelection()
       case .unlockAll: unlockAll()
       case .editText(let id): editPickedText(id)
-      case .insertFunction(let text): insertFunction(text)
-      case .retypeFunction(let id, let text): retypeFunction(id, text)
+      case .insertFunction(let text, let scale): insertFunction(text, scale: scale)
+      case .retypeFunction(let id, let text, let scale): retypeFunction(id, text, scale: scale)
       case .deletePage(let i): deletePage(i)
       case .rearrangePages(let order): rearrangePages(order)
       case .setEndless(let on): setEndless(on)
@@ -1484,7 +1484,7 @@ enum CanvasCommand: Equatable {
   /// The thickness slider moving (nothing saved yet), a line style, lock or unlock, and Edit text.
   case previewThickness(Float), lineSelection(String), lockSelection, unlockAll, editText(String)
   /// A function typed in its card: a new one, or one on the page typed again.
-  case insertFunction(String), retypeFunction(String, String)
+  case insertFunction(String, Bool), retypeFunction(String, String, Bool)
   case deletePage(Int)
   /// The pages laid out again: old page numbers, top to bottom.
   case rearrangePages([Int])

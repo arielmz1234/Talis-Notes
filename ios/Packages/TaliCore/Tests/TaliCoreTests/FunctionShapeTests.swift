@@ -106,10 +106,32 @@ struct FunctionShapeTests {
     #expect(again.handles().count == 1)
   }
 
+  @Test func theScalesNumbersAreRound() {
+    let made = [(1, 0), (-2, 1), (5, 3), (1, 6), (15, 7), (10, 7), (2, -1), (-5, -2), (15, -1), (1, -7)].map { AxisScale.round($0.0, $0.1) }
+    #expect(made == ["1", "−20", "5000", "1000000", "1.5×10^{8}", "10^{8}", "0.2", "−0.05", "1.5", "10^{−7}"])
+    #expect([(2, 4), (-3, 4), (2, 1), (-4, 4)].map { AxisScale.turn($0.0, $0.1) } == ["π/2", "−3π/4", "2π", "−π"])
+  }
+
+  /// The steps follow how high the curve goes, stay put as it's pulled, and more of them come in.
+  @Test func theScaleFitsTheFunction() throws {
+    let plain = try #require(FunctionShape.typed("x^{5}", center: .zero, width: 400))
+    let s = try #require(FunctionShape.typed("x^{5}", center: .zero, width: 400, scale: true))
+    #expect(plain.marks(2).isEmpty && !s.marks(2).isEmpty)
+    #expect(abs(Double(s.ky / s.kx) - 5.0 / 3125) < 1e-6, "all of x⁵ shows")
+    let dot = s.handles()[0]
+    let longer = s.withHandle(0, Pt(dot.x + 120, dot.y))
+    #expect(longer.ky == s.ky && longer.marks(2).count > s.marks(2).count)
+    #expect(s.transformed(.scaleAround(.zero, 3)).marks(2).count > s.marks(2).count, "bigger: closer steps")
+    #expect(try #require(s.retyped(s.text, scale: false)).marks(2).isEmpty)
+    let steps = AxisScale.marks(-3125, 3125, unit: Double(s.ky), turns: false) { _ in 27 }.map { $0.at }
+    #expect(steps.filter { $0 > 0 } == [500, 1000, 1500, 2000, 2500, 3000])
+  }
+
   /// What Android writes for a typed function, and one this version doesn't know, kept as they are.
   @Test func readsAndroidsPayload() throws {
     for json in [
       #"{"type":"function","fn":"custom","place":{"tx":40.0,"ty":60.0},"kx":20.0,"ky":-20.0,"v":[5.0],"text":"x^{2}"}"#,
+      #"{"type":"function","fn":"custom","place":{"tx":40.0,"ty":60.0},"kx":20.0,"ky":4.0,"v":[5.0],"text":"x^{2}","scale":true}"#,
       #"{"type":"function","fn":"fn-hologram","place":{"tx":40.0,"ty":60.0},"kx":20.0,"ky":-20.0,"v":[5.0]}"#,
     ] {
       let o = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
