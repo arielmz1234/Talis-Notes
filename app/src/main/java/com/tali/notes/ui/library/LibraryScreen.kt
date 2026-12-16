@@ -810,7 +810,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       vm.create(it, onOpen)
     }
   }
-  // Files, pictures and photos: which folder they go into. Pictures start on the folder that's open.
+  // Files, pictures and photos: which folder they go into, starting on the folder that's open.
   val placing by vm.toPlace.collectAsState()
   placing?.let { what ->
     val n = what.uris.size
@@ -825,7 +825,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
         },
       folders = folders,
       onDismiss = { vm.toPlace.value = null },
-      start = remember(what) { if (what.pictures) vm.folder() else null },
+      start = remember(what) { vm.folder() },
       // Photos just taken aren't kept anywhere yet: a stray tap doesn't throw them away.
       outside = !what.taken,
     ) { folder ->

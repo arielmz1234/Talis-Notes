@@ -102,10 +102,9 @@ internal fun FolderList(folders: List<Folder>, chosen: String?, modifier: Modifi
   val rows = remember(folders) { listOf<Pair<Folder?, Int>>(null to 0) + folderTree(folders) }
   val at = rows.indexOfFirst { it.first?.id == chosen }.coerceAtLeast(0)
   val glide = rememberSlidingSelection()
-  val scroll = rememberScrollState()
   val rowPx = with(LocalDensity.current) { ROW.dp.toPx() }
-  // It opens with the chosen folder in sight.
-  LaunchedEffect(Unit) { if (at > 3) scroll.scrollTo(((at - 2) * rowPx).toInt()) }
+  // It opens with the chosen folder in sight, two rows down, from its very first frame.
+  val scroll = rememberScrollState(remember { ((at - 2).coerceAtLeast(0) * rowPx).toInt() })
   Column(
     modifier.verticalScroll(scroll)
       .slidingHighlight(glide, chosen ?: NO_FOLDER, SolidColor(lerp(c.accentSoft, c.accent, if (c.isDark) 0.2f else 0.08f)), 13.dp)
