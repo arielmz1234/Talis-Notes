@@ -128,7 +128,7 @@ final class UpdateTests: ShotCase {
     }
     shot("glass-1-sidebar")
     for i in 2...7 {
-      slide(app, by: 36)
+      slide(app, by: -44)
       shot("glass-\(i)-sidebar")
     }
     if app.buttons["drawer"].exists {
