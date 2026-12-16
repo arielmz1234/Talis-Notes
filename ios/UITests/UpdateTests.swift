@@ -121,7 +121,9 @@ final class UpdateTests: ShotCase {
   }
 
   /// A still two-finger tap undoes; a short pinch doesn't.
-  func testAPinchIsNotAnUndo() {
+  func testAPinchIsNotAnUndo() throws {
+    // On a phone the simulator's fingers land in the screen's corners, off the page.
+    try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone)
     let app = start()
     openNotebook(app)
     drag(app, (0.3, 0.5), (0.6, 0.5))
@@ -134,7 +136,7 @@ final class UpdateTests: ShotCase {
     app.pinch(withScale: 0.6, velocity: -4)
     settle()
     XCTAssertTrue(undo.isEnabled, "a pinch keeps the stroke")
-    // Two fingers down and up, all but still (the simulator can't work out `twoFingerTap` over the canvas).
+    // Two fingers down and up, slipping about 4 points each (the simulator can't work out `twoFingerTap` over the canvas).
     app.pinch(withScale: 0.995, velocity: -1)
     settle()
     XCTAssertFalse(undo.isEnabled, "a two-finger tap undoes it")

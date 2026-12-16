@@ -6,8 +6,8 @@ import Foundation
 public struct FingersTap: Sendable {
   /// How far a finger may wander in a tap, in points (Android's touch slop).
   public static let slop: Float = 8
-  /// How much the zoom may have changed since the first finger landed.
-  public static let zoomSlop = 0.005
+  /// How much the zoom may have changed since the first finger landed (less than this can't be seen).
+  public static let zoomSlop = 0.02
 
   private let middle: Pt
   private let spread: Float
@@ -20,12 +20,10 @@ public struct FingersTap: Sendable {
     return hypotf(m.x - middle.x, m.y - middle.y) <= Self.slop && abs(s - spread) <= Self.slop
   }
 
-  /// Their middle, and how far apart they are (the widest two).
+  /// Their middle, and how far from it they are on average (Android's `focusAndSpan`).
   private static func measure(_ p: [Pt]) -> (Pt, Float) {
     guard !p.isEmpty else { return (Pt(0, 0), 0) }
     let m = Pt(p.map(\.x).reduce(0, +) / Float(p.count), p.map(\.y).reduce(0, +) / Float(p.count))
-    var widest: Float = 0
-    for a in p { for b in p { widest = max(widest, hypotf(a.x - b.x, a.y - b.y)) } }
-    return (m, widest)
+    return (m, p.map { hypotf($0.x - m.x, $0.y - m.y) }.reduce(0, +) / Float(p.count))
   }
 }
