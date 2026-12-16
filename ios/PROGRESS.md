@@ -1833,7 +1833,7 @@ Next:
   `deleted-folders.json` (`Library.deletedFolderTimes`, `remember(goneFolders:)`); merging deletes those folders unless
   changed here since (`MergeResult.goneFolders`). Catch-up looks every 10 s while on screen (`Wait.look`).
 
-- **The update after 2.0.1** (16 Dec 2026, as Android's CLAUDE.md items 145-148, not yet released): the Functions subject and
+- **The update after 2.0.1** (16 Dec 2026, as Android's CLAUDE.md items 145-148; version 2.0.2, TestFlight build 292): the Functions subject and
   typed functions (`FunctionShape`, `MathInput`, `MathText` in TaliCore, `Notebook/FunctionCard.swift`), the Dimension line's
   new ends, the folder list (`Library/FolderPicker.swift`), both versions kept of a notebook changed on two devices
   (TaliCore `Conflicts.swift`), and two- and three-finger taps that a pinch never sets off (`FingersTapRecognizer`).
