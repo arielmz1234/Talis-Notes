@@ -123,6 +123,13 @@ class ItemRenderer(private val strokes: CanvasStrokeRenderer, private val images
             canvas.drawPath(fillPath, fillPaint)
           }
         }
+        (item.geometry as? com.tali.notes.model.TableShape)?.areas()?.forEach { (cell, f) ->
+          fillPath.rewind()
+          cell.forEachIndexed { i, p -> if (i == 0) fillPath.moveTo(p.x, p.y) else fillPath.lineTo(p.x, p.y) }
+          fillPath.close()
+          fillPaint.color = f
+          canvas.drawPath(fillPath, fillPaint)
+        }
         if (item.vector) {
           val ink = com.tali.notes.ink.Brushes.shapeInk(item.pen, item.color)
           outlinePaint.color = if (dark) com.tali.notes.ink.Brushes.onDarkPaper(ink) else ink

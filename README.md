@@ -38,7 +38,7 @@ Tali's Notes started as an app for one civil-engineering student writing with an
 
 **Diagrams for eleven subjects.** Ready-made shapes for civil and mechanical engineering (supports, loads, trusses), electrical circuits, computer science, economics graphs, biology, business, law, psychology, design and more, most with joints you can drag.
 
-**Your slides, your notes.** Open lecture PDFs and PowerPoint files and write right on them, sharp at any zoom. Export any notebook back to PDF at the quality you choose.
+**Your slides, your notes.** Open lecture PDFs and PowerPoint files and write right on them, sharp at any zoom. Export any notebook back to PDF, all of it or just the pages you pick, at the quality you choose.
 
 **Organised.** Folders inside folders with colours, starred notebooks, search, A4 pages or an endless canvas, papers for every subject (lined, grid, dots, engineering, Cornell, isometric or your own), voice memos beside the page, typed text, pictures and photos.
 
@@ -110,6 +110,7 @@ There are no ads, no analytics and no account. Everything you write stays on you
 - **Hold to perfect:** pause at the end of a stroke and it snaps into a clean shape: a line (locking onto 45° steps when within 3°), arrow, circle, ellipse, triangle, rectangle, polygon or star. Keep moving without lifting to resize it (a line follows the pen tip).
 - **My shapes:** lasso any drawing and tap *Save as shape*. Holding the pen at the end of a similar one-stroke drawing then snaps to it. Matching uses a point-cloud recognizer, `geometry/ShapeMatcher.kt`.
 - Engineering shapes: pin, roller and fixed supports, point and distributed loads, moment and dimension lines. A dimension line is a line like the others (end dots, angle snapping, its length shown), with a bar and a slash at each end that keep their size. A distributed load's end dots lengthen it (arrows are added or taken away to keep their spacing) and its middle dot sets the arrows' length.
+- **Tables:** draw one like any shape, tap or pull a + for more columns and rows, drag the dots to move its lines, and colour a cell with the Fill tool.
 - **Shapes tool style:** the Shapes panel has two tabs, *Choose* (the shapes) and *Style*: the tool's own outline colour, thickness, opacity, line style, fill and fill opacity, apart from the pen she writes with.
 - **Snapping:** shapes, pictures and text in view lock onto each other when moved, resized or drawn close: a line's end onto another line or corner (keeping its angle) holds firmly, with a small cross; edges and middles lining up hold more softly, with dashed guides. Pull something out of a lock and that lock lets go until you move well away, so things can sit close without touching. Handwriting picked up with the lasso lines up its middle with shapes; nothing snaps to handwriting (*Snap to other shapes* in the Style tab).
 - Small shapes get smaller dots (none when tiny), and the middle of a shape always moves it. A selection has a resize chip at its bottom-right and a move chip at its bottom-left (handy for shapes that are mostly lines and dots). A tap with the Shapes tool draws nothing; slide to draw.
@@ -156,7 +157,7 @@ There are no ads, no analytics and no account. Everything you write stays on you
 **Library**
 - Folders, folders inside folders (a tree in the sidebar, folder tiles and a path back up in the main area), each with its own colour (chosen when it's made; the selected folder's highlight takes that colour), search, cover colours, and a *Recently deleted* area that keeps notebooks for 30 days. New folders arrive, and deleted notebooks, folders and pages go, on a puff of mist that dissipates. Tapping a cloud in the sky bursts it into the same mist; it forms again a few seconds later.
 - Backups: *Back up by itself* into one file she picks once (her Google Drive, OneDrive, Dropbox or the tablet), kept up to date in the background; a backup file with merge-restore; Android's own backup; and optional Google Drive backup. See [BACKUP_SETUP.md](BACKUP_SETUP.md).
-- From other apps: a PDF or pictures opened with or shared to Tali's Notes open as an item of their own (pages shaped like the PDF or picture) just for looking, with a Save button to keep it and write on it (or, with *Add them to my notebooks* in Settings, straight into the library); her backup file opened with the app offers to restore; pictures, PDFs and text dragged over from an app side by side land where they're dropped.
+- From other apps: a PDF or pictures opened with or shared to Tali's Notes open as an item of their own (pages shaped like the PDF or picture) just for looking, with a Save button to keep it and write on it in the folder you choose; her backup file opened with the app offers to restore; pictures, PDFs and text dragged over from an app side by side land where they're dropped.
 
 **More**
 - **Scribble to delete** (eraser panel): scrub over writing with the pen to delete it.

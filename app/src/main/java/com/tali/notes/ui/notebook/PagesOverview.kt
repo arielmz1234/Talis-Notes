@@ -378,17 +378,7 @@ fun PagesOverview(
         }
         Spacer(Modifier.height(18.dp))
         LazyVerticalGrid(
-          // Landscape pages get wider tiles, so both kinds show a page at a readable size.
-          // On a phone, as the iPhone: smaller tiles so two fit across (landscape pages showed one
-          // to a row).
-          columns = GridCells.Adaptive(
-            when {
-              androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < com.tali.notes.ui.library.PHONE_DP ->
-                if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400) 112.dp else 132.dp
-              PAGE_ASPECT > 1f -> 196.dp
-              else -> 132.dp
-            }
-          ),
+          columns = pageColumns(),
           state = grid,
           horizontalArrangement = Arrangement.spacedBy(20.dp),
           verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -493,6 +483,90 @@ fun PagesOverview(
       }
     }
   }
+}
+
+/**
+ * The pages of a notebook, to pick which ones to export: the same card and tiles as [PagesOverview],
+ * but a tap only picks. Done hands back what's picked.
+ */
+@Composable
+internal fun ChoosePages(vm: NotebookViewModel, doc: Document, count: Int, current: Int, version: Int, already: Set<Int>, onClose: () -> Unit, onChoose: (Set<Int>) -> Unit) =
+  androidx.compose.runtime.CompositionLocalProvider(LocalPageAspect provides vm.pageLayout.aspect) {
+    val c = Tali.colors
+    var picked by remember { mutableStateOf(already) }
+    val items = remember(version, count) { doc.all.toList() }
+    val grid = rememberLazyGridState()
+    LaunchedEffect(Unit) { grid.scrollToItem((already.minOrNull() ?: current).coerceIn(0, count - 1)) }
+    val phone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < com.tali.notes.ui.library.PHONE_DP
+    val all = picked.size == count
+    val buttons = @Composable {
+      QuietButton(if (all) stringResource(R.string.select_none) else stringResource(R.string.select_all), side = if (phone) 10.dp else 18.dp) { picked = if (all) emptySet() else (0 until count).toSet() }
+      Spacer(Modifier.width(if (phone) 6.dp else 10.dp))
+      QuietButton(stringResource(R.string.cancel), side = if (phone) 10.dp else 18.dp, onClick = onClose)
+      Spacer(Modifier.width(if (phone) 6.dp else 10.dp))
+      PrimaryButton(stringResource(R.string.done), side = if (phone) 14.dp else 20.dp) { onChoose(picked) }
+    }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+      com.tali.notes.ui.components.KeepFullScreen()
+      Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose), contentAlignment = Alignment.Center) {
+        Column(
+          Modifier.fillMaxWidth(0.86f)
+            .fillMaxHeight(0.88f)
+            .cloudSurface(26.dp, shadowDepth = 12.dp)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            .padding(start = 28.dp, end = 28.dp, top = 24.dp)
+        ) {
+          val title = @Composable { modifier: Modifier ->
+            Column(modifier) {
+              com.tali.notes.ui.components.FitText(stringResource(R.string.pages_to_export), style = MaterialTheme.typography.titleLarge, color = c.ink)
+              Text(
+                if (picked.isEmpty()) stringResource(R.string.tap_pages_to_pick_them) else if (picked.size == 1) stringResource(R.string.t_1_selected) else stringResource(R.string.n_selected, picked.size),
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.inkMuted,
+              )
+            }
+          }
+          if (phone) {
+            title(Modifier.fillMaxWidth())
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { buttons() }
+          } else Row(verticalAlignment = Alignment.CenterVertically) {
+            title(Modifier.weight(1f))
+            buttons()
+          }
+          Spacer(Modifier.height(18.dp))
+          LazyVerticalGrid(
+            columns = pageColumns(),
+            state = grid,
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            contentPadding = PaddingValues(bottom = 28.dp, top = 4.dp, start = 4.dp, end = 4.dp),
+            modifier = Modifier.weight(1f),
+          ) {
+            items(count, key = { it }) { i ->
+              PageTile(vm, items, i, version, number = i + 1, selected = false, leaving = false, picking = true, picked = i in picked, lifted = false, cached = null, onPicture = {}) {
+                picked = if (i in picked) picked - i else picked + i
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+/** As many pages across as fit. */
+@Composable
+private fun pageColumns(): GridCells {
+  // Landscape pages get wider tiles, so both kinds show a page at a readable size.
+  // On a phone, as the iPhone: smaller tiles so two fit across (landscape pages showed one to a row).
+  val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+  return GridCells.Adaptive(
+    when {
+      wide < com.tali.notes.ui.library.PHONE_DP -> if (wide < 400) 112.dp else 132.dp
+      PAGE_ASPECT > 1f -> 196.dp
+      else -> 132.dp
+    }
+  )
 }
 
 /** Pages let go of, on their way to their places: the one held, those carried with it, and every page's new order. */

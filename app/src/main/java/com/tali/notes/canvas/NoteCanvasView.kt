@@ -137,6 +137,9 @@ data class PasteOffer(val screenX: Float, val screenY: Float, val at: Pt, val co
 /** A text block being typed: [id] is null for a new one. Positions and sizes are in world units. */
 data class TextEdit(val id: String?, val origin: Pt, val width: Float, val fontSize: Float, val color: Int, val text: String, val height: Float = 0f, val sized: Boolean = false)
 
+/** A picked-up table ([com.tali.notes.model.TableShape]) for the selection menu. */
+data class TableInfo(val id: String, val rows: Int, val cols: Int)
+
 /** Selection summary in screen pixels, for placing the selection menu. */
 data class SelectionInfo(
   val screenRect: RectF,
@@ -148,6 +151,8 @@ data class SelectionInfo(
   val textId: String? = null,
   /** One function she typed ([com.tali.notes.model.FunctionShape]), which can be typed again. */
   val functionId: String? = null,
+  /** One table: its id, rows and columns, which the menu can change. */
+  val table: TableInfo? = null,
   /** The colour of the first coloured item, for marking it in the style menu. */
   val color: Int? = null,
   /** Thickness and line style of the first stroke or shape, or null when there are none. */
@@ -443,6 +448,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   private var softSelection = false
   private var handleIndex = -1
   private var handleGrab = Pt(0f, 0f)
+
+  /** Where the touch on the dot landed (screen), and whether it has really been dragged since: a + dot can be tapped too. */
+  private var handleDown = Pt(0f, 0f)
+  private var handleMoved = false
   private var liveEdit: ShapeItem? = null
 
   // Shape tool
@@ -1691,6 +1700,20 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   private fun fillAt(p: Pt) {
     val d = doc ?: return
     val colour = settings.fillArgb
+    // 0. A table's cell takes the colour itself, so it moves and changes size with the table
+    // (unless a closed shape drawn over the table is what's tapped).
+    val top = d.all.toList().asReversed().firstOrNull {
+      it is ShapeItem && !it.locked && it.bounds.contains(p) && ((it.geometry as? com.tali.notes.model.TableShape)?.cellAt(p) != null || it.closed && Geo.pointInPolygon(p, it.outline))
+    } as ShapeItem?
+    (top?.geometry as? com.tali.notes.model.TableShape)?.let { t ->
+      val (r, c) = t.cellAt(p) ?: return@let
+      if (t.fill(r, c) == (colour ?: 0)) {
+        if (colour != null) return
+      } else {
+        d.commit(Change(listOf(top), listOf(top.withGeometry(t.filled(r, c, colour)))))
+        return
+      }
+    }
     // 1. The topmost closed shape the tap is inside. Nothing running through it: it gets a fill
     // of its own. A line (or anything) through it splits it, so the area round the tap is filled
     // instead (step 3), unless that turns out to be nearly the whole shape (a label inside it).
@@ -2005,6 +2028,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       is LineShape -> measureLine(canvas, g.a, g.b)
       // A distributed load reads like its line: how steep it is and how long.
       is LoadShape -> measureLine(canvas, g.a, g.b)
+      // A table being pulled by a +: how many rows and columns it has now.
+      is com.tali.notes.model.TableShape -> if (mode == Mode.HANDLE_DRAG && handleMoved && g.cols.size + g.rows.size <= handleIndexNow(g)) drawBubble(canvas, "${g.rows.size} × ${g.cols.size}", camera.toScreen(g.place.apply(Pt(g.width / 2f, g.height / 2f))))
       is ArcShape -> if (!g.arrowEnd) drawBubble(canvas, "${g.degrees}°  ·  r ${cm(g.radius)} cm", camera.toScreen(g.center))
       is EllipseShape -> if (g.isCircle) {
         // The diameter is twice the radius as shown, so the two always agree (3.0 and 6.0, not 6.1).
@@ -2153,7 +2178,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val g = shape.geometry
     shownHandles(shape).forEach { (i, p) ->
       val s = camera.toScreen(p)
-      if (g.addsPoint(i)) drawAddDot(canvas, s.x, s.y, r * ADD_DOT_SCALE) else drawHandle(canvas, s.x, s.y, r)
+      if (g is com.tali.notes.model.TableShape && g.addsPoint(i)) drawPlusDot(canvas, s.x, s.y)
+      else if (g.addsPoint(i)) drawAddDot(canvas, s.x, s.y, r * ADD_DOT_SCALE) else drawHandle(canvas, s.x, s.y, r)
     }
   }
 
@@ -2165,6 +2191,23 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   private fun shownHandles(shape: ShapeItem): List<Pair<Int, Pt>> {
     val g = shape.geometry
     val hs = g.handles()
+    if (g is com.tali.notes.model.TableShape) {
+      // A table's lines closer together than a dot: every other one steps back (the outside ones stay).
+      val room = ADD_DOT_ROOM_DP * density
+      val out = ArrayList<Int>()
+      for (group in listOf(hs.indices.take(g.cols.size), hs.indices.drop(g.cols.size).take(g.rows.size))) {
+        var last = camera.toScreen(hs[group.last()])
+        out += group.last()
+        for (i in group.dropLast(1).asReversed()) {
+          val s = camera.toScreen(hs[i])
+          if (s.dist(last) >= room) {
+            out += i
+            last = s
+          }
+        }
+      }
+      return (out + g.addColumns + g.addRows).map { it to hs[it] }
+    }
     return hs.indices.filter { i ->
       !g.addsPoint(i) || i == 0 || i == hs.lastIndex || run {
         val s = camera.toScreen(hs[i])
@@ -2305,6 +2348,27 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   private fun drawHandle(canvas: Canvas, x: Float, y: Float, radiusDp: Float) {
     canvas.drawCircle(x, y, radiusDp * density, handleFill)
     canvas.drawCircle(x, y, radiusDp * density, handleStroke)
+  }
+
+  /** A table's + dot: pulled it adds columns or rows, tapped it adds one. */
+  private fun drawPlusDot(canvas: Canvas, x: Float, y: Float) {
+    canvas.drawCircle(x, y, (PLUS_DOT_DP + 1.5f) * density, handleFill)
+    canvas.drawCircle(x, y, PLUS_DOT_DP * density, addDotFill)
+    val a = PLUS_DOT_DP * 0.5f * density
+    plusPaint.strokeWidth = 1.8f * density
+    canvas.drawLine(x - a, y, x + a, y, plusPaint)
+    canvas.drawLine(x, y - a, x, y + a, plusPaint)
+  }
+
+  private val plusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = 0xFFFFFFFF.toInt()
+    strokeCap = Paint.Cap.ROUND
+  }
+
+  /** Which dot is being dragged, counted in [g] (a table's + dots come after its lines, however many there are now). */
+  private fun handleIndexNow(g: com.tali.notes.model.TableShape): Int {
+    val base = liveEdit?.let { doc?.get(it.id) as? ShapeItem }?.geometry as? com.tali.notes.model.TableShape ?: return -1
+    return if (handleIndex >= base.addColumns) g.addColumns + handleIndex - base.addColumns else handleIndex
   }
 
   /** A curve's add dot: smaller, filled in the dots' blue with a white rim, so it reads apart from the points. */
@@ -2571,6 +2635,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         handleIndex = hit
         // Keep where on the dot she grabbed it, so the shape doesn't jump to the pen tip.
         handleGrab = handles[hit] - p
+        handleDown = screen
+        handleMoved = false
         liveEdit = shape
         tiles.hidden = setOf(shape.id)
         snapTargets = gatherSnapTargets(setOf(shape.id))
@@ -2867,6 +2933,18 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         val base = doc?.get(shape.id) as? ShapeItem ?: return
         val raw = world(e, idx) + handleGrab
         val bg = base.geometry
+        if (Pt(e.getX(idx), e.getY(idx)).dist(handleDown) > touchSlop * 1.5f) handleMoved = true
+        if (bg is com.tali.notes.model.TableShape) {
+          if (!handleMoved) return
+          // A line goes only along the table's edge, and lines up from there with other shapes;
+          // with nothing near, it settles where its column or row is as big as the one beside it.
+          val track = bg.track(handleIndex, raw)
+          val (at, guides) = track?.let { (from, to) -> Snap.alongAngle(from, to, snapTargets, snap) } ?: (raw to emptyList())
+          showSnap(guides)
+          liveEdit = base.withGeometry(bg.dragged(handleIndex, at, even = guides.isEmpty()))
+          invalidate()
+          return
+        }
         if (bg is com.tali.notes.model.FunctionShape) {
           val (g, guides) = bg.dragging(handleIndex, raw, snapTargets, snap)
           showSnap(guides)
@@ -3027,6 +3105,13 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         canvas.drawPath(previewPath, previewFill)
       }
     }
+    (item.geometry as? com.tali.notes.model.TableShape)?.areas()?.forEach { (cell, f) ->
+      previewPath.rewind()
+      cell.forEachIndexed { i, p -> if (i == 0) previewPath.moveTo(p.x, p.y) else previewPath.lineTo(p.x, p.y) }
+      previewPath.close()
+      previewFill.color = f
+      canvas.drawPath(previewPath, previewFill)
+    }
     val ink = Brushes.shapeInk(item.pen, item.color)
     previewPaint.color = if (darkPaper) Brushes.onDarkPaper(ink) else ink
     previewPaint.strokeWidth = item.size
@@ -3157,6 +3242,11 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       }
       Mode.HANDLE_DRAG -> {
         chipBackAt = SystemClock.uptimeMillis()
+        // A + on a table, tapped: one more column or row.
+        (liveEdit?.geometry as? com.tali.notes.model.TableShape)?.takeIf { !handleMoved }?.let { t ->
+          if (handleIndex == t.addColumns) liveEdit = liveEdit?.withGeometry(t.resized(t.rows.size, t.cols.size + 1))
+          if (handleIndex == t.addRows) liveEdit = liveEdit?.withGeometry(t.resized(t.rows.size + 1, t.cols.size))
+        }
         val edited = liveEdit
         val original = edited?.let { d?.get(it.id) }
         if (edited != null && original != null && d != null && edited != original) d.commit(Change(listOf(original), listOf(edited)))
@@ -3198,6 +3288,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
           // Picked up straight away, so it can be adjusted right after drawing.
           selectShape(shape, soft = true)
           if (shape.geometry is SectorShape) host.onTip("part-circle", tr(R.string.drag_an_end_dot_to_choose))
+          if (shape.geometry is com.tali.notes.model.TableShape) host.onTip("table", tr(R.string.tap_or_drag_a_plus))
         }
         shapePreview = null
       }
@@ -4239,6 +4330,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         canRotateSelection(),
         textId = (selection.singleOrNull() as? TextItem)?.id,
         functionId = (selection.singleOrNull() as? ShapeItem)?.takeIf { (it.geometry as? com.tali.notes.model.FunctionShape)?.isCustom == true && !it.locked }?.id,
+        table = (selection.singleOrNull() as? ShapeItem)?.takeIf { !it.locked }?.let { s -> (s.geometry as? com.tali.notes.model.TableShape)?.let { TableInfo(s.id, it.rows.size, it.cols.size) } },
         color = selection.firstNotNullOfOrNull { (it as? InkItem)?.color ?: (it as? ShapeItem)?.color?.or(0xFF shl 24) ?: (it as? TextItem)?.color },
         lineSize = selection.firstNotNullOfOrNull { (it as? InkItem)?.size ?: (it as? ShapeItem)?.size },
         line = selection.firstNotNullOfOrNull { (it as? InkItem)?.line ?: (it as? ShapeItem)?.line },
@@ -4299,6 +4391,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       is GroupShape -> g.turn
       is com.tali.notes.model.ParamShape -> g.place.mapAngle(0f)
       is com.tali.notes.model.FunctionShape -> g.place.mapAngle(0f)
+      is com.tali.notes.model.TableShape -> g.place.mapAngle(0f)
       is CurveShape -> (g.points.last() - g.points.first()).angle()
       else -> null
     }
@@ -4491,6 +4584,18 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val before = old.geometry as? com.tali.notes.model.FunctionShape ?: return
     if (before.text == text && before.scale == scale) return
     val item = old.withGeometry(before.retyped(text, scale) ?: return)
+    d.commit(Change(listOf(old), listOf(item)))
+    selectSingle(item)
+  }
+
+  /** The table in [id] with this many rows and columns (the last ones go, new ones come after them). */
+  fun resizeTable(id: String, rows: Int, cols: Int) {
+    val d = doc ?: return
+    val old = d[id] as? ShapeItem ?: return
+    val before = old.geometry as? com.tali.notes.model.TableShape ?: return
+    val after = before.resized(rows, cols)
+    if (after == before) return
+    val item = old.withGeometry(after)
     d.commit(Change(listOf(old), listOf(item)))
     selectSingle(item)
   }
@@ -6912,6 +7017,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     private const val MIN_HANDLE_HIT_DP = 9f
     /** A curve's add dot against its points' dots, and the room it needs clear of the points either side (dp) to show. */
     private const val ADD_DOT_SCALE = 0.7f
+    /** How big a table's + dots are. */
+    private const val PLUS_DOT_DP = 8.5f
     private const val ADD_DOT_ROOM_DP = 16f
     private const val BUBBLE_H = 24f
     /** How long the laser stays lit after it was last lifted, so several strokes can be drawn. */

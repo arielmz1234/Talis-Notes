@@ -28,7 +28,7 @@ import kotlinx.serialization.Serializable
  * A function's curve: one of the subject's own ([FunctionKind], just the curve), or one she typed
  * ([CUSTOM], with its axes and the function written above). Its frame has x = y = 0 at the origin:
  * one unit is [kx] wide and [ky] tall, [place] puts it on the page, and [v] holds how far along x
- * it's drawn (and, for tan, how tall). Pulling its stretch dot shows more of x and whatever y that
+ * it's drawn (and, for tan and 1/x, how tall). Pulling its stretch dot shows more of x and whatever y that
  * needs, at the same scale; the curve is worked out again, never stretched as a picture.
  *
  * Most reach as far left as right. A wave (sin, or a typed one with it) is drawn from [from] on and
@@ -172,10 +172,10 @@ data class FunctionShape(val fn: String, val place: Affine, val kx: Float, val k
 
   private fun dot(x: Double, y: Double) = place.apply(Pt((x * kx).toFloat(), -(y * ky).toFloat()))
 
-  /** What a dot does: the right end, the left end, a wave's height and its wavelength. */
-  private enum class Role { END, START, HEIGHT, LENGTH }
+  /** What a dot does: the right end, the left end, how far 1/x runs up (and down) beside the axis, a wave's height and its wavelength. */
+  private enum class Role { END, START, RISE, HEIGHT, LENGTH }
 
-  /** The stretch dot first (more of x). An exponential has one at its other end too; sin, cos and tan have their height, and their wavelength where there's room. */
+  /** The stretch dot first (more of x). An exponential has one at its other end too, 1/x one at the top of its steep side; sin, cos and tan have their height, and their wavelength where there's room. */
   private val roles: List<Role>
     get() {
       val k = kind
@@ -183,6 +183,7 @@ data class FunctionShape(val fn: String, val place: Affine, val kx: Float, val k
       return when {
         k == null && !isCustom -> emptyList()
         grows == Grows.EACH -> listOf(Role.END, Role.START)
+        k == FunctionKind.INVERSE -> listOf(Role.END, Role.RISE)
         wave == null -> listOf(Role.END)
         right >= wave.mark + WAVE_ROOM -> listOf(Role.END, Role.HEIGHT, Role.LENGTH)
         else -> listOf(Role.END, Role.HEIGHT)
@@ -199,6 +200,7 @@ data class FunctionShape(val fn: String, val place: Affine, val kx: Float, val k
     return when (role) {
       Role.END -> dot(right, k.endHeight(right))
       Role.START -> dot(left, k.endHeight(left))
+      Role.RISE -> drawn.window.y1.let { dot(1 / it, it) }
       Role.HEIGHT -> heightAt(wave!!).let { dot(it, k.value(it)) }
       Role.LENGTH -> dot(wave!!.mark, wave.markHeight)
     }
@@ -230,6 +232,7 @@ data class FunctionShape(val fn: String, val place: Affine, val kx: Float, val k
           Grows.EACH -> copy(v = listOf(along.coerceIn(k?.least ?: CUSTOM_LEAST, k?.let { if (it.risesRight) STEEPEST else it.most } ?: CUSTOM_MOST)) + rest, from = left.toFloat())
         }
       Role.START -> copy(v = listOf(right.toFloat()) + rest, from = -(-along).coerceIn(k?.least ?: CUSTOM_LEAST, k?.let { if (it.risesRight) it.most else STEEPEST } ?: CUSTOM_MOST))
+      Role.RISE -> copy(v = listOf(reach, (-local.y / ky).coerceIn(LEAST_RISE, MOST_RISE)))
       Role.HEIGHT -> {
         // Taller or flatter; pulled past the axis, it turns over.
         val tall = -local.y / k!!.value(heightAt(wave!!)).toFloat()
@@ -302,7 +305,7 @@ data class FunctionShape(val fn: String, val place: Affine, val kx: Float, val k
     val free = withHandle(index, raw)
     val role = roles.getOrNull(index)
     if (targets.isEmpty() || role == null) return free to emptyList()
-    val way = (place.apply(if (role == Role.HEIGHT) Pt(0f, 1f) else Pt(1f, 0f)) - place.apply(Pt(0f, 0f))).normalized()
+    val way = (place.apply(if (role == Role.HEIGHT || role == Role.RISE) Pt(0f, 1f) else Pt(1f, 0f)) - place.apply(Pt(0f, 0f))).normalized()
     fun pen(i: Float) = raw + way * ((i / PATH - 0.5f) * 2f * s.reach)
     val path = (0..PATH).map { dotAt(index, role, pen(it.toFloat())) }
     val (i, guides) = Snap.alongPath(path, path[PATH / 2], 2f * s.reach / PATH, targets, s) ?: return free to emptyList()
@@ -345,6 +348,9 @@ data class FunctionShape(val fn: String, val place: Affine, val kx: Float, val k
 
     /** eˣ stops here (about 55) on its steep side, however far it's pulled. */
     private const val STEEPEST = 4f
+    /** How far up 1/x can be pulled, in units. */
+    private const val LEAST_RISE = 2f
+    private const val MOST_RISE = 60f
     private const val CUSTOM_LEAST = 1f
     private const val CUSTOM_MOST = 200f
 
@@ -601,7 +607,7 @@ enum class FunctionKind(
       else -> -reach to reach
     }
 
-  /** What's drawn from [from] to [reach] along x: x from, x to, y from, y to. [unit] is how tall a unit of y is and [tall] how tall tan is drawn. */
+  /** What's drawn from [from] to [reach] along x: x from, x to, y from, y to. [unit] is how tall a unit of y is and [tall] how tall tan is drawn (for 1/x in units; 0 until its dot is pulled). */
   internal fun window(from: Double, reach: Double, unit: Float, tall: Float): DoubleArray =
     when (this) {
       SQUARE, FOURTH -> doubleArrayOf(-reach, reach, 0.0, value(reach))
@@ -613,7 +619,7 @@ enum class FunctionKind(
       LN -> doubleArrayOf(0.0, reach, -2.5, value(reach))
       EXP -> doubleArrayOf(from, reach, 0.0, value(reach))
       EXP_DOWN -> doubleArrayOf(from, reach, 0.0, value(from))
-      INVERSE -> doubleArrayOf(-reach, reach, -4.0, 4.0)
+      INVERSE -> (if (tall > 0f) tall.toDouble() else 4.0).let { doubleArrayOf(-reach, reach, -it, it) }
     }
 
   /** How high its stretch dot sits: on the curve's end (tan runs off there: on the axis). */

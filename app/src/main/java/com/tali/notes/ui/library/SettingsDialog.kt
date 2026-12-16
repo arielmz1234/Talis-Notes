@@ -76,7 +76,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 
 /** The app's settings, from the library's sidebar: light or dark, and the cloudy or minimal look. */
 @Composable
-fun SettingsDialog(settings: AppSettings, onTheme: (ThemeMode) -> Unit, onColors: (com.tali.notes.theme.ColorTheme) -> Unit, onMinimal: (Boolean) -> Unit, onPdfsToLibrary: (Boolean) -> Unit, onTour: () -> Unit, onFeatures: () -> Unit, onDismiss: () -> Unit) {
+fun SettingsDialog(settings: AppSettings, onTheme: (ThemeMode) -> Unit, onColors: (com.tali.notes.theme.ColorTheme) -> Unit, onMinimal: (Boolean) -> Unit, onTour: () -> Unit, onFeatures: () -> Unit, onDismiss: () -> Unit) {
   val c = Tali.colors
   DialogCard(onDismiss, width = 600) {
     Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleLarge, color = c.ink)
@@ -132,16 +132,6 @@ fun SettingsDialog(settings: AppSettings, onTheme: (ThemeMode) -> Unit, onColors
       else stringResource(R.string.soft_cloud_edges_on_bars_and),
       style = MaterialTheme.typography.bodySmall,
       color = c.inkMuted,
-    )
-    Spacer(Modifier.height(18.dp))
-    SectionLabel(stringResource(R.string.pdfs_from_other_apps))
-    Spacer(Modifier.height(4.dp))
-    com.tali.notes.ui.components.ToggleRow(
-      stringResource(R.string.add_them_to_my_notebooks),
-      settings.pdfsToLibrary,
-      onPdfsToLibrary,
-      detail = if (settings.pdfsToLibrary) stringResource(R.string.a_pdf_you_open_with_tali)
-      else stringResource(R.string.a_pdf_you_open_with_tali_2),
     )
     }
     Spacer(Modifier.height(22.dp))

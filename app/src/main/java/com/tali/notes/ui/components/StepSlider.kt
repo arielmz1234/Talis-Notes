@@ -75,7 +75,7 @@ fun StepSlider(
 }
 
 @Composable
-private fun StepButton(icon: ImageVector, label: String, enabled: Boolean, onStep: () -> Unit, onDone: () -> Unit) {
+internal fun StepButton(icon: ImageVector, label: String, enabled: Boolean, onStep: () -> Unit, onDone: () -> Unit) {
   val c = Tali.colors
   var pressed by remember { mutableStateOf(false) }
   // A quick, small press-in so the tap is felt; it springs back as soon as it's let go.

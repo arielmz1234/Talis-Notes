@@ -53,27 +53,22 @@ fun MainNavigation() {
   val back: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() else activity?.finish() }
   // A PDF or pictures from another app open as themselves (a PDF item or a Picture item, built like
   // + › File: its own pages on plain paper), never into a notebook: from a notebook she can add
-  // them herself. Until she saves it, it's just for looking (unless *Add them to my notebooks* is
-  // on). It takes the place of whatever was open, so Back always goes to the library. A backup asks to restore.
+  // them herself. Until she saves it, it's just for looking (Save asks for its name
+  // and folder). It takes the place of whatever was open, so Back always goes to the library. A backup asks to restore.
   val offer = Incoming.offer.collectAsState().value
   val app = androidx.compose.ui.platform.LocalContext.current.talisApp
   var opening by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
   if (offer != null && offer.kind != Incoming.Kind.BACKUP) {
-    val draft = androidx.compose.runtime.remember(offer) { !app.settings.settings.value.pdfsToLibrary }
-    // What goes straight into the library (that setting, or several files at once) asks for its folder first.
-    val kept = !draft || (offer.kind != Incoming.Kind.IMAGE && offer.uris.size > 1)
+    // Several files at once can't all be looked at: they're kept, and their folder is asked first.
+    val many = offer.kind != Incoming.Kind.IMAGE && offer.uris.size > 1
     val folders by app.repository.folders.collectAsState()
     var chosen by androidx.compose.runtime.remember(offer) { androidx.compose.runtime.mutableStateOf(false) }
     var folder by androidx.compose.runtime.remember(offer) { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    val asking = kept && folders.isNotEmpty() && !chosen
+    val asking = many && folders.isNotEmpty() && !chosen
     if (asking) {
       val n = offer.uris.size
-      val name = androidx.compose.runtime.remember(offer) { offer.uris.singleOrNull()?.let { Incoming.nameOf(app, it) }?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } }
       com.tali.notes.ui.library.AddToFolderDialog(
-        words =
-          if (name != null) androidx.compose.ui.res.stringResource(R.string.where_should_n_go, name)
-          else if (n == 1) androidx.compose.ui.res.stringResource(R.string.choose_a_folder)
-          else androidx.compose.ui.res.stringResource(R.string.where_should_n_files_go, n),
+        words = androidx.compose.ui.res.stringResource(R.string.where_should_n_files_go, n),
         folders = folders,
         onDismiss = { Incoming.offer.value = null },
       ) {
@@ -86,17 +81,15 @@ fun MainNavigation() {
       val id = runCatching {
         if (offer.kind == Incoming.Kind.PDF) {
           opening = com.tali.notes.tr(R.string.opening_pdf)
-          // Several PDFs at once are each kept (only one can be looked at); the first opens.
-          val many = offer.uris.size > 1
+          // Of several PDFs, the first opens.
           offer.uris.map { uri ->
-            com.tali.notes.Imports.pdf(app, uri, folder, draft = draft && !many) { done, total -> opening = com.tali.notes.tr(R.string.adding_pages_n_of_n, done, total) }.id
+            com.tali.notes.Imports.pdf(app, uri, folder, draft = !many) { done, total -> opening = com.tali.notes.tr(R.string.adding_pages_n_of_n, done, total) }.id
           }.first()
         } else if (offer.kind == Incoming.Kind.SLIDES) {
           opening = com.tali.notes.tr(R.string.opening_presentation)
-          val many = offer.uris.size > 1
           val made = offer.uris.mapNotNull { uri ->
             try {
-              com.tali.notes.Imports.slides(app, uri, folder, draft = draft && !many) { done, total -> opening = com.tali.notes.tr(R.string.adding_slides_n_of_n, done, total) }.id
+              com.tali.notes.Imports.slides(app, uri, folder, draft = !many) { done, total -> opening = com.tali.notes.tr(R.string.adding_slides_n_of_n, done, total) }.id
             } catch (e: com.tali.notes.data.NotesRepository.PdfImportException) {
               // Shown for a moment in the pill, then it goes.
               opening = e.message
@@ -107,7 +100,7 @@ fun MainNavigation() {
           made.firstOrNull()
         } else {
           opening = com.tali.notes.tr(R.string.adding_pictures)
-          com.tali.notes.Imports.pictures(app, offer.uris, folder, draft)?.id
+          com.tali.notes.Imports.pictures(app, offer.uris, folder, draft = true)?.id
         }
       }.onFailure { com.tali.notes.CrashLog.recovered(app, it) }.getOrNull()
       opening = null

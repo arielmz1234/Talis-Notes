@@ -6,8 +6,6 @@
     <string name="a4_pages_that_keep_coming_as">Páginas A4 que vão surgindo enquanto você escreve. Tudo é salvo na hora.</string>
     <string name="a_black_page_your_pens_switch">Uma página preta; suas canetas mudam para cores claras</string>
     <string name="a_folder">Uma pasta</string>
-    <string name="a_pdf_you_open_with_tali">Um PDF aberto com o Tali\'s Notes vai direto para seus cadernos, pronto para você escrever nele.</string>
-    <string name="a_pdf_you_open_with_tali_2">Um PDF aberto com o Tali\'s Notes abre só para visualizar. Toque em Salvar para guardá-lo e escrever nele.</string>
     <string name="a_red_line_down_the_left">Uma linha vermelha à esquerda, como num caderno escolar</string>
     <string name="a_to_z">De A a Z</string>
     <string name="add">Adicionar</string>
@@ -16,7 +14,6 @@
     <string name="add_a_pen">Adicionar uma caneta</string>
     <string name="add_n_to_the_shapes_panel">Adicionar %1$s ao painel Formas</string>
     <string name="add_page">Adicionar página</string>
-    <string name="add_them_to_my_notebooks">Adicionar aos meus cadernos</string>
     <string name="add_to_the_page">Adicionar à página</string>
     <string name="added_1_page_write_right_on">1 página adicionada: escreva direto nela</string>
     <string name="added_n_pages_write_right_on">%1$s páginas adicionadas: escreva direto nelas</string>
@@ -366,7 +363,6 @@
     <string name="pdf_quality_light">Leve</string>
     <string name="pdf_quality_light_detail">Imagens e slides em qualidade de tela, fáceis de enviar. O menor arquivo.</string>
     <string name="pdf_saved">PDF salvo</string>
-    <string name="pdfs_from_other_apps">PDFs de outros apps</string>
     <string name="pen_calligraphy">Caligrafia</string>
     <string name="pen_dashed">Tracejada</string>
     <string name="pen_fineliner">Caneta fina</string>
@@ -903,4 +899,18 @@
     <string name="function_photo_fix">Você pode corrigir o que quiser antes de desenhar.</string>
     <string name="function_photo_another">Outra imagem</string>
     <string name="function_photo_unreadable">Não foi possível abrir esta imagem.</string>
+    <string name="shape_table">Tabela</string>
+    <string name="rows_and_columns">Linhas e colunas</string>
+    <string name="rows">Linhas</string>
+    <string name="columns">Colunas</string>
+    <string name="add_a_row">Adicionar uma linha</string>
+    <string name="take_away_a_row">Remover a última linha</string>
+    <string name="add_a_column">Adicionar uma coluna</string>
+    <string name="take_away_a_column">Remover a última coluna</string>
+    <string name="tap_or_drag_a_plus">Toque em um + para adicionar uma coluna ou linha, ou arraste para adicionar mais · os pontos movem as linhas</string>
+    <string name="export_all_pages">Todas as páginas</string>
+    <string name="choose_pages">Escolher páginas</string>
+    <string name="pages_to_export">Páginas para exportar</string>
+    <string name="only_the_pages_you_chose">"Só as páginas que você escolheu, uma após a outra. "</string>
+    <string name="pages_n">Páginas %1$s</string>
 </resources>

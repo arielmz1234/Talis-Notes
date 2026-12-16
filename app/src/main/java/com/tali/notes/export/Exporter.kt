@@ -175,7 +175,8 @@ object Exporter {
    * [fixedPages] lays A4 pages on the canvas's fixed page grid (the one the page guides show),
    * starting at the top-left of the canvas; otherwise the pages are centred on the writing. A paged
    * notebook ([pageCount] set) exports exactly its own pages, empty ones included. [dark] exports
-   * dark paper as it looks on screen.
+   * dark paper as it looks on screen. [only] exports just those pages of a paged notebook (counted
+   * from 0), in the notebook's order; as one long page they're joined one under the other, with no gaps.
    */
   fun pdf(
     items: Collection<CanvasItem>,
@@ -191,12 +192,15 @@ object Exporter {
     landscape: Boolean = false,
     inkBetweenPages: Boolean = false,
     pageAspect: Float? = null,
+    only: Set<Int>? = null,
   ) {
     // A notebook's pages are A4; a PDF or picture item's are its own shape, and so are the PDF's.
     val pageLayout = Pages.of(landscape, pageAspect)
     val content = items.map { it.bounds }.reduceOrNull(Rect::union)?.outset(MARGIN_DP) ?: Rect(0f, 0f, 1322f, 1871f)
+    val chosen = if (pageCount != null) only?.filter { it in 0 until pageCount }?.sorted()?.takeIf { it.isNotEmpty() }?.map(pageLayout::rect) else null
     val pages: List<Rect> =
-      when (layout) {
+      if (chosen != null) chosen
+      else when (layout) {
         PdfLayout.ONE_PAGE -> splitTall(content)
         PdfLayout.A4_PAGES if pageCount != null -> pageLayout.all(pageCount)
         PdfLayout.A4_PAGES -> {
@@ -223,28 +227,39 @@ object Exporter {
     }
     // At Best, pages of an imported PDF are drawn again from the PDF itself at 300 dpi, not from their pictures.
     val source = if (quality == PdfQuality.BEST) com.tali.notes.canvas.PdfSource(images.dir) else null
+    // What goes on each page of the PDF: one of [pages], or for chosen pages as one long page as many as a PDF page can hold.
+    fun points(size: Float) = ceil(size * PT_PER_DP).toInt()
+    val sheets = if (chosen != null && layout == PdfLayout.ONE_PAGE) pages.chunked((MAX_PDF_PT / points(pageLayout.height)).coerceAtLeast(1)) else pages.map { listOf(it) }
     try {
-      pages.forEachIndexed { i, world ->
-        val wPt = ceil(world.width * PT_PER_DP).toInt()
-        val hPt = ceil(world.height * PT_PER_DP).toInt()
-        val page = doc.startPage(PdfDocument.PageInfo.Builder(wPt, hPt, i + 1).create())
-        paperRenderer.originY = if (pageCount != null) world.top else 0f
-        paperRenderer.pageRect = if (pageCount != null) world else null
-        val canvas = page.canvas
-        val camera = Camera(PT_PER_DP).apply { set(com.tali.notes.data.Viewport(world.left, world.top, 1f)) }
-        paperRenderer.draw(canvas, paper, camera, wPt, hPt)
-        canvas.save()
-        canvas.concat(camera.worldToScreen)
-        val onPage = items.filter { it.bounds.intersects(world) }
-        val sharp =
-          source?.let { s ->
-            onPage.filterIsInstance<com.tali.notes.model.ImageItem>().filter { com.tali.notes.canvas.SharpPdf.sourceOf(it.file) != null }.mapNotNull { item ->
-              runCatching { s.render(item, k = PDF_PAGE_DPI / 160f) }.getOrNull()?.let { item.id to com.tali.notes.canvas.SharpPdf.Patch(it, item.rect, item.rect) }
-            }.toMap()
-          }.orEmpty()
-        r.sharp = { sharp }
-        r.drawAll(canvas, onPage, camera.worldToScreen)
-        canvas.restore()
+      sheets.forEachIndexed { i, sheet ->
+        val wPt = points(sheet.maxOf { it.width })
+        val page = doc.startPage(PdfDocument.PageInfo.Builder(wPt, sheet.sumOf { points(it.height) }, i + 1).create())
+        var top = 0
+        for (world in sheet) {
+          val hPt = points(world.height)
+          paperRenderer.originY = if (pageCount != null) world.top else 0f
+          paperRenderer.pageRect = if (pageCount != null) world else null
+          val canvas = page.canvas
+          canvas.save()
+          canvas.translate(0f, top.toFloat())
+          if (sheet.size > 1) canvas.clipRect(0, 0, wPt, hPt)
+          val camera = Camera(PT_PER_DP).apply { set(com.tali.notes.data.Viewport(world.left, world.top, 1f)) }
+          paperRenderer.draw(canvas, paper, camera, wPt, hPt)
+          canvas.save()
+          canvas.concat(camera.worldToScreen)
+          val onPage = items.filter { it.bounds.intersects(world) }
+          val sharp =
+            source?.let { s ->
+              onPage.filterIsInstance<com.tali.notes.model.ImageItem>().filter { com.tali.notes.canvas.SharpPdf.sourceOf(it.file) != null }.mapNotNull { item ->
+                runCatching { s.render(item, k = PDF_PAGE_DPI / 160f) }.getOrNull()?.let { item.id to com.tali.notes.canvas.SharpPdf.Patch(it, item.rect, item.rect) }
+              }.toMap()
+            }.orEmpty()
+          r.sharp = { sharp }
+          r.drawAll(canvas, onPage, camera.worldToScreen)
+          canvas.restore()
+          canvas.restore()
+          top += hPt
+        }
         doc.finishPage(page)
       }
       out.parentFile?.mkdirs()
@@ -255,9 +270,12 @@ object Exporter {
     }
   }
 
+  /** The longest a PDF page may be, in points (a little under 200 inches). */
+  private const val MAX_PDF_PT = 14000
+
   /** PDF pages max out at 200 inches; very tall canvases are split into several tall pages. */
   private fun splitTall(content: Rect): List<Rect> {
-    val maxDp = 14000f / PT_PER_DP
+    val maxDp = MAX_PDF_PT / PT_PER_DP
     if (content.height <= maxDp && content.width <= maxDp) return listOf(content)
     val out = mutableListOf<Rect>()
     var top = content.top

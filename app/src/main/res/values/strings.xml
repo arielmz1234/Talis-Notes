@@ -6,8 +6,6 @@
     <string name="a4_pages_that_keep_coming_as">A4 pages that keep coming as you write. Everything saves as you go.</string>
     <string name="a_black_page_your_pens_switch">A black page; your pens switch to light colours</string>
     <string name="a_folder">A folder</string>
-    <string name="a_pdf_you_open_with_tali">A PDF you open with Tali\'s Notes goes straight into your notebooks, ready to write on.</string>
-    <string name="a_pdf_you_open_with_tali_2">A PDF you open with Tali\'s Notes opens just for looking. Tap Save to keep it and write on it.</string>
     <string name="a_red_line_down_the_left">A red line down the left, like an exercise book</string>
     <string name="a_to_z">A to Z</string>
     <string name="add">Add</string>
@@ -16,7 +14,6 @@
     <string name="add_a_pen">Add a pen</string>
     <string name="add_n_to_the_shapes_panel">Add %1$s to the Shapes panel</string>
     <string name="add_page">Add page</string>
-    <string name="add_them_to_my_notebooks">Add them to my notebooks</string>
     <string name="add_to_the_page">Add to the page</string>
     <string name="added_1_page_write_right_on">Added 1 page — write right on it</string>
     <string name="added_n_pages_write_right_on">Added %1$s pages — write right on them</string>
@@ -366,7 +363,6 @@
     <string name="pdf_quality_light">Light</string>
     <string name="pdf_quality_light_detail">Pictures and slides at screen quality, easy to send. The smallest file.</string>
     <string name="pdf_saved">PDF saved</string>
-    <string name="pdfs_from_other_apps">PDFs from other apps</string>
     <string name="pen_calligraphy">Calligraphy</string>
     <string name="pen_dashed">Dashed</string>
     <string name="pen_fineliner">Fineliner</string>
@@ -903,4 +899,18 @@
     <string name="function_photo_fix">You can fix anything before drawing it.</string>
     <string name="function_photo_another">Another picture</string>
     <string name="function_photo_unreadable">This picture couldn\'t be opened.</string>
+    <string name="shape_table">Table</string>
+    <string name="rows_and_columns">Rows and columns</string>
+    <string name="rows">Rows</string>
+    <string name="columns">Columns</string>
+    <string name="add_a_row">Add a row</string>
+    <string name="take_away_a_row">Remove the last row</string>
+    <string name="add_a_column">Add a column</string>
+    <string name="take_away_a_column">Remove the last column</string>
+    <string name="tap_or_drag_a_plus">Tap a + to add a column or row, or drag it for more · the dots move the lines</string>
+    <string name="export_all_pages">All pages</string>
+    <string name="choose_pages">Choose pages</string>
+    <string name="pages_to_export">Pages to export</string>
+    <string name="only_the_pages_you_chose">"Only the pages you chose, one after the other. "</string>
+    <string name="pages_n">Pages %1$s</string>
 </resources>

@@ -6,8 +6,6 @@
     <string name="a4_pages_that_keep_coming_as">Des pages A4 qui s\'ajoutent au fil de l\'écriture. Tout est enregistré au fur et à mesure.</string>
     <string name="a_black_page_your_pens_switch">Une page noire ; vos stylos passent aux couleurs claires</string>
     <string name="a_folder">Un dossier</string>
-    <string name="a_pdf_you_open_with_tali">Un PDF ouvert avec Tali\'s Notes va directement dans vos carnets, prêt à être annoté.</string>
-    <string name="a_pdf_you_open_with_tali_2">Un PDF ouvert avec Tali\'s Notes s\'ouvre juste pour être consulté. Touchez Enregistrer pour le garder et écrire dessus.</string>
     <string name="a_red_line_down_the_left">Une ligne rouge à gauche, comme dans un cahier d\'école</string>
     <string name="a_to_z">De A à Z</string>
     <string name="add">Ajouter</string>
@@ -16,7 +14,6 @@
     <string name="add_a_pen">Ajouter un stylo</string>
     <string name="add_n_to_the_shapes_panel">Ajouter %1$s au panneau Formes</string>
     <string name="add_page">Ajouter une page</string>
-    <string name="add_them_to_my_notebooks">Les ajouter à mes carnets</string>
     <string name="add_to_the_page">Ajouter à la page</string>
     <string name="added_1_page_write_right_on">1 page ajoutée : écrivez directement dessus</string>
     <string name="added_n_pages_write_right_on">%1$s pages ajoutées : écrivez directement dessus</string>
@@ -366,7 +363,6 @@
     <string name="pdf_quality_light">Légère</string>
     <string name="pdf_quality_light_detail">Images et diapositives en qualité écran, faciles à envoyer. Le fichier le plus léger.</string>
     <string name="pdf_saved">PDF enregistré</string>
-    <string name="pdfs_from_other_apps">PDF venant d\'autres applis</string>
     <string name="pen_calligraphy">Calligraphie</string>
     <string name="pen_dashed">Tirets</string>
     <string name="pen_fineliner">Feutre fin</string>
@@ -903,4 +899,18 @@
     <string name="function_photo_fix">Vous pourrez tout corriger avant de la tracer.</string>
     <string name="function_photo_another">Autre image</string>
     <string name="function_photo_unreadable">Impossible d\'ouvrir cette image.</string>
+    <string name="shape_table">Tableau</string>
+    <string name="rows_and_columns">Lignes et colonnes</string>
+    <string name="rows">Lignes</string>
+    <string name="columns">Colonnes</string>
+    <string name="add_a_row">Ajouter une ligne</string>
+    <string name="take_away_a_row">Retirer la dernière ligne</string>
+    <string name="add_a_column">Ajouter une colonne</string>
+    <string name="take_away_a_column">Retirer la dernière colonne</string>
+    <string name="tap_or_drag_a_plus">Touchez un + pour ajouter une colonne ou une ligne, ou faites-le glisser pour en ajouter plus · les points déplacent les traits</string>
+    <string name="export_all_pages">Toutes les pages</string>
+    <string name="choose_pages">Choisir des pages</string>
+    <string name="pages_to_export">Pages à exporter</string>
+    <string name="only_the_pages_you_chose">"Seulement les pages choisies, l’une après l’autre. "</string>
+    <string name="pages_n">Pages %1$s</string>
 </resources>

@@ -108,6 +108,7 @@ val ShapeKind.nameRes: Int
     ShapeKind.TRIANGLE -> R.string.shape_triangle
     ShapeKind.SQUARE -> R.string.shape_square
     ShapeKind.RECTANGLE -> R.string.shape_rectangle
+    ShapeKind.TABLE -> R.string.shape_table
     ShapeKind.DIAMOND -> R.string.shape_diamond
     ShapeKind.PARALLELOGRAM -> R.string.shape_parallelogram
     ShapeKind.TRAPEZOID -> R.string.shape_trapezoid

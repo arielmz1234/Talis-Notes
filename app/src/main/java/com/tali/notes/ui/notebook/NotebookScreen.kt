@@ -128,7 +128,10 @@ import com.tali.notes.ui.components.PaperPicker
 import androidx.compose.material.icons.outlined.AllInclusive
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.automirrored.outlined.Redo
@@ -955,6 +958,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
           onSaveShape = { savingShape = holder.view?.selectionGeometry() },
           onEditText = { id -> holder.view?.runSafely { editText(id) } },
           onEditFunction = { id -> holder.view?.functionIn(id)?.let { vm.typeFunction(id, it.text, it.scale) } },
+          onTable = { id, rows, cols -> holder.view?.runSafely { resizeTable(id, rows, cols) } },
           onArrange = { front -> holder.view?.runSafely { arrangeSelection(front) } },
           onMirror = { horizontal -> holder.view?.runSafely { mirrorSelection(horizontal) } },
           onLock = { holder.view?.runSafely { lockSelection() } },
@@ -1093,12 +1097,14 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
       paged = paged,
       hasPdfPages = remember(doc) { doc?.all?.any { it is com.tali.notes.model.ImageItem && it.pdfPage } == true },
       onDismiss = { exporting = false },
+      pageCount = if (paged) vm.pageCount ?: 1 else 1,
+      choosePages = { picked, close, choose -> doc?.let { ChoosePages(vm, it, vm.pageCount ?: 1, vm.page.first.coerceAtLeast(0), edits, picked, close, choose) } },
       prepare = vm::exportPdf,
-      onExport = { layout, quality, share ->
+      onExport = { layout, quality, only, share ->
         exporting = false
         vm.showHint(tr(R.string.preparing_pdf))
         scope.launch {
-          val file = vm.exportPdf(layout, quality)
+          val file = vm.exportPdf(layout, quality, only)
           if (file == null) {
             vm.showHint(tr(R.string.couldn_t_create_the_pdf))
             return@launch
@@ -1680,13 +1686,16 @@ private fun PasteBubble(offer: com.tali.notes.canvas.PasteOffer, onDismiss: () -
 }
 
 @Composable
-internal fun SelectionMenu(sel: SelectionInfo, narrow: Boolean, colors: List<Int>, onDelete: () -> Unit, onDuplicate: () -> Unit, onFrame: () -> Unit, onCopy: () -> Unit, onCut: () -> Unit, onColor: (Int) -> Unit, onRestyle: (Float?, LineStyle?) -> Unit, onSaveShape: () -> Unit, onEditText: (String) -> Unit, onArrange: (toFront: Boolean) -> Unit, onLock: () -> Unit, onMirror: (horizontal: Boolean) -> Unit, onThicknessLive: (Float) -> Unit = {}, onCrop: () -> Unit = {}, onEditFunction: (String) -> Unit = {}) {
+internal fun SelectionMenu(sel: SelectionInfo, narrow: Boolean, colors: List<Int>, onDelete: () -> Unit, onDuplicate: () -> Unit, onFrame: () -> Unit, onCopy: () -> Unit, onCut: () -> Unit, onColor: (Int) -> Unit, onRestyle: (Float?, LineStyle?) -> Unit, onSaveShape: () -> Unit, onEditText: (String) -> Unit, onArrange: (toFront: Boolean) -> Unit, onLock: () -> Unit, onMirror: (horizontal: Boolean) -> Unit, onThicknessLive: (Float) -> Unit = {}, onCrop: () -> Unit = {}, onEditFunction: (String) -> Unit = {}, onTable: (id: String, rows: Int, cols: Int) -> Unit = { _, _, _ -> }, tableOpen: Boolean = false) {
   val c = Tali.colors
   val density = LocalDensity.current
   // Folded: just the everyday actions. ⋯ opens the bigger card with style and everything else.
   var more by remember(sel.count) { mutableStateOf(false) }
   // Under ⋯: the palette button opens just the colours, the thickness button just the thickness.
-  var extra by remember(sel.count) { mutableStateOf<SelectionExtra?>(null) }
+  var extra by remember(sel.count) { mutableStateOf(if (tableOpen) SelectionExtra.TABLE else null) }
+  // While a table's rows and columns are being changed the menu stays put, so − and + don't move
+  // from under the finger as the table grows.
+  val rect = if (extra == SelectionExtra.TABLE) remember { sel.screenRect } else sel.screenRect
   // Width of the folded buttons (copy to ⋯): the menu is placed by it, so opening grows only to the right.
   var foldedWidth by remember { mutableIntStateOf(0) }
   // Width of the whole button row: the colours and thickness under it spread across exactly that.
@@ -1698,19 +1707,19 @@ internal fun SelectionMenu(sel: SelectionInfo, narrow: Boolean, colors: List<Int
       val topLimit = with(density) { (if (narrow) 196 else 128).dp.roundToPx() }
       val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = (constraints.maxHeight - topLimit - gap).coerceAtLeast(0)))
       val bottomLimit = constraints.maxHeight - p.height - gap
-      val cx = sel.screenRect.centerX().roundToInt()
+      val cx = rect.centerX().roundToInt()
       val folded = if (foldedWidth > 0) foldedWidth + with(density) { 12.dp.roundToPx() } else p.width
       // Opening keeps the side ⋯ starts from: the left in English, the right in Hebrew.
       val start = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) cx + folded / 2 - p.width else cx - folded / 2
       val x = start.coerceIn(gap, (constraints.maxWidth - p.width - gap).coerceAtLeast(gap))
-      val above = sel.screenRect.top.roundToInt() - p.height - gap
+      val above = rect.top.roundToInt() - p.height - gap
       // Leave room for the rotate handle hanging under the selection.
-      val below = sel.screenRect.bottom.roundToInt() + gap + if (sel.rotatable) with(density) { 48.dp.roundToPx() } else 0
+      val below = rect.bottom.roundToInt() + gap + if (sel.rotatable) with(density) { 48.dp.roundToPx() } else 0
       val y = when {
         above >= topLimit -> above
         below <= bottomLimit -> below
         // A big selection: float the menu just inside its top edge.
-        else -> (sel.screenRect.top.roundToInt() + gap).coerceIn(topLimit, bottomLimit.coerceAtLeast(topLimit))
+        else -> (rect.top.roundToInt() + gap).coerceIn(topLimit, bottomLimit.coerceAtLeast(topLimit))
       }
       layout(constraints.maxWidth, constraints.maxHeight) { p.place(x, y) }
     }
@@ -1727,6 +1736,8 @@ internal fun SelectionMenu(sel: SelectionInfo, narrow: Boolean, colors: List<Int
           if (sel.croppable) ToolButton(Icons.Outlined.Crop, stringResource(R.string.crop), onClick = onCrop)
           // A typed function: typing it again, first for the same reason.
           sel.functionId?.let { id -> ToolButton(Icons.Outlined.Edit, stringResource(R.string.edit_function)) { onEditFunction(id) } }
+          // A table: how many rows and columns it has.
+          if (sel.table != null) ToolButton(Icons.Outlined.GridOn, stringResource(R.string.rows_and_columns), selected = extra == SelectionExtra.TABLE) { extra = if (extra == SelectionExtra.TABLE) null else SelectionExtra.TABLE }
           ToolButton(Icons.Outlined.ContentCopy, stringResource(R.string.copy_hold_anywhere_to_paste_it), onClick = onCopy)
           ToolButton(Icons.Outlined.ContentCut, stringResource(R.string.cut_hold_anywhere_to_paste_it), onClick = onCut)
           ToolButton(Icons.Outlined.LibraryAdd, stringResource(R.string.duplicate), onClick = onDuplicate)
@@ -1763,18 +1774,38 @@ internal fun SelectionMenu(sel: SelectionInfo, narrow: Boolean, colors: List<Int
           if (sel.hasDrawing) ToolButton(Icons.Outlined.AutoAwesome, stringResource(R.string.save_as_shape), onClick = onSaveShape)
         }
       }
+      if (extra == SelectionExtra.TABLE) sel.table?.let { t -> TableCounts(t, with(density) { rowWidth.toDp() }) { rows, cols -> onTable(t.id, rows, cols) } }
       if (more) {
         when (extra) {
           SelectionExtra.COLOUR -> SelectionColours(sel, colors, with(density) { rowWidth.toDp() }, onColor)
           SelectionExtra.THICKNESS -> sel.lineSize?.let { SelectionThickness(it, sel.line, with(density) { rowWidth.toDp() }, onRestyle, onThicknessLive) }
-          null -> {}
+          SelectionExtra.TABLE, null -> {}
         }
       }
     }
   }
 }
 
-private enum class SelectionExtra { COLOUR, THICKNESS }
+private enum class SelectionExtra { COLOUR, THICKNESS, TABLE }
+
+/** A table's rows and columns, opened from its button: − and + on either side of how many there are. */
+@Composable
+private fun TableCounts(table: com.tali.notes.canvas.TableInfo, width: Dp, onChange: (rows: Int, cols: Int) -> Unit) {
+  val c = Tali.colors
+  val most = com.tali.notes.model.TableShape.MOST
+  val count = @Composable { label: Int, n: Int, fewer: Int, more: Int, set: (Int) -> Unit ->
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      Text(stringResource(label), style = MaterialTheme.typography.titleSmall, color = c.ink, modifier = Modifier.weight(1f))
+      com.tali.notes.ui.components.StepButton(Icons.Outlined.Remove, stringResource(fewer), enabled = n > 1, onStep = { set(n - 1) }, onDone = {})
+      Text("$n", style = MaterialTheme.typography.titleSmall, color = c.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(36.dp))
+      com.tali.notes.ui.components.StepButton(Icons.Outlined.Add, stringResource(more), enabled = n < most, onStep = { set(n + 1) }, onDone = {})
+    }
+  }
+  Column(Modifier.width(width).padding(start = 10.dp, end = 6.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    count(R.string.rows, table.rows, R.string.take_away_a_row, R.string.add_a_row) { onChange(it, table.cols) }
+    count(R.string.columns, table.cols, R.string.take_away_a_column, R.string.add_a_column) { onChange(table.rows, it) }
+  }
+}
 
 /** The selection's colour, opened from the palette button: the dots spread evenly across the menu's [width], wrapping only when they don't fit. */
 @Composable
@@ -1868,27 +1899,54 @@ private fun sizeLabel(bytes: Long): String =
     else -> tr(R.string.file_size_under_1_kb)
   }
 
+/** Pages picked to export, as a short list ("Pages 1, 4–6"), or just how many when that gets long. */
+internal fun pagesLabel(picked: Set<Int>): String {
+  if (picked.size == 1) return tr(R.string.page_n, "${picked.first() + 1}")
+  val runs = ArrayList<IntRange>()
+  for (i in picked.sorted()) if (runs.isNotEmpty() && runs.last().last == i - 1) runs[runs.lastIndex] = runs.last().first..i else runs += i..i
+  val list = runs.joinToString(", ") { if (it.first == it.last) "${it.first + 1}" else "${it.first + 1}–${it.last + 1}" }
+  // The numbers run left to right in Hebrew and Arabic too.
+  return if (list.length > 14) tr(R.string.n_pages, "${picked.size}") else tr(R.string.pages_n, "\u2066$list\u2069")
+}
+
 /**
  * Export: Best, Balanced, Light or one long page, with the real file size of the choice shown
  * under it (the PDF is made in the background, and that same file is what gets shared or saved).
  * Notebooks with imported slides on an endless canvas can also export the slides' own pages.
+ * A notebook with several pages can export just some of them, picked in [choosePages].
  */
 @Composable
-private fun ExportDialog(paged: Boolean, hasPdfPages: Boolean, onDismiss: () -> Unit, prepare: suspend (PdfLayout, PdfQuality) -> File?, onExport: (PdfLayout, PdfQuality, share: Boolean) -> Unit) {
+internal fun ExportDialog(
+  paged: Boolean,
+  hasPdfPages: Boolean,
+  onDismiss: () -> Unit,
+  pageCount: Int = 1,
+  choosePages: @Composable (picked: Set<Int>, onClose: () -> Unit, onChoose: (Set<Int>) -> Unit) -> Unit = { _, _, _ -> },
+  prepare: suspend (PdfLayout, PdfQuality, Set<Int>?) -> File?,
+  onExport: (PdfLayout, PdfQuality, Set<Int>?, share: Boolean) -> Unit,
+) {
   val c = Tali.colors
   val pageLayouts = if (hasPdfPages && !paged) listOf(PdfLayout.PDF_PAGES, PdfLayout.A4_PAGES) else listOf(PdfLayout.A4_PAGES)
   var pagesLayout by remember { mutableStateOf(pageLayouts.first()) }
   var choice by remember { mutableStateOf(ExportChoice.BEST) }
   val layout = if (choice == ExportChoice.LONG) PdfLayout.ONE_PAGE else pagesLayout
   val sizes = remember { androidx.compose.runtime.mutableStateMapOf<String, Long>() }
-  val key = "$layout-${choice.quality}"
-  LaunchedEffect(key) { prepare(layout, choice.quality)?.let { sizes[key] = it.length() } }
+  // The pages picked to export, or null for all of them.
+  var only by remember { mutableStateOf<Set<Int>?>(null) }
+  var choosing by remember { mutableStateOf(false) }
+  val key = "$layout-${choice.quality}-${only?.sorted()}"
+  LaunchedEffect(key) { prepare(layout, choice.quality, only)?.let { sizes[key] = it.length() } }
   DialogCard(onDismiss, width = 560) {
     Text(stringResource(R.string.export_pdf), style = MaterialTheme.typography.titleLarge, color = c.ink)
     Spacer(Modifier.height(16.dp))
     CardBody {
     if (pageLayouts.size > 1 && choice != ExportChoice.LONG) {
       Segmented(pageLayouts, pagesLayout, { if (it == PdfLayout.PDF_PAGES) tr(R.string.slides_own_pages) else tr(R.string.a4_pages) }, { pagesLayout = it }, Modifier.fillMaxWidth())
+      Spacer(Modifier.height(14.dp))
+    }
+    if (pageCount > 1) {
+      // Choosing opens the pages, again too, to change what was picked.
+      Segmented(listOf(false, true), only != null, { some -> if (!some) tr(R.string.export_all_pages) else only?.let { pagesLabel(it) } ?: tr(R.string.choose_pages) }, { some -> if (some) choosing = true else only = null }, Modifier.fillMaxWidth())
       Spacer(Modifier.height(14.dp))
     }
     Segmented(ExportChoice.entries, choice, { it.label }, { choice = it }, Modifier.fillMaxWidth())
@@ -1898,6 +1956,7 @@ private fun ExportDialog(paged: Boolean, hasPdfPages: Boolean, onDismiss: () -> 
     Spacer(Modifier.height(2.dp))
     Text(
       when {
+        only != null -> stringResource(R.string.only_the_pages_you_chose) + choice.detail
         choice == ExportChoice.LONG -> choice.detail
         layout == PdfLayout.PDF_PAGES -> stringResource(R.string.each_slide_you_imported_comes_back) + choice.detail
         paged -> stringResource(R.string.every_page_of_the_notebook_as) + choice.detail
@@ -1911,9 +1970,14 @@ private fun ExportDialog(paged: Boolean, hasPdfPages: Boolean, onDismiss: () -> 
     Spacer(Modifier.height(24.dp))
     ButtonRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
       QuietButton(stringResource(R.string.cancel), onClick = onDismiss)
-      QuietButton(stringResource(R.string.save)) { onExport(layout, choice.quality, false) }
-      PrimaryButton(stringResource(R.string.share)) { onExport(layout, choice.quality, true) }
+      QuietButton(stringResource(R.string.save)) { onExport(layout, choice.quality, only, false) }
+      PrimaryButton(stringResource(R.string.share)) { onExport(layout, choice.quality, only, true) }
     }
+  }
+  if (choosing) choosePages(only.orEmpty(), { choosing = false }) {
+    // Nothing picked, or everything: all the pages.
+    only = it.takeIf { p -> p.isNotEmpty() && p.size < pageCount }
+    choosing = false
   }
 }
 

@@ -6,8 +6,6 @@
     <string name="a4_pages_that_keep_coming_as">صفحات A4 تتوالى أثناء الكتابة. يُحفظ كل شيء أولًا بأول.</string>
     <string name="a_black_page_your_pens_switch">صفحة سوداء؛ تتحول أقلامك إلى ألوان فاتحة</string>
     <string name="a_folder">مجلد</string>
-    <string name="a_pdf_you_open_with_tali">ملف PDF تفتحه باستخدام Tali\'s Notes يذهب مباشرة إلى دفاترك، جاهزًا للكتابة عليه.</string>
-    <string name="a_pdf_you_open_with_tali_2">ملف PDF تفتحه باستخدام Tali\'s Notes يُفتح للعرض فقط. اضغط «حفظ» للاحتفاظ به والكتابة عليه.</string>
     <string name="a_red_line_down_the_left">خط أحمر على الجانب الأيسر، مثل دفتر المدرسة</string>
     <string name="a_to_z">من أ إلى ي</string>
     <string name="add">إضافة</string>
@@ -16,7 +14,6 @@
     <string name="add_a_pen">إضافة قلم</string>
     <string name="add_n_to_the_shapes_panel">إضافة %1$s إلى لوحة الأشكال</string>
     <string name="add_page">إضافة صفحة</string>
-    <string name="add_them_to_my_notebooks">إضافتها إلى دفاتري</string>
     <string name="add_to_the_page">إضافة إلى الصفحة</string>
     <string name="added_1_page_write_right_on">أُضيفت صفحة واحدة — اكتب عليها مباشرة</string>
     <string name="added_n_pages_write_right_on">أُضيفت %1$s صفحات — اكتب عليها مباشرة</string>
@@ -366,7 +363,6 @@
     <string name="pdf_quality_light">خفيفة</string>
     <string name="pdf_quality_light_detail">الصور والشرائح بجودة الشاشة، سهلة الإرسال. الملف الأصغر.</string>
     <string name="pdf_saved">تم حفظ PDF</string>
-    <string name="pdfs_from_other_apps">ملفات PDF من تطبيقات أخرى</string>
     <string name="pen_calligraphy">قلم الخط</string>
     <string name="pen_dashed">متقطع</string>
     <string name="pen_fineliner">قلم رفيع</string>
@@ -903,4 +899,18 @@
     <string name="function_photo_fix">يمكنك تصحيح أي شيء قبل رسمها.</string>
     <string name="function_photo_another">صورة أخرى</string>
     <string name="function_photo_unreadable">تعذّر فتح هذه الصورة.</string>
+    <string name="shape_table">جدول</string>
+    <string name="rows_and_columns">الصفوف والأعمدة</string>
+    <string name="rows">الصفوف</string>
+    <string name="columns">الأعمدة</string>
+    <string name="add_a_row">إضافة صف</string>
+    <string name="take_away_a_row">إزالة الصف الأخير</string>
+    <string name="add_a_column">إضافة عمود</string>
+    <string name="take_away_a_column">إزالة العمود الأخير</string>
+    <string name="tap_or_drag_a_plus">اضغط على + لإضافة عمود أو صف، أو اسحبه لإضافة المزيد · النقاط تحرّك الخطوط</string>
+    <string name="export_all_pages">كل الصفحات</string>
+    <string name="choose_pages">اختيار صفحات</string>
+    <string name="pages_to_export">الصفحات المراد تصديرها</string>
+    <string name="only_the_pages_you_chose">"الصفحات التي اخترتها فقط، واحدة تلو الأخرى. "</string>
+    <string name="pages_n">الصفحات %1$s</string>
 </resources>

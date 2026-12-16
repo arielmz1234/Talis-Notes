@@ -157,6 +157,25 @@ class FunctionShapeTest {
     }
   }
 
+  /** 1/x has a dot at the top of its steep side, which runs further up (and down) without changing how far it goes sideways. */
+  @Test
+  fun oneOverXIsPulledUpItsSteepSide() {
+    val s = FunctionKind.INVERSE.create(Pt(0f, 0f), Pt(200f, 200f))
+    val (side, top) = s.handles()
+    assertTrue(top.y < side.y && top.x < side.x && top.x > 100f)
+    assertEquals(0f, top.y, 0.1f)
+    val up = s.withHandle(1, top + Pt(0f, -100f)) as FunctionShape
+    assertEquals(-100f, up.handles()[1].y, 0.1f)
+    assertEquals(side.x, up.handles()[0].x, 0.01f)
+    assertEquals(-100f, up.curve().flatten().minOf { it.y }, 0.5f)
+    assertEquals(300f, up.curve().flatten().maxOf { it.y }, 0.5f)
+    // Pulled along afterwards, it stays as tall.
+    val along = up.withHandle(0, side + Pt(50f, 0f)) as FunctionShape
+    assertEquals(-100f, along.handles()[1].y, 0.1f)
+    for (d in 0..1) assertTrue(s.withHandle(d, s.handles()[d]).handles()[d].dist(s.handles()[d]) < 0.2f)
+    assertTrue(s.withHandle(1, Pt(top.x, 400f)).handles().let { (a, b) -> a.dist(b) > 14f })
+  }
+
   /** Typed waves do the same, by their own cycle. */
   @Test
   fun typedWavesStartAtOneCycle() {

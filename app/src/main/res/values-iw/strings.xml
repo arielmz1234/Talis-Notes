@@ -7,8 +7,6 @@
     <string name="a4_pages_that_keep_coming_as">עמודי A4 שממשיכים להתווסף תוך כדי כתיבה. הכול נשמר אוטומטית.</string>
     <string name="a_black_page_your_pens_switch">דף שחור; העטים עוברים לצבעים בהירים</string>
     <string name="a_folder">תיקייה</string>
-    <string name="a_pdf_you_open_with_tali">קובץ PDF שנפתח ב-Tali\'s Notes נכנס ישר למחברות שלך, מוכן לכתיבה.</string>
-    <string name="a_pdf_you_open_with_tali_2">קובץ PDF שנפתח ב-Tali\'s Notes נפתח לצפייה בלבד. אפשר להקיש על \"שמירה\" כדי לשמור אותו ולכתוב עליו.</string>
     <string name="a_red_line_down_the_left">קו אדום לאורך הצד, כמו במחברת</string>
     <string name="a_to_z">א עד ת</string>
     <string name="add">הוספה</string>
@@ -17,7 +15,6 @@
     <string name="add_a_pen">הוספת עט</string>
     <string name="add_n_to_the_shapes_panel">הוספת %1$s ללוח הצורות</string>
     <string name="add_page">הוספת עמוד</string>
-    <string name="add_them_to_my_notebooks">להוסיף למחברות שלי</string>
     <string name="add_to_the_page">הוספה לעמוד</string>
     <string name="added_1_page_write_right_on">נוסף עמוד אחד — אפשר לכתוב עליו</string>
     <string name="added_n_pages_write_right_on">נוספו %1$s עמודים — אפשר לכתוב עליהם</string>
@@ -367,7 +364,6 @@
     <string name="pdf_quality_light">קל</string>
     <string name="pdf_quality_light_detail">תמונות ושקפים באיכות מסך, נוח לשליחה. הקובץ הכי קטן.</string>
     <string name="pdf_saved">ה-PDF נשמר</string>
-    <string name="pdfs_from_other_apps">קובצי PDF מאפליקציות אחרות</string>
     <string name="pen_calligraphy">קליגרפיה</string>
     <string name="pen_dashed">מקווקו</string>
     <string name="pen_fineliner">טוש דק</string>
@@ -904,4 +900,18 @@
     <string name="function_photo_fix">אפשר לתקן הכול לפני הציור.</string>
     <string name="function_photo_another">תמונה אחרת</string>
     <string name="function_photo_unreadable">לא ניתן לפתוח את התמונה הזאת.</string>
+    <string name="shape_table">טבלה</string>
+    <string name="rows_and_columns">שורות ועמודות</string>
+    <string name="rows">שורות</string>
+    <string name="columns">עמודות</string>
+    <string name="add_a_row">הוספת שורה</string>
+    <string name="take_away_a_row">הסרת השורה האחרונה</string>
+    <string name="add_a_column">הוספת עמודה</string>
+    <string name="take_away_a_column">הסרת העמודה האחרונה</string>
+    <string name="tap_or_drag_a_plus">הקישו על + כדי להוסיף עמודה או שורה, או גררו אותו להוספת כמה · הנקודות מזיזות את הקווים</string>
+    <string name="export_all_pages">כל העמודים</string>
+    <string name="choose_pages">בחירת עמודים</string>
+    <string name="pages_to_export">עמודים לייצוא</string>
+    <string name="only_the_pages_you_chose">"רק העמודים שבחרת, אחד אחרי השני. "</string>
+    <string name="pages_n">עמודים %1$s</string>
 </resources>

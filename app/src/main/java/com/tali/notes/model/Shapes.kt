@@ -705,6 +705,7 @@ enum class ShapeKind(val label: String, val group: ShapeGroup) {
   PENTAGON("Pentagon", ShapeGroup.BASIC),
   HEXAGON("Hexagon", ShapeGroup.BASIC),
   STAR("Star", ShapeGroup.BASIC),
+  TABLE("Table", ShapeGroup.BASIC),
   PIN_SUPPORT("Pin support", ShapeGroup.ENGINEERING),
   ROLLER_SUPPORT("Roller support", ShapeGroup.ENGINEERING),
   FIXED_SUPPORT("Fixed support", ShapeGroup.ENGINEERING),
@@ -761,6 +762,7 @@ enum class ShapeKind(val label: String, val group: ShapeGroup) {
       TRIANGLE -> TriangleShape(Pt(c.x, t), Pt(r, t + h), Pt(l, t + h))
       SQUARE -> PolyShape(listOf(Pt(l, t), Pt(l + side, t), Pt(l + side, t + side), Pt(l, t + side)), true)
       // One rectangle tool: it snaps to an exact square when close (the Square tile went).
+      TABLE -> TableShape.inBox(l, t, w, h)
       RECTANGLE ->
         if (abs(w - h) < max(w, h) * SQUARE_SNAP) {
           val sx = if (p1.x >= p0.x) 1f else -1f
@@ -967,6 +969,11 @@ fun ShapeGeometry.snapFeatures(): com.tali.notes.geometry.SnapFeatures {
       // A shape with joints snaps like the drawing it shows.
       is ParamShape -> return drawn().snapFeatures()
       is FunctionShape -> return snaps()
+      // A table: its corners, the ends of its lines round the outside and its middle; every line is an edge.
+      is TableShape -> {
+        val all = paths(1f)
+        (all.first().dropLast(1) + all.drop(1).flatten() + place.apply(Pt(width / 2f, height / 2f))) to all.flatMap { segs(it) }
+      }
       // Engineering symbols: their outlines, ground lines and arrows snap; the hatching under a
       // support (five or more short plain lines) doesn't, or its ends would catch on everything.
       is GroupShape -> {

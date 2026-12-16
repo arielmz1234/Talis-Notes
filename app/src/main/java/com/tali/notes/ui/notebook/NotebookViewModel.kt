@@ -789,9 +789,10 @@ class NotebookViewModel(app: Application, val notebookId: String) : AndroidViewM
 
   /**
    * The PDF for [layout] at [quality]. Each one is made once and kept until the notebook changes,
-   * so the size the export dialog shows is the file that is then shared or saved.
+   * so the size the export dialog shows is the file that is then shared or saved. [only]: just those
+   * pages (from 0), or every page when null.
    */
-  suspend fun exportPdf(layout: PdfLayout, quality: PdfQuality): File? =
+  suspend fun exportPdf(layout: PdfLayout, quality: PdfQuality, only: Set<Int>? = null): File? =
     exporting.withLock {
       val doc = document ?: return@withLock null
       val m = meta.value
@@ -800,14 +801,15 @@ class NotebookViewModel(app: Application, val notebookId: String) : AndroidViewM
       val dark = m?.dark == true
       val custom = customPaperOf(m, settings.value)
       val landscape = m?.landscape == true
-      val key = listOf(layout, quality, revision, pages, paper, dark, custom, m?.title, settings.value.pageGuides, landscape, m?.pageAspect, settings.value.paperLineWeight, settings.value.paperWeights, settings.value.paperLooks).joinToString("|")
+      val picked = only?.sorted()?.joinToString(",")
+      val key = listOf(layout, quality, picked, revision, pages, paper, dark, custom, m?.title, settings.value.pageGuides, landscape, m?.pageAspect, settings.value.paperLineWeight, settings.value.paperWeights, settings.value.paperLooks).joinToString("|")
       exported[key]?.takeIf { it.exists() }?.let { return@withLock it }
       val items = doc.all.toList()
       val title = (m?.title ?: tr(R.string.notebook)).replace(Regex("[^\\p{L}\\p{N} _-]"), "").ifBlank { tr(R.string.notebook) }
       withContext(Dispatchers.Default) {
         // One folder per choice, so the file she shares is still called after the notebook.
-        val out = File(File(File(getApplication<Application>().cacheDir, "exports"), "${layout.name}-${quality.name}"), "$title.pdf")
-        runCatching { Exporter.pdf(items, paper, layout, out, repo.images, fixedPages = settings.value.pageGuides, pageCount = pages, dark = dark, custom = custom, quality = quality, landscape = landscape, inkBetweenPages = settings.value.inkBetweenPages, pageAspect = m?.pageAspect) }.map { out }.getOrNull()
+        val out = File(File(File(getApplication<Application>().cacheDir, "exports"), "${layout.name}-${quality.name}" + if (picked == null) "" else "-${picked.hashCode().toUInt()}"), "$title.pdf")
+        runCatching { Exporter.pdf(items, paper, layout, out, repo.images, fixedPages = settings.value.pageGuides, pageCount = pages, dark = dark, custom = custom, quality = quality, landscape = landscape, inkBetweenPages = settings.value.inkBetweenPages, pageAspect = m?.pageAspect, only = only) }.map { out }.getOrNull()
       }?.also { exported[key] = it }
     }
 }
