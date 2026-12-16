@@ -53,9 +53,12 @@ internal fun conflictId(notebook: String, version: Long): String = UUID.nameUUID
 internal fun copiedItemId(copy: String, item: String): String = UUID.nameUUIDFromBytes("$copy:$item".encodeToByteArray()).toString()
 
 /** A name ending in "(conflict)" or "(conflict 2)", in any of the app's languages. */
-private val conflictMark by lazy {
-  val words = AppLanguage.available.map { inLanguage(it, R.string.n_conflict).substringAfter('(').substringBefore(')') }
-  Regex("""^(.*\S)\s*\((?:${words.joinToString("|") { Regex.escape(it) }})(?: \d+)?\)$""")
+private val conflictMark by lazy { bracketMark(R.string.n_conflict) }
+
+/** A name ending in the bracketed word of [id] ("%1$s (conflict)"), numbered or not, in any of the app's languages. */
+internal fun bracketMark(id: Int): Regex {
+  val words = AppLanguage.available.map { inLanguage(it, id).substringAfter('(').substringBefore(')') }
+  return Regex("""^(.*\S)\s*\((?:${words.joinToString("|") { Regex.escape(it) }})(?: \d+)?\)$""")
 }
 
 /** Whether [name] is that of a copy kept from a conflict (its mark is never cut off the name). */

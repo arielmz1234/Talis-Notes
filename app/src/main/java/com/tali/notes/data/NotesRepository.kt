@@ -1116,24 +1116,27 @@ private object SQLiteConflict {
   const val REPLACE = android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE
 }
 
+/** A name ending in "(copy)" or "(copy 2)", in any of the app's languages. */
+private val copyMark by lazy { bracketMark(R.string.n_copy) }
+
 /**
- * [name], or "[name] (1)", "(2)"… whichever is first free among [taken] (ignoring case and spaces
- * at the ends). A name that already ends in a number in brackets counts on from its stem.
- */
-/**
- * A copy's name (English, like every name the app makes up): "Lecture 3 (copy)", or "(copy 2)",
- * "(copy 3)"… when that's taken. A copy of a copy counts on from the original's name.
+ * A duplicate's name in the app's language: "Lecture 3 (copy)", or "(copy 2)", "(copy 3)"… when
+ * that's taken. A copy of a copy counts on from the original's name.
  */
 fun copyName(name: String, taken: Collection<String>): String {
   val used = taken.map { it.trim().lowercase() }.toSet()
   val base = name.trim().ifEmpty { com.tali.notes.english(R.string.untitled) }
-  val stem = Regex("""^(.*\S)\s*\(copy(?: \d+)?\)$""").find(base)?.groupValues?.get(1) ?: base
-  if ("$stem (copy)".lowercase() !in used) return "$stem (copy)"
+  val stem = copyMark.find(base)?.groupValues?.get(1) ?: base
+  var title = tr(R.string.n_copy, stem)
   var n = 2
-  while ("${stem.lowercase()} (copy $n)" in used) n++
-  return "$stem (copy $n)"
+  while (title.lowercase() in used) title = tr(R.string.n_copy_n, stem, n++)
+  return title
 }
 
+/**
+ * [name], or "[name] (1)", "(2)"… whichever is first free among [taken] (ignoring case and spaces
+ * at the ends). A name that already ends in a number in brackets counts on from its stem.
+ */
 fun numberedName(name: String, taken: Collection<String>): String {
   val used = taken.map { it.trim().lowercase() }.toSet()
   val base = name.trim().ifEmpty { com.tali.notes.english(R.string.untitled) }

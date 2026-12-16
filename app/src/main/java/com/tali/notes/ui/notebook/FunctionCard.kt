@@ -116,7 +116,7 @@ class FunctionEdit(val itemId: String? = null, text: String = "") {
 /** One key of the card's keyboard: what's written on it ([sign], in [MathText]'s writing, or an [icon]) and what it does. */
 private class FnKey(val sign: String, val name: String = sign, val icon: ImageVector? = null, val nameRes: Int? = null, val draws: Boolean = false, val repeats: Boolean = false, val row: MathRow = MathRow.of(sign), val press: MathEditor.() -> Unit)
 
-private enum class FnTab(val label: String) { NUMBERS("123"), FUNCTIONS("f(x)"), LETTERS("ABC") }
+private enum class FnTab(val label: String) { NUMBERS("123"), FUNCTIONS("f(x)") }
 
 private fun typed(s: String) = FnKey(s) { type(s) }
 
@@ -156,10 +156,6 @@ private val FUNCTIONS_RIGHT =
     listOf(FnKey("(", "( )") { brackets() }, typed(")"), typed("+"), BACKSPACE),
     listOf(FnKey("x^{}", "xⁿ") { power() }, LEFT, RIGHT, DRAW),
   )
-private val LETTERS =
-  listOf("qwertyuiop", "asdfghjkl", "zxcvbnm").map { row -> row.map { typed(it.toString()) } }.let { (a, b, c) ->
-    listOf(a, b, c + BACKSPACE, listOf(FnKey("(", "( )") { brackets() }, typed(")"), typed("="), typed(","), LEFT, RIGHT, DRAW))
-  }
 
 /**
  * Typing a function: the function in real math writing (tap it to move the cursor; powers, roots and
@@ -232,7 +228,7 @@ internal fun FunctionCard(edit: FunctionEdit, onDismiss: () -> Unit, onDraw: (St
       }
       Spacer(Modifier.height(if (short) 0.dp else 8.dp))
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Segmented(FnTab.entries.toList(), tab, { it.label }, { tab = it }, Modifier.width(if (phone && !short) 200.dp else 260.dp))
+        Segmented(FnTab.entries.toList(), tab, { it.label }, { tab = it }, Modifier.width(if (phone && !short) 150.dp else 190.dp))
         Spacer(Modifier.weight(1f))
         if (short) {
           QuietButton(stringResource(R.string.cancel), onClick = onDismiss)
@@ -252,7 +248,6 @@ internal fun FunctionCard(edit: FunctionEdit, onDismiss: () -> Unit, onDraw: (St
         when (t) {
           FnTab.NUMBERS -> TwoBlocks(NUMBERS_LEFT, 4f, NUMBERS_RIGHT, 5f, keyHeight, ::act, scope)
           FnTab.FUNCTIONS -> TwoBlocks(FUNCTIONS_LEFT, 4.5f, FUNCTIONS_RIGHT, 4.5f, keyHeight, ::act, scope)
-          FnTab.LETTERS -> KeyBlock(LETTERS, Modifier.fillMaxWidth(), keyHeight, ::act, scope, across = 10)
         }
       }
       if (!short) {
@@ -405,17 +400,14 @@ private fun TwoBlocks(left: List<List<FnKey>>, leftWeight: Float, right: List<Li
   }
 }
 
-/** Rows of keys; with [across], every key is a share of that many (the letters' rows differ in length and sit centred). */
+/** Rows of keys sharing the width. */
 @Composable
-private fun KeyBlock(rows: List<List<FnKey>>, modifier: Modifier, height: Dp, act: (FnKey) -> Unit, scope: kotlinx.coroutines.CoroutineScope, across: Int? = null) {
+private fun KeyBlock(rows: List<List<FnKey>>, modifier: Modifier, height: Dp, act: (FnKey) -> Unit, scope: kotlinx.coroutines.CoroutineScope) {
   val gap = if (LocalConfiguration.current.screenWidthDp < PHONE_DP) 4.dp else 6.dp
   Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
-    rows.forEachIndexed { r, row ->
+    rows.forEach { row ->
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-        val spare = if (across != null && r < rows.lastIndex) across - row.size else 0
-        if (spare > 0) Spacer(Modifier.weight(spare / 2f))
         row.forEach { key -> KeyCap(key, Modifier.weight(1f).height(height), act, scope) }
-        if (spare > 0) Spacer(Modifier.weight(spare / 2f))
       }
     }
   }

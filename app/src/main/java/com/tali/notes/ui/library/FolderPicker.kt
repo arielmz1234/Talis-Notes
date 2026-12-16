@@ -5,10 +5,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,9 +37,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,11 +91,14 @@ private val ROW = 44
  * Choosing a folder, the one way it's done in the app: *No folder* first, then her folders in their
  * own order, each folder's folders set in under it, with one highlight that glides to the choice.
  * The new-notebook card drops it down from a button ([FolderButton]); adding and saving a file show
- * it right in their card.
+ * it right in their card. A folder with folders in it has an arrow that folds them away, as in the
+ * side menu; folding away the chosen one chooses the folder it's in ([onFoldedTo]), so what's lit is
+ * always where it goes.
  */
 @Composable
-internal fun FolderList(folders: List<Folder>, chosen: String?, modifier: Modifier = Modifier, onChoose: (String?) -> Unit) {
+internal fun FolderList(folders: List<Folder>, chosen: String?, modifier: Modifier = Modifier, onFoldedTo: ((String?) -> Unit)? = null, onChoose: (String?) -> Unit) {
   val c = Tali.colors
+  var folded by rememberSaveable { mutableStateOf(setOf<String>()) }
   val rows = remember(folders) { listOf<Pair<Folder?, Int>>(null to 0) + folderTree(folders) }
   val at = rows.indexOfFirst { it.first?.id == chosen }.coerceAtLeast(0)
   val glide = rememberSlidingSelection()
@@ -103,7 +110,13 @@ internal fun FolderList(folders: List<Folder>, chosen: String?, modifier: Modifi
     modifier.verticalScroll(scroll)
       .slidingHighlight(glide, chosen ?: NO_FOLDER, SolidColor(lerp(c.accentSoft, c.accent, if (c.isDark) 0.2f else 0.08f)), 13.dp)
   ) {
-    rows.forEachIndexed { i, (folder, depth) ->
+    rows.forEachIndexed { i, (folder, depth) -> key(folder?.id) {
+      val inSight = folder == null || folderPath(folders, folder.parentId).none { it.id in folded }
+      AnimatedVisibility(
+        inSight,
+        enter = fadeIn(tween(200, easing = EaseOutStrong)) + expandVertically(tween(240, easing = EaseOutStrong), expandFrom = Alignment.Top),
+        exit = fadeOut(tween(110)) + shrinkVertically(tween(180, easing = EaseOutStrong), shrinkTowards = Alignment.Top),
+      ) {
       // Rows drift up into place one after another; the far ones come together.
       val shown = remember { Animatable(0f) }
       LaunchedEffect(Unit) {
@@ -130,8 +143,29 @@ internal fun FolderList(folders: List<Folder>, chosen: String?, modifier: Modifi
         Text(folder?.name ?: stringResource(R.string.no_folder), style = MaterialTheme.typography.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
           // Beside its icon whatever language the name is in.
           textAlign = if (LocalLayoutDirection.current == LayoutDirection.Ltr) TextAlign.Left else TextAlign.Right, modifier = Modifier.weight(1f))
+        if (folder != null && folders.any { it.parentId == folder.id }) {
+          val open = folder.id !in folded
+          FoldArrow(open) {
+            folded = if (open) folded + folder.id else folded - folder.id
+            if (open && chosen != null && chosen in descendants(folders, folder.id)) (onFoldedTo ?: onChoose)(folder.id)
+          }
+        }
       }
-    }
+      }
+    } }
+  }
+}
+
+/** Folds or unfolds the folders inside one: pointing down while they show, at its name's far side when folded. */
+@Composable
+private fun FoldArrow(open: Boolean, onFold: () -> Unit) {
+  val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
+  val turn by animateFloatAsState(if (open) 0f else if (ltr) -90f else 90f, tween(200, easing = EaseOutStrong), label = "fold")
+  Box(
+    Modifier.size(width = 40.dp, height = ROW.dp).clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onFold),
+    contentAlignment = Alignment.Center,
+  ) {
+    Icon(Icons.Outlined.KeyboardArrowDown, stringResource(if (open) R.string.fold else R.string.unfold), tint = Tali.colors.inkMuted, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = turn })
   }
 }
 
@@ -162,7 +196,7 @@ internal fun FolderButton(folders: List<Folder>, chosen: String?, modifier: Modi
       Icon(Icons.Outlined.KeyboardArrowDown, null, tint = c.inkMuted, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = turn })
     }
     FolderDrop(open, onDismiss = { open = false }) { room ->
-      FolderList(folders, chosen, Modifier.heightIn(max = minOf(room, (ROW * 7 + ROW / 2).dp))) {
+      FolderList(folders, chosen, Modifier.heightIn(max = minOf(room, (ROW * 7 + ROW / 2).dp)), onFoldedTo = onChoose) {
         onChoose(it)
         // A moment to see the highlight reach it.
         scope.launch {
@@ -207,12 +241,12 @@ private fun FolderDrop(open: Boolean, onDismiss: () -> Unit, content: @Composabl
   }
 }
 
-/** After picking files with + › File: which folder they go into. */
+/** Anything added to the library (files, pictures, photos just taken, files from other apps): which folder it goes into. [outside]: a tap beside the card closes it too. */
 @Composable
-internal fun AddToFolderDialog(words: String, folders: List<Folder>, onDismiss: () -> Unit, onAdd: (String?) -> Unit) {
+internal fun AddToFolderDialog(words: String, folders: List<Folder>, onDismiss: () -> Unit, start: String? = null, outside: Boolean = true, onAdd: (String?) -> Unit) {
   val c = Tali.colors
-  var folder by remember { mutableStateOf<String?>(null) }
-  DialogCard(onDismiss, width = 460) {
+  var folder by remember { mutableStateOf(start) }
+  DialogCard(if (outside) onDismiss else ({}), width = 460) {
     Text(words, style = MaterialTheme.typography.titleLarge, color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
     Spacer(Modifier.height(14.dp))
     FolderBox(folders, folder) { folder = it }
@@ -230,6 +264,6 @@ internal fun androidx.compose.foundation.layout.ColumnScope.FolderBox(folders: L
   // A phone on its side scrolls the whole card: a shorter list there.
   val whole = LocalWholeCard.current
   Box((if (whole) Modifier else Modifier.weight(1f, fill = false)).clip(RoundedCornerShape(17.dp)).background(Tali.colors.sunken.copy(alpha = 0.55f)).padding(5.dp)) {
-    FolderList(folders, chosen, Modifier.heightIn(max = (ROW * (if (whole) 3 else 6) + ROW / 2).dp), onChoose)
+    FolderList(folders, chosen, Modifier.heightIn(max = (ROW * (if (whole) 3 else 6) + ROW / 2).dp), onChoose = onChoose)
   }
 }

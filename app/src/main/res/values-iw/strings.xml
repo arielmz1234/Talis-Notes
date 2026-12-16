@@ -884,6 +884,10 @@
     <string name="choose_a_folder">בחירת תיקייה</string>
     <string name="where_should_n_go">לאן לשמור את “%1$s”?</string>
     <string name="where_should_n_files_go">לאן לשמור את %1$d הקבצים?</string>
+    <string name="where_should_picture_go">לאן לשמור את התמונה?</string>
+    <string name="where_should_n_pictures_go">לאן לשמור את %1$d התמונות?</string>
+    <string name="n_copy">%1$s (עותק)</string>
+    <string name="n_copy_n">%1$s (עותק %2$d)</string>
     <string name="add_here">הוספה</string>
     <string name="n_conflict">%1$s (התנגשות)</string>
     <string name="n_conflict_n">%1$s (התנגשות %2$d)</string>

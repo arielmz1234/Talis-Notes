@@ -193,11 +193,19 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
    */
   fun addFiles(uris: List<android.net.Uri>) {
     // No folders: nothing to choose.
-    if (folders.value.isEmpty()) addFiles(uris, null) else filesToPlace.value = uris
+    if (folders.value.isEmpty()) addFiles(uris, null) else toPlace.value = ToPlace(uris)
   }
 
-  /** Files picked with + › File, waiting for her to choose their folder. */
-  val filesToPlace = MutableStateFlow<List<android.net.Uri>>(emptyList())
+  /** What's picked or photographed and waits for her to choose its folder. [pictures]: from Photo or the camera; [taken]: just taken, so it's nowhere else yet. */
+  data class ToPlace(val uris: List<android.net.Uri>, val pictures: Boolean = false, val taken: Boolean = false)
+
+  val toPlace = MutableStateFlow<ToPlace?>(null)
+
+  /** The folder is chosen: adds what was waiting. */
+  fun place(what: ToPlace, folder: String?) {
+    toPlace.value = null
+    if (what.pictures) addPhotos(what.uris, folder) else addFiles(what.uris, folder)
+  }
 
   /** A picked file's name without its ending, for the card that asks where it goes. */
   fun nameOf(uri: android.net.Uri): String? = com.tali.notes.Incoming.nameOf(getApplication<Application>(), uri)?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
@@ -246,13 +254,19 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     }
   }
 
-  /** Pictures from + › Photo: one Picture item, a picture on each page. */
-  fun addPhotos(uris: List<android.net.Uri>) {
+  /** Pictures from + › Photo or the camera ([taken]), once she has said which folder. */
+  fun addPhotos(uris: List<android.net.Uri>, taken: Boolean) {
+    if (uris.isEmpty()) return
+    if (folders.value.isEmpty()) addPhotos(uris, null) else toPlace.value = ToPlace(uris, pictures = true, taken = taken)
+  }
+
+  /** One Picture item, a picture on each page. */
+  private fun addPhotos(uris: List<android.net.Uri>, folder: String?) {
     val app = getApplication<Application>().talisApp
     if (uris.isEmpty()) return
     run {
       adding.value = Adding(com.tali.notes.later(R.string.adding_pictures), busy = true)
-      com.tali.notes.Imports.pictures(app, uris, folder())
+      com.tali.notes.Imports.pictures(app, uris, folder)
     }
   }
 

@@ -582,7 +582,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                 AddButton(
                   onNotebook = { creating = true },
                   onFiles = vm::addFiles,
-                  onPhotos = vm::addPhotos,
+                  onPhotos = { uris, taken -> vm.addPhotos(uris, taken) },
                   // A phone on its side: the heading slides up until this row is at the top, so the
                   // whole card shows under the +.
                   onOpen = { if (short) headerScope.launch { header.reveal(actionsTop()) } },
@@ -810,18 +810,26 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       vm.create(it, onOpen)
     }
   }
-  // + › File: which folder it goes into, No folder to start with.
-  val placing by vm.filesToPlace.collectAsState()
-  if (placing.isNotEmpty()) {
-    val name = remember(placing) { placing.singleOrNull()?.let(vm::nameOf) }
+  // Files, pictures and photos: which folder they go into. Pictures start on the folder that's open.
+  val placing by vm.toPlace.collectAsState()
+  placing?.let { what ->
+    val n = what.uris.size
+    val name = remember(what) { if (what.pictures) null else what.uris.singleOrNull()?.let(vm::nameOf) }
     AddToFolderDialog(
-      words = if (name != null) stringResource(R.string.where_should_n_go, name) else if (placing.size == 1) stringResource(R.string.choose_a_folder) else stringResource(R.string.where_should_n_files_go, placing.size),
+      words =
+        when {
+          what.pictures -> if (n == 1) stringResource(R.string.where_should_picture_go) else stringResource(R.string.where_should_n_pictures_go, n)
+          name != null -> stringResource(R.string.where_should_n_go, name)
+          n == 1 -> stringResource(R.string.choose_a_folder)
+          else -> stringResource(R.string.where_should_n_files_go, n)
+        },
       folders = folders,
-      onDismiss = { vm.filesToPlace.value = emptyList() },
+      onDismiss = { vm.toPlace.value = null },
+      start = remember(what) { if (what.pictures) vm.folder() else null },
+      // Photos just taken aren't kept anywhere yet: a stray tap doesn't throw them away.
+      outside = !what.taken,
     ) { folder ->
-      val files = placing
-      vm.filesToPlace.value = emptyList()
-      vm.addFiles(files, folder)
+      vm.place(what, folder)
     }
   }
   editing?.let { nb ->

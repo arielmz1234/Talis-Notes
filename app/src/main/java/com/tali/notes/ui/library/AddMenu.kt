@@ -81,7 +81,8 @@ import kotlinx.coroutines.delay
 fun AddButton(
   onNotebook: () -> Unit,
   onFiles: (List<Uri>) -> Unit,
-  onPhotos: (List<Uri>) -> Unit,
+  /** Pictures, and whether they were just taken with the camera. */
+  onPhotos: (List<Uri>, Boolean) -> Unit,
   /** Told when the card opens, so a short screen can make room for it. */
   onOpen: () -> Unit = {},
 ) {
@@ -89,7 +90,7 @@ fun AddButton(
   var open by remember { mutableStateOf(false) }
   androidx.compose.runtime.LaunchedEffect(open) { if (open) onOpen() }
   val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) onFiles(it) }
-  val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PHOTOS)) { if (it.isNotEmpty()) onPhotos(it) }
+  val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PHOTOS)) { if (it.isNotEmpty()) onPhotos(it, false) }
   // Our own camera screen, for photos.
   var camera by remember { mutableStateOf(false) }
   if (camera) {
@@ -97,7 +98,7 @@ fun AddButton(
       onClose = { camera = false },
       onSave = { uris ->
         camera = false
-        if (uris.isNotEmpty()) onPhotos(uris)
+        if (uris.isNotEmpty()) onPhotos(uris, true)
       },
     )
   }

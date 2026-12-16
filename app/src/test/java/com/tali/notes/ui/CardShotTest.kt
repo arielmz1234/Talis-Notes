@@ -2,9 +2,13 @@ package com.tali.notes.ui
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.tali.notes.data.AppSettings
 import com.tali.notes.data.Folder
 import com.tali.notes.theme.TaliTheme
@@ -13,6 +17,7 @@ import com.tali.notes.ui.library.NewNotebookDialog
 import com.tali.notes.ui.notebook.FunctionCard
 import com.tali.notes.ui.notebook.FunctionEdit
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,11 +63,29 @@ class CardShotTest {
   private fun notebookCard() =
     NewNotebookDialog(AppSettings(), folders = folders, startFolder = "b", defaultCover = 0xFF9B6BF2.toInt(), onDismiss = {}, importImage = { null }, onAddPaper = {}, onRemovePaper = {}, onCreate = {})
 
-  @Test fun file() = shot("file") { AddToFolderDialog("Where should “Lecture 4” go?", folders, {}, {}) }
+  @Test fun file() = shot("file") { AddToFolderDialog("Where should “Lecture 4” go?", folders, {}) {} }
 
-  @Test fun fileDark() = shot("file-dark", dark = true) { AddToFolderDialog("Where should “Lecture 4” go?", folders, {}, {}) }
+  /** The arrow folds a folder away; the one chosen inside it gives way to the folder itself. */
+  @Test fun folding() {
+    var added: String? = "none"
+    shot("file-unfolded") { AddToFolderDialog("Where should this picture go?", folders, {}, start = "b") { added = it } }
+    rule.onNodeWithText("Statics").assertIsDisplayed()
+    rule.onNodeWithContentDescription("Fold").performClick()
+    rule.mainClock.advanceTimeBy(900)
+    rule.waitForIdle()
+    rule.onNode(isDialog()).captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, File("build/cards/file-folded.png").outputStream())
+    rule.onNodeWithText("Statics").assertDoesNotExist()
+    rule.onNodeWithText("Math").assertIsDisplayed()
+    rule.onNodeWithText("Add").performClick()
+    assertEquals("a", added)
+    rule.onNodeWithContentDescription("Unfold").performClick()
+    rule.mainClock.advanceTimeBy(900)
+    rule.onNodeWithText("Statics").assertIsDisplayed()
+  }
 
-  @Test @Config(qualifiers = "iw-$SIDEWAYS") fun fileHebrewSideways() = shot("file-hebrew-sideways") { AddToFolderDialog("לאן להוסיף?", folders, {}, {}) }
+  @Test fun fileDark() = shot("file-dark", dark = true) { AddToFolderDialog("Where should “Lecture 4” go?", folders, {}) {} }
+
+  @Test @Config(qualifiers = "iw-$SIDEWAYS") fun fileHebrewSideways() = shot("file-hebrew-sideways") { AddToFolderDialog("לאן להוסיף?", folders, {}) {} }
 }
 
 private const val TABLET = "w1280dp-h800dp-land-mdpi"

@@ -883,6 +883,10 @@
     <string name="choose_a_folder">Choisissez un dossier</string>
     <string name="where_should_n_go">Où ranger « %1$s » ?</string>
     <string name="where_should_n_files_go">Où ranger ces %1$d fichiers ?</string>
+    <string name="where_should_picture_go">Où ranger cette image ?</string>
+    <string name="where_should_n_pictures_go">Où ranger ces %1$d images ?</string>
+    <string name="n_copy">%1$s (copie)</string>
+    <string name="n_copy_n">%1$s (copie %2$d)</string>
     <string name="add_here">Ajouter</string>
     <string name="n_conflict">%1$s (conflit)</string>
     <string name="n_conflict_n">%1$s (conflit %2$d)</string>
