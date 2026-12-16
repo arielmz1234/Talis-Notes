@@ -31,12 +31,17 @@ enum English {
 }
 
 extension ConflictNames {
-  /// What a notebook's other version is called, in the app's language, and how to know one named in another of its languages.
+  /// What a notebook's other version and a duplicate are called, in the app's language, and how to know one named in another of its languages.
   static func useAppLanguage() {
+    if let n = inAppLanguage("n_conflict", english: "conflict") { current = n }
+    if let n = inAppLanguage("n_copy", english: "copy") { copies = n }
+  }
+
+  private static func inAppLanguage(_ key: String, english: String) -> ConflictNames? {
     func words(_ bundle: Bundle) -> (String, String) {
       func text(_ key: String) -> String { bundle.localizedString(forKey: key, value: nil, table: nil) }
-      let one = text("n_conflict").replacingOccurrences(of: #"%(1\$)?@"#, with: "%@", options: .regularExpression)
-      let more = text("n_conflict_n").replacingOccurrences(of: #"%(1\$)?@"#, with: "%@", options: .regularExpression)
+      let one = text(key).replacingOccurrences(of: #"%(1\$)?@"#, with: "%@", options: .regularExpression)
+      let more = text(key + "_n").replacingOccurrences(of: #"%(1\$)?@"#, with: "%@", options: .regularExpression)
         .replacingOccurrences(of: #"%(2\$)?l{0,2}[du]"#, with: "%#", options: .regularExpression)
       return (one, more)
     }
@@ -47,8 +52,8 @@ extension ConflictNames {
       return String(one[one.index(after: open)...].dropLast())
     }
     let (one, more) = words(.main)
-    guard one.contains("%@"), more.contains("%@"), more.contains("%#") else { return }
-    current = ConflictNames(one: one, more: more, words: Array(Set(marks + ["conflict"])))
+    guard one.contains("%@"), more.contains("%@"), more.contains("%#") else { return nil }
+    return ConflictNames(one: one, more: more, words: Array(Set(marks + [english])))
   }
 }
 

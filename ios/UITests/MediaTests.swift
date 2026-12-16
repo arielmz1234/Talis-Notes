@@ -283,6 +283,8 @@ extension MediaTests {
     app.buttons["add-camera"].firstMatch.tap()
     settle()
     app.buttons["cam-save"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["add-here"].waitForExistence(timeout: 5), "it asks which folder")
+    app.buttons["add-here"].firstMatch.tap()
     let words = app.staticTexts["adding-words"].firstMatch
     XCTAssertTrue(words.waitForExistence(timeout: 5), "the pill shows")
     shot("a1-adding")

@@ -238,10 +238,8 @@ final class Library {
     n.created = nowMillis()
     n.updated = n.created
     try? db.insert(n)
-    for var r in rows {
-      r.id = newId()
-      try? db.put(r, in: n.id)
-    }
+    // Ids of their own; a fill still knows the outline copied with it.
+    for r in db.copyRows(rows, to: n.id) { try? db.put(r, in: n.id) }
     // The copy shows its preview straight away: the original's picture, under the copy's id.
     let thumbs = AppFiles.folders.thumbs
     try? FileManager.default.copyItem(at: thumbs.appendingPathComponent("\(id).png"), to: thumbs.appendingPathComponent("\(n.id).png"))
@@ -446,6 +444,7 @@ final class Library {
   private func seed() {
     let uni = createFolder(name: "Statics", color: Covers.soft[1], parent: nil)
     _ = createFolder(name: "Calculus", color: Covers.soft[4], parent: nil)
+    if ProcessInfo.processInfo.arguments.contains("-nestedFolders") { _ = createFolder(name: "Homework", color: Covers.soft[2], parent: uni.id) }
     if ProcessInfo.processInfo.arguments.contains("-manyFolders") {
       for i in 1...12 { _ = createFolder(name: "Unit \(i)", color: Covers.soft[i % Covers.soft.count], parent: nil) }
       let last = folders.first { $0.name == "Unit 12" }

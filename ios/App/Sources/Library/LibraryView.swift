@@ -16,6 +16,11 @@ enum LibraryDialog: Equatable {
   case deleteFolder(Folder)
   /// Files picked with + › File, waiting for her to choose their folder.
   case placeFiles([URL])
+  /// Pictures from Photo, or [taken] with the camera just now, waiting the same way.
+  case placePhotos([Data], taken: Bool)
+
+  /// Photos just taken aren't kept anywhere yet: a stray tap beside the card doesn't throw them away.
+  var closesOutside: Bool { if case .placePhotos(_, taken: true) = self { false } else { true } }
 
   /// Confirmations add no tint behind them (Android's `dim = false`).
   var dims: Bool {
@@ -191,13 +196,13 @@ struct LibraryView: View {
         for item in items {
           if let d = try? await item.loadTransferable(type: Data.self) { data.append(d) }
         }
-        adding.addPhotos(data, into: lib)
+        place(data, taken: false)
       }
     }
     .fullScreenCover(isPresented: $camera) {
       CameraScreen(onClose: { camera = false }) { photos in
         camera = false
-        adding.addPhotos(photos, into: lib)
+        place(photos, taken: true)
       }
     }
     .overlay(alignment: .bottom) {
@@ -205,7 +210,7 @@ struct LibraryView: View {
     }
     .overlay {
       if let d = dialog {
-        DialogOverlay(dim: d.dims, onClose: { close() }) { card(for: d) }
+        DialogOverlay(dim: d.dims, onClose: { if d.closesOutside { close() } }) { card(for: d) }
       }
     }
     // A hold menu open: the tap that closes it only closes it (HoldTracker).
@@ -311,6 +316,12 @@ struct LibraryView: View {
     withAnimation(.easeOut(duration: 0.16)) { dialog = nil }
   }
 
+  /// Pictures go where she says (no folders: nothing to choose).
+  private func place(_ photos: [Data], taken: Bool) {
+    guard !photos.isEmpty else { return }
+    if lib.folders.isEmpty { adding.addPhotos(photos, folder: nil, into: lib) } else { show(.placePhotos(photos, taken: taken)) }
+  }
+
   @ViewBuilder private func card(for d: LibraryDialog) -> some View {
     switch d {
     case .newNotebook:
@@ -321,9 +332,15 @@ struct LibraryView: View {
         onOpen(n)
       }
     case .placeFiles(let files):
-      AddToFolderCard(files: files, folders: lib.folders, onClose: { close() }) { folder in
+      AddToFolderCard(words: AddToFolderCard.words(files: files), folders: lib.folders, onClose: { close() }) { folder in
         close()
         adding.addFiles(files, folder: folder, into: lib)
+      }
+    case .placePhotos(let photos, _):
+      // They start on the folder that's open.
+      AddToFolderCard(words: AddToFolderCard.words(pictures: photos.count), folders: lib.folders, start: lib.openFolder?.id, onClose: { close() }) { folder in
+        close()
+        adding.addPhotos(photos, folder: folder, into: lib)
       }
     case .backups: BackupCard(onClose: { close() })
     case .settings:

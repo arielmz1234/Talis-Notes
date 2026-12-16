@@ -72,6 +72,12 @@ struct NamesTests {
   @Test func aSecondCopyIsNumbered() {
     #expect(Names.copy("Statics", taken: ["Statics", "statics (copy)", "Statics (copy 2)"]) == "Statics (copy 3)")
   }
+  @Test func aCopyInAnotherLanguage() {
+    let hebrew = ConflictNames(one: "%@ (עותק)", more: "%@ (עותק %#)", words: ["copy", "עותק"])
+    #expect(Names.copy("Statics", taken: ["Statics"], in: hebrew) == "Statics (עותק)")
+    #expect(Names.copy("Statics (copy)", taken: ["Statics", "Statics (copy)"], in: hebrew) == "Statics (עותק)")
+    #expect(Names.copy("Statics (עותק)", taken: ["Statics (עותק)"], in: hebrew) == "Statics (עותק 2)")
+  }
   @Test func aCopyOfACopyCountsOnFromTheOriginal() { #expect(Names.copy("Statics (copy)", taken: ["Statics", "Statics (copy)"]) == "Statics (copy 2)") }
   @Test func theNameItselfWhenFree() { #expect(Names.numbered("New notebook", taken: ["Statics"]) == "New notebook") }
   @Test func theNextNumberWhenTaken() {

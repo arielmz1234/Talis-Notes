@@ -13,6 +13,14 @@ final class Incoming {
   private(set) var opening: String?
   /// A backup opened with the app, waiting for her to say Restore (a copy of it, in the temporary folder).
   private(set) var backup: URL?
+  /// Files that go straight into the library, each waiting for her to choose its folder (the first one is asked about).
+  private(set) var placing: [Placing] = []
+
+  struct Placing: Identifiable {
+    let id = UUID()
+    var url: URL
+    var add: (String?) -> Void
+  }
 
   /// Settings › PDFs from other apps › Add them to my notebooks (off: they open as drafts).
   static var toLibrary: Bool { UserDefaults.standard.bool(forKey: "pdfsToLibrary") }
@@ -40,7 +48,29 @@ final class Incoming {
       backup = url
       return
     }
-    let draft = !Self.toLibrary
+    if Self.toLibrary {
+      if lib.folders.isEmpty { make(url, draft: false, folder: nil, into: lib, then: show) } else {
+        placing.append(Placing(url: url) { [weak self] folder in self?.make(url, draft: false, folder: folder, into: lib, then: show) })
+      }
+    } else {
+      // Just for looking; Save asks where it goes.
+      make(url, draft: true, folder: nil, into: lib, then: show)
+    }
+  }
+
+  func place(_ p: Placing, in folder: String?) {
+    placing.removeAll { $0.id == p.id }
+    p.add(folder)
+  }
+
+  func dropPlacing(_ p: Placing) {
+    placing.removeAll { $0.id == p.id }
+    try? FileManager.default.removeItem(at: p.url.deletingLastPathComponent())
+  }
+
+  private func make(_ url: URL, draft: Bool, folder: String?, into lib: Library, then show: @escaping (NotebookMeta) -> Void) {
+    let isSlides = Self.isPresentation(url)
+    let isPDF = UTType(filenameExtension: url.pathExtension.lowercased())?.conforms(to: .pdf) == true
     Task {
       defer {
         opening = nil
@@ -49,7 +79,7 @@ final class Incoming {
       if isSlides {
         opening = L("opening_presentation")
         do {
-          show(try await lib.importSlides(url, draft: draft, progress: { done, total in self.opening = L("adding_slides_n_of_n", done, total) }))
+          show(try await lib.importSlides(url, folder: folder, draft: draft, progress: { done, total in self.opening = L("adding_slides_n_of_n", done, total) }))
         } catch Library.ImportError.message(let m) {
           // Shown for a moment in the pill, then it goes.
           opening = m
@@ -57,10 +87,10 @@ final class Incoming {
         } catch {}
       } else if isPDF {
         opening = L("opening_pdf")
-        if let n = try? await lib.importPDF(url, draft: draft, progress: { done, total in self.opening = L("adding_pages_n_of_n", done, total) }) { show(n) }
+        if let n = try? await lib.importPDF(url, folder: folder, draft: draft, progress: { done, total in self.opening = L("adding_pages_n_of_n", done, total) }) { show(n) }
       } else {
         opening = L("adding_pictures")
-        if let n = await lib.importPictures([url], draft: draft) { show(n) }
+        if let n = await lib.importPictures([url], folder: folder, draft: draft) { show(n) }
       }
     }
   }

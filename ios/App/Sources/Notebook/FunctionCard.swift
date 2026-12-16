@@ -84,10 +84,6 @@ private struct FnKey {
     [brackets, typed(")"), typed("+"), backspace],
     [power, left, right, draw],
   ]
-  static let letters: [[FnKey]] = {
-    let rows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"].map { $0.map { typed(String($0)) } }
-    return [rows[0], rows[1], rows[2] + [backspace], [brackets, typed(")"), typed("="), typed(","), left, right, draw]]
-  }()
 
   /// What a character typed on a real keyboard does.
   static func fromKeyboard(_ c: Character) -> FnKey? {
@@ -118,13 +114,12 @@ struct FunctionCard: View {
   @FocusState private var focused: Bool
 
   private enum Tab: Hashable {
-    case numbers, functions, letters
+    case numbers, functions
 
     var label: String {
       switch self {
       case .numbers: "123"
       case .functions: "f(x)"
-      case .letters: "ABC"
       }
     }
   }
@@ -163,7 +158,7 @@ struct FunctionCard: View {
       }
       Spacer().frame(height: short ? 0 : 8)
       HStack(spacing: 8) {
-        Segmented(options: [Tab.numbers, .functions, .letters], selected: $tab, label: \.label).frame(width: phone && !short ? 200 : 260)
+        Segmented(options: [Tab.numbers, .functions], selected: $tab, label: \.label).frame(width: phone && !short ? 150 : 190)
         Spacer(minLength: 8)
         if short {
           Button(L("cancel"), action: onClose).buttonStyle(QuietButtonStyle())
@@ -183,7 +178,6 @@ struct FunctionCard: View {
         switch tab {
         case .numbers: blocks(FnKey.numbersLeft, 4, FnKey.numbersRight, 5, height).transition(.opacity)
         case .functions: blocks(FnKey.functionsLeft, 4.5, FnKey.functionsRight, 4.5, height).transition(.opacity)
-        case .letters: KeyBlock(rows: FnKey.letters, height: height, across: 10, act: act).transition(.opacity)
         }
       }
       if !short {
@@ -397,22 +391,18 @@ private struct ShareRow: SwiftUI.Layout {
   }
 }
 
-/// Rows of keys; with [across], every key is a share of that many (the letters' rows differ in length and sit centred).
+/// Rows of keys sharing the width.
 private struct KeyBlock: View {
   var rows: [[FnKey]]
   var height: CGFloat
-  var across: Int?
   var act: (FnKey) -> Void
 
   var body: some View {
     let gap: CGFloat = PhoneWriting.onPhone ? 4 : 6
     VStack(spacing: gap) {
-      ForEach(Array(rows.enumerated()), id: \.offset) { r, row in
-        let spare = across.map { r < rows.count - 1 ? CGFloat($0 - row.count) / 2 : 0 } ?? 0
-        ShareRow(weights: (spare > 0 ? [spare] : []) + row.map { _ in 1 } + (spare > 0 ? [spare] : []), gap: gap) {
-          if spare > 0 { Color.clear.frame(height: 1) }
+      ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+        ShareRow(weights: row.map { _ in 1 }, gap: gap) {
           ForEach(Array(row.enumerated()), id: \.offset) { _, key in KeyCap(key: key, act: act).frame(height: height) }
-          if spare > 0 { Color.clear.frame(height: 1) }
         }
       }
     }

@@ -101,11 +101,11 @@ final class AddingModel {
   }
 
   /// Photos from + › Photo or the camera: one Picture item, a picture on each page.
-  func addPhotos(_ data: [Data], into lib: Library) {
+  func addPhotos(_ data: [Data], folder: String?, into lib: Library) {
     guard !data.isEmpty else { return }
     run {
       self.state = State(words: L("adding_pictures"), busy: true)
-      return await lib.importPictures(data: data, folder: lib.openFolder?.id)
+      return await lib.importPictures(data: data, folder: folder)
     }
   }
 

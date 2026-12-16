@@ -142,19 +142,10 @@ public enum Names {
     return "\(stem) (\(n))"
   }
 
-  /// A duplicate's name (Android's `copyName`): "[name] (copy)", or "(copy 2)", "(copy 3)"… when
-  /// that's taken among [taken]. A copy of a copy counts on from the original's name.
-  public static func copy(_ name: String, taken: some Collection<String>, untitled: String = "Untitled") -> String {
-    let used = Set(taken.map { $0.trimmingCharacters(in: .whitespaces).lowercased() })
-    var stem = name.trimmingCharacters(in: .whitespaces)
-    if stem.isEmpty { stem = untitled }
-    if let m = stem.range(of: #"\s*\(copy( \d+)?\)$"#, options: .regularExpression), m.lowerBound > stem.startIndex {
-      stem = String(stem[..<m.lowerBound])
-    }
-    if !used.contains("\(stem.lowercased()) (copy)") { return "\(stem) (copy)" }
-    var n = 2
-    while used.contains("\(stem.lowercased()) (copy \(n))") { n += 1 }
-    return "\(stem) (copy \(n))"
+  /// A duplicate's name in the app's language (Android's `copyName`): "[name] (copy)", or "(copy 2)",
+  /// "(copy 3)"… when that's taken among [taken]. A copy of a copy counts on from the original's name.
+  public static func copy(_ name: String, taken: some Collection<String>, untitled: String = "Untitled", in names: ConflictNames = .copies) -> String {
+    names.name(name.trimmingCharacters(in: .whitespaces).isEmpty ? untitled : name, taken: Array(taken))
   }
 
   /// Compares names the way people read them: ignoring case, and "Notebook 2" before "Notebook 10".

@@ -75,6 +75,69 @@ final class UpdateTests: ShotCase {
     shot("folder-3-chosen")
   }
 
+  /// A photo just taken asks where it goes; the arrow folds a folder's folders away, and what's lit is where it goes.
+  func testAPhotoAsksForItsFolder() {
+    let app = start(["-cameraPicture", "-nestedFolders"])
+    app.buttons["add"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["add-camera"].waitForExistence(timeout: 8))
+    app.buttons["add-camera"].firstMatch.tap()
+    settle()
+    app.buttons["cam-save"].firstMatch.tap()
+    let homework = app.buttons["folder-choice-Homework"].firstMatch, statics = app.buttons["folder-choice-Statics"].firstMatch
+    XCTAssertTrue(homework.waitForExistence(timeout: 5), "it asks which folder")
+    settle()
+    homework.tap()
+    settle()
+    XCTAssertTrue(homework.isSelected)
+    shot("photo-1-folder")
+    app.buttons["folder-fold-Statics"].firstMatch.tap()
+    settle()
+    XCTAssertFalse(homework.exists, "folded away")
+    XCTAssertTrue(statics.isSelected, "the folder it was in is chosen now")
+    shot("photo-2-folded")
+    app.buttons["folder-fold-Statics"].firstMatch.tap()
+    XCTAssertTrue(homework.waitForExistence(timeout: 3), "and unfolds")
+    settle()
+    homework.tap()
+    // Beside the card: a photo just taken isn't thrown away.
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+    settle()
+    XCTAssertTrue(homework.exists)
+    app.buttons["add-here"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["adding-open"].waitForExistence(timeout: 10), "Added, with Open")
+    shot("photo-3-added")
+  }
+
+  /// The new-notebook card's list folds without closing.
+  func testFoldingInTheNewNotebookCard() {
+    let app = start(["-nestedFolders"])
+    newNotebookCard(app)
+    let button = app.buttons["folder-button"].firstMatch
+    button.tap()
+    let homework = app.buttons["folder-choice-Homework"].firstMatch
+    XCTAssertTrue(homework.waitForExistence(timeout: 3))
+    settle()
+    shot("fold-1-list")
+    app.buttons["folder-fold-Statics"].firstMatch.tap()
+    settle()
+    XCTAssertFalse(homework.exists)
+    XCTAssertTrue(app.buttons["folder-choice-Statics"].exists, "the list stays open")
+    XCTAssertEqual(button.value as? String, "No folder")
+  }
+
+  /// With *Add them to my notebooks* on, a file opened from another app asks for its folder first.
+  func testAFileFromAnotherAppAsksForItsFolder() {
+    let app = start(["-pdfsToLibrary", "YES", "-openURL", "Lecture slides.pdf"])
+    let calculus = app.buttons["folder-choice-Calculus"].firstMatch
+    XCTAssertTrue(calculus.waitForExistence(timeout: 8), "it asks which folder")
+    settle()
+    shot("file-1-folder")
+    calculus.tap()
+    app.buttons["add-here"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: 10), "then it opens")
+    XCTAssertFalse(app.buttons["draft-save"].exists, "already kept")
+  }
+
   func testFunctions() {
     let app = start()
     openNotebook(app)
@@ -93,6 +156,7 @@ final class UpdateTests: ShotCase {
     own.tap()
     let draw = app.buttons["function-draw"].firstMatch
     XCTAssertTrue(draw.waitForExistence(timeout: 4), "the function card opens")
+    XCTAssertFalse(app.buttons["ABC"].exists, "no letters")
     settle()
     for key in ["x", "x²", "−", "2"] {
       let k = app.buttons["key-\(key)"].firstMatch

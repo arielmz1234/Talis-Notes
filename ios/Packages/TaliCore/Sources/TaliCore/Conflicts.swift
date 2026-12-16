@@ -104,6 +104,14 @@ public struct ConflictNames: Sendable {
     set { lock.withLock { set = newValue } }
   }
 
+  nonisolated(unsafe) private static var copySet = ConflictNames(one: "%@ (copy)", more: "%@ (copy %#)", words: ["copy"])
+
+  /// A duplicate's name works the same way, with "(copy)".
+  public static var copies: ConflictNames {
+    get { lock.withLock { copySet } }
+    set { lock.withLock { copySet = newValue } }
+  }
+
   /// [name] without its mark, when it's a kept version's.
   public func stem(_ name: String) -> String? {
     let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -195,7 +203,7 @@ extension NotesDb {
   public func shared(_ id: String, _ version: Int64, _ hash: String?) throws { try addHistory(id, History().adding(version, hash)) }
 
   /// Copies of [rows] for the notebook [copy], with ids of their own; a fill still knows the outline copied with it.
-  func copyRows(_ rows: [ItemRow], to copy: String) -> [ItemRow] {
+  public func copyRows(_ rows: [ItemRow], to copy: String) -> [ItemRow] {
     let ids = Dictionary(rows.map { ($0.id, copiedItemId(copy, $0.id)) }, uniquingKeysWith: { a, _ in a })
     return rows.map { row in
       var r = row
