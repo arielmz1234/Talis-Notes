@@ -3,8 +3,8 @@ import Foundation
 /// The Shapes tool's kinds (Android's `ShapeKind` in `model/Shapes.kt`): how each is drawn from where
 /// the pen landed to where it is. Names match Android's (they're saved in settings as "lastShape").
 public enum ShapeKind: String, CaseIterable, Sendable {
-  case LINE, ARROW, DOUBLE_ARROW, CIRCLE, ELLIPSE, ARC, CURVE, PART_CIRCLE, TRIANGLE, SQUARE, RECTANGLE, DIAMOND,
-    PARALLELOGRAM, TRAPEZOID, PENTAGON, HEXAGON, STAR, TABLE
+  case LINE, ARROW, DOUBLE_ARROW, CIRCLE, ELLIPSE, ARC, CURVE, PART_CIRCLE, TRIANGLE, SQUARE, RECTANGLE, TABLE, DIAMOND,
+    PARALLELOGRAM, TRAPEZOID, PENTAGON, HEXAGON, STAR
   case PIN_SUPPORT, ROLLER_SUPPORT, FIXED_SUPPORT, POINT_LOAD, DISTRIBUTED_LOAD, MOMENT, DIMENSION
 
   /// How close (as a share of the side) a rectangle or ellipse snaps to a square or circle.

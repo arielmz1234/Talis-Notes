@@ -117,8 +117,9 @@ struct Sidebar: View {
           // folder lit under a carried card grows a little, and the list cut its sides off.
           ScrollView { folderStack.padding(.horizontal, 10).padding(.vertical, 6) }
             .scrollIndicators(.hidden)
-            .padding(.horizontal, -10).padding(.vertical, -6)
+            // The list's own edges, where its rows are cut too.
             .slidingClip(in: nav)
+            .padding(.horizontal, -10).padding(.vertical, -6)
             // Opening a folded folder brings what's in it onto the screen; a new folder comes into view too.
             .onChange(of: collapsed) { old, now in
               if let f = tree.last(where: { old.subtracting(now).contains($0.folder.id) })?.folder { reveal(f.id, scroller) }

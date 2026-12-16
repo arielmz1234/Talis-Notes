@@ -108,6 +108,62 @@ final class UpdateTests: ShotCase {
     shot("photo-3-added")
   }
 
+  /// Adding from inside a folder starts on that folder, already in sight; and the glass on the chosen
+  /// folder keeps its shape at the edges of every list it's in.
+  func testAddingStartsOnTheOpenFolder() {
+    let app = start(["-cameraPicture", "-manyFolders"])
+    if app.buttons["drawer"].exists {
+      app.buttons["drawer"].tap()
+      settle()
+    }
+    let row = app.descendants(matching: .any)["sidebar-folder-Unit 5"].firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 4))
+    // Into sight, with room under it.
+    for _ in 0..<4 where !row.isHittable { slide(app, by: -160) }
+    row.tap()
+    settle()
+    if app.buttons["drawer"].exists, !row.isHittable {
+      app.buttons["drawer"].tap()
+      settle()
+    }
+    shot("glass-1-sidebar")
+    for i in 2...7 {
+      slide(app, by: 36)
+      shot("glass-\(i)-sidebar")
+    }
+    if app.buttons["drawer"].exists {
+      app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+      settle()
+    }
+    newNotebookCard(app)
+    app.buttons["folder-button"].firstMatch.tap()
+    let chosen = app.buttons["folder-choice-Unit 5"].firstMatch
+    XCTAssertTrue(chosen.waitForExistence(timeout: 3))
+    settle()
+    XCTAssertTrue(chosen.isSelected && chosen.isHittable, "the open folder, in sight")
+    shot("glass-8-new-notebook")
+    chosen.tap()
+    settle()
+    app.buttons[app.buttons["Cancel"].exists ? "Cancel" : "cancel"].firstMatch.tap()
+    settle()
+    app.buttons["add"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["add-camera"].waitForExistence(timeout: 8))
+    app.buttons["add-camera"].firstMatch.tap()
+    settle()
+    app.buttons["cam-save"].firstMatch.tap()
+    XCTAssertTrue(chosen.waitForExistence(timeout: 5))
+    settle()
+    XCTAssertTrue(chosen.isSelected && chosen.isHittable, "it starts on the open folder, in sight")
+    shot("glass-9-add")
+  }
+
+  /// Slides the side menu's folders by [by] points, without a fling.
+  private func slide(_ app: XCUIApplication, by: CGFloat) {
+    let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.55)).withOffset(CGVector(dx: 110, dy: 0))
+    from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 0, dy: by)), withVelocity: .slow, thenHoldForDuration: 0.3)
+    Thread.sleep(forTimeInterval: 0.6)
+  }
+
   /// The new-notebook card's list folds without closing.
   func testFoldingInTheNewNotebookCard() {
     let app = start(["-nestedFolders"])

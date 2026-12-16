@@ -11,6 +11,8 @@ struct FolderList: View {
   var folders: [Folder]
   var chosen: String?
   var maxHeight: CGFloat
+  /// Room round the rows inside the list's own edges, so the glass's rim and glow aren't cut off there.
+  var room: CGFloat
   var onFoldedTo: ((String?) -> Void)? = nil
   var onChoose: (String?) -> Void
   @Environment(\.tali) private var c
@@ -41,11 +43,12 @@ struct FolderList: View {
           }
         }
         .slidingHighlight(glide, selected: AnyHashable(picked ?? Self.none), fill: .color(c.accentSoft), corner: 13)
+        .padding(room)
       }
       .scrollBounceBehavior(.basedOnSize)
-      .frame(minHeight: Self.row, maxHeight: min(CGFloat(tree.count + 1) * Self.row, maxHeight))
+      .frame(minHeight: Self.row, maxHeight: min(CGFloat(tree.count + 1) * Self.row, maxHeight) + 2 * room)
       // It opens with the chosen folder in sight.
-      .onAppear { if let at = tree.firstIndex(where: { $0.folder.id == picked }), at > 2 { scroll.scrollTo(tree[at].folder.id, anchor: .center) } }
+      .onAppear { if let at = tree.firstIndex(where: { $0.folder.id == picked }), at > 1 { scroll.scrollTo(tree[at].folder.id, anchor: .center) } }
     }
   }
 
@@ -183,7 +186,7 @@ private struct FolderDrop: ViewModifier {
       GeometryReader { g in
         let rtl = direction == .rightToLeft
         let b = anchor.map { g[$0] } ?? .zero
-        let width = min(294, g.size.width - 16)
+        let width = min(300, g.size.width - 16)
         // Lined up with the button's outer edge (its right in English, its left in Hebrew).
         let x = min(max(rtl ? b.minX : b.maxX - width, 8), max(g.size.width - width - 8, 8))
         let corner: UnitPoint = rtl ? .topLeading : .topTrailing
@@ -193,12 +196,12 @@ private struct FolderDrop: ViewModifier {
             Color.clear.contentShape(Rectangle()).padding(-3000)
               .onTapGesture { close(after: 0) }
               .accessibilityHidden(true)
-            FolderList(folders: folders, chosen: chosen, maxHeight: FolderList.row * (heightClass == .compact ? 4.5 : 7.5), onFoldedTo: { chosen = $0 }) {
+            FolderList(folders: folders, chosen: chosen, maxHeight: FolderList.row * (heightClass == .compact ? 4.5 : 7.5), room: 10, onFoldedTo: { chosen = $0 }) {
               chosen = $0
               // A moment to see the highlight reach it.
               close(after: 0.17)
             }
-            .padding(7)
+            .clipShape(RoundedRectangle(cornerRadius: 20))
             .environment(\.layoutDirection, direction)
             .frame(width: width)
             .cloudSurface(radius: 20, card: true)
@@ -232,8 +235,7 @@ struct FolderBox: View {
   @Environment(\.wholeCard) private var wholeCard
 
   var body: some View {
-    FolderList(folders: folders, chosen: chosen, maxHeight: FolderList.row * (wholeCard ? 3.5 : 6.5)) { chosen = $0 }
-      .padding(5)
+    FolderList(folders: folders, chosen: chosen, maxHeight: FolderList.row * (wholeCard ? 3.5 : 6.5), room: 9) { chosen = $0 }
       .background(RoundedRectangle(cornerRadius: 17).fill(c.sunken.opacity(0.55)))
       .clipShape(RoundedRectangle(cornerRadius: 17))
   }

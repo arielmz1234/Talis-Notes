@@ -331,13 +331,13 @@ struct LibraryView: View {
         close()
         onOpen(n)
       }
+    // What's added starts on the folder that's open.
     case .placeFiles(let files):
-      AddToFolderCard(words: AddToFolderCard.words(files: files), folders: lib.folders, onClose: { close() }) { folder in
+      AddToFolderCard(words: AddToFolderCard.words(files: files), folders: lib.folders, start: lib.openFolder?.id, onClose: { close() }) { folder in
         close()
         adding.addFiles(files, folder: folder, into: lib)
       }
     case .placePhotos(let photos, _):
-      // They start on the folder that's open.
       AddToFolderCard(words: AddToFolderCard.words(pictures: photos.count), folders: lib.folders, start: lib.openFolder?.id, onClose: { close() }) { folder in
         close()
         adding.addPhotos(photos, folder: folder, into: lib)

@@ -15,7 +15,8 @@ enum SlideFill: Equatable {
 extension View {
   /// Marks this as the option [key] of the selection [group]. [fill] overrides the container's
   /// highlight for this option (a folder's own colour); the highlight blends between them as it
-  /// moves. [clipped] options are cut to the group's `slidingClip` area (a scrolled list).
+  /// moves. [clipped] options show only inside the group's `slidingClip` area (a scrolled list): the
+  /// highlight keeps its whole shape and slides out of sight with its option.
   func slidingOption(_ key: some Hashable, in group: Namespace.ID, fill: SlideFill? = nil, clipped: Bool = false) -> some View {
     let id = SlideID(group: group, key: key)
     return transformAnchorPreference(key: SlideMap.self, value: .bounds) { $0.options[id] = SlideOption(bounds: $1, fill: fill, clipped: clipped) }
@@ -85,12 +86,13 @@ private struct SlidingHighlight: ViewModifier {
     GeometryReader { g in
       let option = selected.flatMap { map.options[SlideID(group: group, key: $0)] }
       let target = option.flatMap { o -> CGRect? in
-        var r = g[o.bounds]
-        if o.clipped, let clip = map.clips[group] { r = r.intersection(g[clip]) }
+        let r = g[o.bounds]
         return !r.isNull && r.width > 0 && r.height > 0 ? r : nil
       }
+      let list = map.clips[group].map { g[$0] }
       GlidePaint(glide: glide, corner: corner, ring: ring, lift: lift, lens: ring == 0 && glass && glassHere && GlassLook.available)
-        .onChange(of: GlideTarget(key: selected, rect: target, fill: option?.fill ?? fill), initial: true) { _, t in
+        .modifier(GlideClip(glide: glide, size: g.size, on: list != nil))
+        .onChange(of: GlideTarget(key: selected, rect: target, fill: option?.fill ?? fill, clip: option?.clipped == true ? list : nil), initial: true) { _, t in
           glide.go(t, reduceMotion: reduceMotion)
         }
     }
@@ -106,6 +108,33 @@ private struct GlideTarget: Equatable {
   let key: AnyHashable?
   let rect: CGRect?
   let fill: SlideFill
+  /// The scrolled list the option is in; nil for one that's always whole.
+  let clip: CGRect?
+}
+
+/// Cuts the highlight at the edges of the scrolled list its option is in, as the list cuts the
+/// option's own words. (It used to be squeezed into what still showed, so the glass turned into a
+/// thin strip as its folder scrolled away. The owner, 16 Dec 2026.)
+private struct GlideClip: ViewModifier {
+  let glide: Glide
+  let size: CGSize
+  let on: Bool
+
+  func body(content: Content) -> some View {
+    if on {
+      // With nothing to cut, far enough out to leave the glass's own glow alone.
+      let area = glide.clip?.insetBy(dx: -40, dy: 0) ?? CGRect(origin: .zero, size: size).insetBy(dx: -60, dy: -60)
+      content
+        .frame(width: size.width, height: size.height)
+        .offset(x: -area.minX, y: -area.minY)
+        .frame(width: max(area.width, 0), height: max(area.height, 0), alignment: .topLeading)
+        .clipped()
+        .offset(x: area.minX, y: area.minY)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+    } else {
+      content
+    }
+  }
 }
 
 /// Paints the highlight where [glide] has it now.
@@ -197,7 +226,10 @@ private final class Glide {
   private(set) var mix: Double = 1
   private(set) var from: SlideFill?
   private(set) var to: SlideFill?
+  /// Where it may show: the scrolled list its option is in, and on the way there what it came from too.
+  private(set) var clip: CGRect?
 
+  @ObservationIgnored private var restClip: CGRect?
   @ObservationIgnored private var key: AnyHashable?
   @ObservationIgnored private var born: CFTimeInterval?
   @ObservationIgnored private var edgeMotion: [Motion] = Array(repeating: Motion(), count: 4)
@@ -241,6 +273,14 @@ private final class Glide {
       return
     }
     let sameKey = t.key == key
+    let here = CGRect(x: edges.l, y: edges.t, width: edges.r - edges.l, height: edges.b - edges.t)
+    if !sameKey, let restClip, !restClip.intersects(here) {
+      // Its option was scrolled out of sight: it comes up at the new one, not flying in from there.
+      shown = 0
+      shownMotion = Motion()
+      fade = nil
+    }
+    restClip = t.clip
     let hidden = shown == 0 && fade == nil && shownMotion.spring == nil
     key = t.key
     fade = nil
@@ -260,12 +300,14 @@ private final class Glide {
     if hidden || sameKey || reduceMotion {
       // Appearing, or the same option moved (a scroll, a rotation): be there at once.
       edges = goal
+      clip = t.clip
       for i in 0..<4 { edgeMotion[i] = Motion(target: value(goal, i)) }
       if reduceMotion || (still && hidden) { shown = 1; shownMotion = Motion(target: 1) } else if shownMotion.target != 1 || shown < 1 { popIn() }
       run()
       return
     }
     popIn()
+    clip = t.clip?.union(here)
     let dx = target.midX - (edges.l + edges.r) / 2
     let dy = target.midY - (edges.t + edges.b) / 2
     // The edge facing the way it moves leads; the other follows a little behind, so it stretches.
@@ -331,6 +373,7 @@ private final class Glide {
       }
     }
     if e != edges { edges = e }
+    if clip != restClip, !edgeMotion.contains(where: { $0.spring != nil }) { clip = restClip }
     if let s = shownMotion.spring {
       var v = shown
       var vel = Double(shownMotion.velocity)

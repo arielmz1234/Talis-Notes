@@ -1,5 +1,12 @@
 # Progress
 
+## 16 Dec 2026: the glass on a chosen folder, and adding from inside a folder (2.0.3)
+
+- Android's item 157: + › File starts on the open folder; Table after Rectangle.
+- The glass highlight was cut at the edges of the folder lists (its rim reached past the scrolled list): the
+  room round the rows is inside the list now. In the side menu it was squeezed into what still showed of its
+  folder; now it keeps its shape and is cut where the rows are (`GlideClip` in `SlidingSelection.swift`).
+
 ## 16 Dec 2026: tables, exporting chosen pages, files always open with Save (2.0.3)
 
 - Android's items 154-156, same code in step: `TableShape` in TaliCore (dots, +, cells, locking), its cell
