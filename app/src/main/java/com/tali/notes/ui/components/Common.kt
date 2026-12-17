@@ -224,25 +224,108 @@ private fun <T : Any> SegmentOptions(options: List<T>, selected: T?, label: (T) 
 }
 
 /**
- * A row of buttons, as at the bottom of a card. Every button keeps its full size: when they don't
- * all fit side by side (a phone, a large text size, a long translation), the rest go on a second
- * line, still lined up the same way. A plain Row squeezed the last button down to an empty pill.
+ * A row of buttons, as at the bottom of a card. Every button keeps its full size. When they all fit
+ * side by side they're laid out by [horizontalArrangement] (a `Modifier.weight` item, such as a
+ * spacer or a line of text, takes what's left). When they don't (a phone, a large text size, a long
+ * translation) they go onto as many lines as they need, and every line fills the whole width, its
+ * buttons sharing it, so the lines line up at both edges and read as one set (the owner, 17 Dec
+ * 2026: lines lined up on their own each started somewhere else). A weighted item then takes a line
+ * of its own, or none if it has nothing to show (a spacer). A plain Row squeezed the last button
+ * down to an empty pill.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ButtonRow(
   modifier: Modifier = Modifier,
   horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(10.dp, Alignment.End),
   verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
-  content: @Composable androidx.compose.foundation.layout.FlowRowScope.() -> Unit,
+  content: @Composable ButtonRowScope.() -> Unit,
 ) {
-  androidx.compose.foundation.layout.FlowRow(
-    modifier,
-    horizontalArrangement = horizontalArrangement,
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-    itemVerticalAlignment = verticalAlignment,
-    content = content,
-  )
+  val lineGap = 8.dp
+  androidx.compose.ui.layout.Layout({ ButtonRowScope.content() }, modifier) { measurables, constraints ->
+    val gap = horizontalArrangement.spacing.roundToPx()
+    val weights = measurables.map { (it.parentData as? ButtonWeight)?.weight ?: 0f }
+    val bounded = constraints.hasBoundedWidth
+    val most = if (bounded) constraints.maxWidth else Int.MAX_VALUE
+    val loose = constraints.copy(minWidth = 0, minHeight = 0)
+    // Each button at its own size; weighted items only for whether they fit.
+    val natural = measurables.mapIndexed { i, m -> if (weights[i] > 0f) 0 else m.maxIntrinsicWidth(constraints.maxHeight.coerceAtMost(10_000)) }
+    val shown = measurables.indices.filter { weights[it] == 0f }
+    val together = shown.sumOf { natural[it] } + gap * (measurables.size - 1).coerceAtLeast(0)
+    if (!bounded || together <= most) {
+      // One line, as a Row.
+      val fixed = measurables.indices.associateWith { i -> if (weights[i] > 0f) null else measurables[i].measure(loose) }
+      val used = fixed.values.sumOf { it?.width ?: 0 } + gap * (measurables.size - 1).coerceAtLeast(0)
+      val totalWeight = weights.sum()
+      val width = if (totalWeight > 0f && bounded) most else maxOf(constraints.minWidth, used.coerceAtMost(most))
+      val left = (width - used).coerceAtLeast(0)
+      val placeables = measurables.indices.map { i ->
+        fixed[i] ?: measurables[i].measure(loose.copy(minWidth = 0, maxWidth = (left * weights[i] / totalWeight).toInt()).let { it.copy(minWidth = it.maxWidth) })
+      }
+      val height = maxOf(constraints.minHeight, placeables.maxOfOrNull { it.height } ?: 0)
+      val xs = IntArray(placeables.size)
+      with(horizontalArrangement) { arrange(width, placeables.map { it.width }.toIntArray(), layoutDirection, xs) }
+      layout(width, height) {
+        placeables.forEachIndexed { i, pl -> pl.place(xs[i], verticalAlignment.align(pl.height, height)) }
+      }
+    } else {
+      // Lines that each fill the width. A weighted item with something in it gets a line of its own.
+      val lines = mutableListOf<List<Int>>()
+      var line = mutableListOf<Int>()
+      var lineWidth = 0
+      for (i in measurables.indices) {
+        if (weights[i] > 0f) {
+          if (measurables[i].maxIntrinsicWidth(10_000) == 0) continue
+          if (line.isNotEmpty()) lines += line
+          lines += listOf(i)
+          line = mutableListOf(); lineWidth = 0
+          continue
+        }
+        val w = natural[i].coerceAtMost(most)
+        if (line.isNotEmpty() && lineWidth + gap + w > most) {
+          lines += line
+          line = mutableListOf(); lineWidth = 0
+        }
+        lineWidth += (if (line.isEmpty()) 0 else gap) + w
+        line += i
+      }
+      if (line.isNotEmpty()) lines += line
+      val rowGap = lineGap.roundToPx()
+      val placed = lines.map { l ->
+        val own = l.sumOf { if (weights[it] > 0f) 0 else natural[it].coerceAtMost(most) }
+        val spare = (most - own - gap * (l.size - 1)).coerceAtLeast(0)
+        var given = 0
+        l.mapIndexed { k, i ->
+          // The spare room shared out evenly (the last one takes what rounding left), so the line ends at the far edge.
+          val extra = if (k == l.lastIndex) spare - given else spare / l.size
+          given += extra
+          val w = if (weights[i] > 0f) most else natural[i].coerceAtMost(most) + extra
+          measurables[i].measure(loose.copy(minWidth = w, maxWidth = w))
+        }
+      }
+      val heights = placed.map { l -> l.maxOf { it.height } }
+      val height = maxOf(constraints.minHeight, heights.sum() + rowGap * (placed.size - 1).coerceAtLeast(0))
+      layout(most, height) {
+        var y = 0
+        placed.forEachIndexed { n, l ->
+          var x = 0
+          l.forEach { pl ->
+            pl.placeRelative(x, y + verticalAlignment.align(pl.height, heights[n]))
+            x += pl.width + gap
+          }
+          y += heights[n] + rowGap
+        }
+      }
+    }
+  }
+}
+
+/** What a [ButtonRow]'s items can ask for: a share of the room left on its line. */
+object ButtonRowScope {
+  fun Modifier.weight(weight: Float): Modifier = this.then(ButtonWeight(weight))
+}
+
+private class ButtonWeight(val weight: Float) : androidx.compose.ui.layout.ParentDataModifier {
+  override fun androidx.compose.ui.unit.Density.modifyParentData(parentData: Any?): Any = this@ButtonWeight
 }
 
 @Composable

@@ -55,6 +55,25 @@ class CardShotTest {
 
   @Test @Config(qualifiers = SIDEWAYS) fun functionSideways() = function("function-sideways")
 
+  /** Buttons that don't fit on one line: every line fills the card, so they line up at both edges. */
+  @Test @Config(qualifiers = PHONE) fun leavePhone() = shot("leave-phone") { com.tali.notes.ui.notebook.LeavePdfDialog("Picture", {}, {}, {}) }
+
+  @Test @Config(qualifiers = PHONE) fun leavePhoneLargeText() = shot("leave-phone-large") {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, 1.3f)) {
+      com.tali.notes.ui.notebook.LeavePdfDialog("Picture", {}, {}, {})
+    }
+  }
+
+  @Test fun leaveTablet() = shot("leave-tablet") { com.tali.notes.ui.notebook.LeavePdfDialog("Picture", {}, {}, {}) }
+
+  @Test @Config(qualifiers = PHONE) fun settingsPhoneLargeText() = shot("settings-phone-large") {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, 1.6f)) {
+      com.tali.notes.ui.library.SettingsDialog(AppSettings(), {}, {}, {}, {}, {}, {})
+    }
+  }
+
   @Test fun notebook() = shot("new-notebook") { notebookCard() }
 
   @Test @Config(qualifiers = SIDEWAYS) fun notebookSideways() = shot("new-notebook-sideways") { notebookCard() }

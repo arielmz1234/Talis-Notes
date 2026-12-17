@@ -1316,7 +1316,7 @@ private fun SavePdfDialog(title: String, folders: List<com.tali.notes.data.Folde
 
 /** Leaving a PDF she only looked at: keep looking, save it, or let it go. */
 @Composable
-private fun LeavePdfDialog(title: String, onStay: () -> Unit, onSave: () -> Unit, onLeave: () -> Unit) {
+internal fun LeavePdfDialog(title: String, onStay: () -> Unit, onSave: () -> Unit, onLeave: () -> Unit) {
   val c = Tali.colors
   com.tali.notes.ui.library.DialogCard(onStay, width = 500) {
     Text(stringResource(R.string.leave_without_saving), style = MaterialTheme.typography.titleLarge, color = c.ink)

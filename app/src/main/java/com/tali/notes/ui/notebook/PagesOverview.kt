@@ -170,7 +170,10 @@ fun PagesOverview(
   var landing by remember { mutableStateOf<Landing?>(null) }
   // A touch that began while moved pages were landing: it does nothing (they change places under it).
   var tooSoon by remember { mutableStateOf(false) }
-  val edgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
+  val density = androidx.compose.ui.platform.LocalDensity.current.density
+  // Where on the held tile the finger is, and how far it has moved since taking hold.
+  var grab by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+  var travelled by remember { mutableStateOf(0f) }
   fun itemInfo(key: Any) = grid.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
   /** How far the carried tiles are drawn from their slots: the held tile's drawn place minus its slot. */
   fun lift(): androidx.compose.ui.geometry.Offset {
@@ -190,9 +193,11 @@ fun PagesOverview(
     val chosen = picked.orEmpty()
     if (page !in chosen) picked = chosen + page
   }
-  fun startDrag(page: Int) {
+  fun startDrag(page: Int, at: androidx.compose.ui.geometry.Offset) {
     pickByHold(page)
     val me = itemInfo(page) ?: return
+    grab = at
+    travelled = 0f
     dragging = page
     carried = runWith(page)
     dragPos = androidx.compose.ui.geometry.Offset(me.offset.x.toFloat(), me.offset.y.toFloat())
@@ -200,6 +205,7 @@ fun PagesOverview(
   fun dragBy(delta: androidx.compose.ui.geometry.Offset) {
     val key = dragging ?: return
     dragPos += delta
+    travelled += delta.getDistance()
     val me = itemInfo(key) ?: return
     val centre = androidx.compose.ui.geometry.Offset(dragPos.x + me.size.width / 2f, dragPos.y + me.size.height / 2f)
     val target = grid.layoutInfo.visibleItemsInfo.firstOrNull { info ->
@@ -219,15 +225,24 @@ fun PagesOverview(
       grid.requestScrollToItem(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset)
       order = rest.toMutableList().apply { addAll(at.coerceIn(0, rest.size), carried) }
     }
-    // Near the top or bottom edge, the grid scrolls along.
-    val view = grid.layoutInfo.viewportSize.height
-    val y = dragPos.y + me.size.height / 2f
-    val scroll = when {
-      y < edgePx -> -(edgePx - y) * 0.25f
-      y > view - edgePx -> (y - (view - edgePx)) * 0.25f
-      else -> 0f
+  }
+  // With the finger near the grid's top or bottom (or past it), the grid scrolls along every frame,
+  // faster the deeper in, while it rests there too; only once the page has really been moved, so
+  // holding a page in the bottom row doesn't set it off.
+  LaunchedEffect(dragging, landing) {
+    if (dragging == null || landing != null) return@LaunchedEffect
+    var last = 0L
+    while (true) {
+      androidx.compose.runtime.withFrameNanos { now ->
+        val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.032f)
+        last = now
+        val view = grid.layoutInfo.viewportSize.height.toFloat()
+        if (travelled >= 12f * density && view > 0f) {
+          val speed = com.tali.notes.canvas.pagesEdgeSpeed(dragPos.y + grab.y, view, density)
+          if (speed != 0f && dt > 0f && grid.dispatchRawDelta(speed * dt) != 0f) dragBy(androidx.compose.ui.geometry.Offset.Zero)
+        }
+      }
     }
-    if (scroll != 0f) grid.dispatchRawDelta(scroll)
   }
   /** The carried pages are in their places: now the notebook is laid out that way too. */
   fun land() {
@@ -418,7 +433,7 @@ fun PagesOverview(
                       if (!tooSoon) {
                         land()
                         heldTile = i
-                        startDrag(i)
+                        startDrag(i, it)
                       }
                     },
                     onDrag = { change, delta -> change.consume(); dragBy(delta) },

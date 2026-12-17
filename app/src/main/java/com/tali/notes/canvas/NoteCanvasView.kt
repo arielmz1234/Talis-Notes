@@ -3601,15 +3601,19 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
   /**
    * How fast to scroll (screen px per second, in the direction to look) with the carried item at
-   * [p]: nothing outside the edge zones, then a gentle ramp the deeper into the zone it goes.
+   * [p] (where the finger or pen is): nothing outside the edge zones, then from a definite start,
+   * faster the deeper into the zone it goes ([edgeRamp]). A zone is at most a fifth of the screen
+   * across, so a phone keeps room in the middle. The iPad app's `EdgeScroll`, the same numbers.
    */
   private fun edgeVelocity(p: Pt, memo: Boolean = false): Pt {
     val zone = (if (memo) MEMO_EDGE_ZONE_DP else EDGE_ZONE_DP) * density
-    val top = max(zone, (topClearance + 20f) * density)
-    fun push(dist: Float, z: Float): Float = ((z - dist) / z).coerceIn(0f, 1f).let { it * it }
+    val zx = min(zone, width * EDGE_ZONE_SHARE)
+    val zy = min(zone, height * EDGE_ZONE_SHARE)
+    val top = max(zy, (topClearance + 20f) * density)
+    fun push(dist: Float, z: Float): Float = if (z <= 0f) 0f else edgeRamp((z - dist) / z)
     val max = EDGE_MAX_DP_S * density
-    val vx = (push(width - p.x, zone) - push(p.x, zone)) * max
-    val vy = (push(height - p.y, zone) - push(p.y, top)) * max
+    val vx = (push(width - p.x, zx) - push(p.x, zx)) * max
+    val vy = (push(height - p.y, zy) - push(p.y, top)) * max
     return Pt(vx, vy)
   }
 
@@ -7044,13 +7048,15 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     /** How long after an edit, with nothing else done, the selection menu comes back. */
     private const val MENU_BACK_MS = 450L
     /** Carrying something this close to an edge (dp) scrolls that way, after [EDGE_DWELL_MS]. */
-    private const val EDGE_ZONE_DP = 100f
-    private const val EDGE_DWELL_MS = 120L
+    private const val EDGE_ZONE_DP = 130f
+    private const val EDGE_DWELL_MS = 80L
+    /** No edge zone is more than this share of the screen across (phones). */
+    private const val EDGE_ZONE_SHARE = 0.2f
     /** A carried voice memo: a deeper zone and a shorter wait (it's a small button, held by a fingertip). */
-    private const val MEMO_EDGE_ZONE_DP = 140f
+    private const val MEMO_EDGE_ZONE_DP = 150f
     private const val MEMO_EDGE_DWELL_MS = 60L
-    /** The fastest edge scroll, deep in the zone (dp per second); it eases up from nothing. */
-    private const val EDGE_MAX_DP_S = 900f
+    /** The fastest edge scroll, deep in the zone (dp per second); it starts at a fifth of it ([edgeRamp]). */
+    private const val EDGE_MAX_DP_S = 1100f
     /** How close a turn has to come to a 45° step to snap onto it (5°). */
     private const val SNAP_ROTATE_RAD = 0.087f
 

@@ -156,7 +156,8 @@ fun SettingsDialog(settings: AppSettings, onTheme: (ThemeMode) -> Unit, onColors
 
 /**
  * The card's three buttons (the tour, the tips, Done) on one line. When they don't fit, the tips go
- * above the tour, the two as wide as each other, and the tour stays on Done's line.
+ * above the tour, which stays on Done's line, and every line fills the card so the buttons line up
+ * at both edges (with very large text, Done takes a full line of its own too).
  */
 @Composable
 private fun SettingsButtons(content: @Composable () -> Unit) {
@@ -175,17 +176,19 @@ private fun SettingsButtons(content: @Composable () -> Unit) {
       }
     }
     // Too wide even for the tour beside Done (very large text): Done takes a line of its own.
-    val beside = maxOf(tour, tips) + gap + done <= room
-    val wide = androidx.compose.ui.unit.Constraints.fixedWidth(minOf(maxOf(tour, tips), room))
-    val a = views[0].measure(wide)
-    val b = views[1].measure(wide)
-    val d = views[2].measure(free.copy(maxWidth = room))
+    val beside = tour + gap + done <= room
+    val whole = androidx.compose.ui.unit.Constraints.fixedWidth(room)
+    // Beside Done, the tour and Done share the line's spare room evenly.
+    val tourWidth = if (beside) tour + (room - tour - gap - done) / 2 else room
+    val b = views[1].measure(whole)
+    val a = views[0].measure(androidx.compose.ui.unit.Constraints.fixedWidth(tourWidth))
+    val d = views[2].measure(if (beside) androidx.compose.ui.unit.Constraints.fixedWidth(room - gap - tourWidth) else whole)
     val top = b.height + gap
     val line = if (beside) maxOf(a.height, d.height) else a.height
     layout(room, top + line + if (beside) 0 else gap + d.height) {
-      b.placeRelative(0, (line - a.height) / 2)
+      b.placeRelative(0, 0)
       a.placeRelative(0, top + (line - a.height) / 2)
-      d.placeRelative(room - d.width, if (beside) top + (line - d.height) / 2 else top + line + gap)
+      d.placeRelative(if (beside) tourWidth + gap else 0, if (beside) top + (line - d.height) / 2 else top + line + gap)
     }
   }
 }
