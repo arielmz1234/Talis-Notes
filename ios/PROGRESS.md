@@ -1,5 +1,13 @@
 # Progress
 
+
+## 17 Dec 2026: page dragging scrolls, easier edge scrolling, buttons line up
+
+- Pages screen: holding a page and resting it near the top or bottom of the pages scrolls them (a display link in `PageHold.Probe`, speed from `EdgeScroll.pages`, Android's numbers). There was none before.
+- Notebook: carrying something to the screen's edge scrolls sooner and from further in (`EdgeScroll`: zones 130, at most a fifth of the screen, wait 0.08 s, settle 0.25 s, a definite start speed, fastest 1100), the same as Android.
+- Buttons: `ButtonRow` wraps into lines that each fill the card (`stretchesButtons`), so they line up at both edges; `CardButtons`, the leave card, Settings and the screenshot sheet use it.
+- Checked: core tests and build in CI. Not run on a device.
+
 ## 16 Dec 2026: the glass on a chosen folder, and adding from inside a folder (2.0.3)
 
 - Android's item 157: + › File starts on the open folder; Table after Rectangle.
