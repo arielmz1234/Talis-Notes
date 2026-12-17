@@ -548,9 +548,10 @@ struct PrimaryButtonStyle: ButtonStyle {
   @Environment(\.tali) private var c
   @AppStorage(GlassLook.key) private var glass = true
   @Environment(\.glassHere) private var glassHere
+  @Environment(\.stretchesButtons) private var stretches
   func makeBody(configuration: Configuration) -> some View {
     configuration.label.font(TaliType.labelLarge).foregroundStyle(c.onAccent).lineLimit(1).minimumScaleFactor(fills ? 0.7 : 1).fixedSize(horizontal: !fills, vertical: false)
-      .padding(.horizontal, side).frame(maxWidth: fills ? .infinity : nil, minHeight: 48)
+      .padding(.horizontal, side).frame(maxWidth: fills || stretches ? .infinity : nil, minHeight: 48)
       // Glass: Apple's prominent glass button, a capsule tinted with the accent.
       .glassOr(glass && glassHere, in: Capsule(), tint: GlassFrost.accent(c), interactive: true) { RoundedRectangle(cornerRadius: 16).fill(c.accentGradient) }
       .scaleEffect(configuration.isPressed ? 0.96 : 1)
@@ -568,10 +569,11 @@ struct QuietButtonStyle: ButtonStyle {
   @Environment(\.tali) private var c
   @AppStorage(GlassLook.key) private var glass = true
   @Environment(\.glassHere) private var glassHere
+  @Environment(\.stretchesButtons) private var stretches
   func makeBody(configuration: Configuration) -> some View {
     let wash = warning ? c.danger.opacity(c.isDark ? 0.12 : 0.15) : (c.isDark ? c.accentSoft : mix(c.accentSoft, c.accent, 0.12))
     configuration.label.font(TaliType.labelLarge).foregroundStyle(warning ? c.danger : c.accent).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-      .padding(.horizontal, side).frame(minHeight: 44)
+      .padding(.horizontal, side).frame(maxWidth: stretches ? .infinity : nil, minHeight: 44)
       // Glass: a clear glass capsule with a faint wash of the accent (or the warning colour).
       .glassOr(glass && glassHere, in: Capsule(), tint: warning ? c.danger.opacity(0.12) : GlassFrost.soft(c), interactive: true) { RoundedRectangle(cornerRadius: 14).fill(wash) }
       .scaleEffect(configuration.isPressed ? 0.96 : 1)

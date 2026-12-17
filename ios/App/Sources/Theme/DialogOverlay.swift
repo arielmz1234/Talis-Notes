@@ -110,14 +110,12 @@ struct CardBody<Content: View>: View {
   }
 }
 
-/// Buttons at the end of a card, Cancel before the main one (Android's `ButtonRow`, end-aligned).
+/// Buttons at the end of a card, Cancel before the main one (Android's `ButtonRow`, end-aligned;
+/// wrapped, each line fills the card).
 struct CardButtons<Content: View>: View {
   @ViewBuilder var content: Content
   var body: some View {
-    HStack(spacing: 10) {
-      Spacer(minLength: 0)
-      content
-    }
+    ButtonRow(spacing: 10) { content }
   }
 }
 

@@ -760,6 +760,7 @@ private struct PageHold: UIViewRepresentable {
     }
 
     func leave() {
+      stopScrolling()
       scroll?.removeGestureRecognizer(press)
       scroll = nil
     }
@@ -771,11 +772,60 @@ private struct PageHold: UIViewRepresentable {
     @objc private func held(_ g: UILongPressGestureRecognizer) {
       let p = g.location(in: self)
       switch g.state {
-      case .began: if let i = hold?.page(p) { hold?.onTake(i, p) }
-      case .changed: hold?.onMove(p)
-      case .ended, .cancelled, .failed: hold?.onEnd()
+      case .began:
+        if let i = hold?.page(p) {
+          hold?.onTake(i, p)
+          startScrolling(from: g.location(in: nil))
+        }
+      case .changed:
+        if !moved, let s = startedAt, hypot(g.location(in: nil).x - s.x, g.location(in: nil).y - s.y) >= 12 { moved = true }
+        hold?.onMove(p)
+      case .ended, .cancelled, .failed:
+        stopScrolling()
+        hold?.onEnd()
       default: break
       }
+    }
+
+    // With the finger near the top or bottom of the pages (or past them), they scroll along every
+    // frame, faster the deeper in, while it rests there too (Android's grid does the same); only
+    // once the page has really been moved, so holding one in the bottom row doesn't set it off.
+    private var link: CADisplayLink?
+    private var lastTick: CFTimeInterval = 0
+    private var startedAt: CGPoint?
+    private var moved = false
+
+    private func startScrolling(from p: CGPoint) {
+      stopScrolling()
+      startedAt = p
+      moved = false
+      lastTick = 0
+      let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
+      l.add(to: .main, forMode: .common)
+      link = l
+    }
+
+    private func stopScrolling() {
+      link?.invalidate()
+      link = nil
+      startedAt = nil
+    }
+
+    @objc private func tick(_ l: CADisplayLink) {
+      guard let list = scroll, press.state == .began || press.state == .changed else { return stopScrolling() }
+      defer { lastTick = l.timestamp }
+      guard moved, lastTick > 0 else { return }
+      let y = press.location(in: list).y - list.contentOffset.y
+      let speed = EdgeScroll.pages(at: Float(y), height: Float(list.bounds.height))
+      guard speed != 0 else { return }
+      let dt = min(l.timestamp - lastTick, 0.032)
+      let lowest = -list.adjustedContentInset.top
+      let highest = max(lowest, list.contentSize.height - list.bounds.height + list.adjustedContentInset.bottom)
+      let to = min(max(list.contentOffset.y + CGFloat(speed) * dt, lowest), highest)
+      guard abs(to - list.contentOffset.y) > 0.01 else { return }
+      list.contentOffset.y = to
+      // The page stays under the finger as the grid moves, and the others make way under it.
+      hold?.onMove(press.location(in: self))
     }
   }
 }

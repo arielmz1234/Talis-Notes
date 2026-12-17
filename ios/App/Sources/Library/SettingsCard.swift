@@ -45,19 +45,15 @@ struct SettingsCard: View {
           Spacer(minLength: 0)
           done
         }
-        // Not room for all three: Tips and tricks above Take the tour, which stays on Done's line.
-        HStack(alignment: .bottom, spacing: 8) {
-          VStack(alignment: .leading, spacing: 8) {
-            tips(wide: true)
-            tour(wide: true)
+        // Not room for all three: Tips and tricks above Take the tour, which stays on Done's line;
+        // each line fills the card, so the buttons line up at both edges (with very large text, Done
+        // takes a full line of its own too).
+        VStack(spacing: 8) {
+          ButtonRow(spacing: 8, fill: true) { tips() }
+          ButtonRow(spacing: 8, fill: true) {
+            tour()
+            done
           }
-          Spacer(minLength: 0)
-          done
-        }
-        VStack(alignment: .leading, spacing: 8) {
-          tips()
-          tour()
-          done.frame(maxWidth: .infinity, alignment: .trailing)
         }
       }
       Spacer().frame(height: 14)

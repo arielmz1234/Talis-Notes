@@ -1,7 +1,8 @@
 import Foundation
 
 /// Scrolling the page while something is carried to a screen edge (Android's `edgeVelocity` and
-/// `edgeStep`): nothing outside the edge zones, then a gentle ramp the deeper into a zone it goes,
+/// `edgeStep`): nothing outside the edge zones, then from a definite start, faster the deeper into a
+/// zone it goes (`ramp`), judged by where the finger or pen is,
 /// and only once it has rested there a moment (passing an edge on the way somewhere doesn't scroll).
 public struct EdgeScroll: Sendable {
   /// How close to an edge, in screen points, the carried thing starts the page scrolling.
@@ -21,11 +22,30 @@ public struct EdgeScroll: Sendable {
 
   /// A picked-up selection, and a voice memo: a deeper zone and a shorter wait for the memo (it's a
   /// small button, held by a fingertip).
-  public static let selection = EdgeScroll(zone: 100, dwell: 0.12, settle: 0.35)
-  public static let memo = EdgeScroll(zone: 140, dwell: 0.06)
+  public static let selection = EdgeScroll(zone: 130, dwell: 0.08, settle: 0.25)
+  public static let memo = EdgeScroll(zone: 150, dwell: 0.06)
 
   /// The fastest scroll, deep in a zone, in points per second.
-  public static let fastest: Float = 900
+  public static let fastest: Float = 1100
+  /// No zone is more than this share of the screen across (a phone keeps room in the middle).
+  public static let zoneShare: Float = 0.2
+
+  /// How hard a zone pushes, [t] of the way in (0 at its inner side, 1 at the edge): a fifth of the
+  /// way from the start, then faster the deeper in (Android's `edgeRamp`).
+  public static func ramp(_ t: Float) -> Float {
+    guard t > 0 else { return 0 }
+    let d = min(t, 1)
+    return 0.2 + 0.8 * d * d
+  }
+
+  /// The pages overview while a page is carried: points a second to scroll its grid with the finger
+  /// [y] points down a grid [height] tall (past either end counts as at the edge). Zones of 110, at
+  /// most a quarter of the grid each; up to 1200 a second (Android's `pagesEdgeSpeed`).
+  public static func pages(at y: Float, height: Float) -> Float {
+    let zone = min(110, height * 0.25)
+    guard zone > 0 else { return 0 }
+    return (ramp((zone - (height - y)) / zone) - ramp((zone - y) / zone)) * 1200
+  }
 
   public init(zone: Float, dwell: Double, settle: Double = 0) {
     self.zone = zone
@@ -60,12 +80,10 @@ public struct EdgeScroll: Sendable {
   /// Points per second to scroll (in the direction to look) with the carried thing at [p] on a
   /// screen of [screen]. The top zone reaches at least a little below the toolbars ([topClearance]).
   public func velocity(at p: Pt, screen: Pt, topClearance: Float) -> Pt {
-    let top = max(zone, topClearance + 20)
-    func push(_ dist: Float, _ z: Float) -> Float {
-      let t = min(max((z - dist) / z, 0), 1)
-      return t * t
-    }
-    return Pt((push(screen.x - p.x, zone) - push(p.x, zone)) * Self.fastest, (push(screen.y - p.y, zone) - push(p.y, top)) * Self.fastest)
+    let zx = min(zone, screen.x * Self.zoneShare), zy = min(zone, screen.y * Self.zoneShare)
+    let top = max(zy, topClearance + 20)
+    func push(_ dist: Float, _ z: Float) -> Float { z > 0 ? Self.ramp((z - dist) / z) : 0 }
+    return Pt((push(screen.x - p.x, zx) - push(p.x, zx)) * Self.fastest, (push(screen.y - p.y, zy) - push(p.y, top)) * Self.fastest)
   }
 
   /// One frame at [now] (seconds) with the carried thing at [p]: how far to scroll this frame.

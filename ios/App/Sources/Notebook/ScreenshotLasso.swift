@@ -182,7 +182,7 @@ struct ScreenshotSheet: View {
         Spacer().frame(height: 18)
         ViewThatFits(in: .horizontal) {
           HStack(spacing: 12) { buttons }
-          VStack(spacing: 8) { buttons }
+          ButtonRow(spacing: 8) { buttons }
         }
         .frame(maxWidth: .infinity)
       }

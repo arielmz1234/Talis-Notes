@@ -161,11 +161,30 @@ struct SegmentRows: SwiftUI.Layout {
   }
 }
 
-/// A card's buttons (Android's `ButtonRow`): side by side at the end of the line at their full size;
-/// when they don't all fit (a narrow phone, large text, a long translation) the rest go on another
-/// line instead of being squeezed.
-struct ButtonRow: SwiftUI.Layout {
+/// A card's buttons (Android's `ButtonRow`): side by side at the end of the line at their full size.
+/// When they don't all fit (a narrow phone, large text, a long translation) they go onto as many
+/// lines as they need, and every line fills the whole width, its buttons sharing it, so the lines
+/// line up at both edges and read as one set (the owner, 17 Dec 2026: lines lined up on their own
+/// each started somewhere else). [fill]: lines fill the width even when everything fits on one.
+struct ButtonRow<Content: View>: View {
   var spacing: CGFloat = 10
+  var fill = false
+  @ViewBuilder var content: Content
+
+  var body: some View {
+    ButtonRowLayout(spacing: spacing, fill: fill) { content }
+      .environment(\.stretchesButtons, true)
+  }
+}
+
+extension EnvironmentValues {
+  /// The quiet and main buttons take the width they're offered, not just their words' (in a [ButtonRow]).
+  @Entry var stretchesButtons = false
+}
+
+struct ButtonRowLayout: SwiftUI.Layout {
+  var spacing: CGFloat = 10
+  var fill = false
 
   private func lines(_ widths: [CGFloat], _ room: CGFloat) -> [[Int]] {
     var lines: [[Int]] = [], line: [Int] = [], used: CGFloat = 0
@@ -193,13 +212,21 @@ struct ButtonRow: SwiftUI.Layout {
 
   func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
     let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+    let ls = lines(sizes.map(\.width), bounds.width)
+    let stretch = fill || ls.count > 1
     var y = bounds.minY
-    for l in lines(sizes.map(\.width), bounds.width) {
+    for l in ls {
       let h = l.map { sizes[$0].height }.max() ?? 0
-      var x = bounds.maxX - (l.reduce(0) { $0 + sizes[$1].width } + spacing * CGFloat(l.count - 1))
+      let own = l.reduce(0) { $0 + sizes[$1].width } + spacing * CGFloat(l.count - 1)
+      // Wrapped: the spare room shared out evenly, so the line runs edge to edge.
+      let extra = stretch ? max(bounds.width - own, 0) / CGFloat(l.count) : 0
+      var x = stretch ? bounds.minX : bounds.maxX - own
       for i in l {
-        subviews[i].place(at: CGPoint(x: x, y: y + (h - sizes[i].height) / 2), proposal: ProposedViewSize(sizes[i]))
-        x += sizes[i].width + spacing
+        let slot = sizes[i].width + extra
+        let size = stretch ? subviews[i].sizeThatFits(ProposedViewSize(width: slot, height: sizes[i].height)) : sizes[i]
+        // A button that can't stretch sits in the middle of its share.
+        subviews[i].place(at: CGPoint(x: x + max(slot - size.width, 0) / 2, y: y + (h - size.height) / 2), proposal: ProposedViewSize(width: stretch ? slot : sizes[i].width, height: sizes[i].height))
+        x += slot + spacing
       }
       y += h + spacing
     }

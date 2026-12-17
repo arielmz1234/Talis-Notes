@@ -218,14 +218,12 @@ struct LeaveDraftCard: View {
           leave
           save
         }
-        VStack(alignment: .trailing, spacing: 8) {
-          HStack(spacing: 8) {
-            leave
-            save
-          }
+        // Not room for one line: lines that each fill the card, so they line up at both edges.
+        ButtonRow(spacing: 8) {
           stay
+          leave
+          save
         }
-        .frame(maxWidth: .infinity, alignment: .trailing)
       }
     }
     .padding(28)
