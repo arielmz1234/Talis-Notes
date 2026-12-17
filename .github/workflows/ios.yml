@@ -56,7 +56,7 @@ jobs:
       # April 2027 uploads must be built with Xcode 27 or later). Never a beta.
       - name: Xcode
         run: |
-          x=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
+          x=$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9.]+\.app$' | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
           [ -n "$x" ] && sudo xcode-select -s "/Applications/Xcode_$x.app"
           xcodebuild -version
 
@@ -114,7 +114,7 @@ jobs:
       # April 2027 uploads must be built with Xcode 27 or later). Never a beta.
       - name: Xcode
         run: |
-          x=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
+          x=$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9.]+\.app$' | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
           [ -n "$x" ] && sudo xcode-select -s "/Applications/Xcode_$x.app"
           xcodebuild -version
 
@@ -206,7 +206,7 @@ jobs:
       - name: Xcode
         run: |
           ls -d /Applications/Xcode*.app
-          x=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
+          x=$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9.]+\.app$' | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
           [ -n "$x" ] && sudo xcode-select -s "/Applications/Xcode_$x.app"
           xcodebuild -version
 
@@ -249,7 +249,7 @@ jobs:
       - name: Xcode
         run: |
           ls -d /Applications/Xcode*.app
-          x=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
+          x=$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9.]+\.app$' | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1#' | sort -V | tail -1)
           [ -n "$x" ] && sudo xcode-select -s "/Applications/Xcode_$x.app"
           xcodebuild -version
 
