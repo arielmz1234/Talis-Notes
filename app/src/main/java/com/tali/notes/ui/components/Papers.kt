@@ -145,8 +145,8 @@ fun PaperPicker(
   // changes while folded, so a paper picked from the open list doesn't jump up under her finger.
   var shownCurrent by remember { mutableStateOf(customId ?: style.name) }
   if (!expanded) shownCurrent = customId ?: style.name
-  val usual = (FOLDED + PaperStyle.entries.map { it.name }.filterNot { it in FOLDED } + customs.map { it.id }).take(fit - 1)
-  val folded = if (shownCurrent in usual || (PaperStyle.entries.none { it.name == shownCurrent } && customs.none { it.id == shownCurrent })) usual else (listOf(shownCurrent) + usual).take(fit - 1)
+  val usual = (FOLDED + PaperStyle.entries.map { it.name }.filterNot { it in FOLDED } + customs.map { it.id }).take(if (startOpen) fit else fit - 1)
+  val folded = if (shownCurrent in usual || (PaperStyle.entries.none { it.name == shownCurrent } && customs.none { it.id == shownCurrent })) usual else (listOf(shownCurrent) + usual).take(usual.size)
   // The highlight is drawn by the whole column, so it glides between the two rows too.
   Column(Modifier.slidingHighlight(glide, customId ?: style, SolidColor(c.accentSoft), 10.dp)) {
     val tile: @Composable (Any, String, Boolean, () -> Unit, (() -> Unit)?, @Composable (Modifier) -> Unit) -> Unit = { key, label, on, click, longClick, swatch ->
