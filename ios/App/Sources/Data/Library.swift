@@ -468,6 +468,13 @@ final class Library {
       shelf = i < 2 ? .folder(uni.id) : .all
       let n = create(title: t, paper: .style([.GRID, .LINES, .ENGINEERING, .DOTS][i % 4]), pages: true, landscape: i == 3, cover: Covers.soft[i % Covers.soft.count], folder: openFolder?.id)
       if i == 0 { starred.insert(n.id) }
+      // One of her own papers in use (`-customPaper`), for the card that asks what replaces it.
+      if i == 1, ProcessInfo.processInfo.arguments.contains("-customPaper") {
+        if PaperSettings.shared.custom("seed-paper") == nil {
+          PaperSettings.shared.add(CustomPaper(id: "seed-paper", name: "Wide lines", spacingMm: 12, lineColor: Int32(bitPattern: 0xFF9F_C2F0)))
+        }
+        try? db.run("UPDATE notebooks SET paper=? WHERE id=?", [.text(CustomPaper.prefix + "seed-paper"), .text(n.id)])
+      }
     }
     shelf = .all
     // A PDF of two slides, imported as she would from her files (shows the PDF item and its badge).

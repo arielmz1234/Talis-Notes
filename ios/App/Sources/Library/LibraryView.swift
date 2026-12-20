@@ -556,6 +556,8 @@ struct LibraryView: View {
   /// The first open with nothing in it (a new device, or installed again) offers to bring notebooks
   /// back from a backup (once; Backups has it after that), then the tour (once), as Android does.
   private func welcome() {
+    // UI tests see it only when they ask (`-welcome`).
+    if ProcessInfo.processInfo.arguments.contains("-welcome") { return show(.welcome) }
     guard !ProcessInfo.processInfo.arguments.contains("-uitest") else { return }
     if lib.notebooks.isEmpty && lib.trash.isEmpty {
       if SeenTips.add(Self.welcomeRestore) {
