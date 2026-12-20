@@ -234,12 +234,13 @@ fun PaperPicker(
   }
   }
   removing?.let { cp ->
-    val repo = LocalContext.current.talisApp.repository
+    val app = LocalContext.current.talisApp
+    val repo = app.repository
     val users = remember(cp.id) { repo.usingCustomPaper(cp.id) }
     // Notebooks are on it: they need another paper, chosen here, before it goes.
     if (users > 0) {
       ReplacePaperDialog(cp, users, dark, looks, onDismiss = { removing = null }) { replacement ->
-        repo.replaceCustomPaper(cp.id, replacement)
+        repo.replaceCustomPaper(cp.id, replacement, customs, app.settings.settings.value.inkBetweenPages)
         onRemove(cp)
         removing = null
       }

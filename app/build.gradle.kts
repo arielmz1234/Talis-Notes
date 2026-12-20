@@ -14,7 +14,7 @@ android {
     // Android 10: the oldest Galaxy Tab S6 Lite firmware, and the floor for low-latency inking.
     minSdk = 29
     targetSdk = 36
-    versionCode = 213
+    versionCode = 214
     versionName = "2.1.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     // Google Drive backup needs a one-time OAuth client in Google Cloud (see BACKUP_SETUP.md).

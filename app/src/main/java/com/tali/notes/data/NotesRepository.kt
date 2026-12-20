@@ -508,7 +508,7 @@ class NotesRepository(private val context: Context) {
    * gets [paper] instead: a built-in style's name, or [CustomPaper.PREFIX] + another of hers. Their
    * time moves on, so other devices take the new paper too.
    */
-  fun replaceCustomPaper(oldPaperId: String, paper: String) {
+  fun replaceCustomPaper(oldPaperId: String, paper: String, customs: List<CustomPaper> = emptyList(), between: Boolean = false) {
     scope.launch {
       val values = ContentValues().apply {
         put("paper", paper)
@@ -517,7 +517,37 @@ class NotesRepository(private val context: Context) {
       db.writableDatabase.update("notebooks", values, "paper=?", arrayOf(CustomPaper.PREFIX + oldPaperId))
       reload()
       _revision.value++
+      // Their library previews still show the removed paper: draw them again on the new one.
+      val newId = paper.removePrefix(CustomPaper.PREFIX).takeIf { paper.startsWith(CustomPaper.PREFIX) }
+      val moved = (notebooks.value + trash.value).filter { if (newId != null) it.customPaper == newId else it.customPaper == null && it.paper.name == paper }
+      val custom = newId?.let { id -> customs.firstOrNull { it.id == id } }
+      moved.forEach { m -> runCatching { redrawPreview(m, custom, between) } }
     }
+  }
+
+  /** Draws [m]'s library preview again from what's stored (a paged notebook: the top of page 1; endless: its writing). */
+  private fun redrawPreview(m: NotebookMeta, custom: CustomPaper?, between: Boolean) {
+    val items = readRows(m.id).mapNotNull(ItemCodec::decode)
+    val bmp =
+      if (m.pages != null) {
+        val layout = com.tali.notes.canvas.Pages.of(m.landscape, m.pageAspect)
+        val page = layout.rect(0)
+        val region = com.tali.notes.export.Exporter.previewRegion(page)
+        val onPage = items.filter { it.bounds.intersects(page) }
+        onPage.forEach { if (it is com.tali.notes.model.ImageItem && it.bounds.intersects(region)) images.loadNow(it.file) }
+        com.tali.notes.export.Exporter.thumbnail(onPage, region, m.paper, 640, images, m.dark, originY = page.top, custom = custom, page = page, clip = { layout.clipFor(it, m.pages, between) })
+      } else {
+        // Endless: frame the writing (the canvas reframes it on what was last seen once it's opened).
+        val all = items.map { it.bounds }.reduceOrNull(com.tali.notes.geometry.Rect::union)?.outset(48f)
+          ?: com.tali.notes.geometry.Rect(0f, 0f, 800f, 600f)
+        val w = maxOf(all.width, all.height * 1.32f, 560f)
+        val h = w / 1.32f
+        val c = all.center
+        val region = com.tali.notes.geometry.Rect(c.x - w / 2, c.y - h / 2, c.x + w / 2, c.y + h / 2)
+        items.forEach { if (it is com.tali.notes.model.ImageItem && it.bounds.intersects(region)) images.loadNow(it.file) }
+        com.tali.notes.export.Exporter.thumbnail(items, region, m.paper, 640, images, m.dark, custom = custom)
+      }
+    saveThumbnail(m.id, bmp)
   }
 
   /** How many notebooks (Recently deleted too) are on her paper [paperId]. */
