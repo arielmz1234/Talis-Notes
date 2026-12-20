@@ -86,10 +86,11 @@ struct PaperPicker: View {
   }
 
   var body: some View {
-    let usual = Array(all.prefix(fit - 1))
+    // With no More (opened from the start), the first row has its place for one more paper.
+    let usual = Array(all.prefix(startOpen ? fit : fit - 1))
     let current = expanded ? (shownCurrent ?? choice) : choice
     let known = all.contains(current)
-    let first = usual.contains(current) || !known ? usual : Array(([current] + usual).prefix(fit - 1))
+    let first = usual.contains(current) || !known ? usual : Array(([current] + usual).prefix(usual.count))
     let rest = all.filter { !first.contains($0) }
     VStack(alignment: .leading, spacing: 4) {
       HStack(spacing: 4) {
