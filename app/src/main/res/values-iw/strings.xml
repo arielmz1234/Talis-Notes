@@ -908,7 +908,7 @@
     <string name="take_away_a_row">הסרת השורה האחרונה</string>
     <string name="add_a_column">הוספת עמודה</string>
     <string name="take_away_a_column">הסרת העמודה האחרונה</string>
-    <string name="tap_or_drag_a_plus">הקישו על + כדי להוסיף עמודה או שורה, או גררו אותו להוספת כמה · הנקודות מזיזות את הקווים</string>
+    <string name="tap_or_drag_a_plus">הקישו על + כדי להוסיף עמודה או שורה, או גררו אותו להוספת כמה · הנקודות מזיזות את הקווים · העבירו את המחק לאורך קו כדי למזג תאים</string>
     <string name="export_all_pages">כל העמודים</string>
     <string name="choose_pages">בחירת עמודים</string>
     <string name="pages_to_export">עמודים לייצוא</string>

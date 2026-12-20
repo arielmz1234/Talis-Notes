@@ -907,7 +907,7 @@
     <string name="take_away_a_row">Retirer la dernière ligne</string>
     <string name="add_a_column">Ajouter une colonne</string>
     <string name="take_away_a_column">Retirer la dernière colonne</string>
-    <string name="tap_or_drag_a_plus">Touchez un + pour ajouter une colonne ou une ligne, ou faites-le glisser pour en ajouter plus · les points déplacent les traits</string>
+    <string name="tap_or_drag_a_plus">Touchez un + pour ajouter une colonne ou une ligne, ou faites-le glisser pour en ajouter plus · les points déplacent les traits · frottez un trait avec la gomme pour fusionner des cellules</string>
     <string name="export_all_pages">Toutes les pages</string>
     <string name="choose_pages">Choisir des pages</string>
     <string name="pages_to_export">Pages à exporter</string>

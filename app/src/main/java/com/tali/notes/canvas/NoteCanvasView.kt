@@ -410,6 +410,12 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   private var erasePrev = Pt.ZERO
   private val erasedOriginals = LinkedHashMap<String, CanvasItem>()
   private val erasePieces = LinkedHashMap<String, InkItem>()
+  /** How far this eraser stroke has gone along each stretch of a line inside a table ("tableId|key", see [TableShape.rubbed]). */
+  private val tableRubs = HashMap<String, Float>()
+  /** Tables whose outside this eraser stroke touched: erased when it lifts, unless it was merging their cells. */
+  private val tableOutsides = LinkedHashMap<String, ShapeItem>()
+  /** Tables this eraser stroke merged cells in. */
+  private val tablesMerged = HashSet<String>()
   /** Fills the precise eraser is rubbing out, by id: an editable copy of each picture (saved on lift). */
   private val fillEdits = LinkedHashMap<String, FillEdit>()
 
@@ -3201,7 +3207,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
           gesture = null
           val input = androidx.ink.strokes.StrokeInput()
           val pts = g?.full?.inputs?.let { all -> List(all.size) { i -> all.populate(i, input); Pt(input.x, input.y) } }?.takeIf { it.size >= strokePoints.size } ?: strokePoints.toList()
-          autoArrow(pts, shaft)
+          if (!splitTable(pts)) autoArrow(pts, shaft)
         }
       }
       Mode.LIVE_SHAPE -> {
@@ -3828,6 +3834,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     commitWaitingInk()
     erasedOriginals.clear()
     erasePieces.clear()
+    tableRubs.clear()
+    tableOutsides.clear()
+    tablesMerged.clear()
     dropFillEdits()
     erasePrev = p
     mode = Mode.ERASE
@@ -3845,6 +3854,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val radius = settings.eraserSize / 2f / camera.zoom
     val region = (Rect.around(listOf(a, b)) ?: return).outset(radius + 2f)
     val para = parallelogram(a, b, radius)
+    // Rubbing along a line inside a table merges the cells either side (whatever the eraser's Erases filter).
+    d.intersecting(region).forEach { if (it is ShapeItem && !it.locked && it.geometry is com.tali.notes.model.TableShape && it.id !in erasedOriginals) rubTable(d, it, a, b, radius) }
     val candidates = d.intersecting(region).filter { !it.locked && it.id !in erasedOriginals && (settings.eraserHits(it.pen) || (isAreaFill(it) && settings.eraserFills)) } + erasePieces.values.filter { it.bounds.intersects(region) }
     for (item in candidates) {
       if (isAreaFill(item)) {
@@ -3855,6 +3866,13 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         } else {
           rubFill(fill, a, b, radius)
         }
+        continue
+      }
+      // A table is erased only by its outside; its lines inside are for merging cells.
+      val table = (item as? ShapeItem)?.geometry as? com.tali.notes.model.TableShape
+      if (table != null) {
+        // Whole, and only once the eraser lifts: rubbing along a line out to the edge touches the outside too.
+        if (touchesOutline(table.corners(), a, b, radius + item.size / 2f)) tableOutsides[item.id] = item as ShapeItem
         continue
       }
       if (!strokesOf(item).any { para.intersects(it.shape, AffineTransform.IDENTITY) }) continue
@@ -3894,6 +3912,37 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       }
     }
     tiles.hidden = erasedOriginals.keys.toSet()
+  }
+
+  /** The eraser went from [a] to [b] over [table]: once it has gone far enough along a line inside, the cells either side merge. */
+  private fun rubTable(d: Document, table: ShapeItem, a: Pt, b: Pt, radius: Float) {
+    val g = table.geometry as? com.tali.notes.model.TableShape ?: return
+    // The eraser's middle has to stay close to the line: a rub beside it, rubbing out writing there, doesn't count.
+    for ((key, got) in g.rubbed(a, b, max(radius * 0.4f, table.size / 2f + TABLE_RUB_SLACK_DP * density / camera.scale))) {
+      val k = table.id + "|" + key
+      val sum = (tableRubs[k] ?: 0f) + got
+      tableRubs[k] = sum
+      if (sum < g.rubNeeded(key)) continue
+      val merged = g.mergedAcross(key) ?: continue
+      d.commit(Change(listOf(table), listOf(table.withGeometry(merged))))
+      tableRubs.keys.removeAll { it.startsWith(table.id + "|") }
+      tablesMerged += table.id
+      performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+      invalidate()
+      return
+    }
+  }
+
+  /** Whether the sweep from [a] to [b], [reach] wide, touches the closed outline through [corners]. */
+  private fun touchesOutline(corners: List<Pt>, a: Pt, b: Pt, reach: Float): Boolean {
+    val step = max(0.5f, reach / 2f)
+    val n = (a.dist(b) / step).toInt() + 1
+    for (i in 0..n) {
+      val t = i.toFloat() / n
+      val c = Pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+      for (k in corners.indices) if (Geo.distToSegment(c, corners[k], corners[(k + 1) % corners.size]) <= reach) return true
+    }
+    return false
   }
 
   /** The precise eraser clears the part of [fill] it sweeps over (from [a] to [b], [radius] wide each side). */
@@ -3968,6 +4017,13 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val d = doc ?: return
     // A fill whose outline was split keeps outlining the pieces that are left.
     val rubbed = finishFillEdits()
+    // A table the eraser went along a line of (merging or about to) stays; one it only touched the outside of goes.
+    for ((id, _) in tableOutsides) {
+      if (id in tablesMerged || tableRubs.any { (k, v) -> k.startsWith("$id|") && v > 0f }) continue
+      (d.get(id) as? ShapeItem)?.let { erasedOriginals[id] = it }
+    }
+    tableOutsides.clear()
+    tablesMerged.clear()
     rubbed.forEach { (old, now) -> if (now == null) erasedOriginals[old.id] = old }
     val gone = erasedOriginals.keys
     val fills = d.all.filterIsInstance<ImageItem>().filter { f -> f.id !in gone && (f.walls.any { it in gone } || rubbed[f] != null) }
@@ -4920,6 +4976,31 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     lastArrowHead = arrow.head
     lastLoop = null
     invalidate()
+  }
+
+  /**
+   * A straight line just drawn along a hidden line inside a table's merged cell splits the cell there
+   * again (and isn't kept as writing). True when it did.
+   */
+  private fun splitTable(pts: List<Pt>): Boolean {
+    val slot = settings.activeSlot
+    if (viewOnly || slot.type.isHighlighter || pts.size < 2) return false
+    val d = doc ?: return false
+    val area = Rect.around(pts) ?: return false
+    val reach = max(TABLE_SPLIT_DP * density / camera.scale, slot.size)
+    for (s in d.intersecting(area.outset(reach))) {
+      val g = (s as? ShapeItem)?.takeIf { !it.locked }?.geometry as? com.tali.notes.model.TableShape ?: continue
+      val split = g.splitAlong(pts, reach) ?: continue
+      mode = Mode.NONE
+      commitWaitingInk()
+      val drawn = newestInkAt(d, area, slot.size) ?: return false
+      d.commit(Change(listOf(drawn, s), listOf((s as ShapeItem).withGeometry(split))))
+      performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+      lastStroke = null
+      invalidate()
+      return true
+    }
+    return false
   }
 
   /** The newest stroke of writing drawn over [area] (its points' box) with a pen [size] wide. */
@@ -7059,6 +7140,12 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     private const val EDGE_MAX_DP_S = 1100f
     /** How close a turn has to come to a 45° step to snap onto it (5°). */
     private const val SNAP_ROTATE_RAD = 0.087f
+
+    /** Extra room either side of a table line the eraser may wander while going along it (dp). */
+    private const val TABLE_RUB_SLACK_DP = 6f
+
+    /** How far from a hidden table line a line drawn to split it again may wander (dp). */
+    private const val TABLE_SPLIT_DP = 10f
 
     /** How long a pen or finger stays still on the page before Paste is offered (after hold-to-shape's 450 ms, which needs a stroke). */
     private const val PASTE_HOLD_MS = 600L

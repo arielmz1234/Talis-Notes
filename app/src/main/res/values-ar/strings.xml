@@ -907,7 +907,7 @@
     <string name="take_away_a_row">إزالة الصف الأخير</string>
     <string name="add_a_column">إضافة عمود</string>
     <string name="take_away_a_column">إزالة العمود الأخير</string>
-    <string name="tap_or_drag_a_plus">اضغط على + لإضافة عمود أو صف، أو اسحبه لإضافة المزيد · النقاط تحرّك الخطوط</string>
+    <string name="tap_or_drag_a_plus">اضغط على + لإضافة عمود أو صف، أو اسحبه لإضافة المزيد · النقاط تحرّك الخطوط · امسح على طول خط بالممحاة لدمج الخلايا</string>
     <string name="export_all_pages">كل الصفحات</string>
     <string name="choose_pages">اختيار صفحات</string>
     <string name="pages_to_export">الصفحات المراد تصديرها</string>

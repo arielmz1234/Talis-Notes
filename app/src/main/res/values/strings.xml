@@ -907,7 +907,7 @@
     <string name="take_away_a_row">Remove the last row</string>
     <string name="add_a_column">Add a column</string>
     <string name="take_away_a_column">Remove the last column</string>
-    <string name="tap_or_drag_a_plus">Tap a + to add a column or row, or drag it for more · the dots move the lines</string>
+    <string name="tap_or_drag_a_plus">Tap a + to add a column or row, or drag it for more · the dots move the lines · rub along a line with the eraser to merge cells</string>
     <string name="export_all_pages">All pages</string>
     <string name="choose_pages">Choose pages</string>
     <string name="pages_to_export">Pages to export</string>

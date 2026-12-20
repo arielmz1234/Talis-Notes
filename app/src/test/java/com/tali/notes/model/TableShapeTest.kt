@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 /** The same cases as the iPad app's TableShapeTests. */
 class TableShapeTest {
@@ -107,5 +108,63 @@ class TableShapeTest {
     val s = table.snapFeatures()
     assertTrue(Pt(200f, 100f) in s.points)
     assertTrue(s.segments.any { it == Pt(200f, 100f) to Pt(200f, 250f) })
+  }
+
+  @Test
+  fun rubbingAlongALineMergesTheCellsEitherSide() {
+    val got = table.rubbed(Pt(201f, 105f), Pt(199f, 145f), 6f)
+    assertEquals(40f, got["v:0:0"]!!, 0.5f)
+    assertTrue(got["v:0:0"]!! >= table.rubNeeded("v:0:0"))
+    val t = table.mergedAcross("v:0:0")!!
+    assertEquals(listOf(listOf(0, 0, 1, 2)), t.merges)
+    // The line between them is gone in the top row only.
+    assertTrue(t.hidesColumnLine(0, 0))
+    assertTrue(!t.hidesColumnLine(0, 1))
+    val line = t.paths(2f).first { it.size == 2 && it.all { p -> abs(p.x - 200f) < 0.01f } }
+    assertEquals(150f, minOf(line[0].y, line[1].y), 0.01f)
+    // Tapping either half finds the merged cell.
+    assertEquals(0 to 0, t.cellAt(Pt(280f, 120f)))
+  }
+
+  @Test
+  fun crossingALineMergesNothing() {
+    assertTrue(table.rubbed(Pt(150f, 120f), Pt(250f, 126f), 6f).keys.none { it.startsWith("v") })
+    assertTrue(table.rubbed(Pt(150f, 120f), Pt(250f, 126f), 6f).isEmpty())
+  }
+
+  @Test
+  fun mergesStayRectangles() {
+    val t = table.mergedAcross("v:0:0")!!.mergedAcross("h:0:1")!!
+    assertEquals(listOf(listOf(0, 0, 2, 2)), t.merges)
+  }
+
+  @Test
+  fun aMergedCellIsFilledWholeAndSplitsBack() {
+    val t = table.mergedAcross("v:0:0")!!.filled(0, 1, 0xFFFF0000.toInt())
+    val areas = t.areas()
+    assertEquals(1, areas.size)
+    assertEquals(300f, areas[0].first.maxOf { it.x }, 0.01f)
+    val split = t.splitAlong(listOf(Pt(200f, 102f), Pt(201f, 125f), Pt(200f, 148f)), 6f)!!
+    assertTrue(split.merges.isEmpty())
+    // A line drawn somewhere else splits nothing.
+    assertNull(t.splitAlong(listOf(Pt(250f, 102f), Pt(250f, 148f)), 6f))
+  }
+
+  @Test
+  fun mergesSurviveSavingAndOldTablesLoad() {
+    val t: ShapeGeometry = table.mergedAcross("v:0:0")!!
+    val json = Json { ignoreUnknownKeys = true }
+    val back = json.decodeFromString(ShapeGeometry.serializer(), json.encodeToString(ShapeGeometry.serializer(), t)) as TableShape
+    assertEquals((t as TableShape).merges, back.merges)
+    val old = json.decodeFromString(ShapeGeometry.serializer(), json.encodeToString(ShapeGeometry.serializer(), table)) as TableShape
+    assertTrue(old.merges.isEmpty())
+  }
+
+  @Test
+  fun fewerRowsKeepWhatsLeftOfAMerge() {
+    val t = table.mergedAcross("h:0:0")!!.mergedAcross("h:1:0")!!
+    assertEquals(listOf(listOf(0, 0, 3, 1)), t.merges)
+    assertEquals(listOf(listOf(0, 0, 2, 1)), t.resized(2, 3).merges)
+    assertTrue(t.resized(1, 3).merges.isEmpty())
   }
 }
