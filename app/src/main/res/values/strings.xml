@@ -930,5 +930,4 @@
     <string name="paper_used_by_one">One notebook uses this paper. It will be taken off that notebook too, so choose the paper it gets instead.</string>
     <string name="paper_used_by_n">%1$d notebooks use this paper. It will be taken off every one of them, so choose the paper they get instead.</string>
     <string name="remove_and_change">Remove and change</string>
-    <string name="you_re_all_set">You\'re all set</string>
 </resources>

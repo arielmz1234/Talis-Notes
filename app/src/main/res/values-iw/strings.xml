@@ -931,5 +931,4 @@
     <string name="paper_used_by_one">מחברת אחת משתמשת בנייר הזה. הוא יוסר גם ממנה, אז צריך לבחור איזה נייר היא תקבל במקומו.</string>
     <string name="paper_used_by_n">%1$d מחברות משתמשות בנייר הזה. הוא יוסר מכולן, אז צריך לבחור איזה נייר הן יקבלו במקומו.</string>
     <string name="remove_and_change">להסיר ולהחליף</string>
-    <string name="you_re_all_set">הכול מוכן</string>
 </resources>

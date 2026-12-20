@@ -138,6 +138,8 @@ fun WelcomeRestoreCard(onDismiss: () -> Unit) {
       }
     }
 
+  // Once the backup is set up (and anything restored), the card simply goes: the library shows the rest.
+  androidx.compose.runtime.LaunchedEffect(done) { if (done) onDismiss() }
   val phone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < PHONE_DP
   // Each step is a card of its own: picking a way to back up closes this one and opens the next.
   androidx.compose.runtime.key(step) {
@@ -167,7 +169,7 @@ fun WelcomeRestoreCard(onDismiss: () -> Unit) {
         val viaDrive = step == WelcomeStep.DRIVE
         // Not closed by a tap outside while something is running.
         DialogCard({ if (busy == null) onDismiss() }, width = 520) {
-          Text(if (restored) stringResource(R.string.welcome_back) else if (done) stringResource(R.string.you_re_all_set) else stringResource(R.string.used_the_app_before), style = MaterialTheme.typography.titleLarge, color = c.ink)
+          Text(if (restored) stringResource(R.string.welcome_back) else stringResource(R.string.used_the_app_before), style = MaterialTheme.typography.titleLarge, color = c.ink)
           Spacer(Modifier.height(10.dp))
           com.tali.notes.ui.components.WorkingText(
             busy ?: result ?: stringResource(if (viaDrive) R.string.welcome_restore_drive_body else R.string.welcome_restore_file_body),
@@ -177,7 +179,6 @@ fun WelcomeRestoreCard(onDismiss: () -> Unit) {
           Spacer(Modifier.height(20.dp))
           ButtonRow(Modifier.fillMaxWidth().graphicsLayer { alpha = if (busy != null) 0.5f else 1f }, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             when {
-              done -> PrimaryButton(stringResource(R.string.done), onClick = onDismiss)
               needsPlace -> PrimaryButton(stringResource(R.string.choose_a_place)) { if (busy == null) create.launch(AutoBackup.FILE_NAME) }
               viaDrive -> {
                 QuietButton(stringResource(R.string.start_fresh)) {

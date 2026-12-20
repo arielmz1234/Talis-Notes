@@ -930,5 +930,4 @@
     <string name="paper_used_by_one">Un cuaderno usa este papel. También se le quitará, así que elige el papel que tendrá en su lugar.</string>
     <string name="paper_used_by_n">%1$d cuadernos usan este papel. Se les quitará a todos, así que elige el papel que tendrán en su lugar.</string>
     <string name="remove_and_change">Quitar y cambiar</string>
-    <string name="you_re_all_set">Todo listo</string>
 </resources>

@@ -930,5 +930,4 @@
     <string name="paper_used_by_one">يستخدم دفتر واحد هذه الورقة. ستُزال منه أيضًا، فاختر الورقة التي سيحصل عليها بدلًا منها.</string>
     <string name="paper_used_by_n">تستخدم %1$d دفاتر هذه الورقة. ستُزال منها كلها، فاختر الورقة التي ستحصل عليها بدلًا منها.</string>
     <string name="remove_and_change">إزالة وتغيير</string>
-    <string name="you_re_all_set">كل شيء جاهز</string>
 </resources>

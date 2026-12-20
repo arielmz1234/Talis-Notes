@@ -930,5 +930,4 @@
     <string name="paper_used_by_one">Un carnet utilise ce papier. Il lui sera retiré aussi : choisissez le papier qu\'il aura à la place.</string>
     <string name="paper_used_by_n">%1$d carnets utilisent ce papier. Il leur sera retiré à tous : choisissez le papier qu\'ils auront à la place.</string>
     <string name="remove_and_change">Supprimer et changer</string>
-    <string name="you_re_all_set">Tout est prêt</string>
 </resources>
