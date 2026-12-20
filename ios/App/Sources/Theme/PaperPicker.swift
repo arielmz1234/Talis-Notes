@@ -33,9 +33,9 @@ private struct FoldWindow: Shape {
 /// [perRow]) with More at the end; More unfolds the rest, her own papers and Your own underneath.
 /// Blank, Lines and Grid come first; the paper in use takes the first place when it isn't on the
 /// first row (changed only while folded, so a paper picked from the open list doesn't jump up under
-/// her finger). The paper in use wears a small pencil: tapping it again opens its card. Hers are
-/// removed by holding them: when notebooks use the one being removed, a card asks which paper they
-/// get instead (`ReplacePaperCard`).
+/// her finger). The paper in use wears a small pencil: tapping it again opens its card. Holding one of
+/// hers opens its card too, with Delete among its buttons: when notebooks use it, a card then asks
+/// which paper they get instead (`ReplacePaperCard`); when none do, it just goes.
 struct PaperPicker: View {
   @Binding var choice: PaperChoice
   var customs: [CustomPaper] = []
@@ -50,11 +50,11 @@ struct PaperPicker: View {
   @Environment(\.tali) private var c
   @Environment(Library.self) private var lib
   @State private var expanded = false
-  /// Hers being removed while notebooks use it: the card that asks what they get instead.
-  @State private var replacing: CustomPaper?
+  /// One of hers held: its card, then (deleting it while notebooks use it) the card that asks what
+  /// they get instead.
+  @State private var holding: PaperHold?
   @State private var width: CGFloat = 0
   @State private var shownCurrent: PaperChoice?
-  @State private var removing: CustomPaper?
   @Namespace private var glide
 
   static let folded: [PaperStyle] = [.BLANK, .LINES, .GRID]
@@ -116,24 +116,39 @@ struct PaperPicker: View {
     .modifier(OfferedWidth())
     .background(GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w } })
     .onChange(of: expanded) { _, open in shownCurrent = open ? choice : nil }
-    .confirmationDialog(
-      removing.map { L("remove_n", $0.name) } ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible
-    ) {
-      Button(L("remove"), role: .destructive) {
-        if let p = removing { onRemove?(p) }
-        removing = nil
-      }
-    } message: {
-      Text(L("it_disappears_from_the_paper_choices"))
-    }
     // Over everything (the ⋯ menu and the new-notebook card are small): shown without iOS's slide,
-    // the card arrives on its own.
-    .fullScreenCover(item: $replacing) { p in
-      ReplacePaperCard(paper: p, users: lib.usingPaper(p.id), dark: dark, onClose: { closeReplace() }) { replacement in
-        lib.replacePaper(p.id, with: replacement)
-        if choice == .custom(p.id) { choice = replacement }
-        onRemove?(p)
-        closeReplace()
+    // the cards arrive on their own. Both are one cover (the same id), so Delete swaps one card
+    // for the other in place.
+    .fullScreenCover(item: $holding) { hold in
+      Group {
+        switch hold {
+        case .edit(let p):
+          EditPaperCover(
+            paper: p,
+            unused: lib.usingPaper(p.id) == 0,
+            onClose: { closeHold() },
+            onSave: { changed in
+              PaperSettings.shared.update(changed)
+              closeHold()
+            },
+            onDelete: {
+              if lib.usingPaper(p.id) > 0 {
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) { holding = .replace(p) }
+              } else {
+                onRemove?(p)
+                closeHold()
+              }
+            })
+        case .replace(let p):
+          ReplacePaperCard(paper: p, users: lib.usingPaper(p.id), dark: dark, onClose: { closeHold() }) { replacement in
+            lib.replacePaper(p.id, with: replacement)
+            if choice == .custom(p.id) { choice = replacement }
+            onRemove?(p)
+            closeHold()
+          }
+        }
       }
       .environment(\.tali, c)
       .environment(lib)
@@ -141,10 +156,10 @@ struct PaperPicker: View {
     }
   }
 
-  private func closeReplace() {
+  private func closeHold() {
     var still = Transaction()
     still.disablesAnimations = true
-    withTransaction(still) { replacing = nil }
+    withTransaction(still) { holding = nil }
   }
 
   /// Rows drift down into place and fade in, one after another.
@@ -196,13 +211,9 @@ struct PaperPicker: View {
     }
     .onLongPressGesture {
       guard let mine, onRemove != nil else { return }
-      if lib.usingPaper(mine.id) > 0 {
-        var still = Transaction()
-        still.disablesAnimations = true
-        withTransaction(still) { replacing = mine }
-      } else {
-        removing = mine
-      }
+      var still = Transaction()
+      still.disablesAnimations = true
+      withTransaction(still) { holding = .edit(mine) }
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(name(p))
@@ -297,6 +308,50 @@ private struct OfferedWidthLayout: SwiftUI.Layout {
 /// Removing her own paper while notebooks use it (Android's `ReplacePaperDialog`): says how many
 /// notebooks will lose it and shows every paper (and Your own, to make one there and then) to choose
 /// what they get instead. Blank is chosen to start with.
+/// What holding one of her papers shows: its card, or the card asking what its notebooks get instead.
+private enum PaperHold: Identifiable {
+  case edit(CustomPaper)
+  case replace(CustomPaper)
+  var id: String {
+    switch self {
+    case .edit(let p), .replace(let p): p.id
+    }
+  }
+}
+
+/// One of her papers held (Android's paper card from `PaperPicker`): everything about it, with
+/// Delete among the buttons. It fades in over everything and fades out before going.
+private struct EditPaperCover: View {
+  var paper: CustomPaper
+  /// No notebook uses it: Delete fades the card out and it goes; otherwise the next card takes over.
+  var unused: Bool
+  var onClose: () -> Void
+  var onSave: (CustomPaper) -> Void
+  var onDelete: () -> Void
+  @State private var shown = false
+
+  var body: some View {
+    ZStack {
+      if shown {
+        DialogOverlay(onClose: { leave(onClose) }) {
+          NewPaperCard(
+            editing: paper, onSave: { p in leave { onSave(p) } }, onCancel: { leave(onClose) },
+            onDelete: { if unused { leave(onDelete) } else { onDelete() } })
+        }
+      }
+    }
+    .onAppear { withAnimation(Ease.outStrong(duration: 0.24)) { shown = true } }
+  }
+
+  private func leave(_ then: @escaping () -> Void) {
+    withAnimation(.easeOut(duration: 0.16)) { shown = false }
+    Task { @MainActor in
+      try? await Task.sleep(for: .seconds(0.17))
+      then()
+    }
+  }
+}
+
 private struct ReplacePaperCard: View {
   var paper: CustomPaper
   var users: Int

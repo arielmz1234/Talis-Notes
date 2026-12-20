@@ -35,6 +35,10 @@ struct Segmented<T: Hashable>: View {
     // Glass: capsules, as iOS 26's own segmented controls are.
     .slidingHighlight(glide, selected: selected, fill: .color(c.surface), corner: round ? 100 : 10, lift: true)
     .background(RoundedRectangle(cornerRadius: round ? 22 : 12, style: .continuous).fill(c.sunken))
+    // Moves as one piece, as the cover colours do: when something above it folds (the new-notebook
+    // card's papers), the track slid up while the Glass lens, placed from where it would end up,
+    // trailed behind and slid in late (the owner's iPhone, 20 Dec 2026).
+    .geometryGroup()
   }
 
   private var round: Bool { glass && glassHere && GlassLook.available }

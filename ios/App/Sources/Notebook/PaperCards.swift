@@ -87,6 +87,8 @@ struct NewPaperCard: View {
   var editing: CustomPaper?
   var onSave: (CustomPaper) -> Void
   var onCancel: () -> Void
+  /// Editing one of hers from the paper choices (held): a Delete button among the card's buttons.
+  var onDelete: (() -> Void)?
   @Environment(\.tali) private var c
   @State private var picture: Bool
   @State private var draft: CustomPaper
@@ -96,10 +98,11 @@ struct NewPaperCard: View {
   @State private var loading = false
   @State private var failed = false
 
-  init(editing: CustomPaper? = nil, onSave: @escaping (CustomPaper) -> Void, onCancel: @escaping () -> Void) {
+  init(editing: CustomPaper? = nil, onSave: @escaping (CustomPaper) -> Void, onCancel: @escaping () -> Void, onDelete: (() -> Void)? = nil) {
     self.editing = editing
     self.onSave = onSave
     self.onCancel = onCancel
+    self.onDelete = onDelete
     _picture = State(initialValue: editing?.image != nil)
     _draft = State(initialValue: editing ?? CustomPaper(id: String(newId().prefix(8)), name: ""))
     _name = State(initialValue: editing?.name ?? "")
@@ -183,6 +186,9 @@ struct NewPaperCard: View {
 
   private var buttons: some View {
     HStack(spacing: 10) {
+      if let onDelete {
+        Button(L("delete"), action: onDelete).buttonStyle(QuietButtonStyle(warning: true)).accessibilityIdentifier("delete-paper")
+      }
       Button(L("cancel"), action: onCancel).buttonStyle(QuietButtonStyle())
       if canSave {
         Button(editing != nil ? L("save_changes") : L("save_paper"), action: save).buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("save-paper")
