@@ -293,7 +293,15 @@ final class Library {
   /// `replaceCustomPaper`); their edit time moves on, so other devices take the change too.
   func replacePaper(_ id: String, with paper: PaperChoice) {
     let column = paper.customId.map { CustomPaper.prefix + $0 } ?? paper.style.rawValue
+    let moved = ((try? db.notebooks()) ?? []).filter { $0.customPaper == id }
     try? db.run("UPDATE notebooks SET paper=?, updated=? WHERE paper=?", [.text(column), .int(nowMillis()), .text(CustomPaper.prefix + id)])
+    // Their library previews still show the removed paper: draw them again on the new one.
+    for n in moved {
+      var now = n
+      now.paper = paper.style
+      now.customPaper = paper.customId
+      ExportSource.of(now, db: db).savePreview(id: n.id, db: db)
+    }
     reload()
   }
 

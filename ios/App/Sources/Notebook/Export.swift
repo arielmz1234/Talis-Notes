@@ -1,4 +1,5 @@
 import ImageIO
+import PencilKit
 import SwiftUI
 import TaliCore
 import UniformTypeIdentifiers
@@ -214,6 +215,45 @@ extension ExportSource {
     }
     let paper = PaperSettings.shared.spec(n.paper, custom: PaperSettings.shared.custom(n.customPaper), dark: n.dark)
     return ExportSource(rows: rows, ink: ink, layout: layout, pageCount: count, paper: paper)
+  }
+}
+
+extension ExportSource {
+  /// Draws the library preview again from what's stored, as the canvas would save it (after its paper
+  /// changed without it being open): the top of page 1, or an endless canvas's writing.
+  @MainActor func savePreview(id: String, db: NotesDb) {
+    let layer = PagesLayer()
+    layer.layout = layout
+    layer.count = pageCount ?? 1
+    layer.paper = paper
+    layer.picture = paper.picture
+    var under = UnderItems()
+    for row in rows where row.kind != MemoRow.kind {
+      if let t = TextRow(row) {
+        under.texts.append(t)
+      } else if let s = ShapeRow(row) {
+        under.shapes.append(s)
+      } else if FillRow(row) != nil {
+        if let f = FillPicture(row) { under.fills.append(f) }
+      } else if let p = PictureRow(row), let image = ExportPicture.of(p, .light) {
+        under.pictures.append(PlacedPicture(row: p, image: image))
+      }
+    }
+    under.ink = ink
+    layer.under = under
+    let region: CGRect
+    if pageCount != nil {
+      region = Thumbnail.previewRegion(CGRect(layout.rect(0)))
+    } else {
+      let boxes = rows.filter { $0.kind != MemoRow.kind }.map { CGRect(x: CGFloat($0.l), y: CGFloat($0.t), width: CGFloat($0.r - $0.l), height: CGFloat($0.b - $0.t)) }
+      let all = boxes.reduce(CGRect.null) { $0.union($1) }
+      let around = all.isNull ? CGRect(x: 0, y: 0, width: 800, height: 600) : all.insetBy(dx: -48, dy: -48)
+      let w = max(around.width, around.height * Thumbnail.cardAspect, 560)
+      let h = w / Thumbnail.cardAspect
+      region = CGRect(x: around.midX - w / 2, y: around.midY - h / 2, width: w, height: h)
+      layer.endless = CGSize(width: max(region.maxX, 1), height: max(region.maxY, 1))
+    }
+    Thumbnail.save(id: id, region: region, pages: layer, drawing: PKDrawing(), db: db)
   }
 }
 
