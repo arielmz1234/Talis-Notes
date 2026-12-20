@@ -1,5 +1,9 @@
 # Progress
 
+## 20 Dec 2026: merging table cells (2.1.1)
+
+- Rubbing the eraser along a line inside a table merges the cells either side; crossing a line does nothing, so rubbing out writing never merges. Merges stay rectangles. A straight pen line along a hidden line splits the merged cell again and isn't kept. A table is erased only by its outside, once the eraser lifts. Same rules as Android (`TableShape.merges`, `rubbed`, `mergedAcross`, `splitAlong`; `Eraser.swift`'s `rubTable`, `splitTable(after:)` in `AutoArrow.swift`). Built and unit-tested in CI; not run on a device.
+
 ## 20 Dec 2026: backup on first open, smooth circles, clouds that move, removing a used paper
 
 - Android's item 159: the first-open card asks where to back up (iCloud or Google Drive), then whether to restore

@@ -33873,37 +33873,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap a + to add a column or row, or drag it for more · the dots move the lines"
+            "value": "Tap a + to add a column or row, or drag it for more · the dots move the lines · rub along a line with the eraser to merge cells"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toca un + para añadir una columna o fila, o arrástralo para añadir más · los puntos mueven las líneas"
+            "value": "Toca un + para añadir una columna o fila, o arrástralo para añadir más · los puntos mueven las líneas · frota una línea con el borrador para unir celdas"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touchez un + pour ajouter une colonne ou une ligne, ou faites-le glisser pour en ajouter plus · les points déplacent les traits"
+            "value": "Touchez un + pour ajouter une colonne ou une ligne, ou faites-le glisser pour en ajouter plus · les points déplacent les traits · frottez un trait avec la gomme pour fusionner des cellules"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toque em um + para adicionar uma coluna ou linha, ou arraste para adicionar mais · os pontos movem as linhas"
+            "value": "Toque em um + para adicionar uma coluna ou linha, ou arraste para adicionar mais · os pontos movem as linhas · passe a borracha ao longo de uma linha para mesclar células"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اضغط على + لإضافة عمود أو صف، أو اسحبه لإضافة المزيد · النقاط تحرّك الخطوط"
+            "value": "اضغط على + لإضافة عمود أو صف، أو اسحبه لإضافة المزيد · النقاط تحرّك الخطوط · امسح على طول خط بالممحاة لدمج الخلايا"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "הקישו על + כדי להוסיף עמודה או שורה, או גררו אותו להוספת כמה · הנקודות מזיזות את הקווים"
+            "value": "הקישו על + כדי להוסיף עמודה או שורה, או גררו אותו להוספת כמה · הנקודות מזיזות את הקווים · העבירו את המחק לאורך קו כדי למזג תאים"
           }
         }
       }

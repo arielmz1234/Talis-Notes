@@ -124,4 +124,56 @@ struct TableShapeTests {
     #expect(small.contains(2) && small.contains(5) && small.contains(6) && small.contains(7))
     #expect(!small.contains(1))
   }
+
+  @Test func rubbingAlongALineMergesTheCellsEitherSide() throws {
+    let got = table.rubbed(Pt(201, 105), Pt(199, 145), reach: 6)
+    #expect(abs((got["v:0:0"] ?? 0) - 40) < 0.5)
+    #expect((got["v:0:0"] ?? 0) >= table.rubNeeded("v:0:0"))
+    let t = try #require(table.mergedAcross("v:0:0"))
+    #expect(t.merges == [[0, 0, 1, 2]])
+    // The line between them is gone in the top row only.
+    #expect(t.hidesColumnLine(0, 0) && !t.hidesColumnLine(0, 1))
+    let line = try #require(t.paths().first { $0.count == 2 && $0.allSatisfy { abs($0.x - 200) < 0.01 } })
+    #expect(abs(min(line[0].y, line[1].y) - 150) < 0.01)
+    // Tapping either half finds the merged cell.
+    let cell = t.cell(at: Pt(280, 120))
+    #expect(cell?.row == 0 && cell?.col == 0)
+  }
+
+  @Test func crossingALineMergesNothing() {
+    #expect(table.rubbed(Pt(150, 120), Pt(250, 126), reach: 6).isEmpty)
+  }
+
+  @Test func mergesStayRectangles() throws {
+    let t = try #require(table.mergedAcross("v:0:0")?.mergedAcross("h:0:1"))
+    #expect(t.merges == [[0, 0, 2, 2]])
+  }
+
+  @Test func aMergedCellIsFilledWholeAndSplitsBack() throws {
+    let t = try #require(table.mergedAcross("v:0:0")).filled(0, 1, -65536)
+    let areas = t.areas()
+    #expect(areas.count == 1)
+    #expect(abs((areas.first?.outline.map(\.x).max() ?? 0) - 300) < 0.01)
+    let split = try #require(t.splitAlong([Pt(200, 102), Pt(201, 125), Pt(200, 148)], reach: 6))
+    #expect(split.merges.isEmpty)
+    // A line drawn somewhere else splits nothing.
+    #expect(t.splitAlong([Pt(250, 102), Pt(250, 148)], reach: 6) == nil)
+  }
+
+  @Test func mergesSurviveSavingAndAndroidsLoad() throws {
+    let t = try #require(table.mergedAcross("v:0:0"))
+    #expect(TableShape(json: t.json)?.merges == t.merges)
+    #expect(TableShape(json: table.json)?.merges == [])
+    // As Android writes it; a merge reaching past the table is dropped.
+    let android = #"{"type":"table","place":{"tx":0.0},"cols":[30,40],"rows":[15,15],"merges":[[0,0,2,1],[0,1,3,1]]}"#
+    let o = try JSONSerialization.jsonObject(with: Data(android.utf8)) as? [String: Any]
+    #expect(TableShape(json: o ?? [:])?.merges == [[0, 0, 2, 1]])
+  }
+
+  @Test func fewerRowsKeepWhatsLeftOfAMerge() throws {
+    let t = try #require(table.mergedAcross("h:0:0")?.mergedAcross("h:1:0"))
+    #expect(t.merges == [[0, 0, 3, 1]])
+    #expect(t.resized(2, 3).merges == [[0, 0, 2, 1]])
+    #expect(t.resized(1, 3).merges.isEmpty)
+  }
 }

@@ -68,3 +68,34 @@ extension NoteCanvas.Coordinator {
     return true
   }
 }
+
+/// A straight line drawn along a hidden line inside a table's merged cell splits the cell there again
+/// (Android's `splitTable`; the rules are `TableShape.splitAlong`).
+extension NoteCanvas.Coordinator {
+  /// How far from a hidden table line a line drawn to split it may wander (points on screen).
+  private static let tableSplitReach: Float = 10
+
+  /// The stroke [s] was just kept: true when it split a merged cell (and so isn't kept as writing).
+  func splitTable(after s: InkStroke, pen: PenSlot) -> Bool {
+    let pts = s.inputs.points.map { Pt($0.x, $0.y) }
+    guard !parent.viewOnly, !pen.type.isHighlighter, pts.count >= 2, let area = TaliCore.Rect.around(pts) else { return false }
+    let reach = max(Self.tableSplitReach / zoom, pen.size)
+    for shape in shapes where !shape.locked {
+      guard let table = shape.table, let box = shape.geometry.bounds(shape.size), box.outset(reach).intersects(area),
+        let split = table.splitAlong(pts, reach: reach)
+      else { continue }
+      var new = shape
+      new.geometry = .table(split)
+      forgetArrowLine()
+      // An undo step of its own, as an auto arrow is (the stroke was kept a moment ago in this same turn).
+      if let undo = canvas?.undoManager, undo.groupingLevel > 0 {
+        undo.endUndoGrouping()
+        undo.beginUndoGrouping()
+      }
+      commit(remove: [.ink(s), .shape(shape)], add: [.shape(new)])
+      UIImpactFeedbackGenerator(style: .light).impactOccurred()
+      return true
+    }
+    return false
+  }
+}

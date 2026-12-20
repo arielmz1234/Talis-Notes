@@ -47,6 +47,12 @@ struct EraserSweep {
   var pkBehind = false
   /// What was rubbed out (world units) since the page last drew it.
   var gone: CGRect?
+  /// How far it has gone along each stretch of a line inside a table ("tableId|key", see `TableShape.rubbed`).
+  var tableRubs: [String: Float] = [:]
+  /// Tables whose outside it touched: erased when it lifts, unless it was merging their cells.
+  var tableOutsides: Set<String> = []
+  /// Tables it merged cells in.
+  var tablesMerged: Set<String> = []
 }
 
 /// The eraser (Android's `startErase`, `eraseSegment`, `finishErase`). PencilKit's own knows neither
@@ -191,7 +197,21 @@ extension NoteCanvas.Coordinator {
 
     var keptShapes: [ShapeRow] = []
     var shapesChanged = false
-    for shape in shapes {
+    for var shape in shapes {
+      // A table is erased only by its outside, and only once the eraser lifts (rubbing along a line out
+      // to the edge touches the outside too); going along a line inside merges the cells either side,
+      // whatever the Erases filter.
+      if let table = shape.table, !shape.locked {
+        if let box = shape.geometry.bounds(shape.size), box.outset(radius).intersects(path) {
+          if let merged = rubTable(table, id: shape.id, size: shape.size, from: a, to: p, radius: radius, sweep: &sweep) {
+            shape.geometry = .table(merged)
+            shapesChanged = true
+          }
+          if Self.touches(table.corners(), from: a, to: p, reach: radius + shape.size / 2) { sweep.tableOutsides.insert(shape.id) }
+        }
+        keptShapes.append(shape)
+        continue
+      }
       let pen = PenType(rawValue: shape.pen) ?? .FINELINER
       guard !shape.locked, affects.hits(pen), let box = shape.geometry.bounds(shape.size), box.outset(radius).intersects(path) else {
         keptShapes.append(shape)
@@ -231,6 +251,39 @@ extension NoteCanvas.Coordinator {
     erasing.sweep = sweep
   }
 
+  /// The eraser went from [a] to [b] over [table]: once it has gone far enough along a line inside, the
+  /// cells either side merge (Android's `rubTable`). The merged table, or nil.
+  private func rubTable(_ table: TableShape, id: String, size: Float, from a: Pt, to b: Pt, radius: Float, sweep: inout EraserSweep) -> TableShape? {
+    // The eraser's middle has to stay close to the line: a rub beside it, rubbing out writing there, doesn't count.
+    let reach = max(radius * 0.4, size / 2 + Self.tableRubSlack / Float(canvas?.zoomScale ?? 1))
+    for (key, got) in table.rubbed(a, b, reach: reach) {
+      let k = id + "|" + key
+      let sum = (sweep.tableRubs[k] ?? 0) + got
+      sweep.tableRubs[k] = sum
+      guard sum >= table.rubNeeded(key), let merged = table.mergedAcross(key) else { continue }
+      sweep.tableRubs = sweep.tableRubs.filter { !$0.key.hasPrefix(id + "|") }
+      sweep.tablesMerged.insert(id)
+      UIImpactFeedbackGenerator(style: .light).impactOccurred()
+      return merged
+    }
+    return nil
+  }
+
+  /// Extra room either side of a table line the eraser may wander while going along it (points on screen).
+  private static let tableRubSlack: Float = 6
+
+  /// Whether the sweep from [a] to [b], [reach] wide, touches the closed outline through [corners].
+  private static func touches(_ corners: [Pt], from a: Pt, to b: Pt, reach: Float) -> Bool {
+    let step = max(0.5, reach / 2)
+    let n = Int(a.dist(b) / step) + 1
+    for i in 0...n {
+      let t = Float(i) / Float(n)
+      let c = Pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+      for k in corners.indices where Geo.distToSegment(c, corners[k], corners[(k + 1) % corners.count]) <= reach { return true }
+    }
+    return false
+  }
+
   /// The page something anchored at [y] is drawn on, when [box] runs past it (Write between pages off):
   /// the eraser only takes what shows. Nil when all of it shows.
   private func hiddenPast(_ y: Float?, box: TaliCore.Rect) -> TaliCore.Rect? {
@@ -253,8 +306,14 @@ extension NoteCanvas.Coordinator {
     let t0 = CACurrentMediaTime()
     defer { FrameMeter.shared.noteWork("erase end", since: t0) }
     showErased(now: true)
-    guard let sweep = erasing.sweep else { return }
+    guard var sweep = erasing.sweep else { return }
     erasing.sweep = nil
+    // A table the eraser went along a line of (merging or about to) stays; one it only touched the outside of goes.
+    let outsides = sweep.tableOutsides.filter { id in !sweep.tablesMerged.contains(id) && !sweep.tableRubs.contains { $0.key.hasPrefix(id + "|") && $0.value > 0 } }
+    if !outsides.isEmpty && !cancelled {
+      setShapes(shapes.filter { !outsides.contains($0.id) })
+      sweep.changed = true
+    }
     guard sweep.changed else { return }
     if cancelled {
       // A second finger made it a pinch or a scroll: nothing is erased.

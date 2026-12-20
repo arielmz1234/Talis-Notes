@@ -368,7 +368,7 @@ extension NoteCanvas.Coordinator {
       self.own.kept.append((s.id, began))
       if self.own.kept.count > 50 { self.own.kept.removeFirst() }
       self.commit(remove: [], add: [.ink(s)])
-      if traced { _ = self.autoArrow(after: s, pen: pen, lifted: lifted) } else { self.forgetArrowLine() }
+      if traced { if !self.splitTable(after: s, pen: pen) { _ = self.autoArrow(after: s, pen: pen, lifted: lifted) } } else { self.forgetArrowLine() }
       // The live picture goes in the frame the page shows the kept stroke (or the clean arrow that
       // took its place): never both, never neither.
       self.afterRender { self.letGo(shown, now: false) }
