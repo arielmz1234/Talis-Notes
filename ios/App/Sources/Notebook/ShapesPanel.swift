@@ -387,6 +387,11 @@ struct ScrollingPanel<Content: View>: View {
   }
 }
 
+/// The scroll view [FittedScroll] measures its contents' end against.
+private enum FittedScrollSpace {
+  static let name = "fittedScroll"
+}
+
 /// How many times a panel has peeked to show it scrolls, since the app started.
 @MainActor
 private enum PanelPeeks {
@@ -394,20 +399,29 @@ private enum PanelPeeks {
 }
 
 /// Its contents at their own height, or scrolling in [limit] when they're taller, with a soft fade
-/// at the bottom to say there's more. The first couple of times one opens with more below (each
+/// at the bottom to say there's more, only while there is more below: scrolled to the end, the fade
+/// goes (it used to stay and wash over the last row, the Shapes panel's More shapes). The first couple of times one opens with more below (each
 /// time the app starts) it peeks down a little and settles back, so she knows it scrolls.
 struct FittedScroll<Content: View>: View {
   var limit: CGFloat
   @ViewBuilder var content: Content
   @State private var height: CGFloat = 0
   @State private var peek: CGFloat = 0
+  /// Whether there's more to scroll to below what shows.
+  @State private var moreBelow = true
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 0) { content }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        // Where the contents end, seen from the scroll view: within a couple of points of its
+        // bottom edge means she's at the end.
+        .onGeometryChange(for: Bool.self) { $0.frame(in: .named(FittedScrollSpace.name)).maxY > min(height, limit) + 2 } action: { below in
+          withAnimation(.easeOut(duration: 0.18)) { moreBelow = below }
+        }
         .offset(y: -peek)
     }
+    .coordinateSpace(.named(FittedScrollSpace.name))
     .scrollIndicators(.hidden)
     .scrollBounceBehavior(.basedOnSize)
     .frame(height: min(height, limit))
@@ -421,7 +435,7 @@ struct FittedScroll<Content: View>: View {
     }
     .mask {
       if height > limit {
-        LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.94), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+        LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.94), .init(color: .black.opacity(moreBelow ? 0 : 1), location: 1)], startPoint: .top, endPoint: .bottom)
       } else {
         Rectangle()
       }
