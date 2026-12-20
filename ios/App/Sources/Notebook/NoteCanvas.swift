@@ -310,12 +310,40 @@ final class PagesLayer: CALayer, @unchecked Sendable {
 
 extension ShapeRow {
   /// Its outline as a path, in world units times [z]: a line that comes back to its start is
-  /// closed, so with mitred joins it has sharp corners all the way round (see `ShapeOutline`).
+  /// closed, so with mitred joins it has sharp corners all the way round (see `ShapeOutline`). A
+  /// sampled curve (a circle, an arc, a curve) bends smoothly through the middles of its sides
+  /// (`ShapeOutline.smoothBends`, as Android's `ShapeOutline.path`), so it never looks made of
+  /// straight lines however far it's zoomed in.
   func outlinePath(scale z: CGFloat = 1) -> CGPath {
     let path = CGMutablePath()
     for piece in outlinePieces where piece.points.count > 1 {
-      path.addLines(between: piece.points.map { CGPoint(x: CGFloat($0.x) * z, y: CGFloat($0.y) * z) })
-      if piece.closed { path.closeSubpath() }
+      let pts = piece.points.map { CGPoint(x: CGFloat($0.x) * z, y: CGFloat($0.y) * z) }
+      let smooth = ShapeOutline.smoothBends(piece)
+      guard smooth.contains(true) else {
+        path.addLines(between: pts)
+        if piece.closed { path.closeSubpath() }
+        continue
+      }
+      let n = pts.count
+      func mid(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
+      func bend(_ i: Int, to next: CGPoint) {
+        if smooth[i] {
+          path.addQuadCurve(to: next, control: pts[i])
+        } else {
+          path.addLine(to: pts[i])
+          path.addLine(to: next)
+        }
+      }
+      if piece.closed {
+        // Start halfway along the last side, so every corner (the first one too) is treated alike.
+        path.move(to: mid(pts[n - 1], pts[0]))
+        for i in 0..<n { bend(i, to: mid(pts[i], pts[(i + 1) % n])) }
+        path.closeSubpath()
+      } else {
+        path.move(to: pts[0])
+        for i in 1..<(n - 1) { bend(i, to: mid(pts[i], pts[i + 1])) }
+        path.addLine(to: pts[n - 1])
+      }
     }
     return path
   }

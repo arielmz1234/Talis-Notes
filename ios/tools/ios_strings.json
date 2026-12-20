@@ -198,5 +198,21 @@
     "pt-BR": "Fazer backup",
     "ar": "نسخ احتياطي",
     "he": "גיבוי"
+  },
+  "welcome_icloud_body": {
+    "en": "Saved to your iCloud as you write, and kept in step on your other iPads and iPhones.",
+    "es": "Se guarda en tu iCloud mientras escribes y se mantiene al día en tus otros iPad y iPhone.",
+    "fr": "Enregistré dans votre iCloud pendant que vous écrivez, et tenu à jour sur vos autres iPad et iPhone.",
+    "pt-BR": "Salvo no seu iCloud enquanto você escreve, e sempre em dia nos seus outros iPads e iPhones.",
+    "ar": "تُحفظ في iCloud أثناء الكتابة، وتبقى محدّثة على أجهزة iPad وiPhone الأخرى.",
+    "he": "נשמר ב-iCloud שלך בזמן הכתיבה, ומתעדכן גם במכשירי ה-iPad וה-iPhone האחרים שלך."
+  },
+  "welcome_restore_icloud_body": {
+    "en": "If you backed up to iCloud before, you can bring all your notebooks back from it now. Either way, iCloud keeps backing up from here on.",
+    "es": "Si antes hacías copias en iCloud, puedes recuperar ahora todos tus cuadernos. En cualquier caso, iCloud seguirá haciendo copias desde aquí.",
+    "fr": "Si vous sauvegardiez déjà sur iCloud, vous pouvez récupérer tous vos carnets maintenant. Dans tous les cas, iCloud continue de sauvegarder à partir d'ici.",
+    "pt-BR": "Se você fazia backup no iCloud, pode trazer todos os seus cadernos de volta agora. De qualquer forma, o iCloud continua fazendo backup daqui em diante.",
+    "ar": "إن كنت تحفظ نسخًا احتياطية على iCloud من قبل، يمكنك استعادة كل دفاترك منه الآن. وفي كل الأحوال سيواصل iCloud النسخ الاحتياطي من الآن.",
+    "he": "אם גיבית בעבר ל-iCloud, אפשר להחזיר ממנו עכשיו את כל המחברות. בכל מקרה, iCloud ימשיך לגבות מעכשיו."
   }
 }

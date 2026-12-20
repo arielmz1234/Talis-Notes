@@ -124,6 +124,47 @@
         }
       }
     },
+    "a_backup_file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A backup file"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un archivo de copia"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un fichier de sauvegarde"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um arquivo de backup"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملف نسخة احتياطية"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "קובץ גיבוי"
+          }
+        }
+      }
+    },
     "a_black_page_your_pens_switch": {
       "extractionState": "manual",
       "localizations": {
@@ -2748,6 +2789,47 @@
         }
       }
     },
+    "backup_file_read_only": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " That file can't be written to, so choose where to keep backing up."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " No se puede escribir en ese archivo, así que elige dónde seguir guardando la copia."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " Impossible d'écrire dans ce fichier : choisissez où continuer à sauvegarder."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " Não é possível gravar nesse arquivo, então escolha onde continuar o backup."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " لا يمكن الكتابة في هذا الملف، فاختر أين يستمر النسخ الاحتياطي."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " אי אפשר לכתוב לקובץ הזה, אז צריך לבחור איפה להמשיך לגבות."
+          }
+        }
+      }
+    },
     "backup_files": {
       "extractionState": "manual",
       "localizations": {
@@ -4261,6 +4343,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "בחירת תמונה"
+          }
+        }
+      }
+    },
+    "choose_a_place": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a place"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir un lugar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir un endroit"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher um lugar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار مكان"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "בחירת מקום"
           }
         }
       }
@@ -8115,6 +8238,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "מצייר"
+          }
+        }
+      }
+    },
+    "drive_backing_up_from_now_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Drive is backing up your notes from now on."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Drive hará copias de tus notas desde ahora."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Drive sauvegarde vos notes à partir de maintenant."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Google Drive está fazendo backup das suas notas a partir de agora."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يحفظ Google Drive نسخة احتياطية من ملاحظاتك من الآن."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Drive מגבה את הפתקים שלך מעכשיו."
           }
         }
       }
@@ -18451,6 +18615,47 @@
         }
       }
     },
+    "no_backup_for_now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No backup for now"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin copia por ahora"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas de sauvegarde pour l'instant"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem backup por enquanto"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بلا نسخة احتياطية الآن"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "בלי גיבוי בינתיים"
+          }
+        }
+      }
+    },
     "no_backup_yet": {
       "extractionState": "manual",
       "localizations": {
@@ -20788,6 +20993,88 @@
         }
       }
     },
+    "paper_used_by_n": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld notebooks use this paper. It will be taken off every one of them, so choose the paper they get instead."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld cuadernos usan este papel. Se les quitará a todos, así que elige el papel que tendrán en su lugar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld carnets utilisent ce papier. Il leur sera retiré à tous : choisissez le papier qu'ils auront à la place."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld cadernos usam este papel. Ele será tirado de todos, então escolha o papel que terão no lugar."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تستخدم %1$lld دفاتر هذه الورقة. ستُزال منها كلها، فاختر الورقة التي ستحصل عليها بدلًا منها."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld מחברות משתמשות בנייר הזה. הוא יוסר מכולן, אז צריך לבחור איזה נייר הן יקבלו במקומו."
+          }
+        }
+      }
+    },
+    "paper_used_by_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One notebook uses this paper. It will be taken off that notebook too, so choose the paper it gets instead."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un cuaderno usa este papel. También se le quitará, así que elige el papel que tendrá en su lugar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un carnet utilise ce papier. Il lui sera retiré aussi : choisissez le papier qu'il aura à la place."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um caderno usa este papel. Ele também será tirado dele, então escolha o papel que ele terá no lugar."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يستخدم دفتر واحد هذه الورقة. ستُزال منه أيضًا، فاختر الورقة التي سيحصل عليها بدلًا منها."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מחברת אחת משתמשת בנייר הזה. הוא יוסר גם ממנה, אז צריך לבחור איזה נייר היא תקבל במקומו."
+          }
+        }
+      }
+    },
     "part_circle_drag_from_the_centre": {
       "extractionState": "manual",
       "localizations": {
@@ -21895,6 +22182,47 @@
         }
       }
     },
+    "pick_backup_file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick backup file"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir archivo de copia"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir le fichier"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher arquivo"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار ملف النسخة"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "בחירת קובץ גיבוי"
+          }
+        }
+      }
+    },
     "pick_one_or_select_several_to": {
       "extractionState": "manual",
       "localizations": {
@@ -22752,6 +23080,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "הסרה"
+          }
+        }
+      }
+    },
+    "remove_and_change": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove and change"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar y cambiar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer et changer"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover e trocar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة وتغيير"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "להסיר ולהחליף"
           }
         }
       }
@@ -37557,6 +37926,47 @@
         }
       }
     },
+    "used_the_app_before": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used Tali's Notes before?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Ya usabas Tali's Notes?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous utilisiez déjà Tali's Notes ?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já usava o Tali's Notes?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل استخدمت Tali's Notes من قبل؟"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "השתמשת ב-Tali's Notes בעבר?"
+          }
+        }
+      }
+    },
     "view_only": {
       "extractionState": "manual",
       "localizations": {
@@ -37762,6 +38172,293 @@
         }
       }
     },
+    "welcome_backup_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick a place and the app backs up by itself from then on, so your notebooks stay safe even if something happens to this device."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige un lugar y la app hará la copia sola desde entonces, para que tus cuadernos estén a salvo aunque le pase algo a este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez un endroit et l'app sauvegarde toute seule à partir de là, pour que vos carnets restent à l'abri même s'il arrive quelque chose à cet appareil."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha um lugar e o app faz o backup sozinho a partir daí, para seus cadernos ficarem seguros mesmo se algo acontecer com este dispositivo."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر مكانًا وسيحفظ التطبيق نسخة احتياطية تلقائيًا من الآن، لتبقى دفاترك آمنة حتى لو أصاب هذا الجهاز شيء."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "בוחרים מקום, ומאז האפליקציה מגבה לבד, כדי שהמחברות יישמרו גם אם משהו יקרה למכשיר הזה."
+          }
+        }
+      }
+    },
+    "welcome_drive_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved to your Google account as you write, and kept in step on your other devices."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se guarda en tu cuenta de Google mientras escribes y se mantiene al día en tus otros dispositivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré dans votre compte Google pendant que vous écrivez, et tenu à jour sur vos autres appareils."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvo na sua conta Google enquanto você escreve, e sempre em dia nos seus outros dispositivos."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُحفظ في حسابك على Google أثناء الكتابة، وتبقى محدّثة على أجهزتك الأخرى."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "נשמר בחשבון Google שלך בזמן הכתיבה, ומתעדכן גם במכשירים האחרים שלך."
+          }
+        }
+      }
+    },
+    "welcome_file_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One file in OneDrive, Dropbox or on this device, kept up to date by itself."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un archivo en OneDrive, Dropbox o en este dispositivo, que se actualiza solo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un fichier dans OneDrive, Dropbox ou sur cet appareil, tenu à jour tout seul."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um arquivo no OneDrive, Dropbox ou neste dispositivo, atualizado sozinho."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملف واحد في OneDrive أو Dropbox أو على هذا الجهاز، يُحدَّث تلقائيًا."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "קובץ אחד ב-OneDrive, ב-Dropbox או במכשיר הזה, שמתעדכן לבד."
+          }
+        }
+      }
+    },
+    "welcome_icloud_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved to your iCloud as you write, and kept in step on your other iPads and iPhones."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se guarda en tu iCloud mientras escribes y se mantiene al día en tus otros iPad y iPhone."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré dans votre iCloud pendant que vous écrivez, et tenu à jour sur vos autres iPad et iPhone."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvo no seu iCloud enquanto você escreve, e sempre em dia nos seus outros iPads e iPhones."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُحفظ في iCloud أثناء الكتابة، وتبقى محدّثة على أجهزة iPad وiPhone الأخرى."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "נשמר ב-iCloud שלך בזמן הכתיבה, ומתעדכן גם במכשירי ה-iPad וה-iPhone האחרים שלך."
+          }
+        }
+      }
+    },
+    "welcome_restore_drive_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you backed up to Google Drive before, you can bring all your notebooks back from it now. Either way, Google Drive keeps backing up from here on."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si antes hacías copias en Google Drive, puedes recuperar ahora todos tus cuadernos. En cualquier caso, Google Drive seguirá haciendo copias desde aquí."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si vous sauvegardiez déjà sur Google Drive, vous pouvez récupérer tous vos carnets maintenant. Dans tous les cas, Google Drive continue de sauvegarder à partir d'ici."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se você fazia backup no Google Drive, pode trazer todos os seus cadernos de volta agora. De qualquer forma, o Google Drive continua fazendo backup daqui em diante."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إن كنت تحفظ نسخًا احتياطية على Google Drive من قبل، يمكنك استعادة كل دفاترك منه الآن. وفي كل الأحوال سيواصل Google Drive النسخ الاحتياطي من الآن."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אם גיבית בעבר ל-Google Drive, אפשר להחזיר ממנו עכשיו את כל המחברות. בכל מקרה, Google Drive ימשיך לגבות מעכשיו."
+          }
+        }
+      }
+    },
+    "welcome_restore_file_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you have a backup file from before, pick it to bring all your notebooks back. The app then keeps backing up into that file. Starting fresh asks where to keep a new one."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si tienes un archivo de copia de antes, elígelo para recuperar todos tus cuadernos. La app seguirá guardando la copia en ese archivo. Si empiezas de cero, te preguntará dónde guardar uno nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si vous avez un fichier de sauvegarde d'avant, choisissez-le pour récupérer tous vos carnets. L'app continue ensuite de sauvegarder dans ce fichier. Repartir de zéro vous demande où garder un nouveau fichier."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se você tem um arquivo de backup de antes, escolha-o para trazer todos os seus cadernos de volta. O app então continua fazendo backup nesse arquivo. Começar do zero pergunta onde guardar um novo."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إن كان لديك ملف نسخة احتياطية سابق، اختره لاستعادة كل دفاترك. وسيواصل التطبيق الحفظ فيه بعد ذلك. أما البداية الجديدة فتسألك أين تحفظ ملفًا جديدًا."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אם יש לך קובץ גיבוי מפעם, אפשר לבחור אותו כדי להחזיר את כל המחברות. האפליקציה תמשיך לגבות לתוכו. התחלה מחדש תשאל איפה לשמור קובץ חדש."
+          }
+        }
+      }
+    },
+    "welcome_restore_icloud_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you backed up to iCloud before, you can bring all your notebooks back from it now. Either way, iCloud keeps backing up from here on."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si antes hacías copias en iCloud, puedes recuperar ahora todos tus cuadernos. En cualquier caso, iCloud seguirá haciendo copias desde aquí."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si vous sauvegardiez déjà sur iCloud, vous pouvez récupérer tous vos carnets maintenant. Dans tous les cas, iCloud continue de sauvegarder à partir d'ici."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se você fazia backup no iCloud, pode trazer todos os seus cadernos de volta agora. De qualquer forma, o iCloud continua fazendo backup daqui em diante."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إن كنت تحفظ نسخًا احتياطية على iCloud من قبل، يمكنك استعادة كل دفاترك منه الآن. وفي كل الأحوال سيواصل iCloud النسخ الاحتياطي من الآن."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אם גיבית בעבר ל-iCloud, אפשר להחזיר ממנו עכשיו את כל המחברות. בכל מקרה, iCloud ימשיך לגבות מעכשיו."
+          }
+        }
+      }
+    },
     "welcome_to_tali_s_notes": {
       "extractionState": "manual",
       "localizations": {
@@ -37922,6 +38619,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "לאן לשמור את %1$lld התמונות?"
+          }
+        }
+      }
+    },
+    "where_should_notes_be_backed_up": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where should your notes be backed up?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Dónde quieres guardar la copia de tus notas?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Où sauvegarder vos notes ?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onde você quer fazer o backup das suas notas?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أين تريد حفظ نسخة احتياطية من ملاحظاتك؟"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "איפה לגבות את הפתקים שלך?"
           }
         }
       }
@@ -38209,6 +38947,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "אתמול"
+          }
+        }
+      }
+    },
+    "you_can_back_up_later": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can always back up later, or change how you back up, from Backups in the side menu."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siempre puedes hacer la copia más tarde, o cambiar cómo se hace, desde Copias de seguridad en el menú lateral."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous pourrez toujours sauvegarder plus tard, ou changer de méthode, depuis Sauvegardes dans le menu latéral."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você sempre pode fazer o backup depois, ou mudar como ele é feito, em Backups no menu lateral."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكنك دائمًا النسخ الاحتياطي لاحقًا، أو تغيير طريقته، من النسخ الاحتياطية في القائمة الجانبية."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "תמיד אפשר לגבות אחר כך, או לשנות את דרך הגיבוי, מ\"גיבויים\" בתפריט הצד."
           }
         }
       }

@@ -98,14 +98,21 @@ struct Cloud: View {
 }
 
 /// A cloud drifting gently from side to side. Tapped, it bursts: it swells a touch and melts into
-/// mist, then quietly forms again a few seconds later (Android's burstable `Cloud`).
+/// mist, then quietly forms again a few seconds later somewhere else in the sky, clear of the other
+/// clouds (Android's burstable `Cloud`; it stays where it was when there's no room). Placed at [at]
+/// in the sky (`SkyClouds`), whose `SkyRoom` knows where every cloud is.
 struct DriftingCloud: View {
   var width: CGFloat
   var variant = 0
   var drift: CGFloat = 10
   var period: Double = 9
   var alpha: Double = 1
+  var at: CGPoint = .zero
+  var room: SkyRoom?
   @State private var out = false
+  /// How far it has moved from [at] by forming again elsewhere.
+  @State private var shift: CGSize = .zero
+  @State private var id = UUID()
   @State private var gone: Double = 0
   @State private var pressed = false
   @State private var puffStart: Date?
@@ -126,15 +133,24 @@ struct DriftingCloud: View {
         // A UIKit control (see ToolIcon): quick taps this near the top of the screen were often lost.
         // Over the cloud itself, not the room for its shadow.
         .overlay(alignment: .top) {
-          TapCatcher(enabled: gone < 0.3, pressed: $pressed, action: burst)
+          TapCatcher(enabled: gone < 0.3, oval: true, pressed: $pressed, action: burst)
             .frame(width: width * 0.9, height: width * 0.48)
         }
         .offset(x: out ? drift : -drift)
+        .offset(x: at.x + shift.width, y: at.y + shift.height)
         .onAppear {
+          note()
           guard !reduceMotion, !ProcessInfo.processInfo.arguments.contains("-uitest") else { return }
           withAnimation(.easeInOut(duration: period / 2).repeatForever(autoreverses: true)) { out = true }
         }
+        .onChange(of: at) { note() }
+        .onDisappear { room?.set(id, nil) }
     }
+  }
+
+  /// Tells the sky where its tap area is now.
+  private func note() {
+    room?.set(id, CloudTap.box(width: width, drift: drift).offsetBy(dx: at.x + shift.width, dy: at.y + shift.height))
   }
 
   private func burst() {
@@ -146,6 +162,13 @@ struct DriftingCloud: View {
       try? await Task.sleep(for: .seconds(PuffTiming.burstMist))
       puffStart = nil
       try? await Task.sleep(for: .seconds(PuffTiming.reformAfter - PuffTiming.burstMist))
+      // Gone from sight: move it while nobody can see it, then let it form there.
+      if let room, let moved = room.newShift(for: id, at: at, width: width, drift: drift, current: shift) {
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { shift = moved }
+        note()
+      }
       withAnimation(Ease.outStrong(duration: 1.1)) { gone = 0 }
     }
   }
@@ -176,36 +199,103 @@ struct SkyClouds: View {
   var clearOfMenu = false
   /// The tablet's side menu is a glass panel: no cloud behind it (refracted, it smeared into a blob).
   var clearOfSidebar = false
+  @State private var room = SkyRoom()
 
   var body: some View {
-    ZStack(alignment: .topLeading) {
+    room.width = width
+    room.topLimit = width < Layout.phoneWidth ? 30 : 0
+    room.keepClear = clearOfSidebar ? CGRect(x: -2000, y: -2000, width: 2000 + 290, height: 4000)
+      : clearOfMenu ? CGRect(x: -2000, y: -2000, width: 2000 + 96, height: 2000 + 120) : .null
+    return ZStack(alignment: .topLeading) {
       if width >= 1100 {
-        if !clearOfSidebar { DriftingCloud(width: 96, variant: 1, drift: 5, period: 23, alpha: 0.55).offset(x: 196, y: 104) }
-        DriftingCloud(width: 84, variant: 2, drift: 4, period: 26, alpha: 0.5).offset(x: width - 196 - 84, y: 118)
-        if !clearOfSidebar { DriftingCloud(width: 190, variant: 2, drift: 8, period: 14).offset(x: -24, y: 18) }
-        DriftingCloud(width: 230, variant: 1, drift: 12, period: 17).offset(x: 300, y: 8)
-        DriftingCloud(width: 260, variant: 0, drift: 14, period: 20).offset(x: width / 2 - 130 + 170, y: 12)
-        DriftingCloud(width: 170, variant: 2, drift: 8, period: 12).offset(x: width - 20 - 170, y: 26)
+        if !clearOfSidebar { DriftingCloud(width: 96, variant: 1, drift: 5, period: 23, alpha: 0.55, at: CGPoint(x: 196, y: 104), room: room) }
+        DriftingCloud(width: 84, variant: 2, drift: 4, period: 26, alpha: 0.5, at: CGPoint(x: width - 196 - 84, y: 118), room: room)
+        if !clearOfSidebar { DriftingCloud(width: 190, variant: 2, drift: 8, period: 14, at: CGPoint(x: -24, y: 18), room: room) }
+        DriftingCloud(width: 230, variant: 1, drift: 12, period: 17, at: CGPoint(x: 300, y: 8), room: room)
+        DriftingCloud(width: 260, variant: 0, drift: 14, period: 20, at: CGPoint(x: width / 2 - 130 + 170, y: 12), room: room)
+        DriftingCloud(width: 170, variant: 2, drift: 8, period: 12, at: CGPoint(x: width - 20 - 170, y: 26), room: room)
         Sparkle(size: 11).offset(x: clearOfSidebar ? 560 : 230, y: 40)
         Sparkle(size: 13).offset(x: width / 2 - 60, y: 26)
         Sparkle(size: 9, opacity: 0.85).offset(x: width - 230, y: 76)
       } else if width < Layout.phoneWidth {
         // A phone: three, clear of each other (one under another couldn't be tapped) and below the
         // status bar.
-        DriftingCloud(width: width * 0.4, variant: 2, drift: 5, period: 14).offset(x: -22, y: 40)
-        DriftingCloud(width: width * 0.58, variant: 0, drift: 6, period: 19).offset(x: width * 0.4, y: 34)
-        DriftingCloud(width: 90, variant: 1, drift: 5, period: 23, alpha: 0.55).offset(x: width * 0.46, y: 38 + width * 0.29)
+        DriftingCloud(width: width * 0.4, variant: 2, drift: 5, period: 14, at: CGPoint(x: -22, y: 40), room: room)
+        DriftingCloud(width: width * 0.58, variant: 0, drift: 6, period: 19, at: CGPoint(x: width * 0.4, y: 34), room: room)
+        DriftingCloud(width: 90, variant: 1, drift: 5, period: 23, alpha: 0.55, at: CGPoint(x: width * 0.46, y: 38 + width * 0.29), room: room)
         Sparkle(size: 11).offset(x: width * 0.4, y: 116)
       } else {
-        DriftingCloud(width: 90, variant: 1, drift: 5, period: 23, alpha: 0.55).offset(x: clearOfSidebar ? 300 : 170, y: 110)
-        if !clearOfMenu && !clearOfSidebar { DriftingCloud(width: 180, variant: 2, drift: 8, period: 14).offset(x: -24, y: 18) }
-        DriftingCloud(width: 230, variant: 0, drift: 12, period: 19).offset(x: width * 0.36, y: 10)
-        DriftingCloud(width: 160, variant: 2, drift: 8, period: 12).offset(x: width - 16 - 160, y: 30)
+        DriftingCloud(width: 90, variant: 1, drift: 5, period: 23, alpha: 0.55, at: CGPoint(x: clearOfSidebar ? 300 : 170, y: 110), room: room)
+        if !clearOfMenu && !clearOfSidebar { DriftingCloud(width: 180, variant: 2, drift: 8, period: 14, at: CGPoint(x: -24, y: 18), room: room) }
+        DriftingCloud(width: 230, variant: 0, drift: 12, period: 19, at: CGPoint(x: width * 0.36, y: 10), room: room)
+        DriftingCloud(width: 160, variant: 2, drift: 8, period: 12, at: CGPoint(x: width - 16 - 160, y: 30), room: room)
         Sparkle(size: 11).offset(x: clearOfSidebar ? 320 : 214, y: 42)
         Sparkle(size: 9, opacity: 0.85).offset(x: width - 190, y: 96)
       }
     }
     .frame(width: width, alignment: .topLeading)
+  }
+}
+
+/// Where a sky cloud takes taps: the oval inside the box over the cloud itself (not the room for its
+/// shadow), a little fuller than the oval so its puffs at the corners count too.
+enum CloudTap {
+  /// How far round the oval taps still count (1 = the oval itself).
+  static let reach: CGFloat = 1.3
+
+  /// The tap box of a cloud [width] wide, from its top-left corner, widened by how far it drifts.
+  static func box(width w: CGFloat, drift: CGFloat) -> CGRect {
+    CGRect(x: w * 0.05 - drift, y: 0, width: w * 0.9 + drift * 2, height: w * 0.48)
+  }
+
+  /// Whether [p] lands on the cloud whose tap box is [r].
+  static func hits(_ r: CGRect, _ p: CGPoint) -> Bool {
+    guard r.contains(p), r.width > 0, r.height > 0 else { return false }
+    let dx = (p.x - r.midX) / (r.width / 2), dy = (p.y - r.midY) / (r.height / 2)
+    return dx * dx + dy * dy <= reach
+  }
+
+  /// Whether two clouds' tap areas come within [gap] of each other.
+  static func meet(_ a: CGRect, _ b: CGRect, gap: CGFloat) -> Bool {
+    let grown = b.insetBy(dx: -gap, dy: -gap)
+    guard a.intersects(grown) else { return false }
+    for i in 0...12 {
+      for j in 0...6 {
+        let p = CGPoint(x: a.minX + a.width * CGFloat(i) / 12, y: a.minY + a.height * CGFloat(j) / 6)
+        if hits(a, p) && hits(grown, p) { return true }
+      }
+    }
+    return false
+  }
+}
+
+/// Where the library's sky clouds are, so one that forms again after bursting finds a new place in
+/// the sky (Android's `SkyRoom`): anywhere across it, near its own height, at least half its width
+/// from where it was, never on another cloud's tap area or over what the sky keeps clear.
+@MainActor final class SkyRoom {
+  var width: CGFloat = 0
+  var topLimit: CGFloat = 0
+  var keepClear: CGRect = .null
+  private var spots: [UUID: CGRect] = [:]
+
+  func set(_ id: UUID, _ box: CGRect?) { spots[id] = box }
+
+  /// A new offset from [at] for the cloud [id], or nil when there's no room (it stays put).
+  func newShift(for id: UUID, at: CGPoint, width w: CGFloat, drift: CGFloat, current: CGSize) -> CGSize? {
+    guard width > w else { return nil }
+    let box = CloudTap.box(width: w, drift: drift)
+    let others = spots.filter { $0.key != id }.map(\.value)
+    let now = at.x + current.width
+    for _ in 0..<200 {
+      let x = CGFloat.random(in: -20...(width - w + 20))
+      if abs(x - now) < w * 0.5 { continue }
+      let y = max(topLimit, at.y + CGFloat.random(in: -22...22))
+      let spot = box.offsetBy(dx: x, dy: y)
+      if !keepClear.isNull && spot.intersects(keepClear) { continue }
+      if others.contains(where: { CloudTap.meet(spot, $0, gap: 6) }) { continue }
+      return CGSize(width: x - at.x, height: y - at.y)
+    }
+    return nil
   }
 }
 

@@ -1,5 +1,12 @@
 # Progress
 
+## 20 Dec 2026: backup on first open, smooth circles, clouds that move, removing a used paper
+
+- Android's item 159: the first-open card asks where to back up (iCloud or Google Drive), then whether to restore
+  from it, turns it on and closes by itself; shape outlines bend smoothly on curves (`smoothBends`); sky clouds
+  form again in a new place (`SkyRoom`, oval tap areas `CloudTap`); removing a paper notebooks use asks what they
+  get instead (`ReplacePaperCard`, `Library.replacePaper`). The Shapes panel's bottom fade goes at the end.
+- Checked: core tests and build in CI. Not run on a device.
 
 ## 17 Dec 2026: page dragging scrolls, easier edge scrolling, buttons line up
 

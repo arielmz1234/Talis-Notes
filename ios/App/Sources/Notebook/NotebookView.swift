@@ -1017,13 +1017,21 @@ extension EnvironmentValues {
 /// the touch over (see ToolIcon), and says while it's held for the pressed look.
 struct TapCatcher: UIViewRepresentable {
   var enabled = true
+  /// Only touches on the oval inside its box count (a sky cloud: `CloudTap`), so two clouds whose
+  /// boxes cross at a corner can both still be tapped.
+  var oval = false
   @Binding var pressed: Bool
   var action: () -> Void
 
   final class Control: UIControl {
     var onTap: () -> Void = {}
     var onPress: (Bool) -> Void = { _ in }
+    var oval = false
     private var downAt: (CFTimeInterval, CGPoint)?
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+      guard oval else { return super.point(inside: point, with: event) }
+      return CloudTap.hits(bounds, point)
+    }
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
       super.touchesBegan(touches, with: event)
       downAt = touches.first.map { (CACurrentMediaTime(), $0.location(in: self)) }
@@ -1057,6 +1065,7 @@ struct TapCatcher: UIViewRepresentable {
 
   func updateUIView(_ c: Control, context: Context) {
     c.isUserInteractionEnabled = enabled
+    c.oval = oval
     c.onTap = action
     c.onPress = { p in if pressed != p { pressed = p } }
   }

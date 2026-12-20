@@ -38,4 +38,16 @@ struct ShapeOutlineTests {
     #expect(ShapeOutline.miterTip(Pt(-100, 3), Pt(0, 0), Pt(-100, -3), half: 5) == nil)
     #expect(ShapeOutline.cornerReach(size: 4) == 6)
   }
+
+  @Test func aCircleBendsSmoothlyAndARectangleKeepsItsCorners() throws {
+    let circle = ShapeGeometry.ellipse(center: Pt(0, 0), rx: 200, ry: 200, rotation: 0)
+    let round = try #require(ShapeRow(geometry: circle, pen: "FINELINER", color: black, size: 4).outlinePieces.first)
+    #expect(round.points.count >= ShapeOutline.smoothMinPoints)
+    #expect(ShapeOutline.smoothBends(round).allSatisfy { $0 })
+    let box = ShapeGeometry.poly(points: [Pt(0, 0), Pt(100, 0), Pt(100, 60), Pt(0, 60)], closed: true)
+    let square = try #require(ShapeRow(geometry: box, pen: "FINELINER", color: black, size: 4).outlinePieces.first)
+    #expect(ShapeOutline.smoothBends(square).allSatisfy { !$0 })
+    // A star's points stay sharp even with many of them.
+    #expect(!ShapeOutline.gentle(Pt(-10, 0), Pt(0, 0), Pt(-10, 3)))
+  }
 }

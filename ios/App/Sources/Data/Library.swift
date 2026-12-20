@@ -284,6 +284,19 @@ final class Library {
     reload()
   }
 
+  /// How many notebooks use her own paper [id], Recently deleted too (Android's `usingCustomPaper`).
+  func usingPaper(_ id: String) -> Int {
+    Int((try? db.scalarInt("SELECT COUNT(*) FROM notebooks WHERE paper=?", [.text(CustomPaper.prefix + id)])) ?? 0)
+  }
+
+  /// Every notebook on her paper [id] (being removed) gets [paper] instead (Android's
+  /// `replaceCustomPaper`); their edit time moves on, so other devices take the change too.
+  func replacePaper(_ id: String, with paper: PaperChoice) {
+    let column = paper.customId.map { CustomPaper.prefix + $0 } ?? paper.style.rawValue
+    try? db.run("UPDATE notebooks SET paper=?, updated=? WHERE paper=?", [.text(column), .int(nowMillis()), .text(CustomPaper.prefix + id)])
+    reload()
+  }
+
   func setCover(_ id: String, _ color: UInt32) {
     try? db.setCover(id, color, at: nowMillis())
     reload()
