@@ -503,6 +503,26 @@ class NotesRepository(private val context: Context) {
   /** Gives a notebook one of her own paper backgrounds. */
   fun setCustomPaper(id: String, paperId: String) = update(id) { put("paper", CustomPaper.PREFIX + paperId) }
 
+  /**
+   * Every notebook on paper [oldPaperId] (one of hers, about to be removed; Recently deleted too)
+   * gets [paper] instead: a built-in style's name, or [CustomPaper.PREFIX] + another of hers. Their
+   * time moves on, so other devices take the new paper too.
+   */
+  fun replaceCustomPaper(oldPaperId: String, paper: String) {
+    scope.launch {
+      val values = ContentValues().apply {
+        put("paper", paper)
+        put("updated", System.currentTimeMillis())
+      }
+      db.writableDatabase.update("notebooks", values, "paper=?", arrayOf(CustomPaper.PREFIX + oldPaperId))
+      reload()
+      _revision.value++
+    }
+  }
+
+  /** How many notebooks (Recently deleted too) are on her paper [paperId]. */
+  fun usingCustomPaper(paperId: String): Int = (notebooks.value + trash.value).count { it.customPaper == paperId }
+
   /** A number of A4 pages, or null for an endless canvas. */
   fun setPages(id: String, pages: Int?) = update(id, touch = false) { if (pages == null) putNull("pages") else put("pages", pages) }
 

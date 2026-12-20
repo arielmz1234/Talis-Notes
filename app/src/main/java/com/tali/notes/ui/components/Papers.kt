@@ -50,6 +50,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -120,10 +121,14 @@ fun PaperPicker(
   dark: Boolean = Tali.colors.isDark,
   /** Her colours for the built-in papers. */
   looks: Map<String, com.tali.notes.model.PaperLook> = emptyMap(),
+  /** Whether holding one of hers offers to remove it. */
+  removable: Boolean = true,
+  /** Start with every paper showing (and the tile to make one), not just the first row. */
+  startOpen: Boolean = false,
 ) {
   val c = Tali.colors
   var removing by remember { mutableStateOf<CustomPaper?>(null) }
-  var expanded by remember { mutableStateOf(false) }
+  var expanded by remember { mutableStateOf(startOpen) }
   val glide = rememberSlidingSelection()
   // As many tiles as fit across (up to perRow); folded, that's papers plus More on one line. The
   // width is read once laid out, not with BoxWithConstraints: this picker also sits in a dropdown
@@ -176,14 +181,15 @@ fun PaperPicker(
       } +
         customs.map { cp ->
           val on = cp.id == customId
-          cp.id to @Composable { tile(cp.id, cp.name, on, { if (on && onEditCurrent != null) onEditCurrent() else onCustom(cp) }, { removing = cp }) { m -> CustomPaperSwatch(cp, m, dark) } }
+          cp.id to @Composable { tile(cp.id, cp.name, on, { if (on && onEditCurrent != null) onEditCurrent() else onCustom(cp) }, if (removable) ({ removing = cp }) else null) { m -> CustomPaperSwatch(cp, m, dark) } }
         }
     // The first row never moves: as many papers as fit (Blank, Lines and Grid first), then More.
     // Opening unfolds the rest underneath, so nothing she's looking at jumps.
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), maxItemsInEachRow = fit) {
       folded.forEach { name -> all.firstOrNull { it.first == name }?.second?.invoke() }
       val turn = animateFloatAsState(if (expanded) 180f else 0f, tween(PAPERS_OPEN_MS, easing = EaseOutStrong), label = "moreArrow")
-      tile("more", if (expanded) stringResource(R.string.fewer) else stringResource(R.string.more), false, { expanded = !expanded }, null) { m ->
+      // Opened from the start, every paper and the tile to make one stay in view: no More or Fewer.
+      if (!startOpen) tile("more", if (expanded) stringResource(R.string.fewer) else stringResource(R.string.more), false, { expanded = !expanded }, null) { m ->
         Box(m.clip(RoundedCornerShape(8.dp)).background(c.sunken), contentAlignment = Alignment.Center) {
           Icon(
             Icons.Outlined.KeyboardArrowDown,
@@ -228,6 +234,17 @@ fun PaperPicker(
   }
   }
   removing?.let { cp ->
+    val repo = LocalContext.current.talisApp.repository
+    val users = remember(cp.id) { repo.usingCustomPaper(cp.id) }
+    // Notebooks are on it: they need another paper, chosen here, before it goes.
+    if (users > 0) {
+      ReplacePaperDialog(cp, users, dark, looks, onDismiss = { removing = null }) { replacement ->
+        repo.replaceCustomPaper(cp.id, replacement)
+        onRemove(cp)
+        removing = null
+      }
+      return@let
+    }
     ConfirmDialog(
       title = stringResource(R.string.remove_n, cp.name),
       body = stringResource(R.string.it_disappears_from_the_paper_choices),
@@ -237,6 +254,67 @@ fun PaperPicker(
     ) {
       onRemove(cp)
       removing = null
+    }
+  }
+}
+
+/**
+ * Removing one of her papers that [users] notebooks are on: it comes off all of them, so this card
+ * says so and has her choose the paper they get instead, from every other paper, with the tile to
+ * make a new one right there. [onConfirm] gets the choice as stored for a notebook (a built-in
+ * style's name, or [CustomPaper.PREFIX] and another of hers).
+ */
+@Composable
+private fun ReplacePaperDialog(
+  paper: CustomPaper,
+  users: Int,
+  dark: Boolean,
+  looks: Map<String, com.tali.notes.model.PaperLook>,
+  onDismiss: () -> Unit,
+  onConfirm: (String) -> Unit,
+) {
+  val c = Tali.colors
+  val app = LocalContext.current.talisApp
+  val settings by app.settings.settings.collectAsState()
+  var style by remember { mutableStateOf(PaperStyle.BLANK) }
+  var custom by remember { mutableStateOf<String?>(null) }
+  var making by remember { mutableStateOf(false) }
+  DialogCard(onDismiss, width = 600, dim = false) {
+    Text(stringResource(R.string.remove_n, paper.name), style = MaterialTheme.typography.titleLarge, color = c.ink)
+    Spacer(Modifier.height(10.dp))
+    Text(if (users == 1) stringResource(R.string.paper_used_by_one) else stringResource(R.string.paper_used_by_n, users), style = MaterialTheme.typography.bodyMedium, color = c.inkMuted)
+    Spacer(Modifier.height(14.dp))
+    CardBody {
+      PaperPicker(
+        style = style,
+        customId = custom,
+        customs = settings.customPapers.filterNot { it.id == paper.id },
+        onStyle = {
+          style = it
+          custom = null
+        },
+        onCustom = { custom = it.id },
+        onAdd = { making = true },
+        onRemove = {},
+        tileWidth = 74.dp,
+        perRow = 7,
+        dark = dark,
+        looks = looks,
+        removable = false,
+        startOpen = true,
+      )
+    }
+    Spacer(Modifier.height(22.dp))
+    com.tali.notes.ui.components.ButtonRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+      QuietButton(stringResource(R.string.cancel), onClick = onDismiss)
+      QuietButton(stringResource(R.string.remove_and_change), color = c.danger) { onConfirm(custom?.let { CustomPaper.PREFIX + it } ?: style.name) }
+    }
+  }
+  if (making) {
+    NewPaperDialog(onDismiss = { making = false }, importImage = { app.repository.importImage(it) }) { made ->
+      app.settings.update { it.copy(customPapers = it.customPapers + made) }
+      custom = made.id
+      making = false
     }
   }
 }

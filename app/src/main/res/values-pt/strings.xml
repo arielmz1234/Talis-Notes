@@ -913,4 +913,22 @@
     <string name="pages_to_export">Páginas para exportar</string>
     <string name="only_the_pages_you_chose">"Só as páginas que você escolheu, uma após a outra. "</string>
     <string name="pages_n">Páginas %1$s</string>
+    <string name="where_should_notes_be_backed_up">Onde você quer fazer o backup das suas notas?</string>
+    <string name="welcome_backup_body">Escolha um lugar e o app faz o backup sozinho a partir daí, para seus cadernos ficarem seguros mesmo se algo acontecer com este dispositivo.</string>
+    <string name="welcome_drive_body">Salvo na sua conta Google enquanto você escreve, e sempre em dia nos seus outros dispositivos.</string>
+    <string name="a_backup_file">Um arquivo de backup</string>
+    <string name="welcome_file_body">Um arquivo no OneDrive, Dropbox ou neste dispositivo, atualizado sozinho.</string>
+    <string name="no_backup_for_now">Sem backup por enquanto</string>
+    <string name="you_can_back_up_later">Você sempre pode fazer o backup depois, ou mudar como ele é feito, em Backups no menu lateral.</string>
+    <string name="used_the_app_before">Já usava o Tali\'s Notes?</string>
+    <string name="welcome_restore_drive_body">Se você fazia backup no Google Drive, pode trazer todos os seus cadernos de volta agora. De qualquer forma, o Google Drive continua fazendo backup daqui em diante.</string>
+    <string name="welcome_restore_file_body">Se você tem um arquivo de backup de antes, escolha-o para trazer todos os seus cadernos de volta. O app então continua fazendo backup nesse arquivo. Começar do zero pergunta onde guardar um novo.</string>
+    <string name="pick_backup_file">Escolher arquivo</string>
+    <string name="drive_backing_up_from_now_on">O Google Drive está fazendo backup das suas notas a partir de agora.</string>
+    <string name="backup_file_read_only">" Não é possível gravar nesse arquivo, então escolha onde continuar o backup."</string>
+    <string name="choose_a_place">Escolher um lugar</string>
+    <string name="paper_used_by_one">Um caderno usa este papel. Ele também será tirado dele, então escolha o papel que ele terá no lugar.</string>
+    <string name="paper_used_by_n">%1$d cadernos usam este papel. Ele será tirado de todos, então escolha o papel que terão no lugar.</string>
+    <string name="remove_and_change">Remover e trocar</string>
+    <string name="you_re_all_set">Tudo pronto</string>
 </resources>

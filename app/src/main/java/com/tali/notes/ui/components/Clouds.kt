@@ -52,6 +52,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.toSize
 
 /**
  * A cartoon cloud recipe: puffs as (x, y, r) in units of the cloud's width. The first [crown] puffs
@@ -203,6 +208,13 @@ fun Cloud(modifier: Modifier = Modifier, width: Dp = 160.dp, variant: Int = 0, a
   val gone = remember { Animatable(0f) }
   val puff = remember { Animatable(1f) }
   var bursts by remember { mutableIntStateOf(0) }
+  // In a sky, it forms again somewhere else: [shift] from where it was laid out, in pixels.
+  val room = LocalSkyRoom.current
+  val me = remember { Any() }
+  var shift by remember { mutableStateOf(Offset.Zero) }
+  var laidOut by remember { mutableStateOf<Rect?>(null) }
+  val density = LocalDensity.current
+  androidx.compose.runtime.DisposableEffect(room) { onDispose { room?.spots?.remove(me) } }
   LaunchedEffect(bursts) {
     if (bursts == 0) return@LaunchedEffect
     coroutineScope {
@@ -213,17 +225,28 @@ fun Cloud(modifier: Modifier = Modifier, width: Dp = 160.dp, variant: Int = 0, a
       gone.animateTo(1f, tween(ELEMENT_LEAVE_MS, easing = EaseOutStrong))
     }
     delay(REFORM_AFTER_MS)
+    val base = laidOut
+    if (room != null && base != null) {
+      room.newPlace(me, base, shift, density)?.let {
+        shift = it
+        room.spots[me] = base.translate(it)
+      }
+    }
     gone.animateTo(0f, tween(1100, easing = EaseOutStrong))
   }
   Box(
-    modifier.size(width, width * 0.5f).pointerInput(Unit) {
-      detectTapGestures { at ->
-        // The cloud itself and just round it, not the far corners of its box; not while it's still away.
-        val dx = (at.x - size.width / 2f) / (size.width / 2f)
-        val dy = (at.y - size.height / 2f) / (size.height / 2f)
-        if (dx * dx + dy * dy <= 1.3f && gone.value < 0.3f) bursts++
+    modifier
+      .onGloballyPositioned {
+        val r = Rect(it.positionInRoot(), it.size.toSize())
+        laidOut = r
+        room?.spots?.set(me, r.translate(shift))
       }
-    }
+      // Moved by a layer, so taps follow it: Compose hit-tests through layer translations.
+      .graphicsLayer {
+        translationX = shift.x
+        translationY = shift.y
+      }
+      .size(width, width * 0.5f)
   ) {
     Spacer(
       Modifier.matchParentSize()
@@ -242,8 +265,97 @@ fun Cloud(modifier: Modifier = Modifier, width: Dp = 160.dp, variant: Int = 0, a
         .drawBehind { image?.let { drawImage(it) } }
     )
     CloudPuff({ puff.value }, Modifier.matchParentSize())
+    // Taps land only on the cloud and just round it (an oval), never the far corners of its box: a
+    // layer's shape limits where it's hit, so two clouds whose boxes overlap at the corners can
+    // both still be burst. Not while it's still away.
+    Spacer(
+      Modifier.matchParentSize()
+        .graphicsLayer {
+          clip = true
+          shape = CloudHitShape
+        }
+        .pointerInput(Unit) { detectTapGestures { if (gone.value < 0.3f) bursts++ } }
+    )
   }
 }
+
+/** Where a cloud takes taps: an oval a little wider than its box ((x² + y²) ≤ 1.3 of its half sizes), cut to the box. */
+private val CloudHitShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
+  val k = kotlin.math.sqrt(HIT_REACH)
+  val w = size.width * k
+  val h = size.height * k
+  addOval(Rect(size.width / 2f - w / 2f, size.height / 2f - h / 2f, size.width / 2f + w / 2f, size.height / 2f + h / 2f))
+}
+
+/** How far round a cloud a tap still bursts it, as (x² + y²) of its half sizes. */
+private const val HIT_REACH = 1.3f
+
+/** Whether the tap ovals of clouds in boxes [a] and [b] (each grown by [gap]) meet. */
+private fun ovalsMeet(a: Rect, b: Rect, gap: Float): Boolean {
+  if (!a.inflate(gap).overlaps(b.inflate(gap))) return false
+  val k = kotlin.math.sqrt(HIT_REACH)
+  fun inside(r: Rect, x: Float, y: Float): Boolean {
+    val rx = r.width / 2f * k + gap
+    val ry = r.height / 2f * k + gap
+    val dx = (x - r.center.x) / rx
+    val dy = (y - r.center.y) / ry
+    return dx * dx + dy * dy <= 1f
+  }
+  // Points round each oval (and its middle) inside the other.
+  for (i in 0 until 32) {
+    val t = i / 32f * 2f * Math.PI.toFloat()
+    val c = kotlin.math.cos(t)
+    val s = kotlin.math.sin(t)
+    if (inside(b, a.center.x + c * a.width / 2f * k, a.center.y + s * a.height / 2f * k)) return true
+    if (inside(a, b.center.x + c * b.width / 2f * k, b.center.y + s * b.height / 2f * k)) return true
+  }
+  return inside(a, b.center.x, b.center.y) || inside(b, a.center.x, a.center.y)
+}
+
+/**
+ * The sky the clouds share, so one that bursts can form again somewhere else without sitting on
+ * another cloud (a cloud covered by another's box couldn't be tapped) or on [keepClear] (☰).
+ * Everything is in root pixels; [spots] is where each cloud is now.
+ */
+class SkyRoom {
+  var area: Rect? = null
+  var keepClear: Rect? = null
+  val spots = mutableMapOf<Any, Rect>()
+
+  /**
+   * A new place for the cloud laid out at [base] (now moved by [shift]): anywhere across the sky,
+   * at about its own height (big clouds stay high, far ones low), clear of the others and of
+   * [keepClear], and far enough from where it was to notice. Null when there's no such place.
+   */
+  fun newPlace(me: Any, base: Rect, shift: Offset, density: androidx.compose.ui.unit.Density): Offset? {
+    val a = area ?: return null
+    val gap = with(density) { 6.dp.toPx() }
+    val rise = with(density) { 22.dp.toPx() }
+    val bleed = with(density) { 20.dp.toPx() }
+    val w = base.width
+    val h = base.height
+    val minX = a.left - bleed
+    val maxX = a.right + bleed - w
+    if (maxX <= minX) return null
+    val minY = maxOf(a.top, base.top - rise)
+    val maxY = maxOf(minY, minOf(a.bottom - h, base.top + rise))
+    val now = base.translate(shift)
+    val others = spots.filterKeys { it !== me }.values
+    val random = kotlin.random.Random
+    repeat(200) {
+      val x = minX + random.nextFloat() * (maxX - minX)
+      val y = minY + random.nextFloat() * (maxY - minY)
+      val spot = Rect(x, y, x + w, y + h)
+      if (kotlin.math.abs(x - now.left) < w * 0.5f) return@repeat
+      if (others.any { ovalsMeet(it, spot, gap) }) return@repeat
+      if (keepClear?.overlaps(spot) == true) return@repeat
+      return Offset(x - base.left, y - base.top)
+    }
+    return null
+  }
+}
+
+val LocalSkyRoom = androidx.compose.runtime.staticCompositionLocalOf<SkyRoom?> { null }
 
 /** How long a burst cloud's mist lasts, and how long before the cloud forms again. */
 private const val BURST_MIST_MS = 640
@@ -287,6 +399,21 @@ fun SkyBand(modifier: Modifier = Modifier, height: Dp = 320.dp, fadeTo: Color = 
 /** Clouds scattered across a sky band. [clearOfMenu]: a phone on its side, where the top-left cloud would sit on ☰. */
 @Composable
 fun BoxScope.SkyClouds(widthDp: Int = 1334, clearOfMenu: Boolean = false) {
+  val room = remember { SkyRoom() }
+  val density = LocalDensity.current
+  // The sky's own box, so a cloud that bursts forms again inside it.
+  Spacer(
+    Modifier.matchParentSize().onGloballyPositioned {
+      val r = Rect(it.positionInRoot(), it.size.toSize())
+      room.area = r
+      room.keepClear = if (clearOfMenu) with(density) { Rect(r.left, r.top, r.left + 96.dp.toPx(), r.top + 120.dp.toPx()) } else null
+    }
+  )
+  androidx.compose.runtime.CompositionLocalProvider(LocalSkyRoom provides room) { SkyCloudsIn(widthDp, clearOfMenu) }
+}
+
+@Composable
+private fun BoxScope.SkyCloudsIn(widthDp: Int, clearOfMenu: Boolean) {
   if (widthDp < 1100) {
     CompactSkyClouds(widthDp, clearOfMenu)
     return

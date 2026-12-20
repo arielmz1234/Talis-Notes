@@ -914,4 +914,22 @@
     <string name="pages_to_export">עמודים לייצוא</string>
     <string name="only_the_pages_you_chose">"רק העמודים שבחרת, אחד אחרי השני. "</string>
     <string name="pages_n">עמודים %1$s</string>
+    <string name="where_should_notes_be_backed_up">איפה לגבות את הפתקים שלך?</string>
+    <string name="welcome_backup_body">בוחרים מקום, ומאז האפליקציה מגבה לבד, כדי שהמחברות יישמרו גם אם משהו יקרה למכשיר הזה.</string>
+    <string name="welcome_drive_body">נשמר בחשבון Google שלך בזמן הכתיבה, ומתעדכן גם במכשירים האחרים שלך.</string>
+    <string name="a_backup_file">קובץ גיבוי</string>
+    <string name="welcome_file_body">קובץ אחד ב-OneDrive, ב-Dropbox או במכשיר הזה, שמתעדכן לבד.</string>
+    <string name="no_backup_for_now">בלי גיבוי בינתיים</string>
+    <string name="you_can_back_up_later">תמיד אפשר לגבות אחר כך, או לשנות את דרך הגיבוי, מ\"גיבויים\" בתפריט הצד.</string>
+    <string name="used_the_app_before">השתמשת ב-Tali\'s Notes בעבר?</string>
+    <string name="welcome_restore_drive_body">אם גיבית בעבר ל-Google Drive, אפשר להחזיר ממנו עכשיו את כל המחברות. בכל מקרה, Google Drive ימשיך לגבות מעכשיו.</string>
+    <string name="welcome_restore_file_body">אם יש לך קובץ גיבוי מפעם, אפשר לבחור אותו כדי להחזיר את כל המחברות. האפליקציה תמשיך לגבות לתוכו. התחלה מחדש תשאל איפה לשמור קובץ חדש.</string>
+    <string name="pick_backup_file">בחירת קובץ גיבוי</string>
+    <string name="drive_backing_up_from_now_on">Google Drive מגבה את הפתקים שלך מעכשיו.</string>
+    <string name="backup_file_read_only">" אי אפשר לכתוב לקובץ הזה, אז צריך לבחור איפה להמשיך לגבות."</string>
+    <string name="choose_a_place">בחירת מקום</string>
+    <string name="paper_used_by_one">מחברת אחת משתמשת בנייר הזה. הוא יוסר גם ממנה, אז צריך לבחור איזה נייר היא תקבל במקומו.</string>
+    <string name="paper_used_by_n">%1$d מחברות משתמשות בנייר הזה. הוא יוסר מכולן, אז צריך לבחור איזה נייר הן יקבלו במקומו.</string>
+    <string name="remove_and_change">להסיר ולהחליף</string>
+    <string name="you_re_all_set">הכול מוכן</string>
 </resources>

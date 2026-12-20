@@ -913,4 +913,22 @@
     <string name="pages_to_export">الصفحات المراد تصديرها</string>
     <string name="only_the_pages_you_chose">"الصفحات التي اخترتها فقط، واحدة تلو الأخرى. "</string>
     <string name="pages_n">الصفحات %1$s</string>
+    <string name="where_should_notes_be_backed_up">أين تريد حفظ نسخة احتياطية من ملاحظاتك؟</string>
+    <string name="welcome_backup_body">اختر مكانًا وسيحفظ التطبيق نسخة احتياطية تلقائيًا من الآن، لتبقى دفاترك آمنة حتى لو أصاب هذا الجهاز شيء.</string>
+    <string name="welcome_drive_body">تُحفظ في حسابك على Google أثناء الكتابة، وتبقى محدّثة على أجهزتك الأخرى.</string>
+    <string name="a_backup_file">ملف نسخة احتياطية</string>
+    <string name="welcome_file_body">ملف واحد في OneDrive أو Dropbox أو على هذا الجهاز، يُحدَّث تلقائيًا.</string>
+    <string name="no_backup_for_now">بلا نسخة احتياطية الآن</string>
+    <string name="you_can_back_up_later">يمكنك دائمًا النسخ الاحتياطي لاحقًا، أو تغيير طريقته، من النسخ الاحتياطية في القائمة الجانبية.</string>
+    <string name="used_the_app_before">هل استخدمت Tali\'s Notes من قبل؟</string>
+    <string name="welcome_restore_drive_body">إن كنت تحفظ نسخًا احتياطية على Google Drive من قبل، يمكنك استعادة كل دفاترك منه الآن. وفي كل الأحوال سيواصل Google Drive النسخ الاحتياطي من الآن.</string>
+    <string name="welcome_restore_file_body">إن كان لديك ملف نسخة احتياطية سابق، اختره لاستعادة كل دفاترك. وسيواصل التطبيق الحفظ فيه بعد ذلك. أما البداية الجديدة فتسألك أين تحفظ ملفًا جديدًا.</string>
+    <string name="pick_backup_file">اختيار ملف النسخة</string>
+    <string name="drive_backing_up_from_now_on">يحفظ Google Drive نسخة احتياطية من ملاحظاتك من الآن.</string>
+    <string name="backup_file_read_only">" لا يمكن الكتابة في هذا الملف، فاختر أين يستمر النسخ الاحتياطي."</string>
+    <string name="choose_a_place">اختيار مكان</string>
+    <string name="paper_used_by_one">يستخدم دفتر واحد هذه الورقة. ستُزال منه أيضًا، فاختر الورقة التي سيحصل عليها بدلًا منها.</string>
+    <string name="paper_used_by_n">تستخدم %1$d دفاتر هذه الورقة. ستُزال منها كلها، فاختر الورقة التي ستحصل عليها بدلًا منها.</string>
+    <string name="remove_and_change">إزالة وتغيير</string>
+    <string name="you_re_all_set">كل شيء جاهز</string>
 </resources>

@@ -913,4 +913,22 @@
     <string name="pages_to_export">Pages to export</string>
     <string name="only_the_pages_you_chose">"Only the pages you chose, one after the other. "</string>
     <string name="pages_n">Pages %1$s</string>
+    <string name="where_should_notes_be_backed_up">Where should your notes be backed up?</string>
+    <string name="welcome_backup_body">Pick a place and the app backs up by itself from then on, so your notebooks stay safe even if something happens to this device.</string>
+    <string name="welcome_drive_body">Saved to your Google account as you write, and kept in step on your other devices.</string>
+    <string name="a_backup_file">A backup file</string>
+    <string name="welcome_file_body">One file in OneDrive, Dropbox or on this device, kept up to date by itself.</string>
+    <string name="no_backup_for_now">No backup for now</string>
+    <string name="you_can_back_up_later">You can always back up later, or change how you back up, from Backups in the side menu.</string>
+    <string name="used_the_app_before">Used Tali\'s Notes before?</string>
+    <string name="welcome_restore_drive_body">If you backed up to Google Drive before, you can bring all your notebooks back from it now. Either way, Google Drive keeps backing up from here on.</string>
+    <string name="welcome_restore_file_body">If you have a backup file from before, pick it to bring all your notebooks back. The app then keeps backing up into that file. Starting fresh asks where to keep a new one.</string>
+    <string name="pick_backup_file">Pick backup file</string>
+    <string name="drive_backing_up_from_now_on">Google Drive is backing up your notes from now on.</string>
+    <string name="backup_file_read_only">" That file can\'t be written to, so choose where to keep backing up."</string>
+    <string name="choose_a_place">Choose a place</string>
+    <string name="paper_used_by_one">One notebook uses this paper. It will be taken off that notebook too, so choose the paper it gets instead.</string>
+    <string name="paper_used_by_n">%1$d notebooks use this paper. It will be taken off every one of them, so choose the paper they get instead.</string>
+    <string name="remove_and_change">Remove and change</string>
+    <string name="you_re_all_set">You\'re all set</string>
 </resources>

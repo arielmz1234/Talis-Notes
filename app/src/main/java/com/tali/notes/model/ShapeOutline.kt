@@ -71,14 +71,72 @@ object ShapeOutline {
     return v + out * (half * ratio)
   }
 
-  /** [pieces] as one Android path: drawn in one go, a see-through outline doesn't darken where its lines cross. */
+  /**
+   * [pieces] as one Android path: drawn in one go, a see-through outline doesn't darken where its lines cross.
+   *
+   * Curves (circles, ellipses, arcs, curves, functions) are kept as points along them; joined with
+   * straight lines they showed as flat sides once zoomed in far enough. Where a piece is a sampled
+   * curve ([SMOOTH_MIN_POINTS] or more points) each gentle bend (under [SMOOTH_TURN_DEG]) is drawn as a
+   * curve through the middles of its two sides, so the outline turns smoothly at any zoom; real
+   * corners (a rectangle's, a star's) stay sharp.
+   */
   fun path(pieces: List<Piece>, into: android.graphics.Path = android.graphics.Path()): android.graphics.Path {
     into.rewind()
     for (piece in pieces) {
-      piece.points.forEachIndexed { i, p -> if (i == 0) into.moveTo(p.x, p.y) else into.lineTo(p.x, p.y) }
-      if (piece.closed) into.close()
+      val pts = piece.points
+      val n = pts.size
+      if (n < SMOOTH_MIN_POINTS) {
+        pts.forEachIndexed { i, p -> if (i == 0) into.moveTo(p.x, p.y) else into.lineTo(p.x, p.y) }
+        if (piece.closed) into.close()
+        continue
+      }
+      val smooth = BooleanArray(n) { i ->
+        if (!piece.closed && (i == 0 || i == n - 1)) false else gentle(pts[(i - 1 + n) % n], pts[i], pts[(i + 1) % n])
+      }
+      fun mid(a: Pt, b: Pt) = Pt((a.x + b.x) / 2f, (a.y + b.y) / 2f)
+      if (piece.closed) {
+        // Start halfway along the last side, so every corner (the first one too) is treated alike.
+        val start = mid(pts[n - 1], pts[0])
+        into.moveTo(start.x, start.y)
+        for (i in 0 until n) {
+          val v = pts[i]
+          val next = mid(v, pts[(i + 1) % n])
+          if (smooth[i]) into.quadTo(v.x, v.y, next.x, next.y)
+          else {
+            into.lineTo(v.x, v.y)
+            into.lineTo(next.x, next.y)
+          }
+        }
+        into.close()
+      } else {
+        into.moveTo(pts[0].x, pts[0].y)
+        for (i in 1 until n - 1) {
+          val v = pts[i]
+          val next = mid(v, pts[i + 1])
+          if (smooth[i]) into.quadTo(v.x, v.y, next.x, next.y)
+          else {
+            into.lineTo(v.x, v.y)
+            into.lineTo(next.x, next.y)
+          }
+        }
+        into.lineTo(pts[n - 1].x, pts[n - 1].y)
+      }
     }
     return into
+  }
+
+  /** Pieces with at least this many points are sampled curves, whose gentle bends are drawn smooth. */
+  const val SMOOTH_MIN_POINTS = 12
+
+  /** A turn of less than this at a point is part of a curve, not a corner. */
+  const val SMOOTH_TURN_DEG = 25f
+
+  /** Whether the line turns only a little at [v] (coming from [a], going on to [c]). */
+  internal fun gentle(a: Pt, v: Pt, c: Pt): Boolean {
+    val u = (v - a).normalized()
+    val w = (c - v).normalized()
+    if (u == Pt.ZERO || w == Pt.ZERO) return true
+    return u.dot(w) > kotlin.math.cos(Math.toRadians(SMOOTH_TURN_DEG.toDouble())).toFloat()
   }
 
   /** A paint for outlines: mitred corners, round ends. */

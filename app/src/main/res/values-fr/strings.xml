@@ -913,4 +913,22 @@
     <string name="pages_to_export">Pages à exporter</string>
     <string name="only_the_pages_you_chose">"Seulement les pages choisies, l’une après l’autre. "</string>
     <string name="pages_n">Pages %1$s</string>
+    <string name="where_should_notes_be_backed_up">Où sauvegarder vos notes ?</string>
+    <string name="welcome_backup_body">Choisissez un endroit et l\'app sauvegarde toute seule à partir de là, pour que vos carnets restent à l\'abri même s\'il arrive quelque chose à cet appareil.</string>
+    <string name="welcome_drive_body">Enregistré dans votre compte Google pendant que vous écrivez, et tenu à jour sur vos autres appareils.</string>
+    <string name="a_backup_file">Un fichier de sauvegarde</string>
+    <string name="welcome_file_body">Un fichier dans OneDrive, Dropbox ou sur cet appareil, tenu à jour tout seul.</string>
+    <string name="no_backup_for_now">Pas de sauvegarde pour l\'instant</string>
+    <string name="you_can_back_up_later">Vous pourrez toujours sauvegarder plus tard, ou changer de méthode, depuis Sauvegardes dans le menu latéral.</string>
+    <string name="used_the_app_before">Vous utilisiez déjà Tali\'s Notes ?</string>
+    <string name="welcome_restore_drive_body">Si vous sauvegardiez déjà sur Google Drive, vous pouvez récupérer tous vos carnets maintenant. Dans tous les cas, Google Drive continue de sauvegarder à partir d\'ici.</string>
+    <string name="welcome_restore_file_body">Si vous avez un fichier de sauvegarde d\'avant, choisissez-le pour récupérer tous vos carnets. L\'app continue ensuite de sauvegarder dans ce fichier. Repartir de zéro vous demande où garder un nouveau fichier.</string>
+    <string name="pick_backup_file">Choisir le fichier</string>
+    <string name="drive_backing_up_from_now_on">Google Drive sauvegarde vos notes à partir de maintenant.</string>
+    <string name="backup_file_read_only">" Impossible d\'écrire dans ce fichier : choisissez où continuer à sauvegarder."</string>
+    <string name="choose_a_place">Choisir un endroit</string>
+    <string name="paper_used_by_one">Un carnet utilise ce papier. Il lui sera retiré aussi : choisissez le papier qu\'il aura à la place.</string>
+    <string name="paper_used_by_n">%1$d carnets utilisent ce papier. Il leur sera retiré à tous : choisissez le papier qu\'ils auront à la place.</string>
+    <string name="remove_and_change">Supprimer et changer</string>
+    <string name="you_re_all_set">Tout est prêt</string>
 </resources>

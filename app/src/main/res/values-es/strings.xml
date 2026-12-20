@@ -913,4 +913,22 @@
     <string name="pages_to_export">Páginas para exportar</string>
     <string name="only_the_pages_you_chose">"Solo las páginas que elegiste, una tras otra. "</string>
     <string name="pages_n">Páginas %1$s</string>
+    <string name="where_should_notes_be_backed_up">¿Dónde quieres guardar la copia de tus notas?</string>
+    <string name="welcome_backup_body">Elige un lugar y la app hará la copia sola desde entonces, para que tus cuadernos estén a salvo aunque le pase algo a este dispositivo.</string>
+    <string name="welcome_drive_body">Se guarda en tu cuenta de Google mientras escribes y se mantiene al día en tus otros dispositivos.</string>
+    <string name="a_backup_file">Un archivo de copia</string>
+    <string name="welcome_file_body">Un archivo en OneDrive, Dropbox o en este dispositivo, que se actualiza solo.</string>
+    <string name="no_backup_for_now">Sin copia por ahora</string>
+    <string name="you_can_back_up_later">Siempre puedes hacer la copia más tarde, o cambiar cómo se hace, desde Copias de seguridad en el menú lateral.</string>
+    <string name="used_the_app_before">¿Ya usabas Tali\'s Notes?</string>
+    <string name="welcome_restore_drive_body">Si antes hacías copias en Google Drive, puedes recuperar ahora todos tus cuadernos. En cualquier caso, Google Drive seguirá haciendo copias desde aquí.</string>
+    <string name="welcome_restore_file_body">Si tienes un archivo de copia de antes, elígelo para recuperar todos tus cuadernos. La app seguirá guardando la copia en ese archivo. Si empiezas de cero, te preguntará dónde guardar uno nuevo.</string>
+    <string name="pick_backup_file">Elegir archivo de copia</string>
+    <string name="drive_backing_up_from_now_on">Google Drive hará copias de tus notas desde ahora.</string>
+    <string name="backup_file_read_only">" No se puede escribir en ese archivo, así que elige dónde seguir guardando la copia."</string>
+    <string name="choose_a_place">Elegir un lugar</string>
+    <string name="paper_used_by_one">Un cuaderno usa este papel. También se le quitará, así que elige el papel que tendrá en su lugar.</string>
+    <string name="paper_used_by_n">%1$d cuadernos usan este papel. Se les quitará a todos, así que elige el papel que tendrán en su lugar.</string>
+    <string name="remove_and_change">Quitar y cambiar</string>
+    <string name="you_re_all_set">Todo listo</string>
 </resources>
