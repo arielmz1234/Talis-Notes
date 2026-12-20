@@ -129,8 +129,11 @@ extension NoteCanvas.Coordinator {
 
   var activeShape: ShapeRow? {
     if case let .dot(_, _, _, live)? = lasso.drag { return live }
-    guard lasso.picked.count == 1, let id = lasso.picked.first else { return nil }
-    return (lasso.lifted?.shapes ?? shapes).first { $0.id == id }
+    let all = lasso.lifted?.shapes ?? shapes
+    if lasso.picked.count == 1, let id = lasso.picked.first { return all.first { $0.id == id } }
+    // A table picked up with what's written in it keeps its dots (its + dots above all).
+    let tables = all.filter { lasso.picked.contains($0.id) && !$0.locked && $0.table != nil }
+    return tables.count == 1 ? tables[0] : nil
   }
 
   /// How far a dot has to be slid (screen points) before it's a drag and not a tap.
@@ -143,7 +146,8 @@ extension NoteCanvas.Coordinator {
     new.geometry = .table(t.resized(rows, cols))
     if new == old { return }
     commit(remove: [.shape(old)], add: [.shape(new)])
-    selectShape(new)
+    // Picked up with its writing, it stays that way.
+    if lasso.picked.count > 1 && lasso.picked.contains(id) { setSelection(lasso.picked, menu: nil) } else { selectShape(new) }
   }
 
   var fingersDraw: Bool {
@@ -204,7 +208,7 @@ extension NoteCanvas.Coordinator {
 
   private func rotateHandle(_ frame: TaliCore.Rect) -> Pt {
     var dots: [Pt] = []
-    if selectionCount == 1, let s = activeShape, let on = onScreen(s), on.size >= SelectionHandles.tinyShape { dots = on.dots }
+    if let s = activeShape, let on = onScreen(s), on.size >= SelectionHandles.tinyShape { dots = on.dots }
     return SelectionHandles.rotateHandle(frame, dots: dots)
   }
 
@@ -678,7 +682,7 @@ extension NoteCanvas.Coordinator {
         c.joints = [CGPoint(j.at * z)]
       }
     }
-    guard alone, let shape, let on = onScreen(shape) else { return }
+    guard let shape, let on = onScreen(shape) else { return }
     // Smaller dots on a small shape; none on a tiny one (it's moved and resized whole).
     if on.size >= SelectionHandles.tinyShape || reshaping != nil {
       c.dots = on.dots.indices.filter { !on.adds[$0] }.map { CGPoint(on.dots[$0]) }
