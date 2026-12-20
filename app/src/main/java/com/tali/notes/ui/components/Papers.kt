@@ -79,7 +79,7 @@ import com.tali.notes.model.PaperStyle
 import com.tali.notes.talisApp
 import com.tali.notes.theme.Tali
 import com.tali.notes.ui.library.CardBody
-import com.tali.notes.ui.library.ConfirmDialog
+import androidx.compose.runtime.LaunchedEffect
 import com.tali.notes.ui.library.DialogCard
 import com.tali.notes.ui.library.TitleField
 import java.util.UUID
@@ -97,8 +97,8 @@ private const val PAPERS_OPEN_MS = 260
 private const val PAPERS_CLOSE_MS = 180
 
 /**
- * Paper choices: the built-in styles, then her own backgrounds, then a tile to make a new one. Her
- * own ones can be removed with a long press.
+ * Paper choices: the built-in styles, then her own backgrounds, then a tile to make a new one.
+ * Holding one of her own opens its card (everything about it, and Delete at the bottom).
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -121,13 +121,14 @@ fun PaperPicker(
   dark: Boolean = Tali.colors.isDark,
   /** Her colours for the built-in papers. */
   looks: Map<String, com.tali.notes.model.PaperLook> = emptyMap(),
-  /** Whether holding one of hers offers to remove it. */
+  /** Whether holding one of hers opens its card, where it can be changed or deleted. */
   removable: Boolean = true,
   /** Start with every paper showing (and the tile to make one), not just the first row. */
   startOpen: Boolean = false,
 ) {
   val c = Tali.colors
   var removing by remember { mutableStateOf<CustomPaper?>(null) }
+  var editing by remember { mutableStateOf<CustomPaper?>(null) }
   var expanded by remember { mutableStateOf(startOpen) }
   val glide = rememberSlidingSelection()
   // As many tiles as fit across (up to perRow); folded, that's papers plus More on one line. The
@@ -181,7 +182,7 @@ fun PaperPicker(
       } +
         customs.map { cp ->
           val on = cp.id == customId
-          cp.id to @Composable { tile(cp.id, cp.name, on, { if (on && onEditCurrent != null) onEditCurrent() else onCustom(cp) }, if (removable) ({ removing = cp }) else null) { m -> CustomPaperSwatch(cp, m, dark) } }
+          cp.id to @Composable { tile(cp.id, cp.name, on, { if (on && onEditCurrent != null) onEditCurrent() else onCustom(cp) }, if (removable) ({ editing = cp }) else null) { m -> CustomPaperSwatch(cp, m, dark) } }
         }
     // The first row never moves: as many papers as fit (Blank, Lines and Grid first), then More.
     // Opening unfolds the rest underneath, so nothing she's looking at jumps.
@@ -233,6 +234,21 @@ fun PaperPicker(
   if (lineWeight != null && onLineWeight != null) LineWeightRow(lineWeight, onLineWeight)
   }
   }
+  editing?.let { cp ->
+    val app = LocalContext.current.talisApp
+    NewPaperDialog(
+      onDismiss = { editing = null },
+      importImage = { app.repository.importImage(it) },
+      editing = cp,
+      onDelete = {
+        editing = null
+        removing = cp
+      },
+    ) { changed ->
+      app.settings.update { s -> s.copy(customPapers = s.customPapers.map { if (it.id == changed.id) changed else it }) }
+      editing = null
+    }
+  }
   removing?.let { cp ->
     val app = LocalContext.current.talisApp
     val repo = app.repository
@@ -246,13 +262,8 @@ fun PaperPicker(
       }
       return@let
     }
-    ConfirmDialog(
-      title = stringResource(R.string.remove_n, cp.name),
-      body = stringResource(R.string.it_disappears_from_the_paper_choices),
-      confirm = stringResource(R.string.remove),
-      destructive = true,
-      onDismiss = { removing = null },
-    ) {
+    // No notebook uses it: Delete on its card was the question, so it just goes.
+    LaunchedEffect(cp.id) {
       onRemove(cp)
       removing = null
     }
@@ -457,7 +468,14 @@ private val PAPER_COLORS = listOf(0xFFFFFFFF, 0xFFFFF8E8, 0xFFF4EEFF, 0xFFEEF5FF
  * shows an A4 page.
  */
 @Composable
-fun NewPaperDialog(onDismiss: () -> Unit, importImage: suspend (Uri) -> String?, editing: CustomPaper? = null, onSave: (CustomPaper) -> Unit) {
+fun NewPaperDialog(
+  onDismiss: () -> Unit,
+  importImage: suspend (Uri) -> String?,
+  editing: CustomPaper? = null,
+  /** Editing one of hers from the paper choices: a Delete button among the card's buttons. */
+  onDelete: (() -> Unit)? = null,
+  onSave: (CustomPaper) -> Unit,
+) {
   val c = Tali.colors
   val scope = rememberCoroutineScope()
   var picture by remember { mutableStateOf(editing?.image != null) }
@@ -576,6 +594,7 @@ fun NewPaperDialog(onDismiss: () -> Unit, importImage: suspend (Uri) -> String?,
     Spacer(Modifier.height(16.dp))
     ButtonRow(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
       Text(if (editing != null) stringResource(R.string.changes_show_in_every_notebook_that) else stringResource(R.string.saved_with_your_papers_for_every), style = MaterialTheme.typography.bodySmall, color = c.inkFaint, modifier = Modifier.weight(1f))
+      if (onDelete != null) QuietButton(stringResource(R.string.delete), color = c.danger, onClick = onDelete)
       QuietButton(stringResource(R.string.cancel), onClick = onDismiss)
       if (canSave) PrimaryButton(if (editing != null) stringResource(R.string.save_changes) else stringResource(R.string.save_paper)) { save() }
       else PrimaryButton(stringResource(R.string.choose_a_picture)) { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
