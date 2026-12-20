@@ -3262,7 +3262,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         (edited?.let { d?.get(it.id) } as? ShapeItem)?.let { shape ->
           val soft = softSelection || selection.isEmpty()
           // Reshaped: the menu stays closed; a dot only tapped leaves it as it was.
-          setSelection(listOf(shape), menu = if (shape == original) null else false)
+          // A table picked up with its writing keeps the writing picked up too.
+          val with = selection.takeIf { s -> s.size > 1 && s.any { it.id == shape.id } }?.map { if (it.id == shape.id) shape else it } ?: listOf(shape)
+          setSelection(with, menu = if (shape == original) null else false)
           activeShapeId = shape.id
           softSelection = soft
         }
@@ -4137,7 +4139,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     })
     setSelection(picked, menu = true)
     if (picked.isNotEmpty()) host.onTip("lasso", if (canRotateSelection()) tr(R.string.drag_to_move_corner_dot_to) else tr(R.string.drag_to_move_corner_dot_to_2))
-    if (picked.size == 1 && picked[0] is ShapeItem) activeShapeId = picked[0].id
+    activeShapeId = activeIn(picked)
   }
 
   // ---- Screenshot lasso ----
@@ -4301,7 +4303,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   /** Picks up [item], with the fill it outlines or the outline around it if it's a fill. */
   private fun selectGroup(item: CanvasItem) {
     val all = withFills(listOf(item))
-    if (all.size == 1) selectSingle(item) else setSelection(all, menu = true)
+    if (all.size == 1) selectSingle(item) else {
+      setSelection(all, menu = true)
+      activeShapeId = activeIn(all)
+    }
   }
 
   private fun isAreaFill(item: CanvasItem) = item is ImageItem && item.file.startsWith(FILL_PREFIX)
@@ -4333,6 +4338,19 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     }
     return group.values.toList()
   }
+
+  /**
+   * The shape whose dots show for a selection of [items]: the one shape picked up alone, or a table
+   * picked up with what's written in it (so its + dots and line dots are there whenever it's picked up).
+   */
+  private fun activeIn(items: List<CanvasItem>): String? {
+    (items.singleOrNull() as? ShapeItem)?.let { return it.id }
+    return items.filter { it is ShapeItem && !it.locked && it.geometry is com.tali.notes.model.TableShape }.singleOrNull()?.id
+  }
+
+  /** The one table in the selection, if there is one (picked up alone or with its writing). */
+  private fun selectedTable(): ShapeItem? =
+    selection.filter { it is ShapeItem && !it.locked && it.geometry is com.tali.notes.model.TableShape }.singleOrNull() as? ShapeItem
 
   private fun selectSingle(item: CanvasItem) {
     setSelection(listOf(item), menu = true)
@@ -4390,7 +4408,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         canRotateSelection(),
         textId = (selection.singleOrNull() as? TextItem)?.id,
         functionId = (selection.singleOrNull() as? ShapeItem)?.takeIf { (it.geometry as? com.tali.notes.model.FunctionShape)?.isCustom == true && !it.locked }?.id,
-        table = (selection.singleOrNull() as? ShapeItem)?.takeIf { !it.locked }?.let { s -> (s.geometry as? com.tali.notes.model.TableShape)?.let { TableInfo(s.id, it.rows.size, it.cols.size) } },
+        table = selectedTable()?.let { s -> (s.geometry as? com.tali.notes.model.TableShape)?.let { TableInfo(s.id, it.rows.size, it.cols.size) } },
         color = selection.firstNotNullOfOrNull { (it as? InkItem)?.color ?: (it as? ShapeItem)?.color?.or(0xFF shl 24) ?: (it as? TextItem)?.color },
         lineSize = selection.firstNotNullOfOrNull { (it as? InkItem)?.size ?: (it as? ShapeItem)?.size },
         line = selection.firstNotNullOfOrNull { (it as? InkItem)?.line ?: (it as? ShapeItem)?.line },
@@ -4430,7 +4448,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     pageNudge(moved)?.let { nudge -> moved = moved.map { it.transformed(nudge) } }
     d.commit(Change(selection, moved))
     setSelection(moved, menu = false)
-    if (moved.size == 1 && moved[0] is ShapeItem) activeShapeId = moved[0].id
+    activeShapeId = activeIn(moved)
   }
 
   /** How far the selection faced from level when this turn began (radians, screen y down). */
@@ -4602,7 +4620,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     }
     d.commit(Change(sel, mirrored))
     setSelection(mirrored)
-    if (mirrored.size == 1 && mirrored[0] is ShapeItem) activeShapeId = mirrored[0].id
+    activeShapeId = activeIn(mirrored)
   }
 
   /**
@@ -4657,7 +4675,12 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     if (after == before) return
     val item = old.withGeometry(after)
     d.commit(Change(listOf(old), listOf(item)))
-    selectSingle(item)
+    // Picked up with its writing, it stays that way.
+    if (selection.size > 1 && selection.any { it.id == id }) {
+      setSelection(selection.map { if (it.id == id) item else it })
+      activeShapeId = id
+      invalidate()
+    } else selectSingle(item)
   }
 
   /** The function in [id], to type it again. */
@@ -4754,7 +4777,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       }
     d.commit(Change(selection, changed))
     setSelection(changed)
-    if (changed.size == 1 && changed[0] is ShapeItem) activeShapeId = changed[0].id
+    activeShapeId = activeIn(changed)
   }
 
   /**
@@ -5075,7 +5098,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     }
     // The menu comes once the loop has settled and the pen has lifted.
     setSelection(picked, menu = false)
-    if (picked.size == 1 && picked[0] is ShapeItem) activeShapeId = picked[0].id
+    activeShapeId = activeIn(picked)
     performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
     host.onTip("circle-select", tr(R.string.circled_and_picked_up))
     postInvalidateOnAnimation()
