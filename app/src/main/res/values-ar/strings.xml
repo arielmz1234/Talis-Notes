@@ -65,7 +65,6 @@
     <string name="choose_a_place_once_and_the">اختر مكانًا مرة واحدة، وسيبقي التطبيق ملف نسخة احتياطية واحدًا محدّثًا هناك تلقائيًا. لـ Google Drive، اضغط ☰ في أعلى يسار الشاشة التالية. اختيار ملف نسخة احتياطية قديم يعيد دفاتره.</string>
     <string name="choose_another_picture">اختيار صورة أخرى</string>
     <string name="choose_where_to_save">اختر مكان الحفظ</string>
-    <string name="choose_your_google_account_to_continue">اختر حسابك على Google للمتابعة.</string>
     <string name="circle_anything_to_move_resize_recolour">أحِط بأي شيء لنقله أو تغيير حجمه أو لونه أو نسخه. اضغط على عنصر واحد باللاسو لاختياره وحده.</string>
     <string name="clean_edges_on_bars_and_cards">حواف بسيطة للأشرطة والبطاقات، بلا غيوم في السماء، ومساحة أكبر في الأعلى.</string>
     <string name="clear_every_page">مسح كل الصفحات؟</string>
@@ -195,7 +194,6 @@
     <string name="google_drive_error_n">خطأ في Google Drive %1$s</string>
     <string name="google_drive_refused_access_n">رفض Google Drive الوصول (%1$s)</string>
     <string name="google_drive_is_full">مساحة Google Drive ممتلئة. أفرغ بعض المساحة أو احصل على مساحة أكبر، وسيتابع النسخ الاحتياطي.</string>
-    <string name="google_drive_will_keep_backing_up">" سيواصل Google Drive النسخ الاحتياطي من الآن فصاعدًا."</string>
     <string name="google_needs_you_to_sign_in">يطلب Google تسجيل الدخول مجددًا</string>
     <string name="heavy">ثقيل</string>
     <string name="here_now">مفتوح هنا</string>
@@ -694,7 +692,6 @@
     <string name="voice">الصوت</string>
     <string name="voice_memo">مذكرة صوتية</string>
     <string name="voice_memo_deleted_undo_brings_it">حُذفت المذكرة الصوتية (التراجع يعيدها)</string>
-    <string name="welcome_back">مرحبًا بعودتك</string>
     <string name="welcome_to_tali_s_notes">مرحبًا بك في Tali\'s Notes</string>
     <string name="whole_page">الصفحة كاملة</string>
     <string name="whole_strokes">خطوط كاملة</string>
@@ -924,10 +921,17 @@
     <string name="welcome_restore_drive_body">إن كنت تحفظ نسخًا احتياطية على Google Drive من قبل، يمكنك استعادة كل دفاترك منه الآن. وفي كل الأحوال سيواصل Google Drive النسخ الاحتياطي من الآن.</string>
     <string name="welcome_restore_file_body">إن كان لديك ملف نسخة احتياطية سابق، اختره لاستعادة كل دفاترك. وسيواصل التطبيق الحفظ فيه بعد ذلك. أما البداية الجديدة فتسألك أين تحفظ ملفًا جديدًا.</string>
     <string name="pick_backup_file">اختيار ملف النسخة</string>
-    <string name="drive_backing_up_from_now_on">يحفظ Google Drive نسخة احتياطية من ملاحظاتك من الآن.</string>
     <string name="backup_file_read_only">" لا يمكن الكتابة في هذا الملف، فاختر أين يستمر النسخ الاحتياطي."</string>
     <string name="choose_a_place">اختيار مكان</string>
     <string name="paper_used_by_one">يستخدم دفتر واحد هذه الورقة. ستُزال منه أيضًا، فاختر الورقة التي سيحصل عليها بدلًا منها.</string>
     <string name="paper_used_by_n">تستخدم %1$d دفاتر هذه الورقة. ستُزال منها كلها، فاختر الورقة التي ستحصل عليها بدلًا منها.</string>
     <string name="remove_and_change">إزالة وتغيير</string>
+    <string name="restoring_n_of_n">جارٍ استعادة %1$d من %2$d…</string>
+    <string name="restore_carries_on">يمكنك إغلاق هذه البطاقة واستخدام التطبيق. تستمر الاستعادة وحدها، وتُكمل من حيث توقفت إذا أُغلق التطبيق.</string>
+    <string name="turning_on_backup">جارٍ تفعيل النسخ الاحتياطي…</string>
+    <string name="hello_title">مرحبًا، أنا أرييل</string>
+    <string name="hello_body">صنعت هذا التطبيق من أجلك، ويسعدني أن أعرف رأيك فيه. هل تتمنى إضافة شيء؟ هل هناك ما لا يعمل كما ينبغي؟ أو تريد فقط إلقاء التحية؟ راسلني. أقرأ كل رسالة بنفسي.</string>
+    <string name="hello_contact">راسلني</string>
+    <string name="hello_later">ليس الآن</string>
+    <string name="hello_subject">مرحبًا من Tali\'s Notes</string>
 </resources>

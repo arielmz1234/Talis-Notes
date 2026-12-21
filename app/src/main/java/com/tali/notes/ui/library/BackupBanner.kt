@@ -23,10 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,15 +32,14 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.tali.notes.CrashLog
 import com.tali.notes.R
+import com.tali.notes.backup.BackupJobs
 import com.tali.notes.backup.DriveBackup
 import com.tali.notes.later
 import com.tali.notes.theme.Tali
 import com.tali.notes.ui.components.PrimaryButton
 import com.tali.notes.ui.components.WorkingText
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * Above the notebooks while nothing is backed up: one tap goes straight to Google's account
@@ -55,26 +51,10 @@ import kotlinx.coroutines.launch
 internal fun BackupBanner(onClose: () -> Unit, onFinished: () -> Unit, modifier: Modifier = Modifier) {
   val c = Tali.colors
   val context = LocalContext.current
-  val scope = rememberCoroutineScope()
-  var busy by remember { mutableStateOf<String?>(null) }
-  var result by remember { mutableStateOf<String?>(null) }
-
-  fun run(label: String, block: suspend () -> String) {
-    if (busy != null) return
-    busy = label
-    scope.launch {
-      result =
-        try {
-          block()
-        } catch (t: Throwable) {
-          CrashLog.recovered(context, t)
-          later(R.string.something_went_wrong_n, t.message ?: t.javaClass.simpleName)
-        }
-      busy = null
-    }
-  }
-
-  val drive = rememberDriveAuth(::run)
+  val jobs by BackupJobs.state.collectAsState()
+  val busy = jobs.line.takeIf { jobs.place == BackupJobs.Place.DRIVE }
+  val result = jobs.words(BackupJobs.Place.DRIVE).takeIf { !jobs.busy }
+  val drive = rememberDriveAuth()
   val connect = {
     drive(later(R.string.backing_up_to_drive)) { token ->
       DriveBackup.enable(context)
@@ -98,7 +78,7 @@ internal fun BackupBanner(onClose: () -> Unit, onFinished: () -> Unit, modifier:
       .clip(RoundedCornerShape(16.dp))
       .background(Brush.horizontalGradient(listOf(c.accentSoft, c.blueSoft)))
       .border(1.dp, c.lilac, RoundedCornerShape(16.dp))
-      .clickable(onClickLabel = stringResource(R.string.connect_drive)) { if (busy == null) connect() }
+      .clickable(onClickLabel = stringResource(R.string.connect_drive)) { if (!jobs.busy) connect() }
       .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -117,7 +97,7 @@ internal fun BackupBanner(onClose: () -> Unit, onFinished: () -> Unit, modifier:
     // On a phone the whole banner is the button; a tablet has room for one too.
     if (!phone) {
       Spacer(Modifier.width(10.dp))
-      PrimaryButton(stringResource(R.string.connect_drive)) { if (busy == null) connect() }
+      PrimaryButton(stringResource(R.string.connect_drive)) { if (!jobs.busy) connect() }
     }
     Spacer(Modifier.width(2.dp))
     Box(

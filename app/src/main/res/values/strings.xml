@@ -65,7 +65,6 @@
     <string name="choose_a_place_once_and_the">Choose a place once and the app keeps one backup file there up to date by itself. For Google Drive, tap ☰ at the top left of the next screen. Picking an old backup file brings its notebooks back.</string>
     <string name="choose_another_picture">Choose another picture</string>
     <string name="choose_where_to_save">Choose where to save</string>
-    <string name="choose_your_google_account_to_continue">Choose your Google account to continue.</string>
     <string name="circle_anything_to_move_resize_recolour">Circle anything to move, resize, recolour or copy it. Tap a single item with the lasso to pick just that one.</string>
     <string name="clean_edges_on_bars_and_cards">Clean edges on bars and cards, no clouds in the sky, and more room at the top.</string>
     <string name="clear_every_page">Clear every page?</string>
@@ -195,7 +194,6 @@
     <string name="google_drive_error_n">Google Drive error %1$s</string>
     <string name="google_drive_refused_access_n">Google Drive refused access (%1$s)</string>
     <string name="google_drive_is_full">Your Google Drive is full. Free up space or get more storage there, and the backup will carry on.</string>
-    <string name="google_drive_will_keep_backing_up">" Google Drive will keep backing up from now on."</string>
     <string name="google_needs_you_to_sign_in">Google needs you to sign in again</string>
     <string name="heavy">Heavy</string>
     <string name="here_now">Here now</string>
@@ -694,7 +692,6 @@
     <string name="voice">Voice</string>
     <string name="voice_memo">Voice memo</string>
     <string name="voice_memo_deleted_undo_brings_it">Voice memo deleted (undo brings it back)</string>
-    <string name="welcome_back">Welcome back</string>
     <string name="welcome_to_tali_s_notes">Welcome to Tali\'s Notes</string>
     <string name="whole_page">Whole page</string>
     <string name="whole_strokes">Whole strokes</string>
@@ -924,10 +921,17 @@
     <string name="welcome_restore_drive_body">If you backed up to Google Drive before, you can bring all your notebooks back from it now. Either way, Google Drive keeps backing up from here on.</string>
     <string name="welcome_restore_file_body">If you have a backup file from before, pick it to bring all your notebooks back. The app then keeps backing up into that file. Starting fresh asks where to keep a new one.</string>
     <string name="pick_backup_file">Pick backup file</string>
-    <string name="drive_backing_up_from_now_on">Google Drive is backing up your notes from now on.</string>
     <string name="backup_file_read_only">" That file can\'t be written to, so choose where to keep backing up."</string>
     <string name="choose_a_place">Choose a place</string>
     <string name="paper_used_by_one">One notebook uses this paper. It will be taken off that notebook too, so choose the paper it gets instead.</string>
     <string name="paper_used_by_n">%1$d notebooks use this paper. It will be taken off every one of them, so choose the paper they get instead.</string>
     <string name="remove_and_change">Remove and change</string>
+    <string name="restoring_n_of_n">Restoring %1$d of %2$d…</string>
+    <string name="restore_carries_on">You can close this and use the app. It carries on by itself, and picks up where it left off if the app is closed.</string>
+    <string name="turning_on_backup">Turning on backup…</string>
+    <string name="hello_title">Hi, I\'m Ariel</string>
+    <string name="hello_body">I made this app for you, and I\'d love to hear how it\'s going. Is there something you wish it had? Something that doesn\'t work the way it should? Or just want to say hi? Write to me. I read every email myself.</string>
+    <string name="hello_contact">Write to me</string>
+    <string name="hello_later">Not now</string>
+    <string name="hello_subject">Hello from Tali\'s Notes</string>
 </resources>

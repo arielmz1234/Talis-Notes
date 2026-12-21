@@ -23,7 +23,9 @@ import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.CloudUpload
 import com.tali.notes.backup.AutoBackup
 import com.tali.notes.backup.DriveBackup
-import com.tali.notes.backup.RestoreFiles
+import com.tali.notes.backup.BackupJobs
+import com.tali.notes.backup.BackupJobs.Place
+import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,7 +34,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,27 +43,16 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.tali.notes.CrashLog
 import com.tali.notes.Incoming
 import com.tali.notes.backup.BackupArchive
 import com.tali.notes.theme.Tali
 import com.tali.notes.ui.components.PrimaryButton
 import com.tali.notes.ui.components.ButtonRow
 import com.tali.notes.ui.components.QuietButton
-import kotlinx.coroutines.launch
 
 /** A backup file came from another app: restore it (merged into her notebooks)? */
 @Composable
 fun IncomingCard(files: Incoming.Files, onDismiss: () -> Unit) = RestoreCard(files, onDismiss)
-
-/** "2 notebooks added, 1 notebook updated." for what a restore did. */
-fun describeRestore(r: com.tali.notes.data.NotesRepository.MergeResult): String {
-  val parts = buildList {
-    if (r.added > 0) add(if (r.added == 1) later(R.string.t_1_notebook_added) else later(R.string.n_notebooks_added, r.added))
-    if (r.updated > 0) add(if (r.updated == 1) later(R.string.t_1_notebook_updated) else later(R.string.n_notebooks_updated, r.updated))
-  }
-  return (if (parts.isEmpty()) later(R.string.everything_in_the_backup_was_already) else parts.joinToString(", ") + ".") + conflictWords(r.conflicts).let { if (it.isEmpty()) "" else " $it" }
-}
 
 /** "Backup conflict found. “Statics” was changed on two devices, so both versions were kept." (Nothing for none.) */
 internal fun conflictWords(kept: List<com.tali.notes.data.KeptCopy>): String =
@@ -78,68 +68,50 @@ private enum class WelcomeStep { WHERE, DRIVE, FILE }
 /**
  * The first time the app opens with nothing in it (a new device, or the app installed again). First
  * it asks where to back up: Google Drive or a backup file kept up to date by itself (or no backup
- * for now). Whichever she picks is turned on, and a second card asks whether she used the app
- * before: if so, everything comes back from that same backup; otherwise she starts fresh.
+ * for now). Drive is turned on there and then, before a second card asks whether she used the app
+ * before: if so, everything comes back from that same backup (she can close the card meanwhile, see
+ * [BackupJobs]); otherwise she starts fresh. (A file is turned on by picking it, on the second card.)
  */
 @Composable
 fun WelcomeRestoreCard(onDismiss: () -> Unit) {
   val c = Tali.colors
   val context = LocalContext.current
-  val scope = rememberCoroutineScope()
   var step by remember { mutableStateOf(WelcomeStep.WHERE) }
-  var busy by remember { mutableStateOf<String?>(null) }
-  var result by remember { mutableStateOf<String?>(null) }
-  var done by remember { mutableStateOf(false) }
-  var restored by remember { mutableStateOf(false) }
+  val jobs by BackupJobs.state.collectAsState()
+  val auto by AutoBackup.status(context).collectAsState()
   // A restored file that can't be written to: she still has to choose where to keep backing up.
   var needsPlace by remember { mutableStateOf(false) }
 
-  fun run(label: String, block: suspend () -> String) {
-    if (busy != null) return
-    busy = label
-    scope.launch {
-      result =
-        try {
-          block()
-        } catch (e: BackupArchive.InvalidBackup) {
-          e.message
-        } catch (t: Throwable) {
-          CrashLog.recovered(context, t)
-          later(R.string.something_went_wrong_n, t.message ?: t.javaClass.simpleName)
-        }
-      busy = null
-    }
-  }
-
-  val drive = rememberDriveAuth(::run)
+  val drive = rememberDriveAuth()
   // Starting fresh with a file: where the new backup file goes (backed up into straight away).
   val create =
     androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument(BackupArchive.MIME)) { uri ->
-      if (uri != null) run(later(R.string.saving_backup)) {
-        val message = AutoBackup.choose(context, uri)
-        if (AutoBackup.status(context).value.enabled) {
-          needsPlace = false
-          done = true
-        }
-        message
-      }
+      if (uri != null) BackupJobs.run(context, Place.AUTO, later(R.string.saving_backup)) { AutoBackup.choose(context, uri) }
     }
   // Restoring from a file: her old backup file, which the app then keeps backing up into.
   val open =
     androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-      if (uri != null) run(later(R.string.restoring)) {
-        val r = RestoreFiles.restore(context, listOf(uri))
-        restored = true
-        val kept = AutoBackup.adopt(context, uri)
-        if (kept) AutoBackup.backupSoon(context)
-        needsPlace = !kept
-        done = kept
-        describeRestore(r) + if (kept) later(R.string.it_ll_keep_backing_up_into) else later(R.string.backup_file_read_only)
-      }
+      if (uri != null) BackupJobs.restore(context, Place.AUTO, listOf(uri))
     }
 
+  // However the card goes (a restore started, starting fresh, a tap outside), the backup gets to work.
+  androidx.compose.runtime.DisposableEffect(Unit) {
+    onDispose {
+      if (DriveBackup.deciding) {
+        DriveBackup.deciding = false
+        DriveBackup.syncSoon(context)
+        DriveBackup.backupSoon(context)
+      }
+    }
+  }
   // Once the backup is set up (and anything restored), the card simply goes: the library shows the rest.
-  androidx.compose.runtime.LaunchedEffect(done) { if (done) onDismiss() }
+  val before = remember { jobs.finished?.id }
+  androidx.compose.runtime.LaunchedEffect(jobs.finished) {
+    val f = jobs.finished ?: return@LaunchedEffect
+    if (f.id == before || f.note.failed || step == WelcomeStep.WHERE) return@LaunchedEffect
+    if (step == WelcomeStep.DRIVE && f.place == Place.DRIVE) onDismiss()
+    if (step == WelcomeStep.FILE && f.place == Place.AUTO) if (AutoBackup.status(context).value.enabled) onDismiss() else needsPlace = true
+  }
   val phone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < PHONE_DP
   // Each step is a card of its own: picking a way to back up closes this one and opens the next.
   androidx.compose.runtime.key(step) {
@@ -148,16 +120,26 @@ fun WelcomeRestoreCard(onDismiss: () -> Unit) {
         DialogCard({ onDismiss() }, width = 640) {
           Text(stringResource(R.string.where_should_notes_be_backed_up), style = MaterialTheme.typography.titleLarge, color = c.ink)
           Spacer(Modifier.height(10.dp))
-          Text(stringResource(R.string.welcome_backup_body), style = MaterialTheme.typography.bodyMedium, color = c.inkMuted)
+          val turningOn = jobs.words(Place.DRIVE)
+          com.tali.notes.ui.components.WorkingText(turningOn ?: stringResource(R.string.welcome_backup_body), style = MaterialTheme.typography.bodyMedium, color = if (turningOn != null) c.blue else c.inkMuted)
           Spacer(Modifier.height(18.dp))
           val tiles: @Composable (Modifier) -> Unit = { tile ->
             if (DriveBackup.available) {
-              RestoreChoice(tile, Icons.Outlined.CloudUpload, stringResource(R.string.google_drive), stringResource(R.string.welcome_drive_body), recommended = true) { step = WelcomeStep.DRIVE }
+              RestoreChoice(tile, Icons.Outlined.CloudUpload, stringResource(R.string.google_drive), stringResource(R.string.welcome_drive_body), recommended = true) {
+                drive(later(R.string.turning_on_backup)) {
+                  // Nothing goes up or comes down until she has said whether to restore.
+                  DriveBackup.deciding = true
+                  DriveBackup.enable(context)
+                  step = WelcomeStep.DRIVE
+                  null
+                }
+              }
             }
-            RestoreChoice(tile, Icons.Outlined.CloudSync, stringResource(R.string.a_backup_file), stringResource(R.string.welcome_file_body)) { step = WelcomeStep.FILE }
+            RestoreChoice(tile, Icons.Outlined.CloudSync, stringResource(R.string.a_backup_file), stringResource(R.string.welcome_file_body)) { if (!jobs.busy) step = WelcomeStep.FILE }
           }
-          if (phone) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) { tiles(Modifier.fillMaxWidth()) }
-          else Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) { tiles(Modifier.weight(1f).fillMaxHeight()) }
+          val fade = Modifier.fillMaxWidth().graphicsLayer { alpha = if (jobs.busy) 0.5f else 1f }
+          if (phone) Column(fade, verticalArrangement = Arrangement.spacedBy(10.dp)) { tiles(Modifier.fillMaxWidth()) }
+          else Row(fade.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) { tiles(Modifier.weight(1f).fillMaxHeight()) }
           Spacer(Modifier.height(18.dp))
           Text(stringResource(R.string.you_can_back_up_later), style = MaterialTheme.typography.bodySmall, color = c.inkFaint)
           Spacer(Modifier.height(14.dp))
@@ -167,43 +149,36 @@ fun WelcomeRestoreCard(onDismiss: () -> Unit) {
         }
       WelcomeStep.DRIVE, WelcomeStep.FILE -> {
         val viaDrive = step == WelcomeStep.DRIVE
-        // Not closed by a tap outside while something is running.
-        DialogCard({ if (busy == null) onDismiss() }, width = 520) {
-          Text(if (restored) stringResource(R.string.welcome_back) else stringResource(R.string.used_the_app_before), style = MaterialTheme.typography.titleLarge, color = c.ink)
+        val place = if (viaDrive) Place.DRIVE else Place.AUTO
+        val busy = jobs.place == place
+        val said = jobs.words(place)
+        DialogCard({ onDismiss() }, width = 520) {
+          Text(stringResource(R.string.used_the_app_before), style = MaterialTheme.typography.titleLarge, color = c.ink)
           Spacer(Modifier.height(10.dp))
           com.tali.notes.ui.components.WorkingText(
-            busy ?: result ?: stringResource(if (viaDrive) R.string.welcome_restore_drive_body else R.string.welcome_restore_file_body),
+            said ?: stringResource(if (viaDrive) R.string.welcome_restore_drive_body else R.string.welcome_restore_file_body),
             style = MaterialTheme.typography.bodyMedium,
-            color = if (busy != null || result != null) c.blue else c.inkMuted,
+            color = if (jobs.failed(place)) c.danger else if (said != null) c.blue else c.inkMuted,
           )
+          if (busy) {
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.restore_carries_on), style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+          }
           Spacer(Modifier.height(20.dp))
-          ButtonRow(Modifier.fillMaxWidth().graphicsLayer { alpha = if (busy != null) 0.5f else 1f }, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+          ButtonRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             when {
-              needsPlace -> PrimaryButton(stringResource(R.string.choose_a_place)) { if (busy == null) create.launch(AutoBackup.FILE_NAME) }
+              busy -> QuietButton(stringResource(R.string.close), onClick = onDismiss)
+              needsPlace && !auto.enabled -> PrimaryButton(stringResource(R.string.choose_a_place)) { create.launch(AutoBackup.FILE_NAME) }
               viaDrive -> {
-                QuietButton(stringResource(R.string.start_fresh)) {
-                  drive(later(R.string.backing_up_to_drive)) { token ->
-                    DriveBackup.enable(context)
-                    DriveBackup.backupNow(context, token)
-                    done = true
-                    later(R.string.drive_backing_up_from_now_on)
-                  }
-                }
+                QuietButton(stringResource(R.string.start_fresh), onClick = onDismiss)
                 PrimaryButton(stringResource(R.string.restore_from_drive)) {
-                  drive(later(R.string.restoring_from_drive)) { token ->
-                    val r = DriveBackup.restore(context, token)
-                    DriveBackup.enable(context)
-                    restored = true
-                    done = true
-                    describeRestore(r) + later(R.string.google_drive_will_keep_backing_up)
-                  }
+                  DriveBackup.deciding = false
+                  BackupJobs.restore(context, Place.DRIVE)
                 }
               }
               else -> {
-                QuietButton(stringResource(R.string.start_fresh)) { if (busy == null) create.launch(AutoBackup.FILE_NAME) }
-                PrimaryButton(stringResource(R.string.pick_backup_file)) {
-                  if (busy == null) open.launch(arrayOf(BackupArchive.MIME, "application/x-zip-compressed", "application/octet-stream"))
-                }
+                QuietButton(stringResource(R.string.start_fresh)) { create.launch(AutoBackup.FILE_NAME) }
+                PrimaryButton(stringResource(R.string.pick_backup_file)) { open.launch(arrayOf(BackupArchive.MIME, "application/x-zip-compressed", "application/octet-stream")) }
               }
             }
           }
@@ -249,45 +224,40 @@ private fun RestoreChoice(modifier: Modifier, icon: androidx.compose.ui.graphics
   }
 }
 
-/** Her backup file was opened with the app: restore it (merging, never deleting)? */
+/** Her backup file was opened with the app: restore it (merging, never deleting)? She can close it while it runs. */
 @Composable
 private fun RestoreCard(files: Incoming.Files, onDismiss: () -> Unit) {
   val c = Tali.colors
   val context = LocalContext.current
-  val scope = rememberCoroutineScope()
-  var busy by remember { mutableStateOf(false) }
-  var result by remember { mutableStateOf<String?>(null) }
-  DialogCard({ if (!busy) onDismiss() }, width = 480) {
-    Text(if (result != null) stringResource(R.string.backup_restored) else stringResource(R.string.restore_this_backup), style = MaterialTheme.typography.titleLarge, color = c.ink)
+  val jobs by BackupJobs.state.collectAsState()
+  var started by remember { mutableStateOf(false) }
+  val busy = started && jobs.place == Place.FILE
+  val done = started && !busy
+  DialogCard({ onDismiss() }, width = 480) {
+    Text(if (done && !jobs.failed(Place.FILE)) stringResource(R.string.backup_restored) else stringResource(R.string.restore_this_backup), style = MaterialTheme.typography.titleLarge, color = c.ink)
     Spacer(Modifier.height(4.dp))
     Text(files.name ?: stringResource(R.string.backup_file), style = MaterialTheme.typography.bodySmall, color = c.inkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Spacer(Modifier.height(14.dp))
     com.tali.notes.ui.components.WorkingText(
-      result ?: if (busy) stringResource(R.string.restoring) else stringResource(R.string.nothing_on_this_tablet_is_deleted),
+      (if (started) jobs.words(Place.FILE) else null) ?: stringResource(R.string.nothing_on_this_tablet_is_deleted),
       style = MaterialTheme.typography.bodyMedium,
-      color = if (result != null || busy) c.blue else c.inkMuted,
+      color = if (done && jobs.failed(Place.FILE)) c.danger else if (started) c.blue else c.inkMuted,
     )
+    if (busy) {
+      Spacer(Modifier.height(8.dp))
+      Text(stringResource(R.string.restore_carries_on), style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+    }
     Spacer(Modifier.height(20.dp))
     ButtonRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-      if (result != null) {
-        PrimaryButton(stringResource(R.string.done), onClick = onDismiss)
-      } else {
-        QuietButton(stringResource(R.string.cancel)) { if (!busy) onDismiss() }
-        PrimaryButton(stringResource(R.string.restore)) {
-          if (busy) return@PrimaryButton
-          busy = true
-          scope.launch {
-            result =
-              try {
-                val r = context.contentResolver.openInputStream(files.uris.first())?.use { BackupArchive.restore(context, it) } ?: error(later(R.string.couldn_t_open_the_file))
-                describeRestore(r)
-              } catch (e: BackupArchive.InvalidBackup) {
-                e.message
-              } catch (t: Throwable) {
-                CrashLog.recovered(context, t)
-                later(R.string.something_went_wrong_n, t.message ?: t.javaClass.simpleName)
-              }
-            busy = false
+      when {
+        busy -> QuietButton(stringResource(R.string.close), onClick = onDismiss)
+        done -> PrimaryButton(stringResource(R.string.done), onClick = onDismiss)
+        else -> {
+          QuietButton(stringResource(R.string.cancel), onClick = onDismiss)
+          PrimaryButton(stringResource(R.string.restore)) {
+            if (jobs.busy) return@PrimaryButton
+            BackupJobs.restoreOpened(context, files.uris.first())
+            started = true
           }
         }
       }

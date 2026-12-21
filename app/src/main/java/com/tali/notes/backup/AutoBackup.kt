@@ -184,6 +184,8 @@ object AutoBackup {
     override suspend fun doWork(): Result {
       val ctx = applicationContext
       if (!flow(ctx).value.enabled) return Result.success()
+      // Never written into while a restore from it may not be done (it's asked for again afterwards).
+      if (BackupJobs.pending(ctx) != null) return Result.retry()
       if (!isDirty(ctx)) {
         // Nothing waiting means the last backup went through: an old error no longer holds.
         if (flow(ctx).value.error != null) save(ctx) { it.copy(error = null, running = false) }

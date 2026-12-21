@@ -96,6 +96,9 @@ class MainActivity : ComponentActivity() {
     // Back in the app: catch up with anything another device backed up to Drive, and keep looking
     // while it's on screen.
     DriveBackup.watching(this, true)
+    // A restore that was cut short, or is waiting to try again, carries on now.
+    com.tali.notes.backup.BackupJobs.resume(this)
+    Moments.used(this)
   }
 
   override fun onStop() {

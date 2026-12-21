@@ -98,7 +98,8 @@ private const val PAPERS_CLOSE_MS = 180
 
 /**
  * Paper choices: the built-in styles, then her own backgrounds, then a tile to make a new one.
- * Holding one of her own opens its card (everything about it, and Delete at the bottom).
+ * Holding one of her own, or tapping it while it's in use, opens its card (everything about it, and
+ * Delete at the bottom).
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -182,7 +183,7 @@ fun PaperPicker(
       } +
         customs.map { cp ->
           val on = cp.id == customId
-          cp.id to @Composable { tile(cp.id, cp.name, on, { if (on && onEditCurrent != null) onEditCurrent() else onCustom(cp) }, if (removable) ({ editing = cp }) else null) { m -> CustomPaperSwatch(cp, m, dark) } }
+          cp.id to @Composable { tile(cp.id, cp.name, on, { if (on && onEditCurrent != null) { if (removable) editing = cp else onEditCurrent() } else onCustom(cp) }, if (removable) ({ editing = cp }) else null) { m -> CustomPaperSwatch(cp, m, dark) } }
         }
     // The first row never moves: as many papers as fit (Blank, Lines and Grid first), then More.
     // Opening unfolds the rest underneath, so nothing she's looking at jumps.
@@ -240,10 +241,8 @@ fun PaperPicker(
       onDismiss = { editing = null },
       importImage = { app.repository.importImage(it) },
       editing = cp,
-      onDelete = {
-        editing = null
-        removing = cp
-      },
+      // The next card goes on top of this one: Cancel there comes back here.
+      onDelete = { removing = cp },
     ) { changed ->
       app.settings.update { s -> s.copy(customPapers = s.customPapers.map { if (it.id == changed.id) changed else it }) }
       editing = null
@@ -256,6 +255,7 @@ fun PaperPicker(
     // Notebooks are on it: they need another paper, chosen here, before it goes.
     if (users > 0) {
       ReplacePaperDialog(cp, users, dark, looks, onDismiss = { removing = null }) { replacement ->
+        editing = null
         repo.replaceCustomPaper(cp.id, replacement, customs, app.settings.settings.value.inkBetweenPages)
         onRemove(cp)
         removing = null
@@ -265,6 +265,7 @@ fun PaperPicker(
     // No notebook uses it: Delete on its card was the question, so it just goes.
     LaunchedEffect(cp.id) {
       onRemove(cp)
+      editing = null
       removing = null
     }
   }

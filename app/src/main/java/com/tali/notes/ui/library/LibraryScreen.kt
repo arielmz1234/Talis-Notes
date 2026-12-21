@@ -111,6 +111,7 @@ import com.tali.notes.backup.DriveBackup
 import com.tali.notes.talisApp
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -382,6 +383,10 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   // Leave Recently deleted once it's empty.
   LaunchedEffect(inTrash, trash.isEmpty()) { if (inTrash && trash.isEmpty()) vm.selectedFolder.value = null }
   val context = LocalContext.current
+  // On a phone, the folders slid in from the side.
+  var drawer by remember { mutableStateOf(false) }
+  // The first-open card (below).
+  var welcome by remember { mutableStateOf(false) }
   var crashReport by remember { mutableStateOf(CrashLog.pendingReport(context)) }
   // A PDF that closed the app (PdfGuard): which item it's in (one still in the library first), or the
   // file's name if it was being added; said in the crash banner.
@@ -414,7 +419,6 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   }
   // On a phone the folders slide in from the side (☰ by the heading) instead of standing beside the notebooks.
   val phone = LocalConfiguration.current.smallestScreenWidthDp < PHONE_DP
-  var drawer by remember { mutableStateOf(false) }
   if (!phone) drawer = false
   // The folders folded away in the side menu (kept here: on a phone the menu itself comes and goes).
   // Opening a folder unfolds the way to it, once: its arrow can fold it again while it's open.
@@ -773,7 +777,18 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
       onDismiss = vm::conflictsSeen,
       modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
     )
-    AddingPill(adding, onOpen = { id -> vm.dismissAdding(); onOpen(id) }, onDismiss = vm::dismissAdding, onUndo = vm::undoAdding, modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 12.dp, end = 12.dp, bottom = 24.dp))
+    // How one she walked away from ended (Backups and the first-open card show it themselves).
+    val jobs by com.tali.notes.backup.BackupJobs.state.collectAsState()
+    var heard by remember { mutableStateOf(jobs.finished?.id) }
+    LaunchedEffect(jobs.finished) {
+      val f = jobs.finished ?: return@LaunchedEffect
+      if (f.id == heard) return@LaunchedEffect
+      heard = f.id
+      if (!f.told && !backups && !welcome && com.tali.notes.Incoming.offer.value == null) vm.say(f.note.words, f.note.failed)
+    }
+    // On a phone the side menu, which shows a running one, is folded away: the pill shows it too.
+    val running = jobs.line?.takeIf { phone && adding == null && conflicts.isEmpty() && !backups && !welcome }
+    AddingPill(adding ?: running?.let { LibraryViewModel.Adding(it, busy = true) }, onOpen = { id -> vm.dismissAdding(); onOpen(id) }, onDismiss = vm::dismissAdding, onUndo = vm::undoAdding, modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 12.dp, end = 12.dp, bottom = 24.dp))
     }
   }
   // The phone's folder drawer: slides in over a soft tint, which closes it when tapped.
@@ -875,10 +890,27 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     }
   }
   if (backups) BackupDialog(onDismiss = { backups = false })
+  // A calm moment, back from a notebook with nothing else open: the rating or Ariel's hello, when it's time.
+  var hello by remember { mutableStateOf(false) }
+  if (hello) HelloDialog(onClose = { hello = false })
+  if (crashReport != null) com.tali.notes.Moments.quiet = true
+  val calm by com.tali.notes.Moments.calm.collectAsState()
+  val activity = androidx.activity.compose.LocalActivity.current
+  LaunchedEffect(calm) {
+    if (calm == com.tali.notes.Moments.heard) return@LaunchedEffect
+    com.tali.notes.Moments.heard = calm
+    kotlinx.coroutines.delay(com.tali.notes.Moments.SETTLE_MS)
+    // Any card, menu or the keyboard over the library has the focus; so does another app.
+    if (activity?.hasWindowFocus() != true || drawer || picked != null || com.tali.notes.backup.BackupJobs.state.value.busy) return@LaunchedEffect
+    when (com.tali.notes.Moments.ask(activity)) {
+      com.tali.notes.Moments.Ask.HELLO -> hello = true
+      com.tali.notes.Moments.Ask.RATING -> com.tali.notes.Moments.askForRating(activity)
+      null -> {}
+    }
+  }
   // The first time the app opens with nothing in it (new tablet, or installed again): offer to
   // bring notebooks back from a backup. Once only; Backups has it after that.
   val loaded by (app as com.tali.notes.TalisApp).repository.loaded.collectAsState()
-  var welcome by remember { mutableStateOf(false) }
   LaunchedEffect(loaded) {
     if (loaded && all.isEmpty() && trash.isEmpty() && WELCOME_RESTORE !in settings.seenTips) {
       welcome = true
@@ -1207,6 +1239,8 @@ private fun Sidebar(
       Text(stringResource(R.string.settings), style = MaterialTheme.typography.labelLarge, color = c.inkMuted)
     }
     val context = LocalContext.current
+    // A backup or restore she started shows here while it runs, wherever it was started.
+    val now = com.tali.notes.backup.BackupJobs.state.collectAsState().value.line
     val drive by DriveBackup.status(context).collectAsState()
     val auto by com.tali.notes.backup.AutoBackup.status(context).collectAsState()
     Row(
@@ -1217,7 +1251,7 @@ private fun Sidebar(
       // Backing up by itself into her own file shows the same way, with when it last saved.
       val onAuto = !onDrive && auto.enabled
       val error = if (onDrive) drive.error else if (onAuto) auto.error else null
-      Icon(if (onDrive || onAuto) Icons.Outlined.CloudDone else Icons.Outlined.CheckCircle, null, tint = c.blue, modifier = Modifier.size(16.dp))
+      Icon(if (now != null) Icons.Outlined.CloudSync else if (onDrive || onAuto) Icons.Outlined.CloudDone else Icons.Outlined.CheckCircle, null, tint = c.blue, modifier = Modifier.size(16.dp))
       Spacer(Modifier.width(8.dp))
       Column(Modifier.weight(1f)) {
         Text(
@@ -1231,6 +1265,7 @@ private fun Sidebar(
         )
         com.tali.notes.ui.components.WorkingText(
           when {
+            now != null -> now
             error != null -> error
             onDrive && drive.running -> stringResource(R.string.backing_up)
             onAuto && auto.running -> stringResource(R.string.backing_up)
@@ -1239,7 +1274,7 @@ private fun Sidebar(
             else -> stringResource(R.string.tap_for_backups)
           },
           style = MaterialTheme.typography.bodySmall,
-          color = if (error != null) c.danger else c.inkFaint,
+          color = if (now != null) c.blue else if (error != null) c.danger else c.inkFaint,
           maxLines = 2,
         )
       }

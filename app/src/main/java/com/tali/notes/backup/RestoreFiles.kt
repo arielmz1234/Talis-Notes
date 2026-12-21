@@ -46,13 +46,17 @@ object RestoreFiles {
    * up what came back. Throws [BackupArchive.InvalidBackup] only when none of them was a backup.
    */
   suspend fun restore(context: Context, uris: List<Uri>): NotesRepository.MergeResult {
-    val named = withContext(Dispatchers.IO) { uris.map { it to nameOf(context, it) } }
+    // A folder she picked stands for every backup in it.
+    val files = uris.flatMap { if (DocumentsContract.isTreeUri(it)) inFolder(context, it) else listOf(it) }
+    val named = withContext(Dispatchers.IO) { files.map { it to nameOf(context, it) } }
     val ordered = named.filterNot { (_, n) -> n.endsWith(".pdf", ignoreCase = true) }.sortedBy { (_, n) -> if (n.contains("settings", ignoreCase = true)) 0 else 1 }
     if (ordered.isEmpty()) throw BackupArchive.InvalidBackup(later(R.string.there_s_no_backup_file_there))
     var total = NotesRepository.MergeResult(0, 0, 0, emptySet())
     var restored = 0
     var lastProblem: BackupArchive.InvalidBackup? = null
-    for ((uri, _) in ordered) {
+    for ((i, file) in ordered.withIndex()) {
+      val uri = file.first
+      BackupJobs.progress(i, ordered.size)
       try {
         val r = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri) }?.use { BackupArchive.restore(context, it) } ?: continue
         total += r

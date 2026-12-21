@@ -115,6 +115,9 @@ fun MainNavigation() {
   } else if (offer != null) {
     IncomingCard(offer, onDismiss = { Incoming.offer.value = null })
   }
+  // Back in the library after writing: the moment a rating or a hello may come (Moments).
+  val inLibrary = backStack.size <= 1
+  androidx.compose.runtime.LaunchedEffect(inLibrary) { if (inLibrary) Moments.closed(app) else Moments.opened() }
   Box(Modifier.fillMaxSize()) {
   NavDisplay(
     backStack = backStack,

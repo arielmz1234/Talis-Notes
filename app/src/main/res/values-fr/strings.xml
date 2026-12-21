@@ -65,7 +65,6 @@
     <string name="choose_a_place_once_and_the">Choisissez un endroit une fois, et l\'appli y tient à jour un fichier de sauvegarde toute seule. Pour Google Drive, touchez ☰ en haut à gauche de l\'écran suivant. Choisir un ancien fichier de sauvegarde récupère ses carnets.</string>
     <string name="choose_another_picture">Choisir une autre image</string>
     <string name="choose_where_to_save">Choisir où enregistrer</string>
-    <string name="choose_your_google_account_to_continue">Choisissez votre compte Google pour continuer.</string>
     <string name="circle_anything_to_move_resize_recolour">Entourez n\'importe quoi pour le déplacer, le redimensionner, changer sa couleur ou le copier. Touchez un seul élément avec le lasso pour ne prendre que lui.</string>
     <string name="clean_edges_on_bars_and_cards">Bords nets sur les barres et les cartes, pas de nuages dans le ciel, et plus de place en haut.</string>
     <string name="clear_every_page">Vider toutes les pages ?</string>
@@ -195,7 +194,6 @@
     <string name="google_drive_error_n">Erreur Google Drive %1$s</string>
     <string name="google_drive_refused_access_n">Google Drive a refusé l\'accès (%1$s)</string>
     <string name="google_drive_is_full">Votre Google Drive est plein. Libérez de l\'espace ou prenez plus de stockage, et la sauvegarde reprendra.</string>
-    <string name="google_drive_will_keep_backing_up">" Google Drive continuera de sauvegarder désormais."</string>
     <string name="google_needs_you_to_sign_in">Google vous demande de vous reconnecter</string>
     <string name="heavy">Très épaisse</string>
     <string name="here_now">Ouvert ici</string>
@@ -694,7 +692,6 @@
     <string name="voice">Voix</string>
     <string name="voice_memo">Mémo vocal</string>
     <string name="voice_memo_deleted_undo_brings_it">Mémo vocal supprimé (Annuler le fait revenir)</string>
-    <string name="welcome_back">Bon retour</string>
     <string name="welcome_to_tali_s_notes">Bienvenue dans Tali\'s Notes</string>
     <string name="whole_page">Page entière</string>
     <string name="whole_strokes">Traits entiers</string>
@@ -924,10 +921,17 @@
     <string name="welcome_restore_drive_body">Si vous sauvegardiez déjà sur Google Drive, vous pouvez récupérer tous vos carnets maintenant. Dans tous les cas, Google Drive continue de sauvegarder à partir d\'ici.</string>
     <string name="welcome_restore_file_body">Si vous avez un fichier de sauvegarde d\'avant, choisissez-le pour récupérer tous vos carnets. L\'app continue ensuite de sauvegarder dans ce fichier. Repartir de zéro vous demande où garder un nouveau fichier.</string>
     <string name="pick_backup_file">Choisir le fichier</string>
-    <string name="drive_backing_up_from_now_on">Google Drive sauvegarde vos notes à partir de maintenant.</string>
     <string name="backup_file_read_only">" Impossible d\'écrire dans ce fichier : choisissez où continuer à sauvegarder."</string>
     <string name="choose_a_place">Choisir un endroit</string>
     <string name="paper_used_by_one">Un carnet utilise ce papier. Il lui sera retiré aussi : choisissez le papier qu\'il aura à la place.</string>
     <string name="paper_used_by_n">%1$d carnets utilisent ce papier. Il leur sera retiré à tous : choisissez le papier qu\'ils auront à la place.</string>
     <string name="remove_and_change">Supprimer et changer</string>
+    <string name="restoring_n_of_n">Restauration %1$d sur %2$d…</string>
+    <string name="restore_carries_on">Vous pouvez fermer ceci et utiliser l\'app. La restauration continue toute seule et reprend là où elle s\'est arrêtée si l\'app est fermée.</string>
+    <string name="turning_on_backup">Activation de la sauvegarde…</string>
+    <string name="hello_title">Bonjour, je suis Ariel</string>
+    <string name="hello_body">J\'ai créé cette app pour vous, et j\'aimerais savoir comment ça se passe. Il vous manque quelque chose ? Quelque chose ne marche pas comme il faut ? Ou juste envie de dire bonjour ? Écrivez-moi. Je lis chaque e-mail moi-même.</string>
+    <string name="hello_contact">M\'écrire</string>
+    <string name="hello_later">Pas maintenant</string>
+    <string name="hello_subject">Bonjour depuis Tali\'s Notes</string>
 </resources>

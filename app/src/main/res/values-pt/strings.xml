@@ -65,7 +65,6 @@
     <string name="choose_a_place_once_and_the">Escolha um local uma vez e o app mantém lá um arquivo de backup sempre atualizado, sozinho. Para o Google Drive, toque em ☰ no canto superior esquerdo da próxima tela. Escolher um arquivo de backup antigo traz os cadernos dele de volta.</string>
     <string name="choose_another_picture">Escolher outra imagem</string>
     <string name="choose_where_to_save">Escolha onde salvar</string>
-    <string name="choose_your_google_account_to_continue">Escolha sua conta do Google para continuar.</string>
     <string name="circle_anything_to_move_resize_recolour">Circule qualquer coisa para mover, redimensionar, mudar a cor ou copiar. Toque num único item com o laço para pegar só ele.</string>
     <string name="clean_edges_on_bars_and_cards">Bordas limpas nas barras e nos cartões, sem nuvens no céu e mais espaço no topo.</string>
     <string name="clear_every_page">Limpar todas as páginas?</string>
@@ -195,7 +194,6 @@
     <string name="google_drive_error_n">Erro do Google Drive %1$s</string>
     <string name="google_drive_refused_access_n">O Google Drive recusou o acesso (%1$s)</string>
     <string name="google_drive_is_full">Seu Google Drive está cheio. Libere espaço ou consiga mais armazenamento, e o backup continuará.</string>
-    <string name="google_drive_will_keep_backing_up">" O Google Drive vai continuar fazendo backup de agora em diante."</string>
     <string name="google_needs_you_to_sign_in">O Google precisa que você entre de novo</string>
     <string name="heavy">Muito grossa</string>
     <string name="here_now">Aberto aqui</string>
@@ -694,7 +692,6 @@
     <string name="voice">Voz</string>
     <string name="voice_memo">Nota de voz</string>
     <string name="voice_memo_deleted_undo_brings_it">Nota de voz excluída (desfazer traz de volta)</string>
-    <string name="welcome_back">Que bom te ver de novo</string>
     <string name="welcome_to_tali_s_notes">Boas-vindas ao Tali\'s Notes</string>
     <string name="whole_page">Página inteira</string>
     <string name="whole_strokes">Traços inteiros</string>
@@ -924,10 +921,17 @@
     <string name="welcome_restore_drive_body">Se você fazia backup no Google Drive, pode trazer todos os seus cadernos de volta agora. De qualquer forma, o Google Drive continua fazendo backup daqui em diante.</string>
     <string name="welcome_restore_file_body">Se você tem um arquivo de backup de antes, escolha-o para trazer todos os seus cadernos de volta. O app então continua fazendo backup nesse arquivo. Começar do zero pergunta onde guardar um novo.</string>
     <string name="pick_backup_file">Escolher arquivo</string>
-    <string name="drive_backing_up_from_now_on">O Google Drive está fazendo backup das suas notas a partir de agora.</string>
     <string name="backup_file_read_only">" Não é possível gravar nesse arquivo, então escolha onde continuar o backup."</string>
     <string name="choose_a_place">Escolher um lugar</string>
     <string name="paper_used_by_one">Um caderno usa este papel. Ele também será tirado dele, então escolha o papel que ele terá no lugar.</string>
     <string name="paper_used_by_n">%1$d cadernos usam este papel. Ele será tirado de todos, então escolha o papel que terão no lugar.</string>
     <string name="remove_and_change">Remover e trocar</string>
+    <string name="restoring_n_of_n">Restaurando %1$d de %2$d…</string>
+    <string name="restore_carries_on">Você pode fechar isto e usar o app. A restauração continua sozinha e retoma de onde parou se o app for fechado.</string>
+    <string name="turning_on_backup">Ativando o backup…</string>
+    <string name="hello_title">Oi, eu sou o Ariel</string>
+    <string name="hello_body">Fiz este app para você e adoraria saber como está sendo. Falta alguma coisa? Algo não funciona como deveria? Ou só quer dar um oi? Escreva para mim. Eu mesmo leio todos os e-mails.</string>
+    <string name="hello_contact">Escrever para mim</string>
+    <string name="hello_later">Agora não</string>
+    <string name="hello_subject">Oi, do Tali\'s Notes</string>
 </resources>

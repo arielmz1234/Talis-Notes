@@ -58,6 +58,8 @@ fun WorkingText(text: String, style: TextStyle, color: Color, modifier: Modifier
     transitionSpec = {
       (fadeIn(tween(200, delayMillis = 60)) + slideInVertically(tween(260, easing = EaseOutStrong)) { it / 3 }) togetherWith fadeOut(tween(120))
     },
+    // "Restoring 3 of 12…": only the numbers move on, in place, so a quick count doesn't blink.
+    contentKey = { if (it.endsWith("…")) it.filterNot(Char::isDigit) else it },
     label = "status",
     modifier = modifier,
   ) { line ->

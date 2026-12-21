@@ -190,6 +190,8 @@ object DriveBackup {
     override suspend fun doWork(): Result {
       val ctx = applicationContext
       if (!available || !flow(ctx).value.enabled) return Result.success()
+      // A restore first: it asks for a backup itself once it's done. (Or she's being asked whether to restore.)
+      if (deciding || BackupJobs.pending(ctx) != null) return Result.success()
       if (!isDirty(ctx)) {
         // Nothing waiting means the last backup went through: an old error no longer holds.
         if (flow(ctx).value.error != null) save(ctx) { it.copy(error = null, running = false) }
@@ -305,6 +307,8 @@ object DriveBackup {
         // kept), so sending never covers it up.
         var news = NotesRepository.MergeResult(0, 0, 0, emptySet())
         val waiting = mutableSetOf<String>()
+        // Her settings and folders from another device too: a new device's empty ones never replace them.
+        bringSettings(context, token, remote)?.let { news = news.copy(goneFolders = it.goneFolders, foldersChanged = it.foldersChanged) }
         val mineNow = (repo.notebooks.value + repo.trash.value).map { it.id }.toSet()
         for (r in remote) if (r.kind == NOTEBOOK && r.notebook in mineNow) bringIn(context, token, r, waiting)?.let { news += it }
         finishBringing(news)
@@ -376,6 +380,7 @@ object DriveBackup {
         prefs(context).edit().remove("file_id").apply()
         save(context) { it.copy(lastSuccess = System.currentTimeMillis(), error = null, running = false) }
       } catch (t: Throwable) {
+        merging.value = false
         markDirty(context)
         save(context) { it.copy(running = false) }
         throw t
@@ -429,44 +434,74 @@ object DriveBackup {
 
   /**
    * Brings the Drive backup back (a new tablet, or after reinstalling): her settings and folders
-   * first, then every notebook, each merged in. Older single-file backups still restore.
+   * first, then every notebook, each merged in. Older single-file backups still restore. Cut short
+   * (the app stopped, no network: [Offline]), the next go carries on after what came in already.
    */
   suspend fun restore(context: Context, token: String): NotesRepository.MergeResult = turn.withLock { restoreAll(context, token) }
+
+  /** A restore from the start, not one carrying on. */
+  internal fun freshRestore(context: Context) = prefs(context).edit().remove("restored").apply()
 
   private suspend fun restoreAll(context: Context, token: String): NotesRepository.MergeResult =
     withContext(Dispatchers.IO) {
       seedHistory(context)
-      val folder = findFolder(token)
-      val remote = folder?.let { listFolder(token, it) }.orEmpty()
-      val parts = remote.filter { it.kind == SETTINGS } + remote.filter { it.kind == NOTEBOOK }
-      val files = parts.map { it.id }.ifEmpty { listOfNotNull(findBackup(token)) }
-      if (files.isEmpty()) throw BackupArchive.InvalidBackup(later(R.string.there_s_no_backup_in_this))
+      val p = prefs(context)
+      val remote = online { findFolder(token)?.let { listFolder(token, it) } }.orEmpty()
+      val settings = remote.filter { it.kind == SETTINGS }
+      class Part(val id: String, val key: String, val notebook: String? = null)
+      val parts =
+        (settings + remote.filter { it.kind == NOTEBOOK }).map { Part(it.id, "${it.id}|${it.updated}", it.notebook) }
+          .ifEmpty { listOfNotNull(online { findBackup(token) }).map { Part(it, it) } }
+      if (parts.isEmpty()) throw BackupArchive.InvalidBackup(later(R.string.there_s_no_backup_in_this))
+      val done = p.getStringSet("restored", null).orEmpty().toMutableSet()
       var total = NotesRepository.MergeResult(0, 0, 0, emptySet())
       var failed: Throwable? = null
-      var restored = 0
-      merging.value = true
+      var restored = done.size
+      val tmp = File.createTempFile("drive-restore-", ".zip", context.cacheDir)
       try {
-        for (id in files) {
+        parts.forEachIndexed { i, part ->
+          if (part.key in done) return@forEachIndexed
+          BackupJobs.progress(i, parts.size)
+          // Fetched whole first: what goes wrong here is the network, and after it the file itself.
+          try {
+            online { download(token, part.id) { input -> tmp.outputStream().use { input.copyTo(it) } } }
+          } catch (e: NotFound) {
+            return@forEachIndexed
+          }
+          // Open on screen: never replaced underneath her. The catch-up brings it once it's closed.
+          if (part.notebook != null && part.notebook == openNotebook) return@forEachIndexed
           // One file that can't be read doesn't stop the others coming in.
           try {
-            val conn = open("$API/files/$id?alt=media", token)
-            check(conn)
-            total += conn.inputStream.use { BackupArchive.restore(context, it) }
+            total += tmp.inputStream().use { BackupArchive.restore(context, it) }
             restored++
           } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
           } catch (t: Throwable) {
-            if (t !is IOException) CrashLog.recovered(context, t)
+            if (t !is BackupArchive.InvalidBackup) CrashLog.recovered(context, t)
             failed = t
           }
+          done += part.key
+          p.edit().putStringSet("restored", done.toSet()).apply()
         }
-        if (restored == 0 && failed != null) throw failed
-        // The library says what came in and puffs away what left, as for the automatic catch-up.
-        report(total.copy(updated = total.added + total.updated))
       } finally {
-        merging.value = false
+        tmp.delete()
       }
+      p.edit().remove("restored").apply()
+      settings.firstOrNull()?.updated?.let { p.edit().putLong("settings_seen", it).apply() }
+      failed?.let { if (restored == 0) throw it }
+      // The library says what came in and puffs away what left, as for the automatic catch-up.
+      report(total.copy(updated = total.added + total.updated))
       total
+    }
+
+  /** Runs [block], telling trouble reaching Drive ([Offline]) from anything else. */
+  private inline fun <T> online(block: () -> T): T =
+    try {
+      block()
+    } catch (e: NotFound) {
+      throw e
+    } catch (e: IOException) {
+      throw Offline(e)
     }
 
   private val timers = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
@@ -509,6 +544,9 @@ object DriveBackup {
   /** The notebook open on screen right now: never replaced from Drive underneath her. */
   @Volatile var openNotebook: String? = null
 
+  /** The first-open card is asking whether to restore: nothing goes up or comes down until she says. */
+  @Volatile var deciding = false
+
   private val syncing = java.util.concurrent.atomic.AtomicBoolean(false)
 
   /**
@@ -520,6 +558,7 @@ object DriveBackup {
   fun syncSoon(context: Context) {
     val app = context.applicationContext
     if (!available || !flow(app).value.enabled) return
+    if (deciding || BackupJobs.pending(app) != null) return
     val last = prefs(app).getLong("synced_at", 0L)
     if (System.currentTimeMillis() - last < SYNC_GAP_MS) return
     if (!syncing.compareAndSet(false, true)) return
@@ -608,6 +647,24 @@ object DriveBackup {
     return result.copy(updated = result.added + result.updated, added = 0, goneFolders = emptySet())
   }
 
+  /** Settings and folders another device sent since this one last saw them (null: none). */
+  private suspend fun bringSettings(context: Context, token: String, remote: List<Remote>): NotesRepository.MergeResult? {
+    val s = remote.firstOrNull { it.kind == SETTINGS } ?: return null
+    val at = s.updated ?: return null
+    if (s.device == null || s.device == deviceId(context) || at <= prefs(context).getLong("settings_seen", 0L)) return null
+    merging.value = true
+    val r =
+      try {
+        download(token, s.id) { BackupArchive.restore(context, it) }
+      } catch (e: BackupArchive.NewerBackup) {
+        throw e
+      } catch (e: BackupArchive.InvalidBackup) {
+        return null
+      }
+    prefs(context).edit().putLong("settings_seen", at).apply()
+    return r
+  }
+
   /** Says in the library what a merge from elsewhere changed. */
   internal fun tell(r: NotesRepository.MergeResult) = report(r.copy(updated = r.added + r.updated, added = 0))
 
@@ -621,20 +678,10 @@ object DriveBackup {
     withContext(Dispatchers.IO) {
       val folder = findFolder(token) ?: return@withContext NotesRepository.MergeResult(0, 0, 0, emptySet())
       val remote = listFolder(token, folder)
-      val me = deviceId(context)
       val repo = context.talisApp.repository
-      val p = prefs(context)
       var news = NotesRepository.MergeResult(0, 0, 0, emptySet())
       // Settings and folders another device sent since this one last saw them.
-      remote.firstOrNull { it.kind == SETTINGS }?.let { s ->
-        val at = s.updated ?: return@let
-        if (s.device != null && s.device != me && at > p.getLong("settings_seen", 0L)) {
-          merging.value = true
-          val r = download(token, s.id) { BackupArchive.restore(context, it) }
-          news = news.copy(goneFolders = r.goneFolders, foldersChanged = r.foldersChanged)
-          p.edit().putLong("settings_seen", at).apply()
-        }
-      }
+      bringSettings(context, token, remote)?.let { news = news.copy(goneFolders = it.goneFolders, foldersChanged = it.foldersChanged) }
       seedHistory(context)
       // What's written on an open page changes a notebook's time without the lists hearing of it.
       repo.refresh()
@@ -679,6 +726,9 @@ object DriveBackup {
   private const val WRITING_MS = 30_000L
   /** While the app is on screen: how often it looks for what another device sent. */
   private const val LOOK_MS = 10_000L
+
+  /** Drive couldn't be reached during a restore: it carries on later. */
+  class Offline(cause: Throwable) : IOException(cause)
 
   private class NotFound : IOException("Not found")
   /** Her Google Drive has no room left (403 "storageQuotaExceeded"). */

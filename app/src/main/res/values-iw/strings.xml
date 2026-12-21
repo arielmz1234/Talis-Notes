@@ -66,7 +66,6 @@
     <string name="choose_a_place_once_and_the">בוחרים מקום פעם אחת, והאפליקציה שומרת שם קובץ גיבוי אחד ומעדכנת אותו מעצמה. ל-Google Drive, מקישים על ☰ בפינה העליונה של המסך הבא. בחירה בקובץ גיבוי ישן מחזירה את המחברות שבו.</string>
     <string name="choose_another_picture">בחירת תמונה אחרת</string>
     <string name="choose_where_to_save">בחירת מקום לשמירה</string>
-    <string name="choose_your_google_account_to_continue">יש לבחור חשבון Google כדי להמשיך.</string>
     <string name="circle_anything_to_move_resize_recolour">מקיפים כל דבר כדי להזיז, לשנות גודל, לצבוע מחדש או להעתיק. הקשה על פריט אחד עם הלאסו בוחרת רק אותו.</string>
     <string name="clean_edges_on_bars_and_cards">שוליים נקיים לסרגלים ולכרטיסים, בלי עננים בשמיים, ויותר מקום למעלה.</string>
     <string name="clear_every_page">לנקות את כל העמודים?</string>
@@ -196,7 +195,6 @@
     <string name="google_drive_error_n">שגיאת Google Drive‏ %1$s</string>
     <string name="google_drive_refused_access_n">Google Drive סירב לגישה (%1$s)</string>
     <string name="google_drive_is_full">ה-Google Drive שלך מלא. יש לפנות מקום או להוסיף נפח אחסון, והגיבוי ימשיך.</string>
-    <string name="google_drive_will_keep_backing_up">" מעכשיו Google Drive ימשיך לגבות."</string>
     <string name="google_needs_you_to_sign_in">צריך להתחבר שוב ל-Google</string>
     <string name="heavy">כבד</string>
     <string name="here_now">כאן עכשיו</string>
@@ -695,7 +693,6 @@
     <string name="voice">קול</string>
     <string name="voice_memo">הקלטה</string>
     <string name="voice_memo_deleted_undo_brings_it">ההקלטה נמחקה (ביטול הפעולה מחזיר אותה)</string>
-    <string name="welcome_back">ברוכים השבים</string>
     <string name="welcome_to_tali_s_notes">ברוכים הבאים ל-Tali\'s Notes</string>
     <string name="whole_page">כל העמוד</string>
     <string name="whole_strokes">קווים שלמים</string>
@@ -925,10 +922,17 @@
     <string name="welcome_restore_drive_body">אם גיבית בעבר ל-Google Drive, אפשר להחזיר ממנו עכשיו את כל המחברות. בכל מקרה, Google Drive ימשיך לגבות מעכשיו.</string>
     <string name="welcome_restore_file_body">אם יש לך קובץ גיבוי מפעם, אפשר לבחור אותו כדי להחזיר את כל המחברות. האפליקציה תמשיך לגבות לתוכו. התחלה מחדש תשאל איפה לשמור קובץ חדש.</string>
     <string name="pick_backup_file">בחירת קובץ גיבוי</string>
-    <string name="drive_backing_up_from_now_on">Google Drive מגבה את הפתקים שלך מעכשיו.</string>
     <string name="backup_file_read_only">" אי אפשר לכתוב לקובץ הזה, אז צריך לבחור איפה להמשיך לגבות."</string>
     <string name="choose_a_place">בחירת מקום</string>
     <string name="paper_used_by_one">מחברת אחת משתמשת בנייר הזה. הוא יוסר גם ממנה, אז צריך לבחור איזה נייר היא תקבל במקומו.</string>
     <string name="paper_used_by_n">%1$d מחברות משתמשות בנייר הזה. הוא יוסר מכולן, אז צריך לבחור איזה נייר הן יקבלו במקומו.</string>
     <string name="remove_and_change">להסיר ולהחליף</string>
+    <string name="restoring_n_of_n">משחזר %1$d מתוך %2$d…</string>
+    <string name="restore_carries_on">אפשר לסגור ולהשתמש באפליקציה. השחזור ממשיך לבד, ואם האפליקציה נסגרת הוא ממשיך מאיפה שעצר.</string>
+    <string name="turning_on_backup">מפעיל גיבוי…</string>
+    <string name="hello_title">היי, אני אריאל</string>
+    <string name="hello_body">בניתי את האפליקציה הזאת בשבילך, וחשוב לי לשמוע איך הולך. חסר משהו? משהו לא עובד כמו שצריך? או שסתם בא לך להגיד היי? אפשר לכתוב לי. אני קורא כל מייל בעצמי.</string>
+    <string name="hello_contact">לכתוב לי</string>
+    <string name="hello_later">לא עכשיו</string>
+    <string name="hello_subject">היי מ-Tali\'s Notes</string>
 </resources>

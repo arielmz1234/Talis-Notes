@@ -332,6 +332,13 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     finishSoon()
   }
 
+  /** Says how something she walked away from ended, for a moment. */
+  fun say(words: String, failed: Boolean) {
+    if (adding.value?.busy == true) return
+    adding.value = Adding(words, busy = false, failed = failed)
+    finishSoon()
+  }
+
   private fun finishSoon() {
     val shown = adding.value
     viewModelScope.launch {
