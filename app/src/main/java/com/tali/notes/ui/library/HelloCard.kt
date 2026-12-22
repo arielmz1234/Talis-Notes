@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.WavingHand
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,7 +41,7 @@ fun HelloDialog(onClose: () -> Unit) {
   DialogCard(onClose, width = 480) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Box(Modifier.size(48.dp).background(c.accentBrush, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(Icons.Outlined.WavingHand, null, tint = c.onAccent, modifier = Modifier.size(24.dp))
+        Icon(com.tali.notes.ui.components.TaliIcons.WavingHand, null, tint = c.onAccent, modifier = Modifier.size(24.dp))
       }
       Spacer(Modifier.width(14.dp))
       Text(stringResource(R.string.hello_title), style = MaterialTheme.typography.titleLarge, color = c.ink)

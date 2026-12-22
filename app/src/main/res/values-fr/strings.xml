@@ -158,7 +158,7 @@
     <string name="everything_in_the_backup_was_already">Tout le contenu de la sauvegarde était déjà là.</string>
     <string name="everything_on_it_is_removed_undo">Tout ce qu\'elle contient est retiré. Annuler le fait revenir.</string>
     <string name="everything_on_one_long_page_sized">Tout sur une seule longue page, à la taille du contenu, au lieu de pages A4.</string>
-    <string name="everything_on_them_is_removed_and">Tout ce qu\'elles contiennent est retiré et il reste une page vide. Annuler le fait revenir.</string>
+    <string name="everything_on_them_is_removed_and">Tout ce qu\'elles contiennent est retiré et une page vide reste, avec tes mémos vocaux à côté. Annuler le fait revenir.</string>
     <string name="export_pdf">Exporter en PDF</string>
     <string name="fainter_pictures_keep_your_writing_easy">Des images plus pâles gardent votre écriture lisible.</string>
     <string name="fewer">Moins</string>
@@ -934,4 +934,18 @@
     <string name="hello_contact">M\'écrire</string>
     <string name="hello_later">Pas maintenant</string>
     <string name="hello_subject">Bonjour depuis Tali\'s Notes</string>
+    <string name="add_a_page_after">Ajouter une page après</string>
+    <string name="look_closer">Aperçu</string>
+    <string name="open_in_pages">Ouvrir dans Pages</string>
+    <string name="clear_n_pages">Vider %1$s pages ?</string>
+    <string name="everything_you_added_is_removed">Tout ce que tu as ajouté est retiré : écriture, formes et images. La page du PDF ou la diapositive reste, les mémos vocaux aussi. Annuler le fait revenir.</string>
+    <string name="page_cleared_undo_brings_it_back">Page vidée — annuler la fait revenir</string>
+    <string name="group">Grouper</string>
+    <string name="ungroup">Dissocier</string>
+    <string name="grouped">Groupé — tout bouge ensemble maintenant</string>
+    <string name="ungrouped">Dissocié</string>
+    <string name="add_after">Ajouter</string>
+    <string name="clear_short">Vider</string>
+    <string name="all_short">Tout</string>
+    <string name="none_short">Aucun</string>
 </resources>

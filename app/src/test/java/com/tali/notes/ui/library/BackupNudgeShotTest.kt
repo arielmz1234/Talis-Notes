@@ -23,7 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The first-open card (Google Drive marked Recommended) and the library's backup banner, for a look (`build/backup-nudge/`). */
+/** The first-open card (Google Drive marked Recommended), Ariel's hello card and the library's backup banner, for a look (`build/backup-nudge/`). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w1280dp-h800dp-land-mdpi", application = android.app.Application::class)
@@ -37,6 +37,13 @@ class BackupNudgeShotTest {
     rule.setContent { TaliTheme(darkTheme = false) { WelcomeRestoreCard(onDismiss = {}) } }
     rule.waitForIdle()
     rule.onNode(isDialog()).captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, File(dir, "welcome.png").outputStream())
+  }
+
+  @Test
+  fun hello() {
+    rule.setContent { TaliTheme(darkTheme = false) { HelloDialog(onClose = {}) } }
+    rule.waitForIdle()
+    rule.onNode(isDialog()).captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, File(dir, "hello.png").outputStream())
   }
 
   @Test

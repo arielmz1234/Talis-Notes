@@ -5,12 +5,15 @@ import com.tali.notes.model.AudioItem
 import com.tali.notes.model.CanvasItem
 import java.util.UUID
 
-/** One undoable edit: items removed and items added (a move or edit is both). */
-class Change(val removed: List<CanvasItem>, val added: List<CanvasItem>) {
-  fun inverse() = Change(added, removed)
+/**
+ * One undoable edit: items removed and items added (a move or edit is both), and how many A4 pages it
+ * adds ([pages], negative when it takes some away), so undoing it brings the page count back too.
+ */
+class Change(val removed: List<CanvasItem>, val added: List<CanvasItem>, val pages: Int = 0) {
+  fun inverse() = Change(added, removed, -pages)
 
   val isEmpty: Boolean
-    get() = removed.isEmpty() && added.isEmpty()
+    get() = removed.isEmpty() && added.isEmpty() && pages == 0
 }
 
 /** The items of one notebook plus its undo history. Lives in the ViewModel so it survives rotation. */

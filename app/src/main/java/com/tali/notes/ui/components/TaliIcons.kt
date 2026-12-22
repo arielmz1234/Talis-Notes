@@ -36,6 +36,20 @@ object TaliIcons {
     }
   }
 
+  /** A solid waving hand, the same as the iPad and iPhone app's hello card. */
+  val WavingHand: ImageVector by lazy {
+    ImageVector.Builder("Waving hand", 24.dp, 24.dp, 24f, 24f)
+      .addPath(addPathNodes("M8.03 2.91 L15.13 10.01 M4.54 4.19 L12.33 11.99 M2.85 7.21 L10.47 14.84 M2.91 11.87 L10.24 19.20"), fill = null, stroke = SolidColor(Color.Black), strokeLineWidth = 2.45f, strokeLineCap = StrokeCap.Round)
+      .addPath(addPathNodes("M16.00 9.13 L17.11 10.24 C17.51 10.07 17.63 9.77 17.45 9.25 C16.76 7.21 16.23 6.34 15.94 5.41 C15.59 3.49 17.57 2.97 18.21 4.54 L20.83 9.54 C21.88 11.58 22.23 13.03 22.23 14.60 C22.23 18.85 18.50 22.23 14.66 22.23 C12.22 22.23 10.59 21.00 9.31 19.78 L8.20 15.42 L8.55 14.43 L9.66 12.16 L10.18 11.64 L11.99 9.83 L12.68 9.37 Z"), fill = SolidColor(Color.Black))
+      .build()
+  }
+
+  /** The things picked up as one object: a dotted frame round two shapes. */
+  val Group: ImageVector by lazy { outline("Group", "M4 7 V5 A1 1 0 0 1 5 4 H7 M17 4 H19 A1 1 0 0 1 20 5 V7 M20 17 V19 A1 1 0 0 1 19 20 H17 M7 20 H5 A1 1 0 0 1 4 19 V17", "M8 8 H13.4 V13.4 H8 Z", "M16 10.8 V16 H10.8") }
+
+  /** Taking a group apart again: two separate shapes and a cut between them. */
+  val Ungroup: ImageVector by lazy { outline("Ungroup", "M4 4 H11 V11 H4 Z", "M13 13 H20 V20 H13 Z", "M15.2 8.8 L19 5 M5 19 L8.8 15.2") }
+
   /** The lasso (loop) selection: the lasso drawn dotted, with its tail. */
   val LassoDotted: ImageVector by lazy {
     outline("Lasso", dottedEllipse(12f, 9.3f, 8.2f, 5.5f, 12), "M8.2 14.2 C6.9 15.4 7.2 17.1 8.8 17.5 C10.2 17.9 10.4 19.2 9.4 20.4")

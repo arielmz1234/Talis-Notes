@@ -158,7 +158,7 @@
     <string name="everything_in_the_backup_was_already">Everything in the backup was already here.</string>
     <string name="everything_on_it_is_removed_undo">Everything on it is removed. Undo brings it back.</string>
     <string name="everything_on_one_long_page_sized">Everything on one long page, sized to fit, instead of A4 pages.</string>
-    <string name="everything_on_them_is_removed_and">Everything on them is removed and one empty page stays. Undo brings it back.</string>
+    <string name="everything_on_them_is_removed_and">Everything on them is removed and one empty page stays, with your voice memos beside it. Undo brings it back.</string>
     <string name="export_pdf">Export PDF</string>
     <string name="fainter_pictures_keep_your_writing_easy">Fainter pictures keep your writing easy to read.</string>
     <string name="fewer">Fewer</string>
@@ -934,4 +934,18 @@
     <string name="hello_contact">Write to me</string>
     <string name="hello_later">Not now</string>
     <string name="hello_subject">Hello from Tali\'s Notes</string>
+    <string name="add_a_page_after">Add a page after</string>
+    <string name="look_closer">Preview</string>
+    <string name="open_in_pages">Open in Pages</string>
+    <string name="clear_n_pages">Clear %1$s pages?</string>
+    <string name="everything_you_added_is_removed">Everything you added to it is removed: writing, shapes and pictures. A PDF page or slide stays, and so do voice memos. Undo brings it back.</string>
+    <string name="page_cleared_undo_brings_it_back">Page cleared — undo brings it back</string>
+    <string name="group">Group</string>
+    <string name="ungroup">Ungroup</string>
+    <string name="grouped">Grouped — it moves as one now</string>
+    <string name="ungrouped">Ungrouped</string>
+    <string name="add_after">Add after</string>
+    <string name="clear_short">Clear</string>
+    <string name="all_short">All</string>
+    <string name="none_short">None</string>
 </resources>

@@ -158,7 +158,7 @@
     <string name="everything_in_the_backup_was_already">كل ما في النسخة الاحتياطية موجود هنا بالفعل.</string>
     <string name="everything_on_it_is_removed_undo">يُزال كل ما عليها. التراجع يعيده.</string>
     <string name="everything_on_one_long_page_sized">كل شيء في صفحة واحدة طويلة على قدر المحتوى، بدلًا من صفحات A4.</string>
-    <string name="everything_on_them_is_removed_and">يُزال كل ما عليها وتبقى صفحة فارغة واحدة. التراجع يعيده.</string>
+    <string name="everything_on_them_is_removed_and">يُزال كل ما فيها وتبقى صفحة واحدة فارغة وبجانبها مذكراتك الصوتية. التراجع يعيده.</string>
     <string name="export_pdf">تصدير PDF</string>
     <string name="fainter_pictures_keep_your_writing_easy">الصور الباهتة تُبقي كتابتك سهلة القراءة.</string>
     <string name="fewer">أقل</string>
@@ -934,4 +934,18 @@
     <string name="hello_contact">راسلني</string>
     <string name="hello_later">ليس الآن</string>
     <string name="hello_subject">مرحبًا من Tali\'s Notes</string>
+    <string name="add_a_page_after">إضافة صفحة بعدها</string>
+    <string name="look_closer">معاينة</string>
+    <string name="open_in_pages">فتح في الصفحات</string>
+    <string name="clear_n_pages">مسح %1$s صفحات؟</string>
+    <string name="everything_you_added_is_removed">يُزال كل ما أضفته: الكتابة والأشكال والصور. تبقى صفحة PDF أو الشريحة، وكذلك المذكرات الصوتية. التراجع يعيده.</string>
+    <string name="page_cleared_undo_brings_it_back">تم مسح الصفحة — التراجع يعيدها</string>
+    <string name="group">تجميع</string>
+    <string name="ungroup">فك التجميع</string>
+    <string name="grouped">تم التجميع — يتحرك الآن كعنصر واحد</string>
+    <string name="ungrouped">تم فك التجميع</string>
+    <string name="add_after">إضافة بعدها</string>
+    <string name="clear_short">مسح</string>
+    <string name="all_short">الكل</string>
+    <string name="none_short">لا شيء</string>
 </resources>

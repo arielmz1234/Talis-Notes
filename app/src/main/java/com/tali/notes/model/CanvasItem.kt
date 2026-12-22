@@ -29,7 +29,21 @@ sealed class CanvasItem {
 
   /** The same item locked or unlocked (cheap: nothing is rebuilt). */
   abstract fun withLocked(on: Boolean): CanvasItem
+
+  /**
+   * The group this belongs to (made with *Group* in the selection menu), or null: everything with the
+   * same one is picked up, moved, copied and locked together. Every rebuilt item carries it on
+   * ([grouped]); copies get a group of their own from whoever makes them.
+   */
+  var group: String? = null
+    internal set
 }
+
+/** This item (just made, not yet on a page) as part of group [g]. */
+internal fun <T : CanvasItem> T.grouped(g: String?): T = apply { group = g }
+
+/** The same item in group [g], or in none. */
+fun CanvasItem.withGroup(g: String?): CanvasItem = withZ(z).grouped(g)
 
 /**
  * A hand-drawn stroke. Loaded strokes are built lazily: their bounds and colour come from storage,
@@ -73,19 +87,19 @@ private constructor(
     fun deferred(id: String, z: Long, pen: PenType, bounds: Rect, color: Int, locked: Boolean = false, build: () -> Stroke) = InkItem(id, z, pen, lazy(build), bounds, color, locked)
   }
 
-  override fun transformed(m: Affine, newId: String, newZ: Long) = InkItem(newId, newZ, pen, StrokeFactory.transform(stroke, m))
+  override fun transformed(m: Affine, newId: String, newZ: Long) = InkItem(newId, newZ, pen, StrokeFactory.transform(stroke, m)).grouped(group)
 
-  override fun withZ(newZ: Long) = InkItem(id, newZ, pen, built, bounds, knownColor, locked)
+  override fun withZ(newZ: Long) = InkItem(id, newZ, pen, built, bounds, knownColor, locked).grouped(group)
 
-  override fun withLocked(on: Boolean) = InkItem(id, z, pen, built, bounds, knownColor, on)
+  override fun withLocked(on: Boolean) = InkItem(id, z, pen, built, bounds, knownColor, on).grouped(group)
 
-  fun recolored(color: Int) = InkItem(id, z, pen, stroke.copy(stroke.brush.copyWithColorIntArgb(Brushes.inkColor(pen, color))))
+  fun recolored(color: Int) = InkItem(id, z, pen, stroke.copy(stroke.brush.copyWithColorIntArgb(Brushes.inkColor(pen, color)))).grouped(group)
 
   /** The same stroke drawn [size] thick with [line] style (the pen's points stay the same). */
   fun restyled(size: Float = this.size, line: LineStyle = this.line): InkItem {
     // The old dashed pen's strokes become fineliner strokes drawn in the chosen line.
     val p = if (pen == PenType.DASHED) PenType.FINELINER else pen
-    return InkItem(id, z, p, stroke.copy(Brushes.brush(p, color, size, line, square)))
+    return InkItem(id, z, p, stroke.copy(Brushes.brush(p, color, size, line, square))).grouped(group)
   }
 
   /** Drawn with a square-tipped highlighter. */
@@ -158,24 +172,24 @@ class ShapeItem(
     }
 
   override fun transformed(m: Affine, newId: String, newZ: Long) =
-    ShapeItem(newId, newZ, pen, color, (size * m.scaleFactor()).coerceAtLeast(0.5f), geometry.transformed(m), fill = fill, line = line)
+    ShapeItem(newId, newZ, pen, color, (size * m.scaleFactor()).coerceAtLeast(0.5f), geometry.transformed(m), fill = fill, line = line).grouped(group)
 
-  override fun withZ(newZ: Long) = ShapeItem(id, newZ, pen, color, size, geometry, bounds, fill, built, line, locked)
+  override fun withZ(newZ: Long) = ShapeItem(id, newZ, pen, color, size, geometry, bounds, fill, built, line, locked).grouped(group)
 
-  override fun withLocked(on: Boolean) = ShapeItem(id, z, pen, color, size, geometry, bounds, fill, built, line, on)
+  override fun withLocked(on: Boolean) = ShapeItem(id, z, pen, color, size, geometry, bounds, fill, built, line, on).grouped(group)
 
-  fun withGeometry(g: ShapeGeometry) = ShapeItem(id, z, pen, color, size, g, fill = fill, line = line)
+  fun withGeometry(g: ShapeGeometry) = ShapeItem(id, z, pen, color, size, g, fill = fill, line = line).grouped(group)
 
   /** Another colour; a see-through shape stays as see-through. */
-  fun recolored(color: Int) = ShapeItem(id, z, pen, if (this.color ushr 24 in 1..0xFE) (color and 0x00FFFFFF) or (this.color and 0xFF000000.toInt()) else color, size, geometry, fill = fill, line = line)
+  fun recolored(color: Int) = ShapeItem(id, z, pen, if (this.color ushr 24 in 1..0xFE) (color and 0x00FFFFFF) or (this.color and 0xFF000000.toInt()) else color, size, geometry, fill = fill, line = line).grouped(group)
 
-  fun filled(color: Int?) = ShapeItem(id, z, pen, this.color, size, geometry, bounds, color, built, line)
+  fun filled(color: Int?) = ShapeItem(id, z, pen, this.color, size, geometry, bounds, color, built, line).grouped(group)
 
   /** The same shape drawn with another line: thickness [size] and [line] style. */
-  fun restyled(size: Float = this.size, line: LineStyle = this.line) = ShapeItem(id, z, pen, color, size, geometry, fill = fill, line = line)
+  fun restyled(size: Float = this.size, line: LineStyle = this.line) = ShapeItem(id, z, pen, color, size, geometry, fill = fill, line = line).grouped(group)
 
   /** The shape's outline as plain ink, for partial erasing. */
-  fun toInk(idFor: (Int) -> String): List<InkItem> = strokes.mapIndexed { i, s -> InkItem(idFor(i), z, pen, s) }
+  fun toInk(idFor: (Int) -> String): List<InkItem> = strokes.mapIndexed { i, s -> InkItem(idFor(i), z, pen, s).grouped(group) }
 }
 
 class ImageItem(
@@ -206,10 +220,10 @@ class ImageItem(
   override val bounds: Rect = rect
 
   /** The same picture outlining [ids] instead (a copy's outline is the copied strokes). */
-  fun withWalls(ids: Set<String>) = ImageItem(id, z, file, rect, pdfPage, front, locked, ids, flipX, flipY, crop)
+  fun withWalls(ids: Set<String>) = ImageItem(id, z, file, rect, pdfPage, front, locked, ids, flipX, flipY, crop).grouped(group)
 
   /** Mirrored in place (an area fill flipping with its outline). */
-  fun flipped(horizontal: Boolean) = ImageItem(id, z, file, rect, pdfPage, front, locked, walls, if (horizontal) !flipX else flipX, if (horizontal) flipY else !flipY, crop)
+  fun flipped(horizontal: Boolean) = ImageItem(id, z, file, rect, pdfPage, front, locked, walls, if (horizontal) !flipX else flipX, if (horizontal) flipY else !flipY, crop).grouped(group)
 
   /**
    * [part] of the picture (fractions) as it's seen on the page, or the other way round: a crop is
@@ -223,7 +237,7 @@ class ImageItem(
   }
 
   /** Cropped to [part] of the whole picture (fractions, see [crop]), shown in [shown] on the page. */
-  fun cropped(part: Rect?, shown: Rect) = ImageItem(id, z, file, shown, pdfPage, front, locked, walls, flipX, flipY, part)
+  fun cropped(part: Rect?, shown: Rect) = ImageItem(id, z, file, shown, pdfPage, front, locked, walls, flipX, flipY, part).grouped(group)
 
   /** Where the whole picture would sit on the page, uncropped. */
   val whole: Rect
@@ -237,18 +251,18 @@ class ImageItem(
     }
   override val pen: PenType? = null
 
-  override fun withZ(newZ: Long) = ImageItem(id, newZ, file, rect, pdfPage, front, locked, walls, flipX, flipY, crop)
+  override fun withZ(newZ: Long) = ImageItem(id, newZ, file, rect, pdfPage, front, locked, walls, flipX, flipY, crop).grouped(group)
 
-  override fun withLocked(on: Boolean) = ImageItem(id, z, file, rect, pdfPage, front, on, walls, flipX, flipY, crop)
+  override fun withLocked(on: Boolean) = ImageItem(id, z, file, rect, pdfPage, front, on, walls, flipX, flipY, crop).grouped(group)
 
-  fun inFront(on: Boolean, newZ: Long) = ImageItem(id, newZ, file, rect, pdfPage, on, locked, walls, flipX, flipY, crop)
+  fun inFront(on: Boolean, newZ: Long) = ImageItem(id, newZ, file, rect, pdfPage, on, locked, walls, flipX, flipY, crop).grouped(group)
 
   override fun transformed(m: Affine, newId: String, newZ: Long): ImageItem {
     val a = m.apply(Pt(rect.left, rect.top))
     val b = m.apply(Pt(rect.right, rect.bottom))
     // Moved (same id) it keeps its lock; a copy starts unlocked (its outline is remapped by whoever copies it).
     val same = newId == id
-    return ImageItem(newId, newZ, file, Rect(minOf(a.x, b.x), minOf(a.y, b.y), maxOf(a.x, b.x), maxOf(a.y, b.y)), pdfPage, front, if (same) locked else false, walls, flipX, flipY, crop)
+    return ImageItem(newId, newZ, file, Rect(minOf(a.x, b.x), minOf(a.y, b.y), maxOf(a.x, b.x), maxOf(a.y, b.y)), pdfPage, front, if (same) locked else false, walls, flipX, flipY, crop).grouped(group)
 
   }
 }
@@ -312,14 +326,14 @@ class TextItem(
 
   override fun transformed(m: Affine, newId: String, newZ: Long): TextItem {
     val s = m.scaleFactor()
-    return TextItem(newId, newZ, text, m.apply(origin), (width * s).coerceAtLeast(40f), (fontSize * s).coerceIn(6f, 400f), color, height = height * s, sized = sized)
+    return TextItem(newId, newZ, text, m.apply(origin), (width * s).coerceAtLeast(40f), (fontSize * s).coerceIn(6f, 400f), color, height = height * s, sized = sized).grouped(group)
   }
 
-  override fun withZ(newZ: Long) = TextItem(id, newZ, text, origin, width, fontSize, color, locked, height, sized)
+  override fun withZ(newZ: Long) = TextItem(id, newZ, text, origin, width, fontSize, color, locked, height, sized).grouped(group)
 
-  override fun withLocked(on: Boolean) = TextItem(id, z, text, origin, width, fontSize, color, on, height, sized)
+  override fun withLocked(on: Boolean) = TextItem(id, z, text, origin, width, fontSize, color, on, height, sized).grouped(group)
 
-  fun recolored(c: Int) = TextItem(id, z, text, origin, width, fontSize, c, locked, height, sized)
+  fun recolored(c: Int) = TextItem(id, z, text, origin, width, fontSize, c, locked, height, sized).grouped(group)
 
   /**
    * The box shrunk to just its text, still a rectangle: as wide as its longest line (lines keep how
@@ -335,11 +349,11 @@ class TextItem(
       left = minOf(left, l.getLineLeft(i))
       right = maxOf(right, l.getLineRight(i))
     }
-    if (left > right) return TextItem(id, z, text, origin, width, fontSize, color, locked, 0f, false)
+    if (left > right) return TextItem(id, z, text, origin, width, fontSize, color, locked, 0f, false).grouped(group)
     // A hair over the longest line, so laying it out again wraps exactly as before.
     val w = minOf(width, kotlin.math.ceil(right - left) + 2f)
     val x = origin.x + minOf(left, width - w).coerceAtLeast(0f)
-    return TextItem(id, z, text, Pt(x, origin.y), w, fontSize, color, locked, 0f, false)
+    return TextItem(id, z, text, Pt(x, origin.y), w, fontSize, color, locked, 0f, false).grouped(group)
   }
 
   companion object {

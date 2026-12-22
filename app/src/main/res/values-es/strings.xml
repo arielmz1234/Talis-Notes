@@ -158,7 +158,7 @@
     <string name="everything_in_the_backup_was_already">Todo lo de la copia ya estaba aquí.</string>
     <string name="everything_on_it_is_removed_undo">Se quita todo lo que hay en ella. Deshacer lo recupera.</string>
     <string name="everything_on_one_long_page_sized">Todo en una sola página larga, ajustada al contenido, en lugar de páginas A4.</string>
-    <string name="everything_on_them_is_removed_and">Se quita todo lo que hay en ellas y queda una página vacía. Deshacer lo recupera.</string>
+    <string name="everything_on_them_is_removed_and">Se quita todo lo que hay en ellas y queda una página vacía, con tus notas de voz al lado. Deshacer lo recupera.</string>
     <string name="export_pdf">Exportar PDF</string>
     <string name="fainter_pictures_keep_your_writing_easy">Con imágenes más tenues, tu escritura se lee mejor.</string>
     <string name="fewer">Menos</string>
@@ -934,4 +934,18 @@
     <string name="hello_contact">Escríbeme</string>
     <string name="hello_later">Ahora no</string>
     <string name="hello_subject">Hola desde Tali\'s Notes</string>
+    <string name="add_a_page_after">Añadir una página después</string>
+    <string name="look_closer">Vista previa</string>
+    <string name="open_in_pages">Abrir en Páginas</string>
+    <string name="clear_n_pages">¿Vaciar %1$s páginas?</string>
+    <string name="everything_you_added_is_removed">Se quita todo lo que añadiste: escritura, formas e imágenes. La página del PDF o la diapositiva se queda, y también las notas de voz. Deshacer lo recupera.</string>
+    <string name="page_cleared_undo_brings_it_back">Página vaciada: deshacer la recupera</string>
+    <string name="group">Agrupar</string>
+    <string name="ungroup">Desagrupar</string>
+    <string name="grouped">Agrupado: ahora se mueve como uno</string>
+    <string name="ungrouped">Desagrupado</string>
+    <string name="add_after">Añadir</string>
+    <string name="clear_short">Vaciar</string>
+    <string name="all_short">Todo</string>
+    <string name="none_short">Nada</string>
 </resources>

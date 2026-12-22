@@ -63,6 +63,8 @@ import com.tali.notes.model.ShapeKind
 import com.tali.notes.model.SectorShape
 import com.tali.notes.model.Tool
 import com.tali.notes.model.TextItem
+import com.tali.notes.model.grouped
+import com.tali.notes.model.withGroup
 import com.tali.notes.model.TriangleShape
 import com.tali.notes.model.LoadShape
 import com.tali.notes.model.PolyShape
@@ -162,6 +164,10 @@ data class SelectionInfo(
   val locked: Boolean = false,
   /** One picture that can be cropped (not a PDF page or a fill). */
   val croppable: Boolean = false,
+  /** What's picked up is one group, which can be taken apart. */
+  val grouped: Boolean = false,
+  /** Several things, which can be made one. */
+  val groupable: Boolean = false,
 )
 
 /**
@@ -643,6 +649,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     if (pageCount == null && (c.added + c.removed).any { it is ImageItem && it.pdfPage }) refreshPages()
     c.removed.forEach { tiles.invalidate(it.bounds) }
     c.added.forEach { tiles.invalidate(it.bounds) }
+    // Pages added or taken away with it (an undo gives them back).
+    if (change.pages != 0) pageCount?.let { setPages((it + change.pages).coerceAtLeast(1)) }
     // Writing (or an undo) that reaches below the last page brings the pages it needs.
     val n = pageCount
     if (n != null && c.added.isNotEmpty()) {
@@ -656,6 +664,10 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       if (live.size != selection.size) setSelection(live)
     }
     if (activeShapeId != null && d?.get(activeShapeId!!) == null) activeShapeId = null
+    if (change.pages < 0 && width > 0) {
+      settleCamera()
+      afterCameraMove()
+    }
     invalidate()
   }
 
@@ -1441,7 +1453,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val alpha = ((pull - REST_DP - 6f) / 40f).coerceIn(0f, 1f)
     val tone = if (darkPaper || deskIsDark()) 0xFFC9C3D6.toInt() else 0xFF77718A.toInt()
     val color = (tone and 0x00FFFFFF) or ((alpha * 255).toInt() shl 24)
-    val cx = width / 2f
+    // In the middle of the page, which sits beside the page strip.
+    val cx = if (camera.scale * pageLayout.width <= width - leftInset) camera.toScreen(Pt(pageLayout.width / 2f, 0f)).x else (leftInset + width) / 2f
     val cy = (lastBottom + height) / 2f - 10f * density
     val r = 13f * density
     ghostPaint.pathEffect = null
@@ -3286,7 +3299,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       Mode.SHAPE_CREATE -> {
         val preview = shapePreview
         val tapped = if (preview == null) hitTest(shapeStart, pages = false) { true } as? ShapeItem else null
-        if (tapped != null) selectShape(tapped)
+        if (tapped?.group != null) selectGroup(tapped)
+        else if (tapped != null) selectShape(tapped)
         else if (preview == null) {
           // A tap draws nothing (it used to drop a shape on every touch); it only lets go of a selection.
           host.onTip("shape-drag", tr(R.string.drag_on_the_page_to_draw))
@@ -3907,7 +3921,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         } else {
           parts.forEach { s ->
             val id = d.newId()
-            erasePieces[id] = InkItem(id, ink.z, ink.pen, s)
+            erasePieces[id] = InkItem(id, ink.z, ink.pen, s).grouped(ink.group)
             pieceRoot[id] = root
           }
         }
@@ -3991,7 +4005,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
       val f = edit.item
       out[f] = if (px.none { (it ushr 24) > 0 }) null
-      else ImageItem(f.id, f.z, images.saveSoon(bmp, f.file.take(FILL_PREFIX.length + 9)), f.rect, f.pdfPage, f.front, f.locked, f.walls, f.flipX, f.flipY, f.crop)
+      else ImageItem(f.id, f.z, images.saveSoon(bmp, f.file.take(FILL_PREFIX.length + 9)), f.rect, f.pdfPage, f.front, f.locked, f.walls, f.flipX, f.flipY, f.crop).grouped(f.group)
 
     }
     fillEdits.clear()
@@ -4133,7 +4147,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val poly = if (free) freeLoop(pts) else pts
     val loopArea = poly?.let { Rect.around(it) } ?: area
     val near = Rect(minOf(area.left, loopArea.left) - reach, minOf(area.top, loopArea.top) - reach, maxOf(area.right, loopArea.right) + reach, maxOf(area.bottom, loopArea.bottom) + reach)
-    val picked = withFills(d.all.filter { item ->
+    val picked = whole(d.all.filter { item ->
       (!item.locked || settings.lassoLocked) && settings.lassoHits(item.pen) && item.bounds.intersects(near) &&
         ((poly != null && item.bounds.intersects(loopArea) && lassoTouches(item, poly)) || (free && touchedBy(item, pts, reach)))
     })
@@ -4300,13 +4314,62 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     host.onTip("shape-tap", tr(R.string.drag_a_dot_to_reshape_it))
   }
 
-  /** Picks up [item], with the fill it outlines or the outline around it if it's a fill. */
+  /** Picks up [item], with its group and the fill it outlines (or the outline around it if it's a fill). */
   private fun selectGroup(item: CanvasItem) {
-    val all = withFills(listOf(item))
+    val all = whole(listOf(item))
     if (all.size == 1) selectSingle(item) else {
       setSelection(all, menu = true)
       activeShapeId = activeIn(all)
     }
+  }
+
+  /** [items] with everything that moves as one with them: their groups, and fills with their outlines. */
+  private fun whole(items: List<CanvasItem>, locked: Boolean = settings.lassoLocked): List<CanvasItem> {
+    val d = doc ?: return items
+    var now = withFills(items, locked)
+    // A fill can belong to one group's outline and bring in another's, so go round until nothing joins.
+    repeat(4) {
+      val groups = now.mapNotNullTo(HashSet()) { it.group }
+      if (groups.isEmpty()) return now
+      val ids = now.mapTo(HashSet()) { it.id }
+      val more = d.all.filter { it.group in groups && it.id !in ids && (!it.locked || locked) }
+      if (more.isEmpty()) return now
+      now = withFills(now + more, locked)
+    }
+    return now
+  }
+
+  /** The one group all of [items] is (area fills going along with it aside), or null. */
+  private fun groupOf(items: List<CanvasItem>): String? {
+    if (items.size < 2) return null
+    val groups = items.filterNot { it.group == null && isAreaFill(it) }.mapTo(HashSet()) { it.group }
+    return groups.singleOrNull()
+  }
+
+  /** Makes everything picked up one object: picked up, moved, resized, copied and locked together from then on. */
+  fun groupSelection() {
+    val d = doc ?: return
+    if (selection.size < 2) return
+    val g = d.newId()
+    regroup(d, selection.mapNotNull { d[it.id] }) { g }
+    host.onHint(tr(R.string.grouped))
+  }
+
+  /** Takes the group picked up apart again; its things stay picked up. */
+  fun ungroupSelection() {
+    val d = doc ?: return
+    regroup(d, selection.mapNotNull { d[it.id] }.filter { it.group != null }) { null }
+    host.onHint(tr(R.string.ungrouped))
+  }
+
+  private fun regroup(d: Document, items: List<CanvasItem>, group: () -> String?) {
+    if (items.isEmpty()) return
+    val g = group()
+    val now = items.associate { it.id to it.withGroup(g) }
+    d.commit(Change(items, now.values.toList()))
+    val all = selection.map { now[it.id] ?: it }
+    setSelection(all)
+    activeShapeId = activeIn(all)
   }
 
   private fun isAreaFill(item: CanvasItem) = item is ImageItem && item.file.startsWith(FILL_PREFIX)
@@ -4345,12 +4408,14 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
    */
   private fun activeIn(items: List<CanvasItem>): String? {
     (items.singleOrNull() as? ShapeItem)?.let { return it.id }
+    // A group is one object: no dots of the things in it.
+    if (groupOf(items) != null) return null
     return items.filter { it is ShapeItem && !it.locked && it.geometry is com.tali.notes.model.TableShape }.singleOrNull()?.id
   }
 
   /** The one table in the selection, if there is one (picked up alone or with its writing). */
   private fun selectedTable(): ShapeItem? =
-    selection.filter { it is ShapeItem && !it.locked && it.geometry is com.tali.notes.model.TableShape }.singleOrNull() as? ShapeItem
+    if (groupOf(selection) != null) null else selection.filter { it is ShapeItem && !it.locked && it.geometry is com.tali.notes.model.TableShape }.singleOrNull() as? ShapeItem
 
   private fun selectSingle(item: CanvasItem) {
     setSelection(listOf(item), menu = true)
@@ -4413,6 +4478,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         lineSize = selection.firstNotNullOfOrNull { (it as? InkItem)?.size ?: (it as? ShapeItem)?.size },
         line = selection.firstNotNullOfOrNull { (it as? InkItem)?.line ?: (it as? ShapeItem)?.line },
         locked = selection.all { it.locked },
+        grouped = groupOf(selection) != null,
+        groupable = selection.count { !isAreaFill(it) } > 1,
         croppable = (selection.singleOrNull() as? ImageItem)?.let { croppable(it) } == true,
       )
     )
@@ -4583,12 +4650,13 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
   /**
    * Copies of [items] moved by [m], with new ids. A fill copied with its outline keeps outlining
-   * the copies, so the copy is one filled shape too.
+   * the copies, so the copy is one filled shape too; copied groups become groups of their own.
    */
   private fun copiesOf(items: List<CanvasItem>, m: Affine, d: Document): List<CanvasItem> {
     val ids = items.associate { it.id to d.newId() }
+    val groups = items.mapNotNullTo(HashSet()) { it.group }.associateWith { d.newId() }
     return items.map { item ->
-      val copy = item.transformed(m, ids.getValue(item.id), d.nextZ())
+      val copy = item.transformed(m, ids.getValue(item.id), d.nextZ()).grouped(item.group?.let(groups::get))
       if (copy is ImageItem && item is ImageItem && item.walls.isNotEmpty()) copy.withWalls(item.walls.mapNotNull { ids[it] }.toSet()) else copy
     }
   }
@@ -5083,7 +5151,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       .filter { it.bounds.center.dist(c.bounds.center) < tol && abs(it.bounds.width - c.bounds.width) < tol * 2 + c.size * 2 }
       .maxByOrNull { it.z }
     val area = Rect.around(c.loop)
-    val picked = if (loopItem == null || area == null) emptyList() else withFills(d.intersecting(area).filter { it.id != loopItem.id && loopPicks(it, c.loop, area) })
+    val picked = if (loopItem == null || area == null) emptyList() else whole(d.intersecting(area).filter { it.id != loopItem.id && loopPicks(it, c.loop, area) })
     lastLoop = null
     if (loopItem == null || picked.isEmpty()) {
       circle = null
@@ -5504,6 +5572,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
    * 5 Dec 2026: only one end could be dragged).
    */
   private fun lineJoints(): List<LineJoint> {
+    if (groupOf(selection) != null) return emptyList()
     val j = lineJoint() ?: return emptyList()
     return listOfNotNull(j, j.flipped.takeIf { !j.meets })
   }
@@ -5693,8 +5762,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
         val x = r.left + (r.width - w * s) / 2f
         ImageItem(d.newId(), d.nextZ() + i, p.file, Rect(x, r.top, x + w * s, r.top + h * s), pdfPage = true)
       }
-    setPages(start + pdf.size)
-    d.commit(Change(emptyList(), items))
+    d.commit(Change(emptyList(), items, pages = start + pdf.size - n))
     goToPage(start)
   }
 
@@ -5954,14 +6022,14 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val trimmed = text.trimEnd()
     // A box she didn't size herself fits its text when she's done (one letter, a box round one letter).
     fun box(id: String, z: Long, locked: Boolean): TextItem {
-      val item = TextItem(id, z, trimmed, edit.origin, edit.width, edit.fontSize, edit.color, locked, edit.height, edit.sized)
+      val item = TextItem(id, z, trimmed, edit.origin, edit.width, edit.fontSize, edit.color, locked, edit.height, edit.sized).grouped(old?.group)
       if (edit.sized) return item
       val fit = item.fitted()
       // One line shows from the box's left in the editor whatever its language, so it stays there:
       // fitting a Hebrew line in the wide box it was typed in cut the box round where the page lays
       // it out (on the right), and the words jumped across when she finished (the owner's video, 2 Dec 2026).
       return if (item.layout.lineCount > 1) fit
-      else TextItem(fit.id, fit.z, fit.text, Pt(edit.origin.x, fit.origin.y), fit.width, fit.fontSize, fit.color, fit.locked, fit.height, fit.sized)
+      else TextItem(fit.id, fit.z, fit.text, Pt(edit.origin.x, fit.origin.y), fit.width, fit.fontSize, fit.color, fit.locked, fit.height, fit.sized).grouped(old?.group)
     }
     when {
       old == null && trimmed.isNotBlank() -> d.commit(Change(emptyList(), listOf(box(d.newId(), d.nextZ(), false))))
@@ -6085,7 +6153,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     longPressed = true
     performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
     // A fill and its outline unlock together, as they were locked together.
-    val group = withFills(listOf(item), locked = true).filter { it.locked }
+    val group = whole(listOf(item), locked = true).filter { it.locked }
     val unlocked = group.map { it.withLocked(false) }
     d.commit(Change(group, unlocked))
     if (unlocked.size == 1) selectSingle(unlocked[0]) else setSelection(unlocked)
@@ -6383,8 +6451,12 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     velocity = VelocityTracker.obtain().also { it.addMovement(e) }
     zoomAtDown = camera.zoom
     // Only a pull that starts at the end of the notebook can open space for a new page; a
-    // fast scroll down just stops there.
-    pulling = !viewOnly && pageCount != null && pullDp() >= REST_DP - 4f
+    // fast scroll down just stops there. A last page that nearly fits the screen (a slide) counts
+    // as its end wherever it sits: the first pull used to stop after the little left of it, which
+    // read as pulling not working in PDFs and slides (a user's report, 22 Dec 2026).
+    val fits = pageLayout.height * camera.zoom <= height / density - VIEWER_TOP_DP
+    val nearly = if (fits && currentPage() == (pageCount ?: 0) - 1) height / density * 0.4f else NEAR_END_DP
+    pulling = !viewOnly && pageCount != null && pullDp() >= REST_DP - nearly
     // Whatever already showed below the last page (zoomed out, it can be a lot) isn't a pull.
     pullOffset = if (pulling) max(0f, pullDp() - REST_DP) else 0f
   }
@@ -6795,28 +6867,49 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   /** The page under the upper-middle of the screen. */
   fun currentPage(): Int = pageIndex.coerceAtLeast(0)
 
-  /** Adds an empty page right after page [index], moving everything below it down a page. */
-  fun insertPageAfter(index: Int) {
+  /** The page (0 is the first) [item] sits on, of [n]. */
+  private fun pageOf(item: CanvasItem, n: Int) = floor(item.bounds.center.y / pageLayout.pitch).toInt().coerceIn(0, n - 1)
+
+  /** Adds an empty page right after page [index], moving everything below it (voice memos too) down a page, and shows it if [go]. */
+  fun insertPageAfter(index: Int, go: Boolean = true) {
     val d = doc ?: return
     val n = pageCount ?: return
-    val below = d.all.filter { it.bounds.center.y > pageLayout.rect(index).bottom }
+    val below = (d.all + d.memos).filter { pageOf(it, n) > index }
     val shift = Affine.translate(0f, pageLayout.pitch)
-    setPages(n + 1)
-    if (below.isNotEmpty()) d.commit(Change(below, below.map { it.transformed(shift) }))
-    goToPage(index + 1)
+    clearSelection()
+    d.commit(Change(below, below.map { it.transformed(shift).withLocked(it.locked) }, pages = 1))
+    if (go) goToPage(index + 1)
+  }
+
+  /** What [clearPages] takes off [which] pages: everything but a PDF's own page and voice memos (the owner: she deletes those herself). */
+  private fun addedTo(which: Set<Int>): List<CanvasItem> {
+    val d = doc ?: return emptyList()
+    val n = pageCount ?: return emptyList()
+    return d.all.filter { !(it is ImageItem && it.pdfPage) && pageOf(it, n) in which }
+  }
+
+  /** Whether there's anything on [which] pages to clear. */
+  fun canClear(which: Set<Int>) = addedTo(which).isNotEmpty()
+
+  /** Takes off everything added to [which] pages (writing, shapes, pictures); a PDF page or slide stays, and so do voice memos. One undo step. */
+  fun clearPages(which: Set<Int>) {
+    val gone = addedTo(which)
+    clearSelection()
+    if (gone.isNotEmpty()) doc?.commit(Change(gone, emptyList()))
   }
 
   /**
    * Lays the pages out again as [order] (old page numbers, top to bottom): a page left out is
    * deleted with everything on it, a page listed again is copied (its writing too). One undo step.
-   * With nothing left, one empty page stays.
+   * With nothing left, one empty page stays, with the voice memos beside it. With [stay] (the page strip) what's on screen stays
+   * where it is, at the same zoom, though its page may have another number now.
    */
-  fun rearrangePages(order: List<Int>) {
+  fun rearrangePages(order: List<Int>, stay: Boolean = false) {
     val d = doc ?: return
     val n = pageCount ?: return
     val pitch = pageLayout.pitch
     // Voice memos go with their pages too.
-    val byPage = (d.all + d.memos).groupBy { floor(it.bounds.center.y / pitch).toInt().coerceIn(0, n - 1) }
+    val byPage = (d.all + d.memos).groupBy { pageOf(it, n) }
     val before = ArrayList<CanvasItem>()
     val after = ArrayList<CanvasItem>()
     val placed = HashSet<Int>()
@@ -6824,19 +6917,36 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       val shift = Affine.translate(0f, (j - p) * pitch)
       val items = byPage[p].orEmpty()
       if (placed.add(p)) {
-        if (j != p) items.forEach { before += it; after += it.transformed(shift) }
+        if (j != p) items.forEach { before += it; after += it.transformed(shift).withLocked(it.locked) }
       } else {
-        items.forEach { after += it.transformed(shift, d.newId(), d.nextZ()) }
+        after += copiesOf(items, shift, d)
       }
     }
-    (0 until n).filterNot { it in placed }.forEach { p -> before += byPage[p].orEmpty() }
+    (0 until n).filterNot { it in placed }.forEach { p ->
+      before += byPage[p].orEmpty()
+      // Every page cleared: voice memos stay, beside the one empty page (the owner: she deletes those herself).
+      if (order.isEmpty()) byPage[p].orEmpty().filter { it is AudioItem }.forEach { after += it.transformed(Affine.translate(0f, -p * pitch)).withLocked(it.locked) }
+    }
     clearSelection()
-    setPages(order.size.coerceAtLeast(1))
-    if (before.isNotEmpty() || after.isNotEmpty()) d.commit(Change(before, after))
+    val here = camera.viewport()
+    val now = order.indexOf(currentPage())
+    val moved = now - currentPage()
+    d.commit(Change(before, after, pages = order.size.coerceAtLeast(1) - n))
+    if (stay && now >= 0) return keepView(here, moved)
     goToPage(currentPage().coerceAtMost(order.size.coerceAtLeast(1) - 1))
   }
 
-  fun deletePage(index: Int) {
+  /** The view as it was at [here], [pages] pages further down: what was on screen still is, after pages above it came or went. */
+  private fun keepView(here: Viewport, pages: Int) {
+    stopFling()
+    cameraAnimator?.cancel()
+    camera.set(here.copy(y = here.y + pages * pageLayout.pitch))
+    settleCamera()
+    afterCameraMove()
+  }
+
+  /** Deletes page [index] and shows the one now in its place, or with [stay] (the page strip) keeps the view on the page it's on. */
+  fun deletePage(index: Int, stay: Boolean = false) {
     val d = doc ?: return
     val n = pageCount ?: return
     val top = index * pageLayout.pitch
@@ -6847,9 +6957,11 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     }
     val below = (d.all + d.memos).filter { it.bounds.center.y >= top + pageLayout.pitch }
     val shift = Affine.translate(0f, -pageLayout.pitch)
-    setPages(n - 1)
     clearSelection()
-    if (on.isNotEmpty() || below.isNotEmpty()) d.commit(Change(on + below, below.map { it.transformed(shift) }))
+    val here = camera.viewport()
+    val at = currentPage()
+    d.commit(Change(on + below, below.map { it.transformed(shift).withLocked(it.locked) }, pages = -1))
+    if (stay && at != index) return keepView(here, if (index < at) -1 else 0)
     goToPage(index.coerceAtMost(n - 2))
   }
 
@@ -7082,6 +7194,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
     /** Space left under the last page at rest, how far it can be pulled, and how far adds a page (screen dp). */
     private const val REST_DP = 32f
+
+    /** This close to the notebook's end (dp), a pull counts as starting at it. */
+    private const val NEAR_END_DP = 48f
     private const val MAX_PULL_DP = 210f
     private const val ADD_PULL_DP = 150f
     private const val PULL_RESISTANCE = 0.45f

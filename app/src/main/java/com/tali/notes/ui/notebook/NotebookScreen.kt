@@ -278,6 +278,9 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
   val darkPaper = meta?.dark == true
   val paged = vm.pageCount != null
   var pagesOpen by remember { mutableStateOf(false) }
+  // The page to open them with, already picked (from the page strip), and the page looked at up close from there.
+  var pagesPick by remember { mutableStateOf<Int?>(null) }
+  var closer by remember { mutableStateOf<Int?>(null) }
   var makingPaper by remember { mutableStateOf(false) }
   // The paper in use, opened for editing from the ⋯ menu.
   var editingPaper by remember { mutableStateOf(false) }
@@ -569,7 +572,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
     // the toolbars while writing, and the page strip in both when it's there.
     val viewerBars = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
     val stripBar = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
-    val stripWanted = (meta?.kind ?: com.tali.notes.data.DocKind.NOTEBOOK) != com.tali.notes.data.DocKind.NOTEBOOK && (vm.pageCount ?: 0) >= 2
+    val stripWanted = vm.pageCount != null
     val stripLine = with(LocalDensity.current) { MAIN_TOOLBAR_HEIGHT.toPx() }
     // Just looking, only the small bar at the top puffs: stronger, so it shows as the toolbars' does.
     ToolbarPuffs(puffs, showing = !vm.focus, boost = if (viewing) 1.5f else 1f) {
@@ -874,23 +877,22 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
         ZoomChip(vm.zoom) { holder.view?.runSafely { setZoom(1f) } }
       }
     }
-    // The strip of pages down the left while just looking at a PDF, slides or pictures.
+    // The strip of pages down the left: in PDFs, slides and pictures, and (closed until it's opened)
+    // in every notebook with pages. While looking and while writing alike (the owner, 29 Nov 2026),
+    // unless the eye has hidden everything.
     val stripPages = vm.pageCount ?: 0
     val stripKind = meta?.kind ?: com.tali.notes.data.DocKind.NOTEBOOK
-    // While looking and while writing alike (the owner, 29 Nov 2026), unless the eye has hidden everything.
-    val stripShown = ready && !vm.focus && doc != null && stripPages >= 2 && stripKind != com.tali.notes.data.DocKind.NOTEBOOK
+    val stripShown = ready && !vm.focus && doc != null && stripPages >= 1
     // The room it takes (px), given to the canvas once it's there, so pages fit beside the strip.
     // Known before the strip arrives, so the page opens already fitted beside it.
-    val expectedRoom = expectedStripRoom(phone)
-    var stripRoom by remember { mutableFloatStateOf(expectedRoom) }
+    val expectedRoom = expectedStripRoom(phone, stripKind, meta?.pages ?: vm.pageCount ?: 0)
+    var stripRoom by remember { mutableFloatStateOf(0f) }
     // Whether the next refit glides: only when she moves the strip or taps Write, never on opening.
     var stripGlide by remember { mutableStateOf(false) }
     var fitViewing by remember { mutableStateOf<Boolean?>(null) }
     // The strip's first arrival is part of opening; coming back (the eye) is hers and glides.
     var stripArrived by remember { mutableStateOf(false) }
-    // While opening (before the pages are counted) a PDF, slides or pictures keep the strip's room.
-    val stripComing = !vm.focus && stripKind != com.tali.notes.data.DocKind.NOTEBOOK && (vm.pageCount ?: 2) >= 2
-    val roomNow = if (stripShown || (stripComing && !stripArrived)) stripRoom else 0f
+    val roomNow = if (vm.focus) 0f else if (!stripArrived) expectedRoom else if (stripShown) stripRoom else 0f
     LaunchedEffect(roomNow, holder.view, viewing) {
       val view = holder.view ?: return@LaunchedEffect
       // Once the strip has arrived, the eye hiding or showing it glides the page over too (it jumped,
@@ -909,6 +911,32 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
         version = edits,
         kind = stripKind,
         phone = phone,
+        // Just looking, it's for finding pages; changing them comes with writing (which has Undo).
+        actions = if (viewing) null else StripActions(
+          onAddAfter = { i -> holder.view?.runSafely { insertPageAfter(i) } },
+          onDuplicate = { i ->
+            holder.view?.runSafely { rearrangePages(com.tali.notes.canvas.Pages.withCopies(stripPages, setOf(i)), stay = true) }
+            vm.showHint(tr(R.string.page_duplicated))
+          },
+          canClear = { i -> holder.view?.canClear(setOf(i)) == true },
+          onClear = { i ->
+            holder.view?.runSafely { clearPages(setOf(i)) }
+            vm.showHint(tr(R.string.page_cleared_undo_brings_it_back))
+          },
+          onDelete = { i ->
+            holder.view?.runSafely { deletePage(i, stay = true) }
+            vm.showHint(tr(R.string.page_n_deleted_undo_brings_the, i + 1))
+          },
+          onMove = { order, message ->
+            holder.view?.runSafely { rearrangePages(order, stay = true) }
+            vm.showHint(message)
+          },
+        ),
+        onLook = { i -> closer = i },
+        onOpenInPages = { i ->
+          pagesPick = i
+          pagesOpen = true
+        },
         onGo = { i -> holder.view?.runSafely { goToPage(i) } },
         onRoom = { px, glide ->
           if (px != stripRoom) stripGlide = glide || stripArrived
@@ -918,8 +946,13 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
         // Writing, it starts under the toolbars (two lines of them on a narrow screen).
         modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing)
           .padding(top = if (viewing) 84.dp else if (narrow) 160.dp else 96.dp, bottom = 12.dp),
-        onFrame = { if (!vm.focus) stripBar["strip"] = it },
+        onFrame = {
+          if (!vm.focus) stripBar["strip"] = it
+          // Ink being written never shows over it.
+          inkCovers["strip"] = android.graphics.RectF(it.left, it.top, it.right, it.bottom)
+        },
       )
+      DisposableEffect(Unit) { onDispose { inkCovers.remove("strip") } }
     }
     // The side scroller: shows while the page moves, drag it to travel through the whole notebook.
     SideScroller(
@@ -963,6 +996,8 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
           onMirror = { horizontal -> holder.view?.runSafely { mirrorSelection(horizontal) } },
           onLock = { holder.view?.runSafely { lockSelection() } },
           onCrop = { holder.view?.runSafely { startCrop() } },
+          onGroup = { holder.view?.runSafely { groupSelection() } },
+          onUngroup = { holder.view?.runSafely { ungroupSelection() } },
         )
       }
     }
@@ -1050,6 +1085,33 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
       renaming = false
     }
   }
+  closer?.let { i ->
+    val n = vm.pageCount
+    if (doc == null || n == null || i >= n) return@let
+    val edit = !viewing
+    PageCloser(
+      vm, doc, i, n, edits,
+      onClose = { closer = null },
+      onGo = {
+        closer = null
+        holder.view?.runSafely { goToPage(i) }
+      },
+      onAddAfter = if (!edit) null else ({
+        closer = null
+        holder.view?.runSafely { insertPageAfter(i) }
+      }),
+      onClear = if (!edit || holder.view?.canClear(setOf(i)) != true) null else ({
+        closer = null
+        holder.view?.runSafely { clearPages(setOf(i)) }
+        vm.showHint(tr(R.string.page_cleared_undo_brings_it_back))
+      }),
+      onDelete = if (!edit || n < 2) null else ({
+        closer = null
+        holder.view?.runSafely { deletePage(i, stay = true) }
+        vm.showHint(tr(R.string.page_n_deleted_undo_brings_the, i + 1))
+      }),
+    )
+  }
   if (pagesOpen && doc != null && vm.pageCount != null) {
     PagesOverview(
       vm = vm,
@@ -1057,9 +1119,20 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
       count = vm.pageCount ?: 1,
       current = vm.page.first.coerceAtLeast(0),
       version = edits,
-      onDismiss = { pagesOpen = false },
+      startPicked = pagesPick,
+      onAddAfter = { index -> holder.view?.runSafely { insertPageAfter(index, go = false) } },
+      onClear = { which ->
+        holder.view?.runSafely { clearPages(which) }
+        vm.showHint(tr(if (which.size == 1) R.string.page_cleared_undo_brings_it_back else R.string.pages_cleared_undo_brings_them_back))
+      },
+      canClear = { which -> holder.view?.canClear(which) == true },
+      onDismiss = {
+        pagesOpen = false
+        pagesPick = null
+      },
       onGo = { index ->
         pagesOpen = false
+        pagesPick = null
         holder.view?.runSafely { goToPage(index) }
       },
       onAdd = { holder.view?.runSafely { insertPageAfter((vm.pageCount ?: 1) - 1) } },
@@ -1686,11 +1759,11 @@ private fun PasteBubble(offer: com.tali.notes.canvas.PasteOffer, onDismiss: () -
 }
 
 @Composable
-internal fun SelectionMenu(sel: SelectionInfo, narrow: Boolean, colors: List<Int>, onDelete: () -> Unit, onDuplicate: () -> Unit, onFrame: () -> Unit, onCopy: () -> Unit, onCut: () -> Unit, onColor: (Int) -> Unit, onRestyle: (Float?, LineStyle?) -> Unit, onSaveShape: () -> Unit, onEditText: (String) -> Unit, onArrange: (toFront: Boolean) -> Unit, onLock: () -> Unit, onMirror: (horizontal: Boolean) -> Unit, onThicknessLive: (Float) -> Unit = {}, onCrop: () -> Unit = {}, onEditFunction: (String) -> Unit = {}, onTable: (id: String, rows: Int, cols: Int) -> Unit = { _, _, _ -> }, tableOpen: Boolean = false) {
+internal fun SelectionMenu(sel: SelectionInfo, narrow: Boolean, colors: List<Int>, onDelete: () -> Unit, onDuplicate: () -> Unit, onFrame: () -> Unit, onCopy: () -> Unit, onCut: () -> Unit, onColor: (Int) -> Unit, onRestyle: (Float?, LineStyle?) -> Unit, onSaveShape: () -> Unit, onEditText: (String) -> Unit, onArrange: (toFront: Boolean) -> Unit, onLock: () -> Unit, onMirror: (horizontal: Boolean) -> Unit, onThicknessLive: (Float) -> Unit = {}, onCrop: () -> Unit = {}, onEditFunction: (String) -> Unit = {}, onTable: (id: String, rows: Int, cols: Int) -> Unit = { _, _, _ -> }, tableOpen: Boolean = false, onGroup: () -> Unit = {}, onUngroup: () -> Unit = {}, open: Boolean = false) {
   val c = Tali.colors
   val density = LocalDensity.current
   // Folded: just the everyday actions. ⋯ opens the bigger card with style and everything else.
-  var more by remember(sel.count) { mutableStateOf(false) }
+  var more by remember(sel.count) { mutableStateOf(open) }
   // Under ⋯: the palette button opens just the colours, the thickness button just the thickness.
   var extra by remember(sel.count) { mutableStateOf(if (tableOpen) SelectionExtra.TABLE else null) }
   // While a table's rows and columns are being changed the menu stays put, so − and + don't move
@@ -1757,6 +1830,9 @@ internal fun SelectionMenu(sel: SelectionInfo, narrow: Boolean, colors: List<Int
         }
         if (more) {
           // The rest of what the menu always had, as plain buttons; colour and thickness each open their own row.
+          // Several things become one object; one that is gets taken apart.
+          if (sel.grouped) ToolButton(com.tali.notes.ui.components.TaliIcons.Ungroup, stringResource(R.string.ungroup), onClick = onUngroup)
+          else if (sel.groupable) ToolButton(com.tali.notes.ui.components.TaliIcons.Group, stringResource(R.string.group), onClick = onGroup)
           if (!sel.hasImage || sel.count > 1) {
             ToolButton(Icons.Outlined.Palette, stringResource(R.string.colour), selected = extra == SelectionExtra.COLOUR) { extra = if (extra == SelectionExtra.COLOUR) null else SelectionExtra.COLOUR }
           }

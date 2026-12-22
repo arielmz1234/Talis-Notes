@@ -159,7 +159,7 @@
     <string name="everything_in_the_backup_was_already">כל מה שבגיבוי כבר היה כאן.</string>
     <string name="everything_on_it_is_removed_undo">כל מה שעליו יימחק. ביטול הפעולה מחזיר אותו.</string>
     <string name="everything_on_one_long_page_sized">הכול בעמוד ארוך אחד בגודל המתאים, במקום עמודי A4.</string>
-    <string name="everything_on_them_is_removed_and">כל מה שעליהם יימחק ויישאר עמוד ריק אחד. ביטול הפעולה מחזיר אותם.</string>
+    <string name="everything_on_them_is_removed_and">כל מה שעליהם יימחק ויישאר עמוד ריק אחד, וההקלטות לידו. ביטול הפעולה מחזיר הכול.</string>
     <string name="export_pdf">ייצוא PDF</string>
     <string name="fainter_pictures_keep_your_writing_easy">תמונות בהירות יותר שומרות על הכתיבה קריאה.</string>
     <string name="fewer">פחות</string>
@@ -935,4 +935,18 @@
     <string name="hello_contact">לכתוב לי</string>
     <string name="hello_later">לא עכשיו</string>
     <string name="hello_subject">היי מ-Tali\'s Notes</string>
+    <string name="add_a_page_after">הוספת עמוד אחריו</string>
+    <string name="look_closer">תצוגה מקדימה</string>
+    <string name="open_in_pages">פתיחה בעמודים</string>
+    <string name="clear_n_pages">לנקות %1$s עמודים?</string>
+    <string name="everything_you_added_is_removed">כל מה שהוספת יימחק: כתב, צורות ותמונות. עמוד ה-PDF או השקופית נשארים, וגם ההקלטות. ביטול הפעולה מחזיר הכול.</string>
+    <string name="page_cleared_undo_brings_it_back">העמוד נוקה — ביטול הפעולה מחזיר אותו</string>
+    <string name="group">קיבוץ</string>
+    <string name="ungroup">פירוק הקבוצה</string>
+    <string name="grouped">קובץ — עכשיו הכול זז יחד</string>
+    <string name="ungrouped">הקבוצה פורקה</string>
+    <string name="add_after">הוספה אחריו</string>
+    <string name="clear_short">ניקוי</string>
+    <string name="all_short">הכול</string>
+    <string name="none_short">כלום</string>
 </resources>

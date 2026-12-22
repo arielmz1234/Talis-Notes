@@ -1190,6 +1190,7 @@ private fun Sidebar(
             selected = lit == f.id,
             nav = nav,
             key = f.id,
+            held = menu,
             onClick = { onSelect(f.id) },
             onLongClick = { menu = true },
             trailing = if (!hasChildren) null else {
@@ -1407,12 +1408,13 @@ private val NAV_ROW = 44.dp
 private const val ALL_NOTEBOOKS = "\u0000all"
 
 @Composable
-private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int?, selected: Boolean, nav: SlidingSelection, key: Any, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, wash: Brush? = null, drop: DropTarget? = null, dropEdges: DropEdges = DropEdges.NONE, dropParent: String? = null, dropAfter: Boolean = true) {
+private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int?, selected: Boolean, nav: SlidingSelection, key: Any, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, wash: Brush? = null, drop: DropTarget? = null, dropEdges: DropEdges = DropEdges.NONE, dropParent: String? = null, dropAfter: Boolean = true, held: Boolean = false) {
   val c = Tali.colors
   val ink by animateColorAsState(if (selected) c.ink else c.inkMuted, tween(220), label = "navInk")
   // A card carried over it (a folder, or All notebooks) outlines it.
   val over = drop != null && LocalLibraryHold.current?.over == drop
-  val edge by animateColorAsState(if (over) c.accent else c.accent.copy(alpha = 0f), tween(160), label = "dropEdge")
+  // Held, while its menu is open, the outline alone shows which one it is (as on the iPad).
+  val edge by animateColorAsState(if (over || held) c.accent else c.accent.copy(alpha = 0f), tween(160), label = "dropEdge")
   val lift by animateFloatAsState(if (over) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "dropLift")
   Row(
     Modifier.slidingOption(nav, key, wash)
@@ -1425,7 +1427,7 @@ private fun NavRow(icon: @Composable () -> Unit, label: String, count: Int?, sel
       .height(NAV_ROW)
       .clip(RoundedCornerShape(14.dp))
       .background(c.accent.copy(alpha = 0.14f * lift))
-      .border(2.dp, edge, RoundedCornerShape(14.dp))
+      .border(if (held) 3.dp else 2.dp, edge, RoundedCornerShape(14.dp))
       .combinedClickable(interactionSource = null, indication = null, role = Role.Tab, onClick = onClick, onLongClick = onLongClick)
       .padding(start = 12.dp, end = if (trailing != null) 4.dp else 12.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -1575,7 +1577,7 @@ private fun NotebookCard(
   val document = nb.kind != com.tali.notes.data.DocKind.NOTEBOOK
   // A PDF, picture or scan is a sheet with a folded corner; a notebook has a spine.
   val shape = if (document) remember { DogEarShape(18.dp, FOLD) } else RoundedCornerShape(18.dp)
-  val edge by androidx.compose.animation.animateColorAsState(if (picked) c.accent else c.line, tween(160), label = "pickEdge")
+  val edge by androidx.compose.animation.animateColorAsState(if (picked || menu) c.accent else c.line, tween(160), label = "pickEdge")
   // Its hold menu's highlight; and a copy of it can be carried to a folder (`LibraryHold.kt`).
   val ring = rememberSlidingSelection()
   val carried = LocalLibraryHold.current?.item == HoldItem.Notebook(nb.id)
@@ -1598,7 +1600,7 @@ private fun NotebookCard(
         .shadow(12.dp, shape, ambientColor = c.blue.copy(alpha = 0.13f), spotColor = c.accent.copy(alpha = 0.2f))
         .clip(shape)
         .background(c.paper)
-        .border(if (picked) 2.5.dp else 1.dp, edge, shape)
+        .border(if (menu) 3.dp else if (picked) 2.5.dp else 1.dp, edge, shape)
     ) {
       if (image != null) {
         Image(image, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
@@ -1864,6 +1866,8 @@ private fun FolderTile(
   val hold = LocalLibraryHold.current
   val over = hold?.over == DropTarget.Folder(f.id)
   val lit by animateFloatAsState(if (picked || over) 1f else 0f, tween(180), label = "pickLit")
+  // Held, with its menu open: the outline alone.
+  val line by animateFloatAsState(if (picked || over || menu) 1f else 0f, tween(160), label = "heldLine")
   val fade by animateFloatAsState(if (hold?.item == HoldItem.Folder(f.id)) 0.35f else 1f, tween(160), label = "carried")
   val shape = RoundedCornerShape(18.dp)
   val tint = Color(f.color)
@@ -1879,7 +1883,7 @@ private fun FolderTile(
         .background(c.surface)
         .background(Brush.horizontalGradient(listOf(tint.copy(alpha = 0.22f), tint.copy(alpha = 0.06f))))
         .background(c.accent.copy(alpha = 0.14f * lit))
-        .border((1f + 2f * lit).dp, androidx.compose.ui.graphics.lerp(c.line, c.accent, lit), shape)
+        .border((1f + 2f * line).dp, androidx.compose.ui.graphics.lerp(c.line, c.accent, line), shape)
         .semantics { if (picking) this.selected = picked }
         .combinedClickable(interactionSource = interaction, indication = null, onClick = { if (picking) onPick() else onOpen() }, onLongClick = { if (picking) onPick() else menu = true })
         .padding(horizontal = 16.dp),

@@ -158,7 +158,7 @@
     <string name="everything_in_the_backup_was_already">Tudo o que estava no backup já estava aqui.</string>
     <string name="everything_on_it_is_removed_undo">Tudo o que há nela é removido. Desfazer traz de volta.</string>
     <string name="everything_on_one_long_page_sized">Tudo numa única página longa, no tamanho do conteúdo, em vez de páginas A4.</string>
-    <string name="everything_on_them_is_removed_and">Tudo o que há nelas é removido e fica uma página vazia. Desfazer traz de volta.</string>
+    <string name="everything_on_them_is_removed_and">Tudo o que há nelas é removido e fica uma página vazia, com as notas de voz ao lado. Desfazer traz de volta.</string>
     <string name="export_pdf">Exportar PDF</string>
     <string name="fainter_pictures_keep_your_writing_easy">Imagens mais claras deixam sua escrita fácil de ler.</string>
     <string name="fewer">Menos</string>
@@ -934,4 +934,18 @@
     <string name="hello_contact">Escrever para mim</string>
     <string name="hello_later">Agora não</string>
     <string name="hello_subject">Oi, do Tali\'s Notes</string>
+    <string name="add_a_page_after">Adicionar uma página depois</string>
+    <string name="look_closer">Pré-visualizar</string>
+    <string name="open_in_pages">Abrir em Páginas</string>
+    <string name="clear_n_pages">Limpar %1$s páginas?</string>
+    <string name="everything_you_added_is_removed">Tudo o que você adicionou é removido: escrita, formas e imagens. A página do PDF ou o slide fica, e as notas de voz também. Desfazer traz de volta.</string>
+    <string name="page_cleared_undo_brings_it_back">Página limpa — desfazer traz de volta</string>
+    <string name="group">Agrupar</string>
+    <string name="ungroup">Desagrupar</string>
+    <string name="grouped">Agrupado — agora se move como um só</string>
+    <string name="ungrouped">Desagrupado</string>
+    <string name="add_after">Adicionar</string>
+    <string name="clear_short">Limpar</string>
+    <string name="all_short">Tudo</string>
+    <string name="none_short">Nada</string>
 </resources>
