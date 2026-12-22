@@ -114,7 +114,10 @@ extension NoteCanvas.Coordinator {
       drawShapePreview()
     }
     if shape == nil, let tapped {
-      if case let .shape(under)? = item(at: tapped, shapesOnly: true) { pickUpShape(under) } else { tipOnce("shape-drag", L("drag_on_the_page_to_draw")) }
+      if let hit = item(at: tapped, shapesOnly: true), case let .shape(under) = hit {
+        // Part of a group: all of it, as with the lasso.
+        if under.group != nil { selectGroup(hit) } else { pickUpShape(under) }
+      } else { tipOnce("shape-drag", L("drag_on_the_page_to_draw")) }
     }
   }
 

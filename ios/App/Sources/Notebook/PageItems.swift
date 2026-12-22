@@ -240,6 +240,8 @@ extension NoteCanvas.Coordinator {
     setFills(state.fills)
     setLockedInk(state.lockedInk)
     restack()
+    // What it brought back may be on any page.
+    parent.bridge?.strip.redrawAll()
   }
 
   /// Takes [old] off the page and puts [new] on it (an item in both is replaced where it is), as one

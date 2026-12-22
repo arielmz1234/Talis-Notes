@@ -80,7 +80,7 @@ struct LassoPanel: View {
 /// The lasso's icons drawn as Android's `TaliIcons` draws them, in a 24-unit box: the lasso dotted
 /// with its tail, free form as a dotted circle, and the two mirrors.
 struct SelectIcon: View {
-  enum Kind { case lasso, freeForm, rectangle, mirrorLeftRight, mirrorUpsideDown }
+  enum Kind { case lasso, freeForm, rectangle, mirrorLeftRight, mirrorUpsideDown, group, ungroup }
   var kind: Kind
   var color: Color
   var size: CGFloat = 24
@@ -138,6 +138,25 @@ struct SelectIcon: View {
         corner.addLine(to: pt(17.6, 19.6))
         ctx.stroke(box, with: .color(color), style: line)
         ctx.stroke(corner, with: .color(color), style: line)
+      case .group:
+        // Two shapes overlapping inside a frame's four corners (Android's `TaliIcons.Group`).
+        var p = Path()
+        for (a, b, end) in [((4, 7), (4, 4), (7, 4)), ((17, 4), (20, 4), (20, 7)), ((20, 17), (20, 20), (17, 20)), ((7, 20), (4, 20), (4, 17))] as [((CGFloat, CGFloat), (CGFloat, CGFloat), (CGFloat, CGFloat))] {
+          p.move(to: pt(a.0, a.1))
+          p.addLine(to: pt(b.0, b.1))
+          p.addLine(to: pt(end.0, end.1))
+        }
+        p.addRect(CGRect(x: 8 * k, y: 8 * k, width: 5.4 * k, height: 5.4 * k))
+        p.addLines([pt(16, 10.8), pt(16, 16), pt(10.8, 16)])
+        ctx.stroke(p, with: .color(color), style: StrokeStyle(lineWidth: 1.6 * k, lineCap: .round, lineJoin: .round))
+      case .ungroup:
+        // Two shapes apart, and a cut between them.
+        var p = Path()
+        p.addRect(CGRect(x: 4 * k, y: 4 * k, width: 7 * k, height: 7 * k))
+        p.addRect(CGRect(x: 13 * k, y: 13 * k, width: 7 * k, height: 7 * k))
+        p.addLines([pt(15.2, 8.8), pt(19, 5)])
+        p.addLines([pt(5, 19), pt(8.8, 15.2)])
+        ctx.stroke(p, with: .color(color), style: StrokeStyle(lineWidth: 1.6 * k, lineCap: .round, lineJoin: .round))
       case .mirrorLeftRight, .mirrorUpsideDown:
         // A wedge filled on one side of a gap, its reflection outlined on the other.
         let filled: [(CGFloat, CGFloat)] = [(10.4, 4.6), (10.4, 19.4), (4.2, 16.6), (5.6, 7.2)]

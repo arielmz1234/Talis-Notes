@@ -290,3 +290,51 @@ struct JointDotTests {
     #expect(g.facing != nil)
   }
 }
+
+struct GroupTests {
+  private func member(_ id: String, _ group: String?, locked: Bool = false) -> ItemGroups.Member { .init(id: id, group: group, locked: locked) }
+
+  @Test func aStrokesGroupIsATagInThePenColumn() {
+    #expect(InkTags.with(["DOTTED"], group: "g1") == ["DOTTED", "G=g1"])
+    #expect(InkTags.group(["DOTTED", "LOCKED", "G=g1"]) == "g1")
+    #expect(InkTags.group(["DOTTED"]) == nil)
+    #expect(InkTags.with(["G=g1", "SQUARE"], group: nil) == ["SQUARE"])
+    // As Android writes them: the lock before the group.
+    #expect(InkTags.with(["DOTTED", "G=g1"], locked: true) == ["DOTTED", "LOCKED", "G=g1"])
+  }
+
+  @Test func shapesPicturesAndTextKeepTheirGroupInTheirPayload() throws {
+    var s = ShapeRow(id: "s", geometry: .line(a: Pt(0, 0), b: Pt(10, 0), arrowStart: false, arrowEnd: false, ticks: false), pen: "FINELINER", color: -1, size: 2)
+    #expect(!String(decoding: s.itemRow.payload, as: UTF8.self).contains("group"))
+    s.group = "g"
+    #expect(ShapeRow(s.itemRow)?.group == "g")
+    #expect(ShapeRow(s.itemRow)?.geometry == s.geometry)
+    #expect(s.transformed(.translate(5, 5)).group == "g")
+    var p = PictureRow(id: "p", z: 1, file: "a.jpg", rect: Rect(0, 0, 10, 10))
+    p.group = "g"
+    #expect(PictureRow(p.itemRow)?.group == "g")
+    var t = TextRow(id: "t", text: "hi", x: 0, y: 0, width: 100, fontSize: 26, color: -1)
+    t.group = "g"
+    #expect(TextRow(t.row(textHeight: 30))?.group == "g")
+  }
+
+  @Test func touchingOneThingPicksUpItsWholeGroup() {
+    let all = [member("a", "g"), member("b", "g"), member("c", nil), member("d", "h"), member("e", "g", locked: true)]
+    #expect(Set(ItemGroups.whole(["a"], members: all, pickLocked: false) { $0 }) == ["a", "b"])
+    #expect(Set(ItemGroups.whole(["a"], members: all, pickLocked: true) { $0 }) == ["a", "b", "e"])
+    #expect(ItemGroups.whole(["c"], members: all, pickLocked: false) { $0 } == ["c"])
+    // A fill that goes with b brings in d, and so d's group.
+    let more = all + [member("f", "h")]
+    let picked = ItemGroups.whole(["a"], members: more, pickLocked: false) { $0.contains("b") && !$0.contains("d") ? $0 + ["d"] : $0 }
+    #expect(Set(picked) == ["a", "b", "d", "f"])
+  }
+
+  @Test func theyAreOneObjectOnlyWhenAllShareAGroup() {
+    #expect(ItemGroups.shared([("g", false), ("g", false)]) == "g")
+    #expect(ItemGroups.shared([("g", false), ("g", false), (nil, true)]) == "g")
+    #expect(ItemGroups.shared([("g", false), (nil, false)]) == nil)
+    #expect(ItemGroups.shared([("g", false), ("h", false)]) == nil)
+    #expect(ItemGroups.shared([(nil, false), (nil, false)]) == nil)
+    #expect(ItemGroups.shared([("g", false)]) == nil)
+  }
+}

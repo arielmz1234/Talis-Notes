@@ -1,11 +1,14 @@
 import SwiftUI
 import TaliCore
 
-/// The strip of pages down the left of the viewer (Android's `SlideStrip`): every page small, the
-/// one in view ringed, tap one to glide to it. About 15% of a tablet's width, the pages fitted
+/// The strip of pages down the left of a notebook with pages, a PDF, slides or pictures (Android's
+/// `SlideStrip`): every page small, the one in view ringed, tap one to glide to it. While writing
+/// ([actions]), holding a page opens its menu, holding and moving on carries it to another place, and
+/// the last tile adds a page. About 15% of a tablet's width, the pages fitted
 /// beside it ([room]). Slid away to the left (or its ‹), it leaves a small tab at the edge that
 /// brings it back (tap, or pull it out); it follows the finger and settles with a strong ease-out,
-/// quicker leaving than arriving. Open or closed is kept for next time. On a phone it starts closed,
+/// quicker leaving than arriving. Open or closed is kept for next time, apart for notebooks (closed at
+/// first), files (open at first) and files of one page (closed at first). On a phone it starts closed,
 /// floats over the page and closes after a page is chosen.
 struct SlideStrip: View {
   var count: Int
@@ -14,7 +17,10 @@ struct SlideStrip: View {
   var aspect: CGFloat
   var phone: Bool
   var bridge: CanvasBridge
-  var version: Int
+  /// What can be done to a page, or nil while just looking.
+  var actions: StripActions?
+  var onLook: (Int) -> Void
+  var onOpenInPages: (Int) -> Void
   var onGo: (Int) -> Void
   /// The room it takes on the left (points), 0 when closed or floating.
   @Binding var room: CGFloat
@@ -22,7 +28,9 @@ struct SlideStrip: View {
   /// it's away. The eye's mist plays there; this view itself fills the screen, and its frame put
   /// mist over everything (the owner, 1 Dec 2026).
   var onFrame: ((CGRect) -> Void)? = nil
-  @AppStorage("stripOpen") private var stripOpen = true
+  /// Where open or closed is kept.
+  private var openKey: String { kind == .notebook ? "stripOpenNotebook" : count == 1 ? "stripOpenSingle" : "stripOpen" }
+  private var stripOpen: Bool { UserDefaults.standard.object(forKey: openKey) as? Bool ?? (openKey == "stripOpen") }
   @State private var panelRect = CGRect.null
   @State private var tabRect = CGRect.null
   @State private var shown: CGFloat = -1
@@ -84,7 +92,7 @@ struct SlideStrip: View {
   }
 
   private func settle(_ open: Bool, width w: CGFloat) {
-    if !phone { stripOpen = open }
+    if !phone { UserDefaults.standard.set(open, forKey: openKey) }
     room = open && !phone ? w + Self.edge + Self.gap : 0
     withAnimation(Ease.outStrong(duration: open ? 0.26 : 0.2)) {
       shown = open ? 1 : 0
@@ -95,10 +103,12 @@ struct SlideStrip: View {
   private func dragGesture(_ full: CGFloat) -> some Gesture {
     DragGesture(minimumDistance: 10)
       .onChanged { v in
-        guard abs(v.translation.width) > abs(v.translation.height) else { return }
+        // A held page moves the page, never the strip.
+        guard !HoldTracker.held, abs(v.translation.width) > abs(v.translation.height) else { return }
         drag = v.translation.width
       }
       .onEnded { v in
+        guard drag != 0 else { return }
         let p = (shown < 0 ? 0 : shown) + v.translation.width / full
         let speed = v.predictedEndTranslation.width - v.translation.width
         let open = abs(speed) > 60 ? speed > 0 : p > 0.5
@@ -140,22 +150,12 @@ struct SlideStrip: View {
         .accessibilityIdentifier("strip-hide")
       }
       .padding(.leading, 14).padding(.trailing, 4).padding(.top, 6)
-      ScrollViewReader { proxy in
-        ScrollView(.vertical, showsIndicators: false) {
-          LazyVStack(spacing: 10) {
-            ForEach(0..<count, id: \.self) { i in
-              StripPage(index: i, aspect: aspect, selected: i == current, bridge: bridge, version: version) {
-                onGo(i)
-                if phone { settle(false, width: w) }
-              }
-              .id(i)
-            }
-          }
-          .padding(.leading, 6).padding(.trailing, 12).padding(.top, 6).padding(.bottom, 14)
-        }
-        // The page in view stays in view in the strip.
-        .onChange(of: current) { _, now in withAnimation(Ease.outStrong(duration: 0.26)) { proxy.scrollTo(max(now - 1, 0), anchor: .top) } }
-        .onAppear { proxy.scrollTo(max(current - 1, 0), anchor: .top) }
+      StripList(
+        count: count, current: current, aspect: aspect, width: w, awake: shown == 1 || drag != 0, bridge: bridge, actions: actions, onLook: onLook,
+        onOpenInPages: onOpenInPages
+      ) { i in
+        onGo(i)
+        if phone { settle(false, width: w) }
       }
     }
     .frame(width: w)
@@ -166,56 +166,424 @@ struct SlideStrip: View {
   }
 }
 
-private struct StripPage: View {
-  var index: Int
-  var aspect: CGFloat
-  var selected: Bool
-  var bridge: CanvasBridge
-  var version: Int
-  var action: () -> Void
-  @State private var picture: UIImage?
-  @Environment(\.tali) private var c
+/// What the page strip can do to a page (0 is the first).
+struct StripActions {
+  var onClear: (Int) -> Void
+  var onDelete: (Int) -> Void
+  var onHint: (String) -> Void
+}
 
-  /// Pages already drawn, so a row scrolled back into view shows at once instead of being drawn
-  /// again (each was drawn on the main thread, which made a fast scroll stutter).
-  @MainActor private static let cache: NSCache<NSString, UIImage> = {
-    let c = NSCache<NSString, UIImage>()
+/// The strip's pages: each keeps its identity and its picture as pages are added, moved and taken
+/// away round it (Android's `Slot`), so the others glide to their places instead of being drawn again.
+@MainActor @Observable
+final class StripPages {
+  struct Slot: Identifiable, Equatable {
+    let id: Int
+    /// Bumped when what's on the page changes, so its picture is made again.
+    var version = 0
+    /// Its picture is wanted at once (the page changed under it), not once she's stopped writing.
+    var soon = true
+  }
+
+  private(set) var slots: [Slot] = []
+  @ObservationIgnored private var next = 0
+  /// The version each picture shows. Pictures are kept, so a row scrolled back into view shows at once.
+  @ObservationIgnored private var drawn: [Int: Int] = [:]
+  @ObservationIgnored private let pictures: NSCache<NSNumber, UIImage> = {
+    let c = NSCache<NSNumber, UIImage>()
     c.countLimit = 160
     return c
   }()
 
-  private var key: NSString { "\(ObjectIdentifier(bridge).hashValue)-\(index)-\(version)" as NSString }
+  private func make() -> Slot {
+    next += 1
+    return Slot(id: next)
+  }
+
+  /// Pages added at the end, or gone, elsewhere (pulling for one, an undo).
+  func sync(_ count: Int) {
+    guard slots.count != count else { return }
+    if slots.count > count { slots.removeLast(slots.count - count) }
+    while slots.count < count { slots.append(make()) }
+  }
+
+  /// The pages are laid out as [order] (old page numbers, `Pages.blank` a new one).
+  func rearrange(_ order: [Int]) {
+    var used: Set<Int> = []
+    let now = (order.isEmpty ? [Pages.blank] : order).map { p -> Slot in
+      guard slots.indices.contains(p) else { return make() }
+      let s = slots[p]
+      if used.insert(s.id).inserted { return s }
+      let copy = make()
+      if let had = picture(s.id) { pictures.setObject(had, forKey: copy.id as NSNumber) }
+      return copy
+    }
+    withAnimation(Ease.outStrong(duration: 0.22)) { slots = now }
+  }
+
+  /// Something changed on [pages] (written on): their pictures follow once she stops for a moment.
+  func edited(_ pages: ClosedRange<Int>) {
+    for i in pages where slots.indices.contains(i) {
+      slots[i].version += 1
+      slots[i].soon = false
+    }
+  }
+
+  func redrawAll() {
+    for i in slots.indices {
+      slots[i].version += 1
+      slots[i].soon = true
+    }
+  }
+
+  func picture(_ id: Int) -> UIImage? { pictures.object(forKey: id as NSNumber) }
+  func isDrawn(_ s: Slot) -> Bool { drawn[s.id] == s.version && picture(s.id) != nil }
+  func keep(_ image: UIImage, for s: Slot) {
+    pictures.setObject(image, forKey: s.id as NSNumber)
+    drawn[s.id] = s.version
+  }
+}
+
+/// The strip's scrolling pages, with the hold's menu and carrying a page to another place.
+///
+/// Every row is as tall as the next, so where each page is follows from its number: nothing has to be
+/// measured while they make way.
+private struct StripList: View {
+  var count: Int
+  var current: Int
+  var aspect: CGFloat
+  var width: CGFloat
+  /// The strip is out (its pictures are only made then).
+  var awake: Bool
+  var bridge: CanvasBridge
+  var actions: StripActions?
+  var onLook: (Int) -> Void
+  var onOpenInPages: (Int) -> Void
+  var onGo: (Int) -> Void
+
+  /// The page whose menu is open, and whether anything on it can be cleared.
+  @State private var menu: Int?
+  @State private var clears = false
+  /// The page held (by its slot), where the finger was then (in the window), and what it's doing.
+  @State private var held: Int?
+  @State private var heldAt: CGPoint = .zero
+  @State private var mode = Mode.waiting
+  @State private var mayChoose = false
+  /// While a page is carried: the slots in the order they show, the finger's place down the pages, and
+  /// how far under the page's top it holds it.
+  @State private var order: [Int]?
+  @State private var fingerY: CGFloat = 0
+  @State private var grab: CGFloat = 0
+  @State private var landing = false
+  /// Until then the strip doesn't follow the page in view (a page was just dropped by hand).
+  @State private var stillUntil = Date.distantPast
+  @Environment(\.tali) private var c
+  @Environment(\.scenePhase) private var scenePhase
+
+  /// A finger holding a page waits by it, slides along its menu, or carries it.
+  private enum Mode { case waiting, sliding, carrying }
+
+  private var strip: StripPages { bridge.strip }
+  private static let top: CGFloat = 6
+  private static let gap: CGFloat = 10
+  private var rowHeight: CGFloat { max((width - 18 - StripPage.numberRoom) / max(aspect, 0.05), 22) }
+  private var step: CGFloat { rowHeight + Self.gap }
+
+  private var shown: [StripPages.Slot] {
+    let all = strip.slots
+    guard let order, order.count == all.count else { return all }
+    let byId = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    let moved = order.compactMap { byId[$0] }
+    return moved.count == all.count ? moved : all
+  }
+
+  private func page(of id: Int) -> Int? { strip.slots.firstIndex { $0.id == id } }
 
   var body: some View {
-    Button(action: action) {
-      HStack(alignment: .top, spacing: 0) {
-        Text("\(index + 1)").font(TaliType.labelMedium).foregroundStyle(selected ? c.accent : c.inkFaint)
-          .frame(width: 24, alignment: .trailing).padding(.trailing, 6).padding(.top, 2)
-        Color.white
-          .aspectRatio(aspect, contentMode: .fit)
-          .overlay { if let picture { Image(uiImage: picture).resizable().scaledToFill() } }
-          .clipShape(RoundedRectangle(cornerRadius: 8))
-          .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? c.accent : c.line, lineWidth: selected ? 2.5 : 1))
-          // Only the page in view casts a soft shadow: one on every row was drawn off screen for each
-          // as the strip scrolled.
-          .shadow(color: c.accent.opacity(selected ? 0.18 : 0), radius: selected ? 6 : 0, y: 1)
-          .animation(Ease.outStrong(duration: 0.18), value: selected)
+    let pages = shown
+    ScrollViewReader { proxy in
+      ScrollView(.vertical, showsIndicators: false) {
+        LazyVStack(spacing: Self.gap) {
+          ForEach(Array(pages.enumerated()), id: \.element.id) { at, s in
+            row(s, at: at)
+              // The carried page's own row only keeps its place; it's drawn under the finger.
+              .opacity(carries(s.id) ? 0.001 : 1)
+              .popover(isPresented: Binding(get: { menu == s.id }, set: { if !$0, menu == s.id { menu = nil } }), arrowEdge: .leading) { pageMenu(s) }
+              .id(s.id)
+          }
+          if actions != nil { addTile }
+        }
+        .padding(.leading, 6).padding(.trailing, 12).padding(.top, Self.top).padding(.bottom, 14)
+        .overlay(alignment: .topLeading) { floating(pages) }
+        .background(
+          PageHold(
+            page: { p in
+              guard held == nil, !HoldTracker.menuInTheWay else { return nil }
+              return place(at: p.y)
+            }, onTake: take, onMove: follow, onEnd: letGo, scrolls: { mode == .carrying && !landing }, besideButtons: true))
+      }
+      .onChange(of: count, initial: true) { _, n in
+        strip.sync(n)
+        if order != nil, order?.count != n { drop() }
+      }
+      // The page in view stays in view in the strip.
+      .onChange(of: current) { _, now in
+        guard held == nil, Date() > stillUntil else { return }
+        if let s = near(now) { withAnimation(Ease.outStrong(duration: 0.26)) { proxy.scrollTo(s, anchor: .top) } }
+      }
+      .onAppear { DispatchQueue.main.async { if let s = near(current) { proxy.scrollTo(s, anchor: .top) } } }
+    }
+    .onChange(of: menu) { _, now in HoldTracker.menu("strip", open: now != nil) }
+    .onChange(of: scenePhase) { _, phase in if phase != .active { finish() } }
+    .onDisappear {
+      // Closed, hidden or left while a page was still landing: it moves all the same.
+      finish()
+      HoldTracker.menu("strip", open: false)
+    }
+  }
+
+  private func near(_ page: Int) -> Int? {
+    let i = max(page - 1, 0)
+    return strip.slots.indices.contains(i) ? strip.slots[i].id : nil
+  }
+
+  private func row(_ s: StripPages.Slot, at: Int, lifted: Bool = false) -> some View {
+    StripPage(
+      slot: s, number: at + 1, height: rowHeight, selected: page(of: s.id) == current, ringed: menu == s.id, lifted: lifted, awake: awake, bridge: bridge
+    ) {
+      // The touch that ended a hold, or closed the menu, isn't a tap.
+      if HoldTracker.takeHold() || held != nil { return }
+      if let i = page(of: s.id) { onGo(i) }
+    }
+    .frame(height: rowHeight)
+  }
+
+  // ---- The hold and what comes of it
+
+  private func place(at y: CGFloat) -> Int? {
+    let i = Int(((y - Self.top) / step).rounded(.down))
+    guard y >= Self.top, strip.slots.indices.contains(i), y - Self.top - CGFloat(i) * step <= rowHeight else { return nil }
+    return i
+  }
+
+  private func carries(_ id: Int) -> Bool { held == id && mode == .carrying }
+
+  private func take(_ i: Int, at p: CGPoint, window: CGPoint) {
+    guard strip.slots.indices.contains(i) else { return }
+    HoldTracker.held = true
+    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    MenuSlide.shared.clear()
+    held = strip.slots[i].id
+    heldAt = window
+    mode = .waiting
+    mayChoose = false
+    landing = false
+    grab = p.y - Self.top - CGFloat(i) * step
+    fingerY = p.y
+    clears = actions != nil && bridge.coordinator?.canClear([i]) == true
+    menu = held
+  }
+
+  /// The finger moved: onto the menu it slides from row to row; up or down, it carries the page.
+  private func follow(_ p: CGPoint, _ w: CGPoint) {
+    guard let held, !landing else { return }
+    switch mode {
+    case .carrying:
+      fingerY = p.y
+      makeWay(held)
+    case .sliding:
+      MenuSlide.shared.slide(to: w)
+    case .waiting:
+      let gone = hypot(w.x - heldAt.x, w.y - heldAt.y) > 18
+      let onMenu = MenuSlide.shared.onMenu(w)
+      // A menu that opened under a still finger never chooses as it lifts.
+      if MenuSlide.shared.shown, !onMenu || gone { mayChoose = true }
+      if onMenu {
+        guard mayChoose else { return }
+        mode = .sliding
+        MenuSlide.shared.slide(to: w)
+      } else if gone, actions != nil, count > 1, w.x - heldAt.x <= abs(w.y - heldAt.y) * 0.7 {
+        // Sideways is on its way to the menu, which is beside the page.
+        menu = nil
+        fingerY = p.y
+        order = strip.slots.map(\.id)
+        mode = .carrying
+        makeWay(held)
       }
     }
+  }
+
+  private func makeWay(_ id: Int) {
+    guard var o = order, let from = o.firstIndex(of: id) else { return }
+    let middle = fingerY - grab + rowHeight / 2
+    let to = min(max(Int(((middle - Self.top) / step).rounded(.down)), 0), o.count - 1)
+    guard to != from else { return }
+    o.remove(at: from)
+    o.insert(id, at: to)
+    withAnimation(Ease.outStrong(duration: 0.22)) { order = o }
+  }
+
+  private func letGo(_ lifted: Bool) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { HoldTracker.held = false }
+    switch mode {
+    case .sliding:
+      if lifted { MenuSlide.shared.release() } else { MenuSlide.shared.clear() }
+      held = nil
+      mode = .waiting
+    case .waiting:
+      held = nil
+    case .carrying:
+      withAnimation(Ease.outStrong(duration: 0.22)) { landing = true }
+      Task { @MainActor in
+        // Laying the notebook out holds the screen still for a moment: once everything's at rest.
+        try? await Task.sleep(for: .milliseconds(340))
+        finish()
+      }
+    }
+  }
+
+  /// The carried page is in its place: now the notebook is laid out that way too. Once per drop.
+  private func finish() {
+    guard mode == .carrying, let id = held, let was = page(of: id), let o = order, o.count == strip.slots.count, let now = o.firstIndex(of: id) else { return drop() }
+    let pages = o.compactMap(page(of:))
+    stillUntil = Date().addingTimeInterval(0.6)
+    drop()
+    guard was != now, pages.count == count else { return }
+    bridge.coordinator?.rearrangePages(pages, stay: true)
+    actions?.onHint(L("page_n_moved_to_n", was + 1, now + 1))
+  }
+
+  private func drop() {
+    order = nil
+    held = nil
+    landing = false
+    mode = .waiting
+  }
+
+  /// The carried page, over the others: under the finger, then gliding into its place.
+  @ViewBuilder private func floating(_ pages: [StripPages.Slot]) -> some View {
+    if mode == .carrying, let held, let at = pages.firstIndex(where: { $0.id == held }) {
+      row(pages[at], at: at, lifted: !landing)
+        .padding(.leading, 6).padding(.trailing, 12)
+        .offset(y: landing ? Self.top + CGFloat(at) * step : fingerY - grab)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+  }
+
+  // ---- The menu
+
+  private func pageMenu(_ s: StripPages.Slot) -> some View {
+    /// The menu closes first; what's chosen may open a card of its own.
+    func item(_ icon: String, _ words: String, warning: Bool = false, enabled: Bool = true, _ act: @escaping (Int) -> Void) -> some View {
+      HoldMenuRow(icon: icon, label: L(words), warning: warning, enabled: enabled) {
+        menu = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { if let i = page(of: s.id) { act(i) } }
+      }
+    }
+    return HoldMenu {
+      item("plus.magnifyingglass", "look_closer", onLook)
+      if let actions {
+        item("doc.badge.plus", "add_a_page_after") { bridge.coordinator?.insertPage(after: $0) }
+        item("doc.on.doc", "duplicate") {
+          bridge.coordinator?.rearrangePages(Pages.withCopies(count, [$0]), stay: true)
+          actions.onHint(L("page_duplicated"))
+        }
+      }
+    } side: {
+      item("square.grid.2x2", "open_in_pages", onOpenInPages)
+      if let actions {
+        // A page with nothing added to it has nothing to clear: the row is there, faint.
+        item("eraser", "clear_page", enabled: clears, actions.onClear)
+        if count > 1 {
+          Rectangle().fill(c.line).frame(height: 1).padding(.horizontal, 8).padding(.vertical, 4)
+          item("trash", "delete_page", warning: true, actions.onDelete)
+        }
+      }
+    }
+    .environment(\.tali, c)
+    .environment(\.holdMenuRoom, menuRoom)
+  }
+
+  /// The room beside the strip, less the menu's arrow and margins.
+  private var menuRoom: CGFloat {
+    guard let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return 280 }
+    return max(w.bounds.width - w.safeAreaInsets.left - w.safeAreaInsets.right - width - 44, 180)
+  }
+
+  /// At the end, a page with a plus: a new page there.
+  private var addTile: some View {
+    Button {
+      if held == nil, !HoldTracker.takeHold() { bridge.coordinator?.insertPage(after: count - 1) }
+    } label: {
+      RoundedRectangle(cornerRadius: 8).strokeBorder(c.inkFaint.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+        .overlay(Image(systemName: "plus").font(.system(size: 20)).foregroundStyle(c.accent))
+        .contentShape(Rectangle())
+        .padding(.leading, StripPage.numberRoom)
+        .frame(height: rowHeight)
+    }
     .buttonStyle(StripPress())
-    .accessibilityLabel(L("look_at_page_n", index + 1))
-    .accessibilityIdentifier("strip-page-\(index)")
-    .onAppear { if picture == nil { picture = Self.cache.object(forKey: key) } }
-    .task(id: version) {
-      if let kept = Self.cache.object(forKey: key) {
-        picture = kept
+    .accessibilityLabel(L("add_a_page"))
+    .accessibilityIdentifier("strip-add")
+  }
+}
+
+private struct StripPage: View {
+  var slot: StripPages.Slot
+  var number: Int
+  var height: CGFloat
+  var selected: Bool
+  /// Its menu is open: outlined, so it's clear which page the menu is for.
+  var ringed: Bool
+  var lifted: Bool
+  var awake: Bool
+  var bridge: CanvasBridge
+  var action: () -> Void
+  @State private var picture: UIImage?
+  @Environment(\.tali) private var c
+
+  static let numberRoom: CGFloat = 30
+
+  private struct Wanted: Equatable {
+    var version: Int
+    var awake: Bool
+  }
+
+  var body: some View {
+    let on = selected || ringed || lifted
+    Button(action: action) {
+      HStack(alignment: .top, spacing: 0) {
+        Text("\(number)").font(TaliType.labelMedium).foregroundStyle(selected ? c.accent : c.inkFaint).lineLimit(1).minimumScaleFactor(0.7)
+          .frame(width: 24, alignment: .trailing).padding(.trailing, 6).padding(.top, 2)
+        Color.white
+          .overlay { if let shows = picture ?? bridge.strip.picture(slot.id) { Image(uiImage: shows).resizable().scaledToFill() } }
+          .frame(height: height)
+          .clipShape(RoundedRectangle(cornerRadius: 8))
+          .overlay(RoundedRectangle(cornerRadius: 8).stroke(on ? c.accent : c.line, lineWidth: ringed ? 3 : on ? 2.5 : 1))
+          // Only the page in view casts a soft shadow: one on every row was drawn off screen for each
+          // as the strip scrolled.
+          .shadow(color: c.accent.opacity(lifted ? 0.3 : selected ? 0.18 : 0), radius: lifted ? 14 : selected ? 6 : 0, y: 1)
+          .scaleEffect(lifted ? 1.04 : 1)
+          .animation(Ease.outStrong(duration: 0.18), value: on)
+      }
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(StripPress())
+    .accessibilityLabel(L("look_at_page_n", number))
+    .accessibilityIdentifier("strip-page-\(number - 1)")
+    .task(id: Wanted(version: slot.version, awake: awake)) {
+      let strip = bridge.strip
+      guard awake else { return }
+      if strip.isDrawn(slot) {
+        picture = strip.picture(slot.id)
         return
       }
       // Rows flying past in a fast scroll are gone before this: only the ones she stops on are drawn.
-      try? await Task.sleep(for: .milliseconds(90))
-      if Task.isCancelled { return }
-      if let made = bridge.pageImage(index, width: 240) {
-        Self.cache.setObject(made, forKey: key)
+      // A page being written on waits until she stops for a moment, so drawing it never holds up the pen.
+      try? await Task.sleep(for: .milliseconds(slot.soon || strip.picture(slot.id) == nil ? 90 : 1200))
+      guard !Task.isCancelled, let i = strip.slots.firstIndex(where: { $0.id == slot.id }) else { return }
+      if let made = bridge.pageImage(i, width: 240) {
+        strip.keep(made, for: slot)
         picture = made
       }
     }

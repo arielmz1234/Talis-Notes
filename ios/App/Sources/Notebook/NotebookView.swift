@@ -21,6 +21,8 @@ struct NotebookView: View {
     _customPaper = State(initialValue: notebook.customPaper)
     _dark = State(initialValue: notebook.dark)
     _endless = State(initialValue: notebook.pages == nil)
+    // Known from the start: the page strip opens or stays closed by it.
+    _pageCount = State(initialValue: max(notebook.pages ?? 1, 1))
   }
   @Environment(Library.self) private var lib
   @Environment(\.tali) private var c
@@ -102,6 +104,11 @@ struct NotebookView: View {
   @State private var hintTask: Task<Void, Never>?
   @State private var bridge = CanvasBridge()
   @State private var showPages = false
+  /// From the page strip: the page to pick as the pages open, the one looked at closely, and the ones asked about.
+  @State private var pickedPage: Int?
+  @State private var peekPage: Int?
+  @State private var clearingPage: Int?
+  @State private var deletingPage: Int?
   @State private var exporting = false
   /// The pages picked to export (nil: all), and whether they're being picked.
   @State private var exportOnly: Set<Int>?
@@ -125,10 +132,10 @@ struct NotebookView: View {
 
   /// The room the slide strip takes on the left (points), given to the canvas so pages fit beside it.
   @State private var stripRoom: CGFloat = 0
-  /// The strip of pages down the left on a PDF, slides or pictures, while looking and while writing
-  /// alike (the owner, 29 Nov 2026, as Android), unless the eye has hidden everything.
+  /// The strip of pages down the left of everything with pages, one page too, while looking and while
+  /// writing alike (the owner, 29 Nov and 22 Dec 2026, as Android), unless the eye has hidden everything.
   private var stripShown: Bool { !hidden && stripWanted }
-  private var stripWanted: Bool { notebook.kind != .notebook && notebook.pages != nil && pageCount >= 2 }
+  private var stripWanted: Bool { !endless }
 
   /// How wide the top row's parts are, to tell whether they fit on one line (see `oneRow`).
   @State private var rowWidths = RowWidths()
@@ -218,7 +225,18 @@ struct NotebookView: View {
           CameraReader(camera: camera) { page, _ in
             SlideStrip(
               count: pageCount, current: page, kind: notebook.kind, aspect: CGFloat(notebook.pageLayout.width / notebook.pageLayout.height),
-              phone: phoneRow, bridge: bridge, version: pageCount, onGo: { command = .goToPage($0) }, room: $stripRoom,
+              phone: phoneRow, bridge: bridge,
+              actions: viewing
+                ? nil
+                : StripActions(
+                  onClear: { i in withAnimation(Ease.outStrong(duration: 0.22)) { clearingPage = i } },
+                  onDelete: { i in withAnimation(Ease.outStrong(duration: 0.22)) { deletingPage = i } }, onHint: { show($0) }),
+              onLook: { i in withAnimation(Ease.outStrong(duration: 0.24)) { peekPage = i } },
+              onOpenInPages: { i in
+                pickedPage = i
+                withAnimation(Ease.outStrong(duration: 0.24)) { showPages = true }
+              },
+              onGo: { command = .goToPage($0) }, room: $stripRoom,
               onFrame: { stripBar.frames["strip"] = $0 }
             )
           }
@@ -407,20 +425,21 @@ struct NotebookView: View {
         viewerMenuLayer(top: 80 * k, room: geo.size.height - 80 * k - 12).zIndex(6)
         if showPages {
           ZStack {
-            c.scrim.ignoresSafeArea().onTapGesture { withAnimation(.easeOut(duration: 0.16)) { showPages = false } }
+            c.scrim.ignoresSafeArea().onTapGesture(perform: closePages)
             PagesOverview(
               count: pageCount, current: camera.page, aspect: CGFloat(notebook.pageLayout.width / notebook.pageLayout.height), bridge: bridge,
               onGo: { command = .goToPage($0) },
               onAdd: { command = .addPage },
               onRearrange: { order, message in
                 command = .rearrangePages(order)
-                show(message)
+                if !message.isEmpty { show(message) }
               },
-              onClose: { withAnimation(.easeOut(duration: 0.16)) { showPages = false } }
+              onClear: clearPages, startPicked: pickedPage, onClose: closePages
             )
           }
           .transition(.opacity)
         }
+        pageCards
         if let card = paperCard {
           DialogOverlay(onClose: closePaperCard) {
             switch card {
@@ -638,6 +657,63 @@ struct NotebookView: View {
   private func openPaperCard(_ card: PaperCard) {
     moreOpen = false
     withAnimation(Ease.outStrong(duration: 0.24)) { paperCard = card }
+  }
+
+  private func closePages() {
+    withAnimation(.easeOut(duration: 0.16)) { showPages = false }
+    pickedPage = nil
+  }
+
+  private func clearPages(_ which: Set<Int>) {
+    bridge.coordinator?.clearPages(which)
+    show(which.count == 1 ? L("page_cleared_undo_brings_it_back") : L("pages_cleared_undo_brings_them_back"))
+  }
+
+  /// What the page strip's menu opens: a page large over the notebook, and the questions before a page
+  /// is cleared or deleted.
+  @ViewBuilder private var pageCards: some View {
+    if let i = peekPage {
+      let close = { withAnimation(.easeOut(duration: 0.16)) { peekPage = nil } }
+      ZStack {
+        c.scrim.ignoresSafeArea().onTapGesture(perform: close)
+        PagePeek(
+          index: i, aspect: CGFloat(notebook.pageLayout.width / notebook.pageLayout.height), bridge: bridge,
+          onAddAfter: viewing ? nil : {
+            close()
+            bridge.coordinator?.insertPage(after: i)
+          },
+          onClear: viewing ? nil : { withAnimation(Ease.outStrong(duration: 0.22)) { clearingPage = i } },
+          onDelete: viewing || pageCount < 2 ? nil : { withAnimation(Ease.outStrong(duration: 0.22)) { deletingPage = i } },
+          onGo: {
+            close()
+            command = .goToPage(i)
+          })
+      }
+      .transition(.opacity)
+    }
+    if let i = clearingPage {
+      let close = { withAnimation(.easeOut(duration: 0.16)) { clearingPage = nil } }
+      DialogOverlay(onClose: close) {
+        ClearPagesCard(pages: [i], onClose: close) {
+          close()
+          withAnimation(.easeOut(duration: 0.16)) { peekPage = nil }
+          clearPages([i])
+        }
+      }
+      .transition(.opacity)
+    }
+    if let i = deletingPage {
+      let close = { withAnimation(.easeOut(duration: 0.16)) { deletingPage = nil } }
+      DialogOverlay(onClose: close) {
+        DeletePageCard(page: i, onClose: close) {
+          close()
+          withAnimation(.easeOut(duration: 0.16)) { peekPage = nil }
+          bridge.coordinator?.rearrangePages(Pages.withoutPages(pageCount, [i]), stay: true)
+          show(L("page_n_deleted_undo_brings_the", i + 1))
+        }
+      }
+      .transition(.opacity)
+    }
   }
 
   private func closePaperCard() { withAnimation(.easeOut(duration: 0.16)) { paperCard = nil } }

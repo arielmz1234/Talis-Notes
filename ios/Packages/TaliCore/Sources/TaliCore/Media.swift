@@ -30,6 +30,8 @@ public struct PictureRow: Sendable, Equatable {
   public var flipX = false
   public var flipY = false
   public var crop: Rect?
+  /// The group it's part of (see `ItemGroups`).
+  public var group: String?
 
   public init(id: String, z: Int64, file: String, rect: Rect, pdfPage: Bool = false, front: Bool = false, crop: Rect? = nil) {
     self.id = id
@@ -54,6 +56,7 @@ public struct PictureRow: Sendable, Equatable {
     flipX = b("flipX")
     flipY = b("flipY")
     crop = rectOf(o["crop"])
+    group = o["group"] as? String
   }
 
   /// The row Android's `ItemCodec` writes (values left at their defaults are left out, as kotlinx does).
@@ -66,6 +69,7 @@ public struct PictureRow: Sendable, Equatable {
     if flipX { o["flipX"] = true }
     if flipY { o["flipY"] = true }
     if let crop { o["crop"] = rectJSON(crop) }
+    if let group { o["group"] = group }
     let data = (try? JSONSerialization.data(withJSONObject: o)) ?? Data()
     return ItemRow(id: id, z: z, kind: Self.kind, pen: nil, color: 0, size: 0, payload: data, l: rect.left, t: rect.top, r: rect.right, b: rect.bottom)
   }

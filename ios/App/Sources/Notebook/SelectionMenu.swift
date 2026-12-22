@@ -3,7 +3,7 @@ import TaliCore
 
 /// The menu over what's picked up (Android's `SelectionMenu`). Folded it shows only the everyday
 /// actions: Crop first for a picture, Copy, Cut, Duplicate, Draw a box around it, Delete. The arrow
-/// adds the rest in the same row, right after itself: Colour, Thickness, to front, to back, the two
+/// adds the rest in the same row, right after itself: Group or Ungroup, Colour, Thickness, to front, to back, the two
 /// mirrors, lock or unlock, Edit text, Save as shape. The row scrolls sideways when the screen is
 /// too narrow for it. Colour and Thickness each open one drop-down under the row, as wide as it.
 struct SelectionMenu: View {
@@ -35,7 +35,7 @@ struct SelectionMenu: View {
   static func foldedWidth(_ info: SelectionInfo) -> CGFloat { CGFloat(info.croppable || info.functionId != nil || info.table != nil ? 6 : 5) * button + arrow }
 
   private static func restCount(_ info: SelectionInfo) -> Int {
-    5 + (!info.hasImage || info.count > 1 ? 1 : 0) + (info.lineSize != nil ? 1 : 0) + (info.textId != nil ? 1 : 0) + (info.hasDrawing ? 1 : 0)
+    5 + (info.grouped || info.groupable ? 1 : 0) + (!info.hasImage || info.count > 1 ? 1 : 0) + (info.lineSize != nil ? 1 : 0) + (info.textId != nil ? 1 : 0) + (info.hasDrawing ? 1 : 0)
   }
 
   /// How wide the menu shows its row: all of it, or as much as the screen has room for (it scrolls).
@@ -134,6 +134,12 @@ struct SelectionMenu: View {
   /// The rest of what the menu has, as plain buttons; colour and thickness each open their own row.
   private var rest: some View {
     HStack(spacing: 0) {
+      // Several things become one object; one that is gets taken apart.
+      if info.grouped {
+        drawnIcon(.ungroup, L("ungroup")) { onCommand(.ungroupSelection) }.accessibilityIdentifier("selection-ungroup")
+      } else if info.groupable {
+        drawnIcon(.group, L("group")) { onCommand(.groupSelection) }.accessibilityIdentifier("selection-group")
+      }
       if !info.hasImage || info.count > 1 { toggleIcon("paintpalette", L("colour"), .colour).accessibilityIdentifier("selection-colour") }
       if info.lineSize != nil { toggleIcon("lineweight", L("thickness"), .thickness).accessibilityIdentifier("selection-thickness") }
       // Material's flip-to-front and flip-to-back, as on Android.

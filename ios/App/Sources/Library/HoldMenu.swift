@@ -14,6 +14,13 @@ struct HoldMenu<Content: View, Side: View>: View {
   @Namespace private var glide
   /// A phone on its side: the menu goes in two columns side by side from the start.
   @Environment(\.verticalSizeClass) private var vertical
+  /// How wide it may be, when what it opens beside leaves less than the usual width.
+  @Environment(\.holdMenuRoom) private var room
+  private var oneWide: CGFloat { min(280, room) }
+  private var twoWide: (CGFloat, CGFloat) {
+    let half = (room - 33) / 2
+    return (min(240, half), min(272, half))
+  }
 
   init(@ViewBuilder content: () -> Content, @ViewBuilder side: () -> Side) {
     self.content = content()
@@ -32,13 +39,13 @@ struct HoldMenu<Content: View, Side: View>: View {
         wide(dense: false)
         wide(dense: true)
       }
-      column(dense: false).frame(width: 280)
+      column(dense: false).frame(width: oneWide)
       if Side.self != EmptyView.self {
         wide(dense: false)
         wide(dense: true)
       }
-      column(dense: true).frame(width: 280)
-      ScrollView { column(dense: true) }.frame(width: 280)
+      column(dense: true).frame(width: oneWide)
+      ScrollView { column(dense: true) }.frame(width: oneWide)
     }
     // The popover asks for the menu's size with no room given, so ViewThatFits answered with the one
     // column's width and then laid the two columns into it: the actions slid off the left and the
@@ -60,9 +67,9 @@ struct HoldMenu<Content: View, Side: View>: View {
 
   private func wide(dense: Bool) -> some View {
     HStack(alignment: .top, spacing: 8) {
-      VStack(alignment: .leading, spacing: 0) { content }.frame(width: 240)
+      VStack(alignment: .leading, spacing: 0) { content }.frame(width: twoWide.0)
       Rectangle().fill(c.line).frame(width: 1).padding(.vertical, 6)
-      VStack(alignment: .leading, spacing: 0) { side }.frame(width: 272)
+      VStack(alignment: .leading, spacing: 0) { side }.frame(width: twoWide.1)
     }
     .fixedSize(horizontal: false, vertical: true)
     .padding(.horizontal, 8).padding(.vertical, dense ? 4 : 8)
@@ -111,6 +118,7 @@ extension HoldMenu where Side == EmptyView {
 extension EnvironmentValues {
   /// A hold menu laid out tight to fit a short screen: its rows are lower.
   @Entry var holdMenuDense = false
+  @Entry var holdMenuRoom: CGFloat = 1000
 }
 
 /// Sliding along a hold menu with the finger still down from the hold, as iOS's own menus do: the
@@ -250,21 +258,26 @@ struct HoldMenuRow: View {
   var icon: String
   var label: String
   var warning = false
+  /// Off: the row is there, faint, and does nothing.
+  var enabled = true
   var action: () -> Void
   @Environment(\.tali) private var c
   @Environment(\.holdMenuDense) private var dense
 
   var body: some View {
+    if enabled { row.slideRow(label, action: action) } else { row.opacity(0.4).disabled(true) }
+  }
+
+  private var row: some View {
     Button(action: action) {
       HStack(spacing: 12) {
         Image(systemName: icon).font(.system(size: 16)).foregroundStyle(warning ? c.danger : c.inkMuted).frame(width: 20)
-        Text(label).font(TaliType.bodyMedium).foregroundStyle(warning ? c.danger : c.ink).lineLimit(1)
+        Text(label).font(TaliType.bodyMedium).foregroundStyle(warning ? c.danger : c.ink).lineLimit(1).minimumScaleFactor(0.75)
         Spacer(minLength: 0)
       }
       .padding(.horizontal, 8).frame(minHeight: dense ? 34 : 42).contentShape(Rectangle())
     }
     .buttonStyle(HoldRowButtonStyle())
-    .slideRow(label, action: action)
     .accessibilityLabel(label)
   }
 }

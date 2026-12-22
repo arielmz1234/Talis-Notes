@@ -12,8 +12,13 @@ public struct PagePull: Equatable, Sendable {
   /// Let go past this and a page is added.
   public static let adds: Float = 150
 
+  /// The same on a screen [height] tall: less on a phone held sideways, where the scroll view's
+  /// resistance made 150 take nearly the whole screen's height of finger (a tester's report, 22 Dec 2026).
+  public static func adds(screen height: Float) -> Float { min(adds, rest + height * 0.17) }
+
   public private(set) var pulling = false
   private var offset: Float = 0
+  private var needed: Float = PagePull.adds
 
   public init() {}
 
@@ -36,7 +41,8 @@ public struct PagePull: Equatable, Sendable {
   }
 
   /// Fingers landed with the screen reaching [below] past the last page.
-  public mutating func begin(below: Float, allowed: Bool = true) {
+  public mutating func begin(below: Float, allowed: Bool = true, screen height: Float = .infinity) {
+    needed = PagePull.adds(screen: height)
     pulling = allowed && below >= PagePull.rest - 4
     offset = pulling ? max(0, below - PagePull.rest) : 0
   }
@@ -52,7 +58,7 @@ public struct PagePull: Equatable, Sendable {
     let p = pull(below: below)
     guard p >= PagePull.rest + 6 else { return nil }
     let alpha = min(max((p - PagePull.rest - 6) / 40, 0), 1)
-    return p >= PagePull.adds ? .release(alpha: alpha) : .drag(alpha: alpha)
+    return p >= needed ? .release(alpha: alpha) : .drag(alpha: alpha)
   }
 
   /// The fingers left: far enough adds a page, otherwise it springs back.
@@ -61,6 +67,6 @@ public struct PagePull: Equatable, Sendable {
     guard pulling else { return .none }
     let p = pull(below: below)
     if p <= PagePull.rest + 1 { return .none }
-    return p >= PagePull.adds ? .addPage : .springBack
+    return p >= needed ? .addPage : .springBack
   }
 }

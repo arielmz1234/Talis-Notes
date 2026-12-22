@@ -48,4 +48,14 @@ struct PagePullTests {
     p.begin(below: 32, allowed: false)
     #expect(p.end(below: 200) == .none)
   }
+
+  @Test func aShortScreenNeedsAShorterPull() {
+    #expect(PagePull.adds(screen: 834) == PagePull.adds)
+    #expect(PagePull.adds(screen: 390) < 100)
+    var p = PagePull()
+    p.begin(below: PagePull.rest, screen: 390)
+    #expect(p.end(below: 105) == .addPage)
+    p.begin(below: PagePull.rest)
+    #expect(p.end(below: 105) == .springBack)
+  }
 }

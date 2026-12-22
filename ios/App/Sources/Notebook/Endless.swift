@@ -100,7 +100,7 @@ extension NoteCanvas.Coordinator {
 
   /// After a pinch on pages: glides back inside the scrollable area, as the scroll view's own pinch
   /// bounced back (zoomed out, the page centred; past the top or the end, back to it).
-  private func settleInside() {
+  func settleInside() {
     guard let canvas else { return }
     let inset = canvas.adjustedContentInset
     let minX = -inset.left, minY = -inset.top

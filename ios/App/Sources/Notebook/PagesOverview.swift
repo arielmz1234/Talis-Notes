@@ -11,6 +11,9 @@ final class CanvasBridge {
   /// Called once the pages have been laid out again: the voice memos beside them went with them.
   var memosMoved: () -> Void = {}
 
+  /// The page strip's pages, kept in step with whatever is done to the notebook's.
+  let strip = StripPages()
+
   func pageImage(_ i: Int, width: CGFloat) -> UIImage? { coordinator?.pageImage(i, width: width) }
 }
 
@@ -38,16 +41,68 @@ extension NoteCanvas.Coordinator {
   func deletePage(_ i: Int) { rearrangePages(Pages.withoutPages(pageCount, [i])) }
 
   /// Lays the pages out again as [order] (old page numbers, top to bottom) with everything on them
-  /// (Android's `rearrangePages`): a page left out is deleted, one listed twice is copied. One undo step.
-  func rearrangePages(_ order: [Int]) {
+  /// (Android's `rearrangePages`): a page left out is deleted, one listed twice is copied, and
+  /// `Pages.blank` is a new empty one. One undo step. With [stay] (the page strip) what's on screen
+  /// stays where it is, though its page may have another number now.
+  func rearrangePages(_ order: [Int], stay: Bool = false) {
+    finishText()
     saveNow()
+    let here = pageInView
+    let down = stay ? order.firstIndex(of: here).map { $0 - here } ?? 0 : 0
     let before = (try? parent.db.items(of: parent.notebook.id)) ?? []
     var z = before.map(\.z).max() ?? 0
     let plan = layout.rearranged(before, count: pageCount, order: order, newId: { newId() }, nextZ: &z)
     let kept = Set(before.map(\.id))
+    parent.bridge?.strip.rearrange(order)
+    // The page as it was stays up, moved with what's in view, until it's drawn afresh.
+    if down != 0 { pages?.tiles.reset(shift: CGVector(dx: 0, dy: CGFloat(Float(down) * layout.pitch))) }
     replaceRows(
       remove: plan.removed, put: plan.written, count: plan.count,
       back: (remove: plan.written.map(\.id).filter { !kept.contains($0) }, put: before, count: pageCount))
+    if down != 0, let canvas {
+      canvas.setContentOffset(CGPoint(x: canvas.contentOffset.x, y: canvas.contentOffset.y + CGFloat(Float(down) * layout.pitch) * canvas.zoomScale), animated: false)
+    }
+    settleInside()
+  }
+
+  /// A new empty page straight after page [i], with the notebook's own paper and size; [go]: shown.
+  func insertPage(after i: Int, go: Bool = true) {
+    guard paged else { return }
+    rearrangePages(Pages.withBlank(pageCount, after: min(max(i, 0), pageCount - 1)), stay: !go)
+    if go { goToPage(i + 1) }
+  }
+
+  /// What was added to [which] pages: everything but a PDF's own page and voice memos (the owner:
+  /// she deletes those herself).
+  private func added(to which: Set<Int>) -> [PageItem] {
+    guard paged else { return [] }
+    return pageItems.filter { item in
+      item.picture?.pdfPage != true && which.contains(min(max(layout.indexAt(item.bounds.center.y), 0), pageCount - 1))
+    }
+  }
+
+  func canClear(_ which: Set<Int>) -> Bool { !added(to: which).isEmpty }
+
+  /// Takes off everything added to [which] pages; a PDF page or slide stays, and so do voice memos. One undo step.
+  func clearPages(_ which: Set<Int>) {
+    finishText()
+    let gone = added(to: which)
+    clearSelection()
+    commit(remove: gone, add: [])
+    parent.bridge?.strip.redrawAll()
+  }
+
+  /// The page in the middle of the screen, and all those showing.
+  var pageInView: Int {
+    guard let canvas else { return 0 }
+    return min(max(layout.indexAt(Float((canvas.contentOffset.y + canvas.bounds.height / 2) / max(canvas.zoomScale, 0.01))), 0), max(pageCount - 1, 0))
+  }
+
+  var pagesInView: ClosedRange<Int> {
+    guard let canvas, paged else { return 0...0 }
+    let z = max(canvas.zoomScale, 0.01), last = max(pageCount - 1, 0)
+    let first = min(max(layout.indexAt(Float(canvas.contentOffset.y / z)), 0), last)
+    return first...max(first, min(layout.indexAt(Float((canvas.contentOffset.y + canvas.bounds.height) / z)), last))
   }
 
   private func replaceRows(remove: [String], put: [ItemRow], count: Int, back: (remove: [String], put: [ItemRow], count: Int)) {
@@ -63,6 +118,7 @@ extension NoteCanvas.Coordinator {
     touch()
     parent.bridge?.memosMoved()
     parent.bridge?.pagesChanged()
+    parent.bridge?.strip.redrawAll()
   }
 }
 
@@ -80,10 +136,17 @@ struct PagesOverview: View {
   var onAdd: () -> Void
   /// The pages laid out again (old page numbers, top to bottom), and what to tell her.
   var onRearrange: ([Int], String) -> Void
+  /// Takes everything added off these pages.
+  var onClear: (Set<Int>) -> Void
+  /// The page already picked as it opens (from the page strip).
+  var startPicked: Int? = nil
   var onClose: () -> Void
   @Environment(\.tali) private var c
   @Environment(\.scenePhase) private var scenePhase
   @State private var peek: Int?
+  /// The pages being asked about before they're cleared, and whether the picked ones have anything to clear.
+  @State private var clearing: Set<Int>?
+  @State private var clears = false
   @State private var confirming: Int?
   /// Pages picked to duplicate or delete; nil when not picking.
   @State private var picked: Set<Int>?
@@ -124,6 +187,7 @@ struct PagesOverview: View {
     ZStack {
       VStack(alignment: .leading, spacing: 14) {
         header
+        ScrollViewReader { proxy in
         ScrollView {
           // 132 across, as on Android; on a narrow phone (an iPhone SE, 375) a little less, so two
           // columns still fit and a page isn't one giant tile.
@@ -160,10 +224,17 @@ struct PagesOverview: View {
           .background(
             PageHold(
               page: { p in landing == nil ? frames.first { $0.value.contains(p) }?.key : nil },
-              onTake: { i, p in if held == nil { take(i, at: p) } }, onMove: follow, onEnd: letGo)
+              onTake: { i, p, _ in if held == nil { take(i, at: p) } }, onMove: { p, _ in follow(p) }, onEnd: { _ in letGo() })
           )
           .coordinateSpace(name: "pages-grid")
           .onPreferenceChange(PageFrames.self) { frames = $0 }
+        }
+        .onAppear {
+          // Opened from a page in the strip: that one is picked, and in sight.
+          guard let i = startPicked else { return }
+          picked = [i]
+          DispatchQueue.main.async { proxy.scrollTo(i, anchor: .center) }
+        }
         }
       }
       .padding(24)
@@ -175,23 +246,29 @@ struct PagesOverview: View {
       if let i = peek {
         c.scrim.ignoresSafeArea().onTapGesture { withAnimation(.easeOut(duration: 0.16)) { peek = nil } }
         PagePeek(
-          index: i, aspect: aspect, bridge: bridge, single: count == 1,
+          index: i, aspect: aspect, bridge: bridge,
+          onAddAfter: {
+            withAnimation(.easeOut(duration: 0.16)) { peek = nil }
+            relay(Pages.withBlank(count, after: i), "")
+          },
+          onClear: { askToClear([i]) },
+          onDelete: count > 1 ? { withAnimation(Ease.outStrong(duration: 0.22)) { confirming = i } } : nil,
           onGo: {
             onGo(i)
             onClose()
-          },
-          onDelete: { withAnimation(Ease.outStrong(duration: 0.22)) { confirming = i } }
+          }
         )
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
       }
       // Our own card, as on Android, not iOS's pop-over (the owner, 3 Dec 2026). No tint of its own:
       // the overview's stays as it is.
-      if confirming != nil || deletingPicked {
+      if confirming != nil || deletingPicked || clearing != nil {
         DialogOverlay(dim: false, onClose: closeConfirm) { confirmCard }
           .zIndex(5)
       }
     }
     .puffLayerHost()
+    .onChange(of: picked, initial: true) { _, now in clears = now.map { bridge.coordinator?.canClear($0) == true } ?? false }
     .onChange(of: count) { _, _ in
       landing?.done = true
       landing = nil
@@ -217,17 +294,22 @@ struct PagesOverview: View {
     withAnimation(.easeOut(duration: 0.16)) {
       confirming = nil
       deletingPicked = false
+      clearing = nil
     }
   }
 
   /// Are you sure? for the page being looked at, or for the pages picked.
   @ViewBuilder private var confirmCard: some View {
-    if let i = confirming {
-      ConfirmCard(
-        title: count == 1 ? L("clear_this_page") : L("delete_page_n", i + 1),
-        message: count == 1 ? L("everything_on_it_is_removed_undo") : L("the_page_and_everything_on_it"),
-        confirm: count == 1 ? L("clear_page") : L("delete_page"), destructive: true, onClose: closeConfirm
-      ) {
+    if let which = clearing {
+      ClearPagesCard(pages: which, onClose: closeConfirm) {
+        closeConfirm()
+        withAnimation(.easeOut(duration: 0.16)) { peek = nil }
+        picked = nil
+        onClear(which)
+        version += 1
+      }
+    } else if let i = confirming {
+      DeletePageCard(page: i, onClose: closeConfirm) {
         closeConfirm()
         puffAway([i], L("page_n_deleted_undo_brings_the", i + 1))
       }
@@ -254,24 +336,19 @@ struct PagesOverview: View {
   /// The title beside its buttons; on a phone, the buttons under it.
   private var header: some View {
     ViewThatFits(in: .horizontal) {
-      HStack(alignment: .center) {
-        heading(stacked: false)
-        Spacer(minLength: 12)
-        actions
-      }
+      wideHeader(countInTitle: false)
+      wideHeader(countInTitle: true)
       // Always as tall, so a page held to pick it stays under the finger.
       VStack(alignment: .leading, spacing: 10) {
-        heading(stacked: true)
+        heading(countInTitle: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          // Beside how many are picked: all or none, and Done.
+          .overlay(alignment: .trailing) { if let chosen = picked { pickEnds(chosen).padding(.leading, 118).transition(.opacity) } }
         Group {
           if let chosen = picked {
-            // One line, whatever the language: where the words don't fit, Select all is an icon.
-            ViewThatFits(in: .horizontal) {
-              pickLine(chosen, words: true)
-              pickLine(chosen, words: false)
-            }
-            .transition(.opacity)
+            namedTools(chosen).transition(.opacity)
           } else {
-            actions.frame(maxWidth: .infinity, alignment: .trailing)
+            actions(counted: false).frame(maxWidth: .infinity, alignment: .trailing)
           }
         }
         .frame(height: 48)
@@ -280,48 +357,59 @@ struct PagesOverview: View {
     .animation(Ease.outStrong(duration: 0.22), value: picked != nil)
   }
 
-  /// With the buttons under it, how many are picked takes the hint's place.
-  private func heading(stacked: Bool) -> some View {
+  private func wideHeader(countInTitle: Bool) -> some View {
+    HStack(alignment: .center) {
+      heading(countInTitle: countInTitle)
+      Spacer(minLength: 12)
+      actions(counted: !countInTitle)
+    }
+  }
+
+  /// Where the buttons leave no room for it, how many are picked takes the hint's place.
+  private func heading(countInTitle: Bool) -> some View {
     let hint = (count == 1 ? L("t_1_page") : L("n_pages", count)) + L("tap_a_page_to_look_closer")
     return VStack(alignment: .leading, spacing: 2) {
       Text(L("pages")).font(TaliType.titleLarge).foregroundStyle(c.ink)
-      if stacked, let n = picked?.count {
-        Text(hint).font(TaliType.bodyMedium).hidden()
-          .overlay(alignment: .topLeading) { Text(n == 1 ? L("t_1_selected") : L("n_selected", n)).font(TaliType.labelLarge).foregroundStyle(c.ink).fixedSize() }
+      if countInTitle, let n = picked?.count {
+        Text(n == 1 ? L("t_1_selected") : L("n_selected", n)).font(TaliType.bodyMedium.weight(.semibold)).foregroundStyle(c.ink).fixedSize()
       } else {
         Text(picked != nil ? L("tap_pages_to_pick_them") : hint).font(TaliType.bodyMedium).foregroundStyle(c.inkMuted)
       }
     }
   }
 
-  private func pickLine(_ chosen: Set<Int>, words: Bool) -> some View {
+  /// Select all or none, and Done, in words; where the longer words don't fit, "All" and "None".
+  private func pickEnds(_ chosen: Set<Int>) -> some View {
     let all = chosen.count == count
-    let pick = { picked = all ? [] : Set(0..<count) }
-    return HStack(spacing: 8) {
-      if words {
-        Button(action: pick) {
+    func ends(_ every: String, _ none: String) -> some View {
+      HStack(spacing: 8) {
+        Button { picked = all ? [] : Set(0..<count) } label: {
           // As wide as the longer of its two words, so nothing moves as it changes.
           ZStack {
-            Text(L("select_all")).hidden()
-            Text(L("select_none")).hidden()
-            Text(all ? L("select_none") : L("select_all"))
+            Text(every).hidden()
+            Text(none).hidden()
+            Text(all ? none : every)
           }
         }
-        .buttonStyle(QuietButtonStyle(side: 10))
-      } else {
-        ToolIcon(system: all ? "circle.dashed" : "checkmark.circle", label: all ? L("select_none") : L("select_all"), action: pick)
-          .background(RoundedRectangle(cornerRadius: 14).fill(c.accentSoft))
+        .buttonStyle(QuietButtonStyle(side: 12)).fixedSize()
+        .accessibilityLabel(all ? L("select_none") : L("select_all"))
+        Button(L("done")) { picked = nil }.buttonStyle(PrimaryButtonStyle(side: 14)).fixedSize()
       }
-      Spacer(minLength: 0)
-      pickedTools(chosen).environment(\.toolButtonSize, 38)
-      Button(L("done")) { picked = nil }.buttonStyle(PrimaryButtonStyle(side: 14)).fixedSize()
+    }
+    return ViewThatFits(in: .horizontal) {
+      ends(L("select_all"), L("select_none"))
+      ends(L("all_short"), L("none_short"))
     }
   }
 
-  @ViewBuilder private var actions: some View {
+  @ViewBuilder private func actions(counted: Bool) -> some View {
     if let chosen = picked {
       HStack(spacing: 10) {
-        pickedCount(chosen)
+        if counted {
+          Text(chosen.count == 1 ? L("t_1_selected") : L("n_selected", chosen.count)).font(TaliType.titleMedium).foregroundStyle(c.ink).fixedSize()
+        }
+        Button(chosen.count == count ? L("select_none") : L("select_all")) { picked = chosen.count == count ? [] : Set(0..<count) }
+          .buttonStyle(QuietButtonStyle()).fixedSize()
         pickedTools(chosen)
         Button(L("done")) { picked = nil }.buttonStyle(PrimaryButtonStyle()).fixedSize()
       }
@@ -335,24 +423,45 @@ struct PagesOverview: View {
     }
   }
 
-  private func pickedCount(_ chosen: Set<Int>) -> some View {
-    HStack(spacing: 10) {
-      Text(chosen.count == 1 ? L("t_1_selected") : L("n_selected", chosen.count)).font(TaliType.titleMedium).foregroundStyle(c.ink).fixedSize()
-      Button(chosen.count == count ? L("select_none") : L("select_all")) { picked = chosen.count == count ? [] : Set(0..<count) }
-        .buttonStyle(QuietButtonStyle()).fixedSize()
-    }
+  // ---- What can be done to the pages picked
+
+  private func addAfter(_ chosen: Set<Int>) {
+    guard let i = chosen.first else { return }
+    picked = nil
+    relay(Pages.withBlank(count, after: i), "")
   }
 
+  private func duplicate(_ chosen: Set<Int>) {
+    picked = nil
+    relay(Pages.withCopies(count, chosen), chosen.count == 1 ? L("page_duplicated") : L("n_pages_duplicated", chosen.count))
+  }
+
+  private func askToClear(_ chosen: Set<Int>) { withAnimation(Ease.outStrong(duration: 0.22)) { clearing = chosen } }
+  private func askToDelete() { withAnimation(Ease.outStrong(duration: 0.22)) { deletingPicked = true } }
+
+  /// Add after only while one page is picked; the only page can be cleared, not deleted.
   private func pickedTools(_ chosen: Set<Int>) -> some View {
     HStack(spacing: 0) {
-      ToolIcon(system: "doc.on.doc", label: L("duplicate"), enabled: !chosen.isEmpty) {
-        picked = nil
-        onRearrange(Pages.withCopies(count, chosen), chosen.count == 1 ? L("page_duplicated") : L("n_pages_duplicated", chosen.count))
-      }
-      ToolIcon(system: "trash", label: L("delete"), enabled: !chosen.isEmpty) { withAnimation(Ease.outStrong(duration: 0.22)) { deletingPicked = true } }
+      if chosen.count == 1 { ToolIcon(system: "doc.badge.plus", label: L("add_a_page_after")) { addAfter(chosen) } }
+      ToolIcon(system: "doc.on.doc", label: L("duplicate"), enabled: !chosen.isEmpty) { duplicate(chosen) }
+      ToolIcon(system: "eraser", label: L("clear_page"), enabled: clears) { askToClear(chosen) }
+      if count > 1 { ToolIcon(system: "trash", label: L("delete"), enabled: !chosen.isEmpty, action: askToDelete) }
     }
     .padding(.horizontal, 4)
     .frame(minHeight: 44)
+    .background(RoundedRectangle(cornerRadius: 16).fill(c.sunken.opacity(0.7)))
+  }
+
+  /// The same on a phone: a line of their own, each with its name under it.
+  private func namedTools(_ chosen: Set<Int>) -> some View {
+    HStack(spacing: 0) {
+      if chosen.count == 1 { NamedTool(icon: "doc.badge.plus", label: L("add_after"), says: L("add_a_page_after")) { addAfter(chosen) } }
+      NamedTool(icon: "doc.on.doc", label: L("duplicate"), enabled: !chosen.isEmpty) { duplicate(chosen) }
+      NamedTool(icon: "eraser", label: L("clear_short"), says: L("clear_page"), enabled: clears) { askToClear(chosen) }
+      if count > 1 { NamedTool(icon: "trash", label: L("delete"), enabled: !chosen.isEmpty, warning: true, action: askToDelete) }
+    }
+    .padding(.horizontal, 4)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(RoundedRectangle(cornerRadius: 16).fill(c.sunken.opacity(0.7)))
   }
 
@@ -662,14 +771,18 @@ private struct PageTile: View {
   }
 }
 
-/// One page large over the dimmed overview, with Delete and Go to page above it.
-private struct PagePeek: View {
+/// One page large over the dimmed overview (or, from the page strip, over the notebook), with what can
+/// be done to it above it; only Go to page while just looking.
+struct PagePeek: View {
   var index: Int
   var aspect: CGFloat
   var bridge: CanvasBridge
-  var single: Bool
+  var onAddAfter: (() -> Void)?
+  var onClear: (() -> Void)?
+  /// Nil for the only page.
+  var onDelete: (() -> Void)?
   var onGo: () -> Void
-  var onDelete: () -> Void
+  @State private var clears = false
   @Environment(\.tali) private var c
   @State private var image: UIImage?
 
@@ -680,7 +793,9 @@ private struct PagePeek: View {
         HStack {
           Text(L("page_n", index + 1)).font(TaliType.titleMedium).foregroundStyle(c.inkFaint)
           Spacer()
-          round("trash", single ? L("clear_page") : L("delete_page"), c.danger, onDelete)
+          if let onAddAfter { round("doc.badge.plus", L("add_a_page_after"), c.accent, onAddAfter) }
+          if let onClear, clears { round("eraser", L("clear_page"), c.accent, onClear) }
+          if let onDelete { round("trash", L("delete_page"), c.danger, onDelete) }
           round("arrow.up.right", L("go_to_page"), c.accent, onGo)
         }
         Color.white
@@ -692,7 +807,10 @@ private struct PagePeek: View {
       .frame(width: w)
       .frame(width: geo.size.width, height: geo.size.height)
     }
-    .task { image = bridge.pageImage(index, width: 1100) }
+    .task {
+      clears = bridge.coordinator?.canClear([index]) == true
+      image = bridge.pageImage(index, width: 1100)
+    }
   }
 
   private func round(_ icon: String, _ label: String, _ tint: Color, _ action: @escaping () -> Void) -> some View {
@@ -705,27 +823,90 @@ private struct PagePeek: View {
   }
 }
 
+/// Are you sure? before a page is deleted, or pages are cleared: from the pages and from the strip.
+struct DeletePageCard: View {
+  var page: Int
+  var onClose: () -> Void
+  var onConfirm: () -> Void
+
+  var body: some View {
+    ConfirmCard(
+      title: L("delete_page_n", page + 1), message: L("the_page_and_everything_on_it"), confirm: L("delete_page"), destructive: true, onClose: onClose, onConfirm: onConfirm)
+  }
+}
+
+struct ClearPagesCard: View {
+  var pages: Set<Int>
+  var onClose: () -> Void
+  var onConfirm: () -> Void
+
+  var body: some View {
+    let one = pages.count == 1
+    ConfirmCard(
+      title: one ? L("clear_this_page") : L("clear_n_pages", pages.count), message: L("everything_you_added_is_removed"), confirm: one ? L("clear_page") : L("clear_pages"),
+      destructive: true, onClose: onClose, onConfirm: onConfirm)
+  }
+}
+
+/// A button on the phone's line of page tools: its icon with its name under it.
+private struct NamedTool: View {
+  var icon: String
+  var label: String
+  /// What it's called out loud, when the name on it is a short one.
+  var says: String? = nil
+  var enabled = true
+  var warning = false
+  var action: () -> Void
+  @Environment(\.tali) private var c
+
+  var body: some View {
+    Button(action: action) {
+      VStack(spacing: 3) {
+        Image(systemName: icon).font(.system(size: 16)).frame(height: 20)
+        Text(label).font(TaliType.labelSmall).lineLimit(1).minimumScaleFactor(0.7)
+      }
+      .foregroundStyle(warning ? c.danger : c.inkMuted)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(PressStyle())
+    .opacity(enabled ? 1 : 0.4)
+    .disabled(!enabled)
+    .accessibilityLabel(says ?? label)
+  }
+}
+
 /// The pages' hold, one for the whole grid, on the scroll view itself: scrolling wins as soon as the
 /// finger really moves, and waits once a page is held. SwiftUI's own (a hold then a drag on every
 /// page) kept the scroll view from scrolling at all, now and then, until something on the card
 /// changed (the owner, 5 Dec 2026).
-private struct PageHold: UIViewRepresentable {
+struct PageHold: UIViewRepresentable {
   /// The page under a point of the grid, if it can be held.
   var page: (CGPoint) -> Int?
-  var onTake: (Int, CGPoint) -> Void
-  var onMove: (CGPoint) -> Void
-  var onEnd: () -> Void
+  /// The finger's place in the pages, and in the window.
+  var onTake: (Int, CGPoint, CGPoint) -> Void
+  var onMove: (CGPoint, CGPoint) -> Void
+  /// The finger lifted (false: something took it away).
+  var onEnd: (Bool) -> Void
+  /// Whether the pages scroll with the finger near their top or bottom now.
+  var scrolls: () -> Bool = { true }
+  /// The pages are buttons: a button's own touch kept the hold from ever starting, so it runs beside
+  /// it (the button drops the tap that ends a hold, `HoldTracker`), and the list is told to let go.
+  var besideButtons = false
 
   func makeUIView(context: Context) -> Probe { Probe() }
 
-  func updateUIView(_ v: Probe, context: Context) { v.hold = self }
+  func updateUIView(_ v: Probe, context: Context) {
+    v.hold = self
+    v.press.cancelsTouchesInView = !besideButtons
+  }
 
   static func dismantleUIView(_ v: Probe, coordinator: ()) { v.leave() }
 
   final class Probe: UIView, UIGestureRecognizerDelegate {
     var hold: PageHold?
     private weak var scroll: UIScrollView?
-    private lazy var press: UILongPressGestureRecognizer = {
+    lazy var press: UILongPressGestureRecognizer = {
       let g = UILongPressGestureRecognizer(target: self, action: #selector(held(_:)))
       g.minimumPressDuration = 0.4
       g.delegate = self
@@ -769,20 +950,29 @@ private struct PageHold: UIViewRepresentable {
       g !== press || hold?.page(g.location(in: self)) != nil
     }
 
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+      g === press && hold?.besideButtons == true && other !== scroll?.panGestureRecognizer
+    }
+
     @objc private func held(_ g: UILongPressGestureRecognizer) {
       let p = g.location(in: self)
       switch g.state {
       case .began:
         if let i = hold?.page(p) {
-          hold?.onTake(i, p)
+          // The finger is the page's now: the list doesn't scroll under it.
+          if hold?.besideButtons == true, let pan = scroll?.panGestureRecognizer {
+            pan.isEnabled = false
+            pan.isEnabled = true
+          }
+          hold?.onTake(i, p, g.location(in: window))
           startScrolling(from: g.location(in: nil))
         }
       case .changed:
         if !moved, let s = startedAt, hypot(g.location(in: nil).x - s.x, g.location(in: nil).y - s.y) >= 12 { moved = true }
-        hold?.onMove(p)
+        hold?.onMove(p, g.location(in: window))
       case .ended, .cancelled, .failed:
         stopScrolling()
-        hold?.onEnd()
+        hold?.onEnd(g.state == .ended)
       default: break
       }
     }
@@ -814,7 +1004,7 @@ private struct PageHold: UIViewRepresentable {
     @objc private func tick(_ l: CADisplayLink) {
       guard let list = scroll, press.state == .began || press.state == .changed else { return stopScrolling() }
       defer { lastTick = l.timestamp }
-      guard moved, lastTick > 0 else { return }
+      guard moved, lastTick > 0, hold?.scrolls() == true else { return }
       let y = press.location(in: list).y - list.contentOffset.y
       let speed = EdgeScroll.pages(at: Float(y), height: Float(list.bounds.height))
       guard speed != 0 else { return }
@@ -825,7 +1015,7 @@ private struct PageHold: UIViewRepresentable {
       guard abs(to - list.contentOffset.y) > 0.01 else { return }
       list.contentOffset.y = to
       // The page stays under the finger as the grid moves, and the others make way under it.
-      hold?.onMove(press.location(in: self))
+      hold?.onMove(press.location(in: self), press.location(in: window))
     }
   }
 }

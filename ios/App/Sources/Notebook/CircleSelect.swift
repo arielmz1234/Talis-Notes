@@ -100,7 +100,7 @@ extension NoteCanvas.Coordinator {
       guard !item.locked || pickLocked, LassoSettings.hits(item.pen), item.bounds.intersects(area) else { return false }
       return Self.lassoTouches(item, loop)
     }
-    return withFills(touched.map(\.id))
+    return whole(touched.map(\.id))
   }
 
   /// Held long enough: the loop's ink and the press go, and what it goes round is picked up.

@@ -575,6 +575,47 @@
         }
       }
     },
+    "add_a_page_after": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a page after"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir una página después"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter une page après"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar uma página depois"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة صفحة بعدها"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הוספת עמוד אחריו"
+          }
+        }
+      }
+    },
     "add_a_pen": {
       "extractionState": "manual",
       "localizations": {
@@ -653,6 +694,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "הוספת שורה"
+          }
+        }
+      }
+    },
+    "add_after": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add after"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة بعدها"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הוספה אחריו"
           }
         }
       }
@@ -1473,6 +1555,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "כל העמודים"
+          }
+        }
+      }
+    },
+    "all_short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكل"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הכול"
           }
         }
       }
@@ -4798,6 +4921,47 @@
         }
       }
     },
+    "clear_n_pages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear %1$@ pages?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Vaciar %1$@ páginas?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vider %1$@ pages ?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpar %1$@ páginas?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مسح %1$@ صفحات؟"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "לנקות %1$@ עמודים?"
+          }
+        }
+      }
+    },
     "clear_page": {
       "extractionState": "manual",
       "localizations": {
@@ -4917,6 +5081,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "ניקוי החיפוש"
+          }
+        }
+      }
+    },
+    "clear_short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaciar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vider"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مسح"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ניקוי"
           }
         }
       }
@@ -9314,37 +9519,78 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Everything on them is removed and one empty page stays. Undo brings it back."
+            "value": "Everything on them is removed and one empty page stays, with your voice memos beside it. Undo brings it back."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se quita todo lo que hay en ellas y queda una página vacía. Deshacer lo recupera."
+            "value": "Se quita todo lo que hay en ellas y queda una página vacía, con tus notas de voz al lado. Deshacer lo recupera."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tout ce qu'elles contiennent est retiré et il reste une page vide. Annuler le fait revenir."
+            "value": "Tout ce qu'elles contiennent est retiré et une page vide reste, avec tes mémos vocaux à côté. Annuler le fait revenir."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tudo o que há nelas é removido e fica uma página vazia. Desfazer traz de volta."
+            "value": "Tudo o que há nelas é removido e fica uma página vazia, com as notas de voz ao lado. Desfazer traz de volta."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يُزال كل ما عليها وتبقى صفحة فارغة واحدة. التراجع يعيده."
+            "value": "يُزال كل ما فيها وتبقى صفحة واحدة فارغة وبجانبها مذكراتك الصوتية. التراجع يعيده."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "כל מה שעליהם יימחק ויישאר עמוד ריק אחד. ביטול הפעולה מחזיר אותם."
+            "value": "כל מה שעליהם יימחק ויישאר עמוד ריק אחד, וההקלטות לידו. ביטול הפעולה מחזיר הכול."
+          }
+        }
+      }
+    },
+    "everything_you_added_is_removed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything you added to it is removed: writing, shapes and pictures. A PDF page or slide stays, and so do voice memos. Undo brings it back."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se quita todo lo que añadiste: escritura, formas e imágenes. La página del PDF o la diapositiva se queda, y también las notas de voz. Deshacer lo recupera."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout ce que tu as ajouté est retiré : écriture, formes et images. La page du PDF ou la diapositive reste, les mémos vocaux aussi. Annuler le fait revenir."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo o que você adicionou é removido: escrita, formas e imagens. A página do PDF ou o slide fica, e as notas de voz também. Desfazer traz de volta."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُزال كل ما أضفته: الكتابة والأشكال والصور. تبقى صفحة PDF أو الشريحة، وكذلك المذكرات الصوتية. التراجع يعيده."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כל מה שהוספת יימחק: כתב, צורות ותמונות. עמוד ה-PDF או השקופית נשארים, וגם ההקלטות. ביטול הפעולה מחזיר הכול."
           }
         }
       }
@@ -13285,6 +13531,88 @@
         }
       }
     },
+    "group": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agrupar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grouper"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agrupar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تجميع"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "קיבוץ"
+          }
+        }
+      }
+    },
+    "grouped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grouped — it moves as one now"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agrupado: ahora se mueve como uno"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Groupé — tout bouge ensemble maintenant"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agrupado — agora se move como um só"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم التجميع — يتحرك الآن كعنصر واحد"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "קובץ — עכשיו הכול זז יחד"
+          }
+        }
+      }
+    },
     "heavy": {
       "extractionState": "manual",
       "localizations": {
@@ -15946,6 +16274,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "שחור-לבן"
+          }
+        }
+      }
+    },
+    "look_closer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista previa"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aperçu"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualizar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "معاينة"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "תצוגה מקדימה"
           }
         }
       }
@@ -19107,6 +19476,47 @@
         }
       }
     },
+    "none_short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا شيء"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כלום"
+          }
+        }
+      }
+    },
     "normal": {
       "extractionState": "manual",
       "localizations": {
@@ -19968,6 +20378,47 @@
         }
       }
     },
+    "open_in_pages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in Pages"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir en Páginas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir dans Pages"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir em Páginas"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح في الصفحات"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "פתיחה בעמודים"
+          }
+        }
+      }
+    },
     "open_n": {
       "extractionState": "manual",
       "localizations": {
@@ -20333,6 +20784,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "צבע קו מתאר"
+          }
+        }
+      }
+    },
+    "page_cleared_undo_brings_it_back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page cleared — undo brings it back"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Página vaciada: deshacer la recupera"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page vidée — annuler la fait revenir"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Página limpa — desfazer traz de volta"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم مسح الصفحة — التراجع يعيدها"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "העמוד נוקה — ביטול הפעולה מחזיר אותו"
           }
         }
       }
@@ -37799,6 +38291,88 @@
           "stringUnit": {
             "state": "translated",
             "value": "פתיחה"
+          }
+        }
+      }
+    },
+    "ungroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ungroup"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desagrupar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dissocier"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desagrupar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فك التجميع"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "פירוק הקבוצה"
+          }
+        }
+      }
+    },
+    "ungrouped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ungrouped"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desagrupado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dissocié"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desagrupado"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم فك التجميع"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הקבוצה פורקה"
           }
         }
       }

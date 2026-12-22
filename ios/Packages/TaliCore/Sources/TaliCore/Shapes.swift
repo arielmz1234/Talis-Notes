@@ -222,6 +222,8 @@ public struct ShapeRow: Sendable, Equatable {
   public var fill: Int32?
   public var line: String
   public var locked: Bool
+  /// The group it's part of (see `ItemGroups`).
+  public var group: String?
 
   public init?(_ row: ItemRow) {
     guard row.kind == 1, let obj = try? JSONSerialization.jsonObject(with: row.payload) as? [String: Any],
@@ -236,6 +238,7 @@ public struct ShapeRow: Sendable, Equatable {
     fill = (obj["fill"] as? NSNumber).map { Int32(truncatingIfNeeded: $0.int64Value) }
     line = (obj["line"] as? String) ?? "SOLID"
     locked = (obj["locked"] as? Bool) ?? false
+    group = obj["group"] as? String
   }
 }
 
@@ -346,6 +349,7 @@ extension ShapeRow {
     if let fill { o["fill"] = Int(fill) }
     if locked { o["locked"] = true }
     if line != "SOLID" { o["line"] = line }
+    if let group { o["group"] = group }
     let data = (try? JSONSerialization.data(withJSONObject: o)) ?? Data("{}".utf8)
     let b = geometry.bounds(size) ?? Rect(0, 0, 0, 0)
     return ItemRow(id: id, z: z, kind: 1, pen: pen, color: color, size: size, payload: data, l: b.left, t: b.top, r: b.right, b: b.bottom)
@@ -404,6 +408,8 @@ public struct TextRow: Sendable, Equatable {
   /// She sized it by hand (its side dots): it keeps that size and is never fitted to its text again
   /// (Android's `TextItem.sized`, "sized" in the payload).
   public var sized = false
+  /// The group it's part of (see `ItemGroups`).
+  public var group: String?
 
   /// Line height as a multiple of the font size (Android's `TextItem.LINE`).
   public static let line: Float = 1.3
@@ -430,6 +436,7 @@ public struct TextRow: Sendable, Equatable {
     self.init(
       id: row.id, z: row.z, text: text, x: f("x"), y: f("y"), width: max(f("width"), 1), height: f("height"), fontSize: row.size > 0 ? row.size : TextRow.defaultSize,
       color: row.color, locked: (o["locked"] as? Bool) ?? false, sized: (o["sized"] as? Bool) ?? false)
+    group = o["group"] as? String
   }
 
   public func transformed(_ m: Affine) -> TextRow {
@@ -453,6 +460,7 @@ public struct TextRow: Sendable, Equatable {
     if locked { o["locked"] = true }
     if sized { o["sized"] = true }
     if height != 0 { o["height"] = n(height) }
+    if let group { o["group"] = group }
     let data = (try? JSONSerialization.data(withJSONObject: o)) ?? Data()
     let h = max(textHeight, fontSize * TextRow.line, height)
     return ItemRow(id: id, z: z, kind: 3, pen: nil, color: color, size: fontSize, payload: data, l: x, t: y, r: x + width, b: y + h)

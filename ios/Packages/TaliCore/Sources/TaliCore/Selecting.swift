@@ -10,9 +10,60 @@ public enum InkTags {
 
   public static func isLocked(_ tags: [String]) -> Bool { tags.contains(locked) }
 
-  /// [tags] with the lock on or off; it goes last, after the line style and the square tip.
+  /// [tags] with the lock on or off; it goes after the line style and the square tip, before the group.
   public static func with(_ tags: [String], locked on: Bool) -> [String] {
-    tags.filter { $0 != locked } + (on ? [locked] : [])
+    var rest = tags.filter { $0 != locked }
+    if on { rest.insert(locked, at: rest.firstIndex { $0.hasPrefix(groupPrefix) } ?? rest.count) }
+    return rest
+  }
+
+  /// A grouped stroke's tag: "G=" and the group's id, last of all (Android's `ItemCodec`).
+  static let groupPrefix = "G="
+
+  public static func group(_ tags: [String]) -> String? {
+    tags.first { $0.hasPrefix(groupPrefix) }.map { String($0.dropFirst(groupPrefix.count)) }
+  }
+
+  public static func with(_ tags: [String], group: String?) -> [String] {
+    tags.filter { !$0.hasPrefix(groupPrefix) } + (group.map { [groupPrefix + $0] } ?? [])
+  }
+}
+
+/// Things made one object with *Group* in the selection menu (Android's `CanvasItem.group`, `whole`
+/// and `groupOf`): everything with the same group is picked up, moved, copied and locked together.
+public enum ItemGroups {
+  public struct Member: Sendable, Equatable {
+    public var id: String
+    public var group: String?
+    public var locked: Bool
+
+    public init(id: String, group: String?, locked: Bool = false) {
+      self.id = id
+      self.group = group
+      self.locked = locked
+    }
+  }
+
+  /// [ids] with everything that moves as one with them: their groups, and fills with their outlines
+  /// ([withFills]). A fill can bring in another group's things, so it goes round until nothing joins.
+  /// Locked things stay behind unless [pickLocked].
+  public static func whole(_ ids: [String], members: [Member], pickLocked: Bool, withFills: ([String]) -> [String]) -> [String] {
+    var now = withFills(ids)
+    for _ in 0..<4 {
+      let inside = Set(now)
+      let groups = Set(members.filter { inside.contains($0.id) }.compactMap(\.group))
+      let more = members.filter { m in m.group.map(groups.contains) == true && !inside.contains(m.id) && (!m.locked || pickLocked) }
+      if more.isEmpty { return now }
+      now = withFills(now + more.map(\.id))
+    }
+    return now
+  }
+
+  /// The one group all of these are (area fills going along with it aside), or nil.
+  public static func shared(_ items: [(group: String?, fill: Bool)]) -> String? {
+    guard items.count >= 2 else { return nil }
+    let groups = Set(items.filter { !($0.group == nil && $0.fill) }.map(\.group))
+    return groups.count == 1 ? groups.first ?? nil : nil
   }
 }
 

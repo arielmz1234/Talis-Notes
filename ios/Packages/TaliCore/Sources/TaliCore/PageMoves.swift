@@ -30,6 +30,27 @@ extension ItemRow {
     return out
   }
 
+  /// The group it's part of, whatever kind of item it is (see `ItemGroups`).
+  public var group: String? {
+    if kind == 0 { return InkTags.group((pen ?? "").split(separator: "/").map(String.init)) }
+    return ((try? JSONSerialization.jsonObject(with: payload)) as? [String: Any])?["group"] as? String
+  }
+
+  /// A copy's payload: in the copies' own group, and a fill outlining the copies of its lines ([ids]:
+  /// what was copied to what), so nothing in the copy is tied to the original.
+  func asCopy(group: String?, ids: [String: String]) -> ItemRow {
+    var out = self
+    if kind == 0 {
+      out.pen = pen.map { InkTags.with($0.split(separator: "/").map(String.init), group: group).joined(separator: "/") }
+      return out
+    }
+    guard var o = (try? JSONSerialization.jsonObject(with: payload)) as? [String: Any], o["group"] != nil || o["walls"] != nil else { return out }
+    o["group"] = group
+    if let walls = o["walls"] as? [String] { o["walls"] = FillGroup.copiedWalls(walls, ids: ids) }
+    out.payload = (try? JSONSerialization.data(withJSONObject: o)) ?? payload
+    return out
+  }
+
   private static func num(_ f: Float) -> Double { Double("\(f)") ?? Double(f) }
   private static func float(_ v: Any?) -> Float { (v as? NSNumber)?.floatValue ?? 0 }
 
@@ -90,30 +111,50 @@ public struct PageRearrangement: Equatable, Sendable {
 
 extension Pages {
   /// Pages laid out as [order] (old page numbers, top to bottom): a page left out is deleted with
-  /// everything on it, a page listed again is copied with new ids and on top.
+  /// everything on it, a page listed again is copied with new ids and on top, and `Pages.blank` is a
+  /// new empty page. With nothing left, one empty page stays with the voice memos beside it (the
+  /// owner, 22 Dec 2026: she deletes those herself).
   public func rearranged(_ rows: [ItemRow], count: Int, order: [Int], newId: () -> String, nextZ: inout Int64) -> PageRearrangement {
     var out = PageRearrangement(count: max(order.count, 1))
     var byPage: [Int: [ItemRow]] = [:]
     for r in rows { byPage[r.page(in: self, count: count), default: []].append(r) }
     var placed = Set<Int>()
-    for (j, p) in order.enumerated() {
+    for (j, p) in order.enumerated() where p != Pages.blank {
       let dy = Float(j - p) * pitch
       let items = byPage[p] ?? []
       if placed.insert(p).inserted {
         if j != p { out.written += items.map { $0.translated(0, dy) } }
       } else {
+        let ids = Dictionary(items.map { ($0.id, newId()) }, uniquingKeysWith: { a, _ in a })
+        var groups: [String: String] = [:]
         for item in items {
-          var copy = item.translated(0, dy)
-          copy.id = newId()
+          let group = item.group.map { g -> String in
+            let own = groups[g] ?? newId()
+            groups[g] = own
+            return own
+          }
+          var copy = item.translated(0, dy).asCopy(group: group, ids: ids)
+          copy.id = ids[item.id] ?? newId()
           nextZ += 1
           copy.z = nextZ
           out.written.append(copy)
         }
       }
     }
-    for p in 0..<count where !placed.contains(p) { out.removed += (byPage[p] ?? []).map(\.id) }
+    for p in 0..<count where !placed.contains(p) {
+      let items = byPage[p] ?? []
+      let stay = order.isEmpty ? items.filter { $0.kind == MemoRow.kind } : []
+      if p > 0 { out.written += stay.map { $0.translated(0, -Float(p) * pitch) } }
+      out.removed += items.filter { i in !stay.contains { $0.id == i.id } }.map(\.id)
+    }
     return out
   }
+
+  /// A new empty page in an order for `rearranged`.
+  public static let blank = -1
+
+  /// Every page, with a new empty one straight after page [index].
+  public static func withBlank(_ count: Int, after index: Int) -> [Int] { Array(0...index) + [blank] + Array((index + 1)..<max(count, index + 1)) }
 
   /// How far everything moves when an endless canvas becomes pages (Android's `convertToPages`):
   /// writing left of, above or wider than the first page comes onto the pages, centred when it fits.

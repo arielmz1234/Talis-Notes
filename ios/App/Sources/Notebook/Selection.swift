@@ -259,7 +259,7 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
       if let poly, item.bounds.intersects(loopArea), Self.lassoTouches(item, poly) { return true }
       return free && Self.touchedBy(item, path, reach)
     }
-    let picked = withFills(touched.map(\.id))
+    let picked = whole(touched.map(\.id))
     if !picked.isEmpty { UISelectionFeedbackGenerator().selectionChanged() }
     setSelection(Set(picked), menu: true)
   }
@@ -295,9 +295,9 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
     return FillGroup.with(ids, fills: known, isLocked: { locked[$0] }, pickLocked: pickLocked)
   }
 
-  /// Picks up [item], with the fill it outlines or the outline around it if it's a fill.
+  /// Picks up [item], with everything it's grouped with, the fill it outlines or the outline around it if it's a fill.
   func selectGroup(_ item: PageItem) {
-    setSelection(Set(withFills([item.id])), menu: true)
+    setSelection(Set(whole([item.id])), menu: true)
   }
 
   func clearSelection() {
@@ -375,8 +375,10 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
     if items.count == 1, case .text(let t) = items[0] { info.textId = t.id }
     if items.count == 1, case .shape(let s) = items[0], !s.locked, case .function(let f) = s.geometry, f.isCustom { info.functionId = s.id }
     // The one table picked up, alone or with what's written in it.
+    info.grouped = groupOf(items) != nil
+    info.groupable = items.filter { !$0.isFill }.count > 1
     let tables = items.compactMap(\.shape).filter { !$0.locked && $0.table != nil }
-    if tables.count == 1, let s = tables.first, let t = s.table { info.table = TableInfo(id: s.id, rows: t.rows.count, cols: t.cols.count) }
+    if !info.grouped, tables.count == 1, let s = tables.first, let t = s.table { info.table = TableInfo(id: s.id, rows: t.rows.count, cols: t.cols.count) }
     if items.count == 1, case .picture(let p) = items[0] { info.croppable = CropEdit.croppable(p) && !p.isFill }
     info.locked = !items.isEmpty && items.allSatisfy(\.locked)
     parent.onSelection(info)
@@ -411,15 +413,18 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
   }
 
   /// Copies of [items] moved by [m], with new ids, on top of everything. A fill copied with its
-  /// outline keeps outlining the copies, so the copy is one filled shape too.
+  /// outline keeps outlining the copies, so the copy is one filled shape too; a copied group is a
+  /// group of its own.
   private func copiesOf(_ items: [PageItem], _ m: Affine) -> [PageItem] {
     var ids: [String: String] = [:]
     for item in items { ids[item.id] = newId() }
+    var groups: [String: String] = [:]
+    for g in items.compactMap(\.group) where groups[g] == nil { groups[g] = newId() }
     var z = topZ
     return items.map { item in
       z += 1
       let id = ids[item.id] ?? newId()
-      switch item.transformed(m) {
+      switch item.transformed(m).withGroup(item.group.flatMap { groups[$0] }) {
       case .ink(var s):
         s.id = id
         s.z = z

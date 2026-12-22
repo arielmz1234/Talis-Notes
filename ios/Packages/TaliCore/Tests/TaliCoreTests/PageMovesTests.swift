@@ -84,6 +84,48 @@ struct PageMovesTests {
     #expect(plan.count == 1)
   }
 
+  @Test func aBlankPageGoesInAndTheOnesAfterMoveDown() {
+    #expect(Pages.withBlank(3, after: 0) == [0, Pages.blank, 1, 2])
+    #expect(Pages.withBlank(1, after: 0) == [0, Pages.blank])
+    #expect(Pages.withBlank(3, after: 2) == [0, 1, 2, Pages.blank])
+    let rows = [ink("a", y: 100), text("b", y: layout.pitch + 100)]
+    var z: Int64 = 10
+    let plan = layout.rearranged(rows, count: 2, order: Pages.withBlank(2, after: 0), newId: { "x" }, nextZ: &z)
+    #expect(plan.count == 3)
+    #expect(plan.removed.isEmpty)
+    #expect(plan.written.map(\.id) == ["b"])
+    #expect(TextRow(plan.written[0])?.y == 2 * layout.pitch + 100)
+  }
+
+  @Test func clearingEveryPageKeepsTheVoiceMemos() {
+    func memo(_ id: String, y: Float) -> ItemRow {
+      ItemRow(id: id, z: 1, kind: MemoRow.kind, pen: nil, color: 0, size: 0, payload: Data("{\"x\":0,\"y\":\(Int(y))}".utf8), l: 0, t: y, r: 40, b: y + 40)
+    }
+    let far = memo("m2", y: (layout.pitch + 200).rounded())
+    var z: Int64 = 0
+    let plan = layout.rearranged([ink("a", y: 10), memo("m1", y: 50), ink("b", y: layout.pitch + 10), far], count: 2, order: [], newId: { "x" }, nextZ: &z)
+    #expect(plan.removed == ["a", "b"])
+    #expect(plan.count == 1)
+    #expect(plan.written.map(\.id) == ["m2"])
+    #expect(plan.written[0].t == far.t - layout.pitch)
+    // One page deleted out of several takes its memos with it, as before.
+    #expect(layout.rearranged([memo("m1", y: 50)], count: 2, order: [1], newId: { "x" }, nextZ: &z).removed == ["m1"])
+  }
+
+  @Test func aCopiedPagesGroupIsItsOwn() throws {
+    var a = ink("a", y: 100)
+    a.pen = "FINELINER/G=g"
+    var t = TextRow(id: "t", text: "Hi", x: 60, y: 200, width: 300, fontSize: 26, color: -1)
+    t.group = "g"
+    var n = 0
+    var z: Int64 = 10
+    let plan = layout.rearranged([a, t.row(textHeight: 34)], count: 1, order: [0, 0], newId: { n += 1; return "n\(n)" }, nextZ: &z)
+    #expect(plan.written.count == 2)
+    let groups = Set(plan.written.map(\.group))
+    #expect(groups.count == 1)
+    #expect(groups.first != .some("g") && groups.first != .some(nil))
+  }
+
   @Test func endlessWritingComesOntoThePages() {
     #expect(layout.shiftOntoPages(nil) == .zero)
     #expect(layout.shiftOntoPages(Rect(100, 100, 600, 400)) == .zero)

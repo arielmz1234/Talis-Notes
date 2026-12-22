@@ -46,6 +46,9 @@ struct SelectionInfo: Equatable {
   var line: String?
   /// Everything picked up is locked (the lasso can be set to pick locked things up).
   var locked = false
+  /// It's one group (it can be taken apart), or several things that can become one.
+  var grouped = false
+  var groupable = false
   /// One picture that can be cropped.
   var croppable = false
 }
@@ -133,7 +136,8 @@ extension NoteCanvas.Coordinator {
     if lasso.picked.count == 1, let id = lasso.picked.first { return all.first { $0.id == id } }
     // A table picked up with what's written in it keeps its dots (its + dots above all).
     let tables = all.filter { lasso.picked.contains($0.id) && !$0.locked && $0.table != nil }
-    return tables.count == 1 ? tables[0] : nil
+    // A group is one object: no dots of the things in it.
+    return tables.count == 1 && (tables[0].group == nil || groupOf(pickedItems) == nil) ? tables[0] : nil
   }
 
   /// How far a dot has to be slid (screen points) before it's a drag and not a tap.
@@ -202,7 +206,7 @@ extension NoteCanvas.Coordinator {
   var lineJoints: [LineJoint] {
     guard selectionCount >= 2, let b = lasso.bounds else { return [] }
     let rows = pickedShapeRows
-    guard rows.count == selectionCount else { return [] }
+    guard rows.count == selectionCount, ItemGroups.shared(rows.map { ($0.group, false) }) == nil else { return [] }
     return LineJoint.joints(rows.map(\.geometry), meet: 10 / zoom, minLength: 16 / zoom, centre: Pt(Float(b.midX), Float(b.midY)))
   }
 

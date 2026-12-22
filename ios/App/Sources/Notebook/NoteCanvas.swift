@@ -609,7 +609,7 @@ struct NoteCanvas: UIViewRepresentable {
     c.installOwnInk(on: v)
     c.installPencilGestures(on: v)
     c.installEndlessPinch(on: v)
-    if PhoneWriting.onPhone { c.installPagePull(on: v) }
+    c.installPagePull(on: v)
     PencilSeen.changed = { [weak c] in c?.applyTool() }
     bridge?.coordinator = c
     v.minimumZoomScale = Coordinator.pagesLeastZoom
@@ -850,6 +850,7 @@ struct NoteCanvas: UIViewRepresentable {
           let fresh = done.0.filter { p in !pictures.contains { $0.ready?.row == p.row } }.map(\.rect)
             + done.1.filter { f in !fills.contains { $0.ready?.row == f.row } }.map { CGRect($0.row.rect) }
           self.redrawPage(fresh.reduce(nil) { joined($0, $1) })
+          if !fresh.isEmpty { self.parent.bridge?.strip.redrawAll() }
           self.restack()
         }
       }
@@ -1006,6 +1007,8 @@ struct NoteCanvas: UIViewRepresentable {
       case .duplicateSelection: duplicateSelection()
       case .deleteSelection: deleteSelection()
       case .boxSelection: boxSelection()
+      case .groupSelection: groupSelection()
+      case .ungroupSelection: ungroupSelection()
       case .paste: pasteAtOffer()
       case .recolourSelection(let c): recolourSelection(c)
       case .thickenSelection(let v): restyleSelection(size: v, line: nil)
@@ -1022,11 +1025,7 @@ struct NoteCanvas: UIViewRepresentable {
       case .deletePage(let i): deletePage(i)
       case .rearrangePages(let order): rearrangePages(order)
       case .setEndless(let on): setEndless(on)
-      case .goToPage(let i):
-        let target = min(max(i, 0), pageCount - 1)
-        let r = layout.rect(target)
-        let y = CGFloat(r.top) * canvas.zoomScale - canvas.contentInset.top
-        canvas.setContentOffset(CGPoint(x: canvas.contentOffset.x, y: y), animated: true)
+      case .goToPage(let i): goToPage(i)
       case .fitZoom:
         if !paged {
           fitEverything()
@@ -1035,6 +1034,13 @@ struct NoteCanvas: UIViewRepresentable {
         fitWholePage()
       }
       reportUndo()
+    }
+
+    func goToPage(_ i: Int) {
+      guard let canvas else { return }
+      let r = layout.rect(min(max(i, 0), pageCount - 1))
+      let y = CGFloat(r.top) * canvas.zoomScale - canvas.contentInset.top
+      canvas.setContentOffset(CGPoint(x: canvas.contentOffset.x, y: y), animated: true)
     }
 
     func reportUndo() {
@@ -1468,6 +1474,7 @@ struct NoteCanvas: UIViewRepresentable {
       let w = DispatchWorkItem { try? db.run("UPDATE notebooks SET updated=? WHERE id=?", [.int(nowMillis()), .text(id)]) }
       saveWork = w
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: w)
+      parent.bridge?.strip.edited(pagesInView)
       // Left open: onto Google Drive once she has stopped writing for a while.
       CloudBackup.wrote()
     }
@@ -1508,7 +1515,7 @@ struct NoteCanvas: UIViewRepresentable {
 
 enum CanvasCommand: Equatable {
   case undo, redo, addPage, fitZoom, newText
-  case copySelection, cutSelection, duplicateSelection, deleteSelection, boxSelection, paste
+  case copySelection, cutSelection, duplicateSelection, deleteSelection, boxSelection, groupSelection, ungroupSelection, paste
   case recolourSelection(UInt32), thickenSelection(Float), mirrorSelection(Bool), arrangeSelection(Bool)
   /// The thickness slider moving (nothing saved yet), a line style, lock or unlock, and Edit text.
   case previewThickness(Float), lineSelection(String), lockSelection, unlockAll, editText(String)

@@ -129,7 +129,7 @@ extension NoteCanvas.Coordinator {
     lasso.lock.cues.letGo()
   }
 
-  /// The finger stayed: the item under it unlocks, a fill and its outline together, as they were
+  /// The finger stayed: the item under it unlocks, a group or a fill and its outline together, as they were
   /// locked together, and it's picked up.
   private func unlockHeld() {
     guard let canvas, let target = lasso.lock.target else { return }
@@ -140,7 +140,7 @@ extension NoteCanvas.Coordinator {
       return
     }
     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-    let ids = Set(withFills([item.id], pickLocked: true))
+    let ids = Set(whole([item.id], pickLocked: true))
     let group = pageItems.filter { ids.contains($0.id) && $0.locked }
     commit(remove: group, add: group.map { $0.withLocked(false) })
     lasso.lock.unlockedAt = Date()

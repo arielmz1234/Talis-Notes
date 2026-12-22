@@ -55,7 +55,8 @@ final class PageChrome: UIView {
   }
 
   /// The sign under the last page, whose bottom is at [lastBottom] on screen; nil hides it.
-  func showSign(_ sign: PagePull.Sign?, lastBottom: CGFloat, dark: Bool) {
+  /// [leftInset]: the page strip's room, so the sign is in the middle of what's beside it, as the pages are.
+  func showSign(_ sign: PagePull.Sign?, lastBottom: CGFloat, dark: Bool, leftInset: CGFloat = 0) {
     guard let sign else {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
@@ -67,7 +68,7 @@ final class PageChrome: UIView {
     let ready: Bool
     if case .release = sign { ready = true } else { ready = false }
     let tone = UIColor(argb: Int32(bitPattern: dark ? 0xFFC9_C3D6 : 0xFF77_718A)).withAlphaComponent(CGFloat(sign.alpha))
-    let c = CGPoint(x: bounds.width / 2, y: (lastBottom + bounds.height) / 2 - 10)
+    let c = CGPoint(x: (leftInset + bounds.width) / 2, y: (lastBottom + bounds.height) / 2 - 10)
     let r: CGFloat = 13, s: CGFloat = 6
     let p = UIBezierPath(arcCenter: c, radius: r, startAngle: 0, endAngle: .pi * 2, clockwise: true)
     if ready {
@@ -118,7 +119,8 @@ struct PageChromeState {
 }
 
 /// Two fingers sliding up from the notebook's end: a pull for a new page, not a pinch. Writing with a
-/// finger, two fingers move the page, and they never stay exactly as far apart as they landed: the
+/// finger (an iPhone, or an iPad with no Pencil or *Draw with finger* on: only iPhones had this until
+/// 22 Dec 2026, and pulling did nothing there), two fingers move the page, and they never stay exactly as far apart as they landed: the
 /// pinch zoomed a little, and zooming ends a pull, so no page could be added on a phone (the owner,
 /// 4 Dec 2026). The pinch waits for this to fail: it does at once when the fingers
 /// spread, close, or go any other way; when they slide up together it takes the touch, and the page
@@ -229,7 +231,7 @@ extension NoteCanvas.Coordinator {
     pageChrome.zoomAtDown = scrollView.zoomScale
     // Only a pull that starts at the end of the notebook can open space for a new page.
     // Not while typing: the room left for the keyboard under the page isn't a pull.
-    pageChrome.pull.begin(below: Float(belowLastPage), allowed: paged && !parent.viewOnly && textEdit.view == nil)
+    pageChrome.pull.begin(below: Float(belowLastPage), allowed: paged && !parent.viewOnly && textEdit.view == nil, screen: Float(scrollView.bounds.height))
   }
 
   func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) {
@@ -300,6 +302,6 @@ extension NoteCanvas.Coordinator {
     chrome.showNumbers(shown, darkPaper: dark)
     let deskDark = dark || canvas.superview?.traitCollection.userInterfaceStyle == .dark
     let lastBottom = screen(layout.rect(pageCount - 1)).maxY
-    chrome.showSign(canvas.isDragging ? pageChrome.pull.sign(below: Float(belowLastPage)) : nil, lastBottom: lastBottom, dark: deskDark)
+    chrome.showSign(canvas.isDragging ? pageChrome.pull.sign(below: Float(belowLastPage)) : nil, lastBottom: lastBottom, dark: deskDark, leftInset: parent.leftInset)
   }
 }

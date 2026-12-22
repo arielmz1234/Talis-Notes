@@ -227,7 +227,7 @@ extension NoteCanvas.Coordinator {
       goneShapes.append(shape)
       guard mode == .AREA else { continue }
       // What the precise eraser leaves of a shape carries on as plain ink (Android's `toInk`).
-      let asInk = InkStroke(id: "", z: shape.z, pen: pen, color: shape.inkColor, size: shape.size, inputs: InkInputs(points: []))
+      let asInk = InkStroke(id: "", z: shape.z, pen: pen, tags: InkTags.with([], group: shape.group), color: shape.inkColor, size: shape.size, inputs: InkInputs(points: []))
       for (line, hit) in zip(lines, hits) {
         switch hit {
         case .missed: cut(asInk, from: shape.id, into: [line])

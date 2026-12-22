@@ -1,5 +1,19 @@
 # Progress
 
+## 22 Dec 2026: the page strip everywhere, page actions, Group (2.1.4)
+
+- Android's item 163. The strip (`SlideStrip`) is in everything with pages; open or closed is kept apart for notebooks,
+  files and files of one page. Its pages are `StripPages.Slot`s that keep their picture as they move; pictures are made
+  only while it's out, and a page being written on is drawn again once she stops.
+- Holding a page there opens `HoldMenu`; moving on up or down carries it (`StripList`, on `PageHold`, which runs beside
+  the pages' buttons). What's on screen stays put (`rearrangePages(stay:)`). The last tile adds a page.
+- Pulling for a page with two fingers now works on an iPad. Two fingers landing at the very same moment left the
+  `StrokeWatcher`s neither following nor failed, and scrolling waits for them; that was fixed on iPhones only
+  (4 Dec 2026). They now fail unless the pencil is down. The pinch guard (`PagePullGate`) is on iPads too.
+- `Pages.blank` in an order is a new page (add after). Clear page keeps a PDF's own page and voice memos; clearing every
+  page keeps the memos too. The pages card has both, with named buttons on a phone.
+- Group: `ItemGroups` and the "G=" tag / "group" key, the same as Android's (`Grouping.swift`).
+
 ## 22 Dec 2026: restores that carry on, a backup file kept by itself, rating and hello, paper cards (2.1.3)
 
 - Android's item 162. `BackupJobs` runs every backup and restore for the whole app: Backups, the side menu's bottom

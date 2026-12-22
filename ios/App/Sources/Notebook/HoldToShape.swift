@@ -38,10 +38,10 @@ final class StrokeWatcher: UIGestureRecognizer {
       tracked = nil
       ended(true)
       state = .failed
-    } else if tracked == nil, PhoneWriting.onPhone {
+    } else if tracked == nil, !(event.allTouches ?? touches).contains(where: { $0.type == .pencil }) {
       // Two fingers landing at the very same moment: nothing to follow. Scrolling waits for this to
-      // fail, and it never did, so the page didn't move at all. Only on a phone: on an iPad it may be
-      // the pencil and the hand, which mustn't scroll.
+      // fail, and it never did, so the page didn't move at all. Not with the pencil down: the pencil
+      // and the hand landing together mustn't scroll.
       state = .failed
     }
   }
