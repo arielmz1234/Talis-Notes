@@ -1,21 +1,45 @@
 import SwiftUI
 import TaliCore
+import UniformTypeIdentifiers
 
 /// The first time the app opens with nothing in it (a new iPad, or the app installed again), as
-/// Android's `WelcomeRestoreCard`: first it asks where to back up (iCloud or Google Drive, or no
-/// backup for now); whichever she picks, a second card asks whether she used the app before. If so,
-/// everything comes back from that same backup; otherwise she starts fresh. Either way that backup
-/// is turned on, and the card goes by itself once it's done (the library shows the rest).
+/// Android's `WelcomeRestoreCard`: first it asks where to back up (iCloud, Google Drive or a backup
+/// file, or no backup for now). Whichever she picks is turned on there and then, before a second card
+/// asks whether she used the app before. If so, everything comes back from that same backup (she can
+/// close the card meanwhile: `BackupJobs`); otherwise she starts fresh. (A file is turned on by picking
+/// it, on the second card.) The card goes by itself once it's done.
 struct WelcomeRestoreCard: View {
   var onDismiss: () -> Void
   @Environment(\.tali) private var c
+  @Environment(Library.self) private var lib
   @Environment(\.horizontalSizeClass) private var sizeClass
   /// The backup she picked on the first card (nil: still the first card).
   @State private var picked: Picked?
-  @State private var busy: String?
-  @State private var result: String?
+  /// Turning the backup on (a sign-in, perhaps), and what went wrong with it.
+  @State private var turningOn = false
+  @State private var trouble: String?
+  @State private var picking = false
+  /// The file she restored from can't be written to: she still has to choose where to back up.
+  @State private var needsPlace = false
+  private var jobs: BackupJobs { .shared }
 
-  private enum Picked { case icloud, drive }
+  private enum Picked {
+    case icloud, drive, file
+    var place: BackupJobs.Place {
+      switch self {
+      case .icloud: .icloud
+      case .drive: .drive
+      case .file: .auto
+      }
+    }
+    @MainActor var backup: CloudBackup? {
+      switch self {
+      case .icloud: CloudBackup.icloud
+      case .drive: CloudBackup.drive
+      case .file: nil
+      }
+    }
+  }
 
   var body: some View {
     Group {
@@ -26,6 +50,23 @@ struct WelcomeRestoreCard: View {
       }
     }
     .transition(.opacity)
+    // Once the backup is set up (and anything restored), the card simply goes.
+    .onChange(of: jobs.finished) { _, f in
+      guard let f, f.place == picked?.place, !f.note.failed else { return }
+      if picked == .file && !FileBackup.shared.enabled { needsPlace = true } else { onDismiss() }
+    }
+    .onDisappear { decided() }
+    .fileImporter(isPresented: $picking, allowedContentTypes: [.zip]) { r in
+      if case .success(let url) = r { FileBackup.shared.startRestore(url, into: lib) }
+    }
+  }
+
+  /// She has said whether to restore (or closed the card): the backup starts working.
+  private func decided() {
+    guard CloudBackup.deciding else { return }
+    CloudBackup.deciding = false
+    CloudBackup.syncSoon()
+    CloudBackup.backupSoon(after: 1)
   }
 
   // MARK: Where to back up
@@ -34,7 +75,7 @@ struct WelcomeRestoreCard: View {
     DialogCard(width: 640) {
       Text(L("where_should_notes_be_backed_up")).font(TaliType.titleLarge).foregroundStyle(c.ink)
       Spacer().frame(height: 10)
-      Text(L("welcome_backup_body")).font(TaliType.bodyMedium).foregroundStyle(c.inkMuted).fixedSize(horizontal: false, vertical: true)
+      WorkingText(turningOn ? L("turning_on_backup") : trouble ?? L("welcome_backup_body"), font: TaliType.bodyMedium, color: turningOn || trouble != nil ? c.blue : c.inkMuted)
       Spacer().frame(height: 18)
       // Side by side on a tablet; on a phone, one under the other.
       Group {
@@ -45,6 +86,8 @@ struct WelcomeRestoreCard: View {
         }
       }
       .fixedSize(horizontal: false, vertical: true)
+      .opacity(turningOn ? 0.5 : 1)
+      .disabled(turningOn)
       Spacer().frame(height: 18)
       Text(L("you_can_back_up_later")).font(TaliType.bodySmall).foregroundStyle(c.inkFaint).fixedSize(horizontal: false, vertical: true)
       Spacer().frame(height: 14)
@@ -57,55 +100,75 @@ struct WelcomeRestoreCard: View {
   @ViewBuilder private var choices: some View {
     RestoreChoice(icon: "icloud.and.arrow.up", title: "iCloud", detail: L("welcome_icloud_body"), recommended: true) { go(.icloud) }
       .accessibilityIdentifier("welcome-icloud")
-    RestoreChoice(icon: "arrow.triangle.2.circlepath.icloud", title: L("google_drive"), detail: L("welcome_drive_body")) { go(.drive) }
+    RestoreChoice(icon: "arrow.triangle.2.circlepath.icloud", title: L("google_drive"), detail: L("welcome_drive_body"), recommended: true) { go(.drive) }
       .accessibilityIdentifier("welcome-drive")
+    RestoreChoice(icon: "doc.zipper", title: L("a_backup_file"), detail: L("welcome_file_body")) { go(.file) }
+      .accessibilityIdentifier("welcome-file")
   }
 
-  private func go(_ p: Picked) { withAnimation(.easeOut(duration: 0.2)) { picked = p } }
+  /// Turns the backup on, then asks about restoring.
+  private func go(_ p: Picked) {
+    // UI tests have no accounts to sign in to.
+    guard let backup = p.backup, !ProcessInfo.processInfo.arguments.contains("-uitest") else { return open(p) }
+    turningOn = true
+    trouble = nil
+    // Nothing goes up or comes down until she has said whether to restore.
+    CloudBackup.deciding = true
+    Task { @MainActor in
+      do {
+        try await backup.turnOn()
+        open(p)
+      } catch {
+        CloudBackup.deciding = false
+        if !backup.isCancel(error) { trouble = backup.describe(error).text }
+      }
+      turningOn = false
+    }
+  }
+
+  private func open(_ p: Picked) { withAnimation(.easeOut(duration: 0.2)) { picked = p } }
 
   // MARK: Used the app before?
 
   private func restoreCard(_ p: Picked) -> some View {
-    let backup = p == .icloud ? CloudBackup.icloud : CloudBackup.drive
+    let busy = jobs.place == p.place
+    let said = jobs.words(for: p.place)
     return DialogCard(width: 520) {
       Text(L("used_the_app_before")).font(TaliType.titleLarge).foregroundStyle(c.ink)
       Spacer().frame(height: 10)
-      WorkingText(busy ?? result ?? L(p == .icloud ? "welcome_restore_icloud_body" : "welcome_restore_drive_body"),
-                  font: TaliType.bodyMedium, color: busy != nil || result != nil ? c.blue : c.inkMuted)
+      WorkingText(said ?? L(ask(p)), font: TaliType.bodyMedium, color: said != nil ? c.blue : c.inkMuted)
+      if busy {
+        Spacer().frame(height: 8)
+        Text(L("restore_carries_on")).font(TaliType.bodySmall).foregroundStyle(c.inkMuted).fixedSize(horizontal: false, vertical: true)
+      }
       Spacer().frame(height: 20)
       CardButtons {
-        Button(L("start_fresh")) {
-          run(L(p == .icloud ? "backing_up_to_icloud" : "backing_up_to_drive")) { try await backup.connect() }
+        if busy {
+          Button(L("close"), action: onDismiss).buttonStyle(QuietButtonStyle()).accessibilityIdentifier("welcome-close")
+        } else if needsPlace {
+          Button(L("choose_a_place")) { jobs.saveFile(from: lib, keep: true) }.buttonStyle(PrimaryButtonStyle())
+        } else {
+          Button(L("start_fresh")) { if p == .file { jobs.saveFile(from: lib, keep: true) } else { onDismiss() } }
+            .buttonStyle(QuietButtonStyle()).accessibilityIdentifier("welcome-start-fresh")
+          Button(L(p == .icloud ? "restore_from_icloud" : p == .drive ? "restore_from_drive" : "pick_backup_file")) {
+            if let backup = p.backup {
+              backup.startRestore()
+              CloudBackup.deciding = false
+            } else {
+              picking = true
+            }
+          }
+          .buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("welcome-restore")
         }
-        .buttonStyle(QuietButtonStyle()).accessibilityIdentifier("welcome-start-fresh")
-        Button(L(p == .icloud ? "restore_from_icloud" : "restore_from_drive")) {
-          run(L(p == .icloud ? "restoring_from_icloud" : "restoring_from_drive")) { _ = try await backup.restore(turnOn: true) }
-        }
-        .buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("welcome-restore")
       }
-      .opacity(busy != nil ? 0.5 : 1)
-      .disabled(busy != nil)
     }
   }
 
-  /// Shows [working] while [job] runs; once it's done the card goes (the library says what came
-  /// back). Closed sign-in: back to the card's own words. Anything else: what went wrong, to try again.
-  private func run(_ working: String, _ job: @escaping @MainActor () async throws -> Void) {
-    guard busy == nil, let p = picked else { return }
-    let backup = p == .icloud ? CloudBackup.icloud : CloudBackup.drive
-    busy = working
-    result = nil
-    Task { @MainActor in
-      do {
-        try await job()
-        busy = nil
-        onDismiss()
-      } catch where backup.isCancel(error) {
-        busy = nil
-      } catch {
-        result = backup.describe(error).text
-        busy = nil
-      }
+  private func ask(_ p: Picked) -> String {
+    switch p {
+    case .icloud: "welcome_restore_icloud_body"
+    case .drive: "welcome_restore_drive_body"
+    case .file: "welcome_restore_file_body"
     }
   }
 }

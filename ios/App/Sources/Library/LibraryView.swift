@@ -5,7 +5,7 @@ import TaliCore
 
 /// The one card over the library at a time.
 enum LibraryDialog: Equatable {
-  case newNotebook, backups, settings, tour, tips, emptyTrash, welcome
+  case newNotebook, backups, settings, tour, tips, emptyTrash, welcome, hello
   case edit(NotebookMeta)
   case delete(NotebookMeta)
   case deletePicked(Set<String>)
@@ -56,6 +56,8 @@ struct LibraryView: View {
   /// What + is adding, shown in a pill at the bottom.
   @State private var adding = AddingModel()
   @State private var drawer = false
+  /// The side menu is folded away behind ☰ (a phone).
+  @State private var drawerPhone = false
   /// The phone's side menu is on the screen: open, or sliding in or out.
   @State private var drawerIn = false
   /// Counts the menu's openings and closings, so a late step of an earlier one does nothing.
@@ -107,9 +109,14 @@ struct LibraryView: View {
       // A card carried from a hold: its copy under the finger, over everything.
       .overlay { CarryLayer(carry: carry) { carried($0) } }
       .environment(\.libraryCarry, carry)
+      .modifier(
+        LibraryNews(
+          free: dialog == nil && !drawer && !addCardOpen && !camera && !importing && !pickingPhotos && picked == nil && holding == nil && holdingFolder == nil && adding.state == nil,
+          told: dialog == .backups || dialog == .welcome, say: { adding.say($0, failed: $1) }, hello: { show(.hello) }))
       .onChange(of: lib.notebooks.isEmpty) { _, _ in checkNudge() }
       .onChange(of: CloudBackup.drive.enabled) { _, _ in checkNudge() }
       .onChange(of: CloudBackup.icloud.enabled) { _, _ in checkNudge() }
+      .onChange(of: FileBackup.shared.enabled) { _, _ in checkNudge() }
       .onChange(of: dialog == nil) { _, _ in checkNudge() }
       // A catch-up with Google Drive brought notebooks in: say so once.
       .onChange(of: CloudBackup.drive.synced) { _, news in
@@ -172,6 +179,7 @@ struct LibraryView: View {
         .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         if phone, drawerIn { drawerLayer.transition(.identity) }
       }
+      .onChange(of: phone, initial: true) { _, now in drawerPhone = now }
     }
     // Opening a folder unfolds the way to it, once; it can be folded away again after that.
     .onChange(of: lib.shelf) { _, now in
@@ -206,7 +214,7 @@ struct LibraryView: View {
       }
     }
     .overlay(alignment: .bottom) {
-      AddingPill(adding: adding) { id in if let n = lib.notebooks.first(where: { $0.id == id }) { onOpen(n) } }
+      AddingPill(adding: adding, phone: drawerPhone) { id in if let n = lib.notebooks.first(where: { $0.id == id }) { onOpen(n) } }
     }
     .overlay {
       if let d = dialog {
@@ -357,6 +365,7 @@ struct LibraryView: View {
         }
       }
     case .tips: FeaturesCard(onDone: { close() })
+    case .hello: HelloCard(onClose: { close() })
     case .edit(let n):
       EditNotebookCard(notebook: n, onClose: { close() }) { name, cover in
         if name != n.title { lib.rename(n.id, to: name) }
@@ -558,6 +567,18 @@ struct LibraryView: View {
   private func welcome() {
     // UI tests see it only when they ask (`-welcome`).
     if ProcessInfo.processInfo.arguments.contains("-welcome") { return show(.welcome) }
+    if ProcessInfo.processInfo.arguments.contains("-hello") { return show(.hello) }
+    // A restore that takes its time (`-slowRestore`), to look at how it shows.
+    if ProcessInfo.processInfo.arguments.contains("-uitest"), ProcessInfo.processInfo.arguments.contains("-slowRestore") {
+      BackupJobs.shared.run(.icloud, L("restoring"), restoring: true) {
+        for i in 0..<15 {
+          BackupJobs.shared.progress(i, of: 15)
+          try? await Task.sleep(for: .seconds(4))
+        }
+        return .init(words: L("everything_in_the_backup_was_already"))
+      }
+    }
+    if crashReport != nil { Moments.shared.quiet = true }
     guard !ProcessInfo.processInfo.arguments.contains("-uitest") else { return }
     if lib.notebooks.isEmpty && lib.trash.isEmpty {
       if SeenTips.add(Self.welcomeRestore) {

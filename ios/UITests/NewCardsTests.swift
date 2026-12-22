@@ -33,29 +33,133 @@ final class NewCardsTests: ShotCase {
     XCTAssertTrue(app.buttons["welcome-restore"].waitForExistence(timeout: 4))
     settle()
     shot("welcome-restore-drive")
+    app.terminate()
+    // A backup file: starting fresh asks where to keep it.
+    let file = launch(["-welcome"] + looks[0].args, seed: false)
+    XCTAssertTrue(file.buttons["welcome-file"].waitForExistence(timeout: 8))
+    file.buttons["welcome-file"].firstMatch.tap()
+    XCTAssertTrue(file.buttons["welcome-start-fresh"].waitForExistence(timeout: 4))
+    settle()
+    shot("welcome-restore-file")
+    file.buttons["welcome-start-fresh"].firstMatch.tap()
+    XCTAssertTrue(saveScreen(file), "starting fresh opens the save screen")
+    shot("welcome-file-save-screen")
+  }
+
+  /// The system's save screen, which can take a while to come up on CI's machines.
+  private func saveScreen(_ app: XCUIApplication) -> Bool {
+    let words = NSPredicate(format: "label IN %@", ["Save", "Move", "Export"])
+    return app.buttons.matching(words).firstMatch.waitForExistence(timeout: 90)
+  }
+
+  private func openBackups(_ app: XCUIApplication) {
+    if app.buttons["drawer"].exists {
+      app.buttons["drawer"].firstMatch.tap()
+      settle()
+    }
+    XCTAssertTrue(app.buttons["backups"].waitForExistence(timeout: 8))
+    app.buttons["backups"].firstMatch.tap()
+    settle()
+  }
+
+  /// Save backup file, in Backups: the save screen comes up there too.
+  func testSavingABackupFile() {
+    let app = launch(looks[0].args)
+    settle()
+    openBackups(app)
+    let save = app.buttons["Save backup file"].firstMatch
+    XCTAssertTrue(save.waitForExistence(timeout: 4))
+    save.tap()
+    XCTAssertTrue(saveScreen(app), "Backups opens the save screen")
+    shot("backups-save-screen")
+  }
+
+  /// A restore under way shows in the library, in Backups, and in the library again after Backups is closed.
+  func testARestoreShowsEverywhere() {
+    let app = launch(["-slowRestore"] + looks[0].args)
+    settle()
+    shot("restoring-library")
+    openBackups(app)
+    let counting = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'of 15'")).firstMatch
+    XCTAssertTrue(counting.waitForExistence(timeout: 5), "Backups shows it")
+    shot("restoring-backups")
+    app.buttons["backups-done"].firstMatch.tap()
+    settle()
+    XCTAssertTrue(counting.waitForExistence(timeout: 5), "and the library, once it's closed")
+    shot("restoring-library-after")
+  }
+
+  func testHelloAndBackupsInEveryLook() {
+    for look in looks {
+      let app = launch(["-hello"] + look.args)
+      XCTAssertTrue(app.buttons["hello-contact"].waitForExistence(timeout: 8), "\(look.name): hello")
+      settle()
+      assertAllOnScreen(app, "\(look.name) hello")
+      shot("hello-\(look.name)")
+      app.buttons["hello-later"].firstMatch.tap()
+      settle()
+      XCTAssertFalse(app.buttons["hello-contact"].exists)
+      app.terminate()
+    }
   }
 
   func testRemovingAPaperInUseInEveryLook() {
     for look in looks {
       let app = launch(["-customPaper"] + look.args)
-      app.buttons["add"].firstMatch.tap()
-      XCTAssertTrue(app.buttons["add-notebook"].waitForExistence(timeout: 4))
-      app.buttons["add-notebook"].firstMatch.tap()
-      let more = app.buttons["paper-more"].firstMatch
-      XCTAssertTrue(more.waitForExistence(timeout: 4))
+      // In a notebook on that paper: its ⋯ menu, where the paper in use wears the pencil.
+      let card = app.descendants(matching: .any)["notebook-Week 3 lecture"].firstMatch
+      for _ in 0..<4 where !(card.exists && card.isHittable) { app.swipeUp() }
+      XCTAssertTrue(card.waitForExistence(timeout: 6))
+      card.tap()
+      settle()
+      if app.buttons["write"].exists {
+        app.buttons["write"].firstMatch.tap()
+        settle()
+      }
+      app.buttons["more"].firstMatch.tap()
+      settle()
       let mine = app.descendants(matching: .any)["paper-seed-paper"].firstMatch
-      if !mine.exists { more.tap() }
-      XCTAssertTrue(mine.waitForExistence(timeout: 3), "\(look.name): her paper")
+      XCTAssertTrue(mine.waitForExistence(timeout: 4), "\(look.name): her paper, in use")
+      shot("paper-menu-\(look.name)")
+      // Held, then tapped: the same card, with Delete.
       mine.press(forDuration: 1.0)
+      let delete = app.buttons["delete-paper"].firstMatch
+      XCTAssertTrue(delete.waitForExistence(timeout: 4), "\(look.name): held, its card")
+      app.buttons["Cancel"].firstMatch.tap()
+      settle()
+      XCTAssertFalse(delete.exists, "\(look.name): Cancel closes it")
+      mine.tap()
+      XCTAssertTrue(delete.waitForExistence(timeout: 4), "\(look.name): tapped, the same card")
+      settle()
+      shot("paper-card-\(look.name)")
+      delete.tap()
       let remove = app.buttons["replace-paper"].firstMatch
       XCTAssertTrue(remove.waitForExistence(timeout: 4), "\(look.name): the replace card")
       settle()
       assertAllOnScreen(app, "\(look.name) replace")
       shot("replace-paper-\(look.name)")
-      app.descendants(matching: .any)["paper-DOTS"].firstMatch.tap()
+      // Cancel comes back to the paper's own card.
+      app.buttons["replace-cancel"].firstMatch.tap()
+      settle()
+      XCTAssertFalse(remove.exists, "\(look.name): Cancel takes the top card away")
+      shot("replace-paper-cancelled-\(look.name)")
+      XCTAssertTrue(delete.exists, "\(look.name): and its card is there again")
+      delete.tap()
+      XCTAssertTrue(remove.waitForExistence(timeout: 4), "\(look.name): and works")
+      settle()
+      // The top card's papers are the last ones on screen. Picking one moves nothing.
+      let dots = app.descendants(matching: .any).matching(identifier: "paper-ISOMETRIC")
+      let dot = dots.element(boundBy: dots.count - 1)
+      let was = dot.frame
+      dot.tap()
+      settle()
+      XCTAssertEqual(dot.frame.minX, was.minX, accuracy: 2, "\(look.name): the papers stay in place")
+      XCTAssertEqual(dot.frame.minY, was.minY, accuracy: 2)
+      shot("replace-paper-picked-\(look.name)")
       remove.tap()
       settle()
       XCTAssertFalse(app.buttons["replace-paper"].exists, "\(look.name): the card went")
+      XCTAssertFalse(delete.exists, "\(look.name): and the one under it")
       shot("replace-paper-done-\(look.name)")
       app.terminate()
     }

@@ -150,12 +150,17 @@ struct RootView: View {
       // The window may be put up just after the first view appears.
       DispatchQueue.main.async { Appearance.apply(themeMode) }
     }
+    // Back in the library after writing: the moment a rating or a hello may come (`Moments`).
+    .onChange(of: open == nil) { _, library in library ? Moments.shared.closed() : Moments.shared.opened() }
     .onChange(of: themeMode) { _, mode in Appearance.apply(mode) }
     // Google Drive: catch up when she comes back and while the app is on screen, back up what
     // changed when she leaves.
     .onChange(of: scenePhase, initial: true) { _, phase in
       switch phase {
-      case .active: CloudBackup.watching(true)
+      case .active:
+        CloudBackup.watching(true)
+        CloudBackup.resumeRestores()
+        Moments.shared.used()
       case .background:
         CloudBackup.watching(false)
         CloudBackup.leaving()

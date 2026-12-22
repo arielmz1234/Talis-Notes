@@ -4552,47 +4552,6 @@
         }
       }
     },
-    "choose_your_google_account_to_continue": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose your Google account to continue."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige tu cuenta de Google para continuar."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisissez votre compte Google pour continuer."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escolha sua conta do Google para continuar."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اختر حسابك على Google للمتابعة."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "יש לבחור חשבון Google כדי להמשיך."
-          }
-        }
-      }
-    },
     "circle_anything_to_move_resize_recolour": {
       "extractionState": "manual",
       "localizations": {
@@ -8238,47 +8197,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "מצייר"
-          }
-        }
-      }
-    },
-    "drive_backing_up_from_now_on": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Google Drive is backing up your notes from now on."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Google Drive hará copias de tus notas desde ahora."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Google Drive sauvegarde vos notes à partir de maintenant."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Google Drive está fazendo backup das suas notas a partir de agora."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يحفظ Google Drive نسخة احتياطية من ملاحظاتك من الآن."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Google Drive מגבה את הפתקים שלך מעכשיו."
           }
         }
       }
@@ -13326,47 +13244,6 @@
         }
       }
     },
-    "google_drive_will_keep_backing_up": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " Google Drive will keep backing up from now on."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " Google Drive seguirá haciendo copias a partir de ahora."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " Google Drive continuera de sauvegarder désormais."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " O Google Drive vai continuar fazendo backup de agora em diante."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " سيواصل Google Drive النسخ الاحتياطي من الآن فصاعدًا."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " מעכשיו Google Drive ימשיך לגבות."
-          }
-        }
-      }
-    },
     "google_needs_you_to_sign_in": {
       "extractionState": "manual",
       "localizations": {
@@ -13445,6 +13322,211 @@
           "stringUnit": {
             "state": "translated",
             "value": "כבד"
+          }
+        }
+      }
+    },
+    "hello_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I made this app for you, and I'd love to hear how it's going. Is there something you wish it had? Something that doesn't work the way it should? Or just want to say hi? Write to me. I read every email myself."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hice esta app para ti y me encantaría saber qué tal te va con ella. ¿Echas algo en falta? ¿Hay algo que no funciona como debería? ¿O solo quieres saludar? Escríbeme. Leo todos los correos yo mismo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "J'ai créé cette app pour vous, et j'aimerais savoir comment ça se passe. Il vous manque quelque chose ? Quelque chose ne marche pas comme il faut ? Ou juste envie de dire bonjour ? Écrivez-moi. Je lis chaque e-mail moi-même."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fiz este app para você e adoraria saber como está sendo. Falta alguma coisa? Algo não funciona como deveria? Ou só quer dar um oi? Escreva para mim. Eu mesmo leio todos os e-mails."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صنعت هذا التطبيق من أجلك، ويسعدني أن أعرف رأيك فيه. هل تتمنى إضافة شيء؟ هل هناك ما لا يعمل كما ينبغي؟ أو تريد فقط إلقاء التحية؟ راسلني. أقرأ كل رسالة بنفسي."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "בניתי את האפליקציה הזאת בשבילך, וחשוב לי לשמוע איך הולך. חסר משהו? משהו לא עובד כמו שצריך? או שסתם בא לך להגיד היי? אפשר לכתוב לי. אני קורא כל מייל בעצמי."
+          }
+        }
+      }
+    },
+    "hello_contact": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write to me"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escríbeme"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "M'écrire"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escrever para mim"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "راسلني"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "לכתוב לי"
+          }
+        }
+      }
+    },
+    "hello_later": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas maintenant"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora não"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ليس الآن"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "לא עכשיו"
+          }
+        }
+      }
+    },
+    "hello_subject": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hello from Tali's Notes"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hola desde Tali's Notes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bonjour depuis Tali's Notes"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oi, do Tali's Notes"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مرحبًا من Tali's Notes"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "היי מ-Tali's Notes"
+          }
+        }
+      }
+    },
+    "hello_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hi, I'm Ariel"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hola, soy Ariel"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bonjour, je suis Ariel"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oi, eu sou o Ariel"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مرحبًا، أنا أرييل"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "היי, אני אריאל"
           }
         }
       }
@@ -14142,6 +14224,88 @@
           "stringUnit": {
             "state": "translated",
             "value": "הוספה"
+          }
+        }
+      }
+    },
+    "ios_auto_file_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saves a fresh backup into “%1$s” each time you leave the app."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda una copia nueva en “%1$s” cada vez que sales de la app."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistre une nouvelle sauvegarde dans « %1$s » chaque fois que vous quittez l'app."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva um backup novo em “%1$s” sempre que você sai do app."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يحفظ نسخة احتياطية جديدة في “%1$s” كلما غادرت التطبيق."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שומר גיבוי חדש אל \"%1$s\" בכל פעם שיוצאים מהאפליקציה."
+          }
+        }
+      }
+    },
+    "ios_choose_a_place_once": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a place once, in Files, and the app keeps one backup file there up to date by itself."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige un lugar una vez, en Archivos, y la app mantiene allí un archivo de copia al día por su cuenta."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez un endroit une fois, dans Fichiers, et l'app y garde un fichier de sauvegarde à jour toute seule."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha um lugar uma vez, em Arquivos, e o app mantém ali um arquivo de backup sempre em dia, sozinho."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر مكانًا مرة واحدة في تطبيق الملفات، ويُبقي التطبيق ملف نسخة احتياطية واحدًا هناك محدّثًا من تلقاء نفسه."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "בוחרים מקום פעם אחת, באפליקציית הקבצים, והאפליקציה שומרת שם קובץ גיבוי אחד ומעדכנת אותו לבד."
           }
         }
       }
@@ -23576,6 +23740,47 @@
         }
       }
     },
+    "restore_carries_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can close this and use the app. It carries on by itself, and picks up where it left off if the app is closed."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes cerrar esto y usar la app. Sigue por su cuenta y, si se cierra la app, continúa donde se quedó."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous pouvez fermer ceci et utiliser l'app. La restauration continue toute seule et reprend là où elle s'est arrêtée si l'app est fermée."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você pode fechar isto e usar o app. A restauração continua sozinha e retoma de onde parou se o app for fechado."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكنك إغلاق هذه البطاقة واستخدام التطبيق. تستمر الاستعادة وحدها، وتُكمل من حيث توقفت إذا أُغلق التطبيق."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אפשר לסגור ולהשתמש באפליקציה. השחזור ממשיך לבד, ואם האפליקציה נסגרת הוא ממשיך מאיפה שעצר."
+          }
+        }
+      }
+    },
     "restore_files": {
       "extractionState": "manual",
       "localizations": {
@@ -23900,6 +24105,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "משחזר מ-iCloud…"
+          }
+        }
+      }
+    },
+    "restoring_n_of_n": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restoring %1$lld of %2$lld…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurando %1$lld de %2$lld…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restauration %1$lld sur %2$lld…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurando %1$lld de %2$lld…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ استعادة %1$lld من %2$lld…"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "משחזר %1$lld מתוך %2$lld…"
           }
         }
       }
@@ -37393,6 +37639,47 @@
         }
       }
     },
+    "turning_on_backup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turning on backup…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activando la copia de seguridad…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activation de la sauvegarde…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativando o backup…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تفعيل النسخ الاحتياطي…"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מפעיל גיבוי…"
+          }
+        }
+      }
+    },
     "type_text": {
       "extractionState": "manual",
       "localizations": {
@@ -38127,47 +38414,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ההקלטה נמחקה (ביטול הפעולה מחזיר אותה)"
-          }
-        }
-      }
-    },
-    "welcome_back": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Welcome back"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hola de nuevo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bon retour"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Que bom te ver de novo"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مرحبًا بعودتك"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ברוכים השבים"
           }
         }
       }

@@ -51,12 +51,12 @@ final class AddingModel {
   }
 
   /// A short message in the pill (her notebook restored): gone after a few seconds.
-  func say(_ words: String) {
+  func say(_ words: String, failed: Bool = false) {
     guard job == nil else { return }
-    let shown = State(words: words, busy: false)
+    let shown = State(words: words, busy: false, failed: failed)
     withAnimation(.easeOut(duration: 0.2)) { state = shown }
     Task {
-      try? await Task.sleep(for: .seconds(3.5))
+      try? await Task.sleep(for: .seconds(failed ? 6 : 3.5))
       if state == shown { withAnimation(.easeOut(duration: 0.16)) { state = nil } }
     }
   }
@@ -130,6 +130,8 @@ final class AddingModel {
 /// Open, or what went wrong (Android's `AddingPill`).
 struct AddingPill: View {
   var adding: AddingModel
+  /// A phone, whose side menu (where a running backup shows) is folded away: it shows here instead.
+  var phone = false
   var onOpen: (String) -> Void
   @Environment(\.tali) private var c
   @Environment(Library.self) private var lib
@@ -137,6 +139,7 @@ struct AddingPill: View {
   /// What's being added, else backup conflicts she hasn't been told about yet.
   private var shown: AddingModel.State? {
     if let a = adding.state { return a }
+    if phone, let line = BackupJobs.shared.line { return .init(words: line, busy: true) }
     guard let words = BackupCard.conflictWords(lib.conflicts) else { return nil }
     let one = lib.conflicts.count == 1 ? lib.conflicts[0].id : nil
     return .init(words: words, busy: false, added: lib.notebooks.contains { $0.id == one } ? one : nil, conflict: true)
@@ -152,7 +155,7 @@ struct AddingPill: View {
             .font(.system(size: 18)).foregroundStyle(a.failed ? c.danger : c.accent)
           Spacer().frame(width: 10)
           VStack(alignment: .leading, spacing: 1) {
-            Text(a.words).font(TaliType.labelLarge).foregroundStyle(a.failed ? c.danger : c.ink).lineLimit(a.conflict ? 7 : 2)
+            Text(a.words).font(TaliType.labelLarge).foregroundStyle(a.failed ? c.danger : c.ink).lineLimit(a.conflict ? 7 : a.failed ? 4 : 2)
               .fixedSize(horizontal: false, vertical: a.conflict)
               .accessibilityIdentifier("adding-words")
             if let detail = a.detail { Text(detail).font(TaliType.bodySmall).foregroundStyle(c.accent) }

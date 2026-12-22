@@ -1,5 +1,22 @@
 # Progress
 
+## 22 Dec 2026: restores that carry on, a backup file kept by itself, rating and hello, paper cards (2.1.3)
+
+- Android's item 162. `BackupJobs` runs every backup and restore for the whole app: Backups, the side menu's bottom
+  line and the phone's pill show it, whatever is closed. A restore cut short is remembered and carries on when the
+  app is next opened; meanwhile iOS gives a little background time (`BackgroundTask`), and iOS 26 a long task it
+  shows itself (`LongTask`), which ends if the app is swiped away.
+- The first-open card has *A backup file* too (`FileBackup`), *Recommended* on iCloud and Google Drive, and turns the
+  chosen backup on before asking about restoring.
+- `AskTimes` (TaliCore) and `Moments`: the system's rating card and `HelloCard`, same numbers as Android.
+- Paper cards: a tap on her own paper in use opens the card with Delete; the replace card lies on top of it
+  (`HeldPaperCover`), so nothing flashes and Cancel goes back; papers don't jump to the first place while picking.
+- Backup files are saved through UIKit's own save screen (`SaveScreen`), which waits for a screen to go over.
+- Checked: core tests and build in CI; `NewCardsTests` on iPad and iPhone in Glass, Cloudy and Minimal, with the
+  pictures looked at (first-open cards, save screen, a slow stand-in restore, hello card, paper cards). Some tries timed out
+  when CI's machine froze (the app was idle, and a recorder beside it stopped too; 2.1.2 does the same). Not run on a
+  device: real iCloud and Drive restores, carrying on once closed, the rating card.
+
 ## 20 Dec 2026: merging table cells (2.1.1)
 
 - Rubbing the eraser along a line inside a table merges the cells either side; crossing a line does nothing, so rubbing out writing never merges. Merges stay rectangles. A straight pen line along a hidden line splits the merged cell again and isn't kept. A table is erased only by its outside, once the eraser lifts. Same rules as Android (`TableShape.merges`, `rubbed`, `mergedAcross`, `splitAlong`; `Eraser.swift`'s `rubTable`, `splitTable(after:)` in `AutoArrow.swift`). Built and unit-tested in CI; not run on a device.

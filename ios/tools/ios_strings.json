@@ -214,5 +214,21 @@
     "pt-BR": "Se você fazia backup no iCloud, pode trazer todos os seus cadernos de volta agora. De qualquer forma, o iCloud continua fazendo backup daqui em diante.",
     "ar": "إن كنت تحفظ نسخًا احتياطية على iCloud من قبل، يمكنك استعادة كل دفاترك منه الآن. وفي كل الأحوال سيواصل iCloud النسخ الاحتياطي من الآن.",
     "he": "אם גיבית בעבר ל-iCloud, אפשר להחזיר ממנו עכשיו את כל המחברות. בכל מקרה, iCloud ימשיך לגבות מעכשיו."
+  },
+  "ios_auto_file_body": {
+    "en": "Saves a fresh backup into “%1$s” each time you leave the app.",
+    "es": "Guarda una copia nueva en “%1$s” cada vez que sales de la app.",
+    "fr": "Enregistre une nouvelle sauvegarde dans « %1$s » chaque fois que vous quittez l'app.",
+    "pt-BR": "Salva um backup novo em “%1$s” sempre que você sai do app.",
+    "ar": "يحفظ نسخة احتياطية جديدة في “%1$s” كلما غادرت التطبيق.",
+    "he": "שומר גיבוי חדש אל \"%1$s\" בכל פעם שיוצאים מהאפליקציה."
+  },
+  "ios_choose_a_place_once": {
+    "en": "Choose a place once, in Files, and the app keeps one backup file there up to date by itself.",
+    "es": "Elige un lugar una vez, en Archivos, y la app mantiene allí un archivo de copia al día por su cuenta.",
+    "fr": "Choisissez un endroit une fois, dans Fichiers, et l'app y garde un fichier de sauvegarde à jour toute seule.",
+    "pt-BR": "Escolha um lugar uma vez, em Arquivos, e o app mantém ali um arquivo de backup sempre em dia, sozinho.",
+    "ar": "اختر مكانًا مرة واحدة في تطبيق الملفات، ويُبقي التطبيق ملف نسخة احتياطية واحدًا هناك محدّثًا من تلقاء نفسه.",
+    "he": "בוחרים מקום פעם אחת, באפליקציית הקבצים, והאפליקציה שומרת שם קובץ גיבוי אחד ומעדכנת אותו לבד."
   }
 }

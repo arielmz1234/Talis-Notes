@@ -153,20 +153,7 @@ struct Sidebar: View {
         onPicked()
         onBackups()
       } label: {
-        HStack(spacing: 8) {
-          // On iCloud or Google Drive: when it last backed up (Android's sidebar footer). iCloud's
-          // when it's on, else Drive's.
-          let icloudOn = CloudBackup.icloud.enabled
-          let drive = icloudOn ? CloudBackup.icloud : CloudBackup.drive
-          Image(systemName: drive.enabled ? "checkmark.icloud" : "checkmark.circle").font(.system(size: 15)).foregroundStyle(c.blue)
-          VStack(alignment: .leading, spacing: 1) {
-            Text(icloudOn ? L("backed_up_to_icloud_2") : drive.enabled ? L("backed_up_to_google_drive_2") : L("saved_on_this_tablet")).font(TaliType.labelMedium).foregroundStyle(c.inkMuted)
-            WorkingText(backupLine(drive), font: TaliType.bodySmall, color: drive.enabled && drive.error != nil ? c.danger : c.inkFaint)
-              .lineLimit(2)
-          }
-          Spacer()
-          Image(systemName: "chevron.forward").font(.system(size: 13)).foregroundStyle(c.inkFaint)
-        }
+        BackupFooter()
         .padding(10).contentShape(Rectangle())
       }
       .buttonStyle(.plain).contentShape(Rectangle())
@@ -497,6 +484,52 @@ struct DogEarShape: Shape {
     p.closeSubpath()
     let mirrored = rtl ? p.applying(CGAffineTransform(scaleX: -1, y: 1).translatedBy(x: -w, y: 0)) : p
     return mirrored.offsetBy(dx: rect.minX, dy: rect.minY)
+  }
+}
+
+/// The side menu's Backups row: how she's backed up and when it last did (Android's sidebar footer:
+/// iCloud's when it's on, else Drive's, else the backup file's), or the backup or restore running
+/// now, wherever it was started.
+struct BackupFooter: View {
+  @Environment(\.tali) private var c
+
+  var body: some View {
+    let now = BackupJobs.shared.line
+    HStack(spacing: 8) {
+      Image(systemName: icon(now)).font(.system(size: 15)).foregroundStyle(c.blue)
+      VStack(alignment: .leading, spacing: 1) {
+        Text(title).font(TaliType.labelMedium).foregroundStyle(c.inkMuted)
+        WorkingText(now ?? line, font: TaliType.bodySmall, color: now != nil ? c.blue : failed ? c.danger : c.inkFaint)
+          .lineLimit(2)
+          .accessibilityIdentifier("backup-line")
+      }
+      Spacer()
+      Image(systemName: "chevron.forward").font(.system(size: 13)).foregroundStyle(c.inkFaint)
+    }
+  }
+
+  private var cloud: CloudBackup { CloudBackup.icloud.enabled ? .icloud : .drive }
+  private var file: Bool { !cloud.enabled && FileBackup.shared.enabled }
+
+  private func icon(_ now: String?) -> String {
+    if now != nil { return "arrow.triangle.2.circlepath" }
+    return cloud.enabled || file ? "checkmark.icloud" : "checkmark.circle"
+  }
+
+  private var title: String {
+    if CloudBackup.icloud.enabled { return L("backed_up_to_icloud_2") }
+    if cloud.enabled { return L("backed_up_to_google_drive_2") }
+    return file ? L("backs_up_by_itself") : L("saved_on_this_tablet")
+  }
+
+  private var failed: Bool { file ? FileBackup.shared.error != nil : cloud.enabled && cloud.error != nil }
+
+  private var line: String {
+    guard file else { return backupLine(cloud) }
+    let f = FileBackup.shared
+    if let e = f.error { return e }
+    if f.running { return L("backing_up") }
+    return f.lastSuccess > 0 ? L("last_backup_n", relativeTime(f.lastSuccess)) : L("tap_for_backups")
   }
 }
 

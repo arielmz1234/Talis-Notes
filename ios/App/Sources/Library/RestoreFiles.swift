@@ -34,6 +34,17 @@ enum RestoreFiles {
     return (total, failed)
   }
 
+  /// Merges one backup file into the library (off the main thread), then any settings it carries.
+  @MainActor static func merge(_ data: Data, into lib: Library, showing: Bool = true) async throws -> MergeResult {
+    let db = lib.db, folders = AppFiles.folders, gone = Library.deletedFolders
+    let (result, settings) = try await Task.detached { try BackupArchive.restore(data, into: db, folders: folders, deletedFolders: gone) }.value
+    Library.remember(goneFolders: result.goneFolders)
+    lib.found(conflicts: result.conflicts)
+    if let settings { AppFiles.mergeSettings(settings) }
+    if showing { lib.reload() }
+    return result
+  }
+
   /// Every backup (.zip) in a picked folder and the folders inside it; PDFs and other files are skipped.
   @MainActor static func restore(folder: URL, into lib: Library) async -> (result: MergeResult, failed: Bool) {
     let open = folder.startAccessingSecurityScopedResource()

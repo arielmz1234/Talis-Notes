@@ -69,25 +69,15 @@ private struct Lenient<T: Decodable>: Decodable {
   init(from decoder: Decoder) throws { value = try? T(from: decoder) }
 }
 
-/// A backup file as a document the system's save screen can write.
-struct BackupDocument: FileDocument {
-  static var readableContentTypes: [UTType] { [.zip] }
-  var data: Data
-  init(data: Data) { self.data = data }
-  init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
-  func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
-}
-
 /// Backups: save everything into one file, or bring notebooks back from backup files (merging,
 /// never deleting), iCloud and Google Drive (`CloudBackup`).
 struct BackupCard: View {
   var onClose: () -> Void = {}
   @Environment(Library.self) private var lib
   @Environment(\.tali) private var c
-  @State private var saving: BackupDocument?
   @State private var picking = false
-  @State private var status: String?
-  @State private var busy = false
+  private var jobs: BackupJobs { .shared }
+  private var busy: Bool { jobs.busy }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
@@ -97,6 +87,7 @@ struct BackupCard: View {
         Button(L("done")) { onClose() }.buttonStyle(QuietButtonStyle()).accessibilityIdentifier("backups-done")
       }
       // The middle scrolls if a phone hasn't room for all of it; the title and Done stay.
+      ScrollViewReader { scroller in
       CardBody(fits: true) {
       VStack(alignment: .leading, spacing: 18) {
       // On this device (Android's first card): everything is saved here as it's written.
@@ -110,74 +101,50 @@ struct BackupCard: View {
       .padding(18)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(RoundedRectangle(cornerRadius: 20).fill(c.sunken.opacity(0.6)))
-      CloudSection(backup: CloudBackup.icloud, words: .icloud, describe: describe)
-      CloudSection(backup: CloudBackup.drive, words: .drive, describe: describe)
+      CloudSection(backup: CloudBackup.icloud, words: .icloud).id(BackupJobs.Place.icloud)
+      CloudSection(backup: CloudBackup.drive, words: .drive).id(BackupJobs.Place.drive)
+      FileSection().id(BackupJobs.Place.auto)
       VStack(alignment: .leading, spacing: 10) {
         Text(L("backup_file")).font(TaliFont.body(17, .semibold)).foregroundStyle(c.ink)
         HowItWorks(texts: [L("everything_in_one_file_notebooks_pictures"), L("restoring_never_deletes_anything_notebooks_from")])
+        // What saving or restoring a file is doing, or how it went.
+        if let words = jobs.words(for: .file) {
+          WorkingText(words, font: TaliFont.body(13), color: jobs.failed(.file) ? c.danger : c.blue)
+        }
         HStack(spacing: 10) {
-          Button(L("save_backup_file")) { save() }.buttonStyle(PrimaryButtonStyle()).disabled(busy)
+          Button(L("save_backup_file")) { jobs.saveFile(from: lib, keep: false) }.buttonStyle(PrimaryButtonStyle()).disabled(busy)
           Button(L("restore_files")) { picking = true }.buttonStyle(QuietButtonStyle()).disabled(busy)
         }
       }
       .padding(18)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(RoundedRectangle(cornerRadius: 20).fill(c.sunken.opacity(0.6)))
+      .id(BackupJobs.Place.file)
       }
       }
-      if let status {
-        WorkingText(status, font: TaliFont.body(15, .semibold), color: c.accent).transition(.opacity)
+      // The card whose backup or restore is running comes into view, also when Backups is opened again meanwhile.
+      .task(id: jobs.place) {
+        guard let place = jobs.place else { return }
+        try? await Task.sleep(for: .milliseconds(80))
+        withAnimation(Ease.outStrong(duration: 0.24)) { scroller.scrollTo(place) }
+      }
       }
     }
+    .onDisappear { jobs.seen() }
     .padding(28)
     .frame(maxWidth: 600)
     .cloudSurface(radius: 24, crown: .none, shadowDepth: 12, card: true)
     .padding(16)
-    .fileExporter(
-      isPresented: Binding(get: { saving != nil }, set: { if !$0 { saving = nil } }), document: saving, contentType: .zip,
-      defaultFilename: BackupArchive.fileName()
-    ) { result in
-      switch result {
-      case .success:
-        // A backup of her own: the library's "not backed up" banner goes for good.
-        _ = SeenTips.add(BackupBanner.seenId)
-        show(L("backup_saved"))
-      case .failure(let e): show(L("couldn_t_save_the_backup") + ": " + e.localizedDescription)
-      }
-    }
     .fileImporter(isPresented: $picking, allowedContentTypes: [.zip], allowsMultipleSelection: true) { result in
-      guard case .success(let urls) = result else { return }
-      restore(urls)
-    }
-  }
-
-  private func show(_ s: String) { withAnimation(.easeOut(duration: 0.2)) { status = s } }
-
-  private func save() {
-    busy = true
-    show(L("saving_backup"))
-    let db = lib.db, settings = AppFiles.settingsJSON(), folders = AppFiles.folders, device = CloudBackup.deviceId
-    Task {
-      let result = await Task.detached { Result { try BackupArchive.write(db: db, settingsJSON: settings, folders: folders, now: nowMillis(), device: device) } }.value
-      busy = false
-      switch result {
-      case .success(let d): saving = BackupDocument(data: d)
-      case .failure(let e): show(L("couldn_t_save_the_backup") + ": " + "\(e)")
+      guard case .success(let urls) = result, !urls.isEmpty else { return }
+      let lib = lib
+      jobs.run(.file, L("restoring"), restoring: true) {
+        let (summary, problem) = await RestoreFiles.restore(urls, into: lib)
+        if problem && summary.added + summary.updated == 0 { throw BackupArchive.Failure.notABackup }
+        return .init(words: Self.describe(summary))
       }
     }
   }
-
-  private func restore(_ urls: [URL]) {
-    busy = true
-    show(L("restoring"))
-    Task {
-      let (summary, problem) = await RestoreFiles.restore(urls, into: lib)
-      busy = false
-      show(problem && summary.added + summary.updated == 0 ? L("couldn_t_open_the_file") : describe(summary))
-    }
-  }
-
-  private func describe(_ summary: MergeResult) -> String { BackupCard.describe(summary) }
 
   /// What a restore brought, in her words.
   static func describe(_ summary: MergeResult) -> String {
@@ -269,10 +236,10 @@ struct CloudWords {
 private struct CloudSection: View {
   var backup: CloudBackup
   var words: CloudWords
-  var describe: (MergeResult) -> String
   @Environment(\.tali) private var c
-  @State private var note: String?
-  @State private var busy = false
+  private var jobs: BackupJobs { .shared }
+  private var note: String? { jobs.words(for: backup.place) }
+  private var busy: Bool { jobs.busy }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -301,7 +268,7 @@ private struct CloudSection: View {
       if backup.enabled {
         ToggleRow(label: L("also_keep_a_pdf_of_each"), on: Binding(get: { backup.pdf }, set: { backup.pdf = $0 }), detail: L("opens_on_any_computer_or_phone"))
       }
-      WorkingText(line, font: TaliFont.body(13), color: note != nil ? c.blue : backup.error != nil && !backup.running ? c.danger : c.inkFaint)
+      WorkingText(line, font: TaliFont.body(13), color: jobs.failed(backup.place) ? c.danger : note != nil ? c.blue : backup.error != nil && !backup.running ? c.danger : c.inkFaint)
       HStack(spacing: 10) {
         if backup.enabled {
           Button(L("back_up_now")) {
@@ -312,9 +279,7 @@ private struct CloudSection: View {
           }
           .buttonStyle(QuietButtonStyle()).disabled(busy)
         }
-        Button(words.restore) {
-          run(words.restoring) { describe(try await backup.restore(turnOn: true)) }
-        }
+        Button(words.restore) { backup.startRestore() }
         .buttonStyle(QuietButtonStyle()).disabled(busy)
       }
     }
@@ -331,19 +296,59 @@ private struct CloudSection: View {
     return L("no_backup_yet")
   }
 
-  /// Shows [working] while [job] runs (a sign-in first, if needed), then what it said.
+  /// [job] (a sign-in first, if needed), then what it said, even if Backups is closed meanwhile.
   private func run(_ working: String, _ job: @escaping @MainActor () async throws -> String) {
-    busy = true
-    note = working
-    Task { @MainActor in
-      do {
-        note = try await job()
-      } catch where backup.isCancel(error) {
-        note = nil
-      } catch {
-        note = backup.describe(error).text
+    jobs.run(backup.place, working) { .init(words: try await job()) }
+  }
+}
+
+/// The backup file kept up to date by itself (Android's `AutoCard`): choosing the place, how it went,
+/// Back up now, Change place and Turn off.
+private struct FileSection: View {
+  @Environment(Library.self) private var lib
+  @Environment(\.tali) private var c
+  private var file: FileBackup { .shared }
+  private var jobs: BackupJobs { .shared }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 8) {
+        Image(systemName: file.enabled ? "checkmark.icloud" : "arrow.triangle.2.circlepath").font(.system(size: 17)).foregroundStyle(c.blue)
+        Text(L(file.enabled ? "back_up_by_itself" : "or_back_up_by_itself_into")).font(TaliFont.body(17, .semibold)).foregroundStyle(c.ink)
       }
-      busy = false
+      Text(file.name.map { L("ios_auto_file_body", $0) } ?? L("ios_choose_a_place_once"))
+        .font(TaliFont.body(14)).foregroundStyle(c.inkMuted).fixedSize(horizontal: false, vertical: true)
+      let note = jobs.words(for: .auto)
+      if file.enabled || note != nil {
+        WorkingText(note ?? line, font: TaliFont.body(13), color: jobs.failed(.auto) ? c.danger : note != nil ? c.blue : file.error != nil && !file.running ? c.danger : c.inkFaint)
+      }
+      ButtonRow(spacing: 10) {
+        if file.enabled {
+          Button(L("back_up_now")) {
+            let lib = lib
+            jobs.run(.auto, L("backing_up")) {
+              do { try await file.backupNow(lib) } catch { return .init(words: nil) }
+              return .init(words: L("backed_up"))
+            }
+          }
+          .buttonStyle(QuietButtonStyle())
+          Button(L("change_place")) { jobs.saveFile(from: lib, keep: true) }.buttonStyle(QuietButtonStyle())
+          Button(L("turn_off")) { file.turnOff() }.buttonStyle(QuietButtonStyle())
+        } else {
+          Button(L("choose_where_to_save")) { jobs.saveFile(from: lib, keep: true) }.buttonStyle(QuietButtonStyle()).accessibilityIdentifier("auto-file-choose")
+        }
+      }
+      .disabled(jobs.busy)
     }
+    .padding(18)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(RoundedRectangle(cornerRadius: 20).fill(c.sunken.opacity(0.6)))
+  }
+
+  private var line: String {
+    if file.running { return L("backing_up_now") }
+    if let e = file.error { return e }
+    if file.lastSuccess > 0 { return L("last_backup_n", relativeTime(file.lastSuccess)) }
+    return L("no_backup_yet")
   }
 }

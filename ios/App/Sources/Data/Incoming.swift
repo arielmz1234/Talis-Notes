@@ -73,9 +73,15 @@ final class Incoming {
     backup = nil
     opening = L("restoring")
     Task {
-      let (summary, failed) = await RestoreFiles.restore([url], into: lib)
-      try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
-      opening = failed && summary.added + summary.updated == 0 ? L("couldn_t_open_the_file") : BackupCard.describe(summary)
+      // One at a time: after a backup or restore already running.
+      while !BackupJobs.shared.run(.file, L("restoring"), restoring: true, {
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let (summary, failed) = await RestoreFiles.restore([url], into: lib)
+        if failed && summary.added + summary.updated == 0 { return .init(words: L("couldn_t_open_the_file")) }
+        return .init(words: BackupCard.describe(summary), told: true)
+      }) { try? await Task.sleep(for: .seconds(0.5)) }
+      while BackupJobs.shared.busy { try? await Task.sleep(for: .seconds(0.2)) }
+      opening = BackupJobs.shared.words(for: .file)
       try? await Task.sleep(for: .seconds(2.6))
       opening = nil
     }

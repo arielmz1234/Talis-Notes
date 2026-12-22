@@ -16,14 +16,17 @@ struct WorkingText: View {
     self.color = color
   }
 
+  /// "Restoring 3 of 12…": only the numbers move on, in place, so a quick count doesn't blink.
+  private var kind: String { text.hasSuffix("…") ? text.filter { !$0.isNumber } : text }
+
   var body: some View {
     line
-      .id(text)
+      .id(kind)
       .transition(
         .asymmetric(
           insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.06)).combined(with: .offset(y: 6)),
           removal: .opacity.animation(.easeOut(duration: 0.12))))
-      .animation(Ease.outStrong(duration: 0.26), value: text)
+      .animation(Ease.outStrong(duration: 0.26), value: kind)
   }
 
   @ViewBuilder private var line: some View {
@@ -36,7 +39,7 @@ struct WorkingText: View {
 }
 
 /// A line still under way: the words and the hopping dots, and after `slowAfter` seconds on the same
-/// line (it's a new view for each text, `.id(text)`), a quieter line saying it can take a while.
+/// line (it's a new view for each kind of text, `.id(kind)`), a quieter line saying it can take a while.
 private struct Working: View {
   var text: String
   var font: Font

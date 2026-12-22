@@ -58,6 +58,33 @@ enum CrashReportSender {
     }
   }
 
+  /// An empty email to the developer about [subject], ready to write: in Mail, or in whichever mail app
+  /// she uses; with none, the address to copy or share.
+  @MainActor static func write(_ subject: String) {
+    guard let top = topController() else { return }
+    if MFMailComposeViewController.canSendMail() {
+      let mail = MFMailComposeViewController()
+      mail.setToRecipients([address])
+      mail.setSubject(subject)
+      mail.mailComposeDelegate = MailDone.shared
+      top.present(mail, animated: true)
+      return
+    }
+    var link = URLComponents()
+    link.scheme = "mailto"
+    link.path = address
+    link.queryItems = [URLQueryItem(name: "subject", value: subject)]
+    guard let url = link.url else { return }
+    UIApplication.shared.open(url, options: [:]) { opened in
+      guard !opened else { return }
+      let share = UIActivityViewController(activityItems: [address], applicationActivities: nil)
+      share.popoverPresentationController?.sourceView = top.view
+      share.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+      share.popoverPresentationController?.permittedArrowDirections = []
+      top.present(share, animated: true)
+    }
+  }
+
   @MainActor private static func topController() -> UIViewController? {
     let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
     var top = window?.rootViewController

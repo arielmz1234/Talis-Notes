@@ -81,7 +81,18 @@ final class CloudBackup {
   /// Every destination, for what all of them share (the library, the notebook on screen, "back up soon").
   static var all: [CloudBackup] { [icloud, drive] }
   /// Backing up somewhere by itself (the library's "not backed up" banner goes).
-  static var anyOn: Bool { all.contains(where: \.enabled) }
+  static var anyOn: Bool { all.contains(where: \.enabled) || FileBackup.shared.enabled }
+  /// The first-open card is asking whether to restore: nothing goes up or comes down until she says.
+  static var deciding = false
+
+  /// Restores cut short (the app closed, no network) carry on.
+  static func resumeRestores() {
+    for b in all where b.enabled && b.store.bool(forKey: b.k("RestorePending")) { b.startRestore(byHer: false) }
+    FileBackup.shared.resume()
+  }
+
+  /// Which card in Backups it is.
+  var place: BackupJobs.Place { self === Self.icloud ? .icloud : .drive }
 
   /// The app's notebooks (set by the root view when the app starts).
   @ObservationIgnored weak var library: Library?
@@ -146,7 +157,10 @@ final class CloudBackup {
   static func setLibrary(_ lib: Library) { for b in all { b.library = lib } }
   static func setOpen(_ id: String?) { for b in all { b.openNotebook = id } }
   static func backupSoon(after seconds: Double = Wait.change) { for b in all { b.backupSoon(after: seconds) } }
-  static func leaving() { for b in all { b.backupLeaving() } }
+  static func leaving() {
+    for b in all { b.backupLeaving() }
+    FileBackup.shared.leaving()
+  }
   static func syncSoon() { for b in all { b.syncSoon() } }
 
   /// How long things wait (the owner, 7 Dec 2026: changes should reach the other device as soon as
@@ -198,9 +212,15 @@ final class CloudBackup {
 
   /// Signs in (if needed), turns it on and backs up now: the switch in Backups and the library's banner.
   func connect() async throws {
-    let folder = try await destination.folder(interactive: true, create: true)
+    try await turnOn()
+    try await backUpNow()
+  }
+
+  /// Signs in (if needed) and turns it on, nothing sent yet: the first-open card, before it asks
+  /// about restoring.
+  func turnOn() async throws {
+    _ = try await destination.folder(interactive: true, create: true)
     setEnabled(true)
-    try await serial { try await self.backupNow(folder) }
   }
 
   func turnOff() {
@@ -218,16 +238,36 @@ final class CloudBackup {
 
   /// Brings the backup back (a new device, or after reinstalling): her settings and folders first,
   /// then every notebook, each merged in. Android's older single-file backups still restore.
-  /// [turnOn]: keep backing up there afterwards (the welcome card).
-  func restore(turnOn: Bool = false) async throws -> MergeResult {
-    let folder = try await destination.folder(interactive: true, create: false)
-    let r = try await serial { try await self.restoreNow(folder) }
-    if turnOn { setEnabled(true) }
+  /// Backing up there is turned on first, so whatever goes wrong here still comes in with the
+  /// catch-up, and it's remembered until it's done (`resumeRestores`).
+  private func restore(interactive: Bool) async throws -> MergeResult {
+    let folder = try await destination.folder(interactive: interactive, create: false)
+    setEnabled(true)
+    if !store.bool(forKey: k("RestorePending")) { store.removeObject(forKey: k("RestoreDone")) }
+    store.set(true, forKey: k("RestorePending"))
+    let r: MergeResult
+    do {
+      r = try await serial { try await self.restoreNow(folder) }
+    } catch {
+      if !transient(error) { store.removeObject(forKey: k("RestorePending")) }
+      throw error
+    }
+    store.removeObject(forKey: k("RestorePending"))
+    store.removeObject(forKey: k("RestoreDone"))
     // The library says it too, as for the automatic catch-up.
     var counted = r
     counted.updated = r.added + r.updated
     report(counted)
     return r
+  }
+
+  /// Restores in the background of the app (`BackupJobs`). [byHer]: she tapped it, so a sign-in may show.
+  func startRestore(byHer: Bool = true) {
+    let words = self === Self.icloud ? CloudWords.icloud : CloudWords.drive
+    BackupJobs.shared.run(place, words.restoring, restoring: true, byHer: byHer) {
+      let r = try await self.restore(interactive: byHer)
+      return .init(words: BackupCard.describe(r), told: self.synced != nil)
+    }
   }
 
   /// Words for what went wrong.
@@ -267,7 +307,7 @@ final class CloudBackup {
 
   /// The app was left: backs up now, in the little time iOS gives an app going into the background.
   func backupLeaving() {
-    guard enabled, let lib = library, hasWork(lib) else { return }
+    guard enabled, !Self.deciding, let lib = library, hasWork(lib) else { return }
     soon?.cancel()
     soonAt = nil
     idle?.cancel()
@@ -281,7 +321,7 @@ final class CloudBackup {
 
   /// Catches up (another device may have backed up since): when the app opens or comes back.
   func syncSoon() {
-    guard enabled, !syncing, nowMillis() - Int64(store.double(forKey: k("SyncedAt"))) >= Wait.lookGap else { return }
+    guard enabled, !syncing, !Self.deciding, nowMillis() - Int64(store.double(forKey: k("SyncedAt"))) >= Wait.lookGap else { return }
     syncing = true
     Task { @MainActor in
       defer { self.syncing = false }
@@ -299,7 +339,7 @@ final class CloudBackup {
   }
 
   private func runQuietly() async {
-    guard enabled, let lib = library else { return }
+    guard enabled, !Self.deciding, let lib = library else { return }
     guard hasWork(lib) else { return }
     do {
       let folder = try await destination.folder(interactive: false, create: true)
@@ -336,7 +376,13 @@ final class CloudBackup {
     var waiting: Set<String> = []
     var news = MergeResult()
     let mine = Dictionary(((try? db.notebooks()) ?? []).filter { !$0.draft }.map { ($0.id, $0.updated) }, uniquingKeysWith: max)
+    // Her settings and folders from another device too: a new device's empty ones never replace them.
     var brought = false
+    if let r = try await bringSettings(remote, from: cloud, into: lib) {
+      news.removedFolders = r.removedFolders
+      news.foldersChanged = r.foldersChanged
+      brought = true
+    }
     for r in toBring(remote, local: mine, db: db) where r.notebook.map({ mine[$0] != nil }) == true {
       if let result = try await bringIn(r, from: cloud, into: lib, waiting: &waiting) {
         news.add(result)
@@ -436,15 +482,43 @@ final class CloudBackup {
     guard let lib = library else { return MergeResult() }
     seedHistory(lib)
     let remote = try await cloud.list()
-    var ids = CloudPlan.restoreOrder(remote).map(\.id)
-    if ids.isEmpty, let old = try await cloud.oldBackup() { ids = [old] }
-    guard !ids.isEmpty else { throw Failure.noBackup }
+    var files = CloudPlan.restoreOrder(remote).map { (id: $0.id, notebook: $0.notebook, key: "\($0.id)|\($0.updated ?? 0)") }
+    if files.isEmpty, let old = try await cloud.oldBackup() { files = [(old, nil, old)] }
+    guard !files.isEmpty else { throw Failure.noBackup }
+    // What came in before it was cut short isn't fetched again.
+    var done = Set(store.stringArray(forKey: k("RestoreDone")) ?? [])
+    let all = files.count
+    files.removeAll { done.contains($0.key) }
     // All of them start coming down at once (iCloud), not one after another.
-    await cloud.prefetch(ids)
+    await cloud.prefetch(files.map(\.id))
     var total = MergeResult()
-    for id in ids {
-      total.add(try await merge(try await cloud.get(id), into: lib))
+    var shownAt = Date()
+    var restored = 0
+    var broken: Error?
+    for (i, f) in files.enumerated() {
+      BackupJobs.shared.progress(all - files.count + i, of: all)
+      do {
+        let data = try await cloud.get(f.id)
+        // Open on screen: never replaced underneath her. The catch-up brings it once it's closed.
+        if let id = f.notebook, id == openNotebook { continue }
+        total.add(try await merge(data, into: lib))
+        restored += 1
+      } catch where transient(error) || error is CancellationError || destination.words(for: error) != nil {
+        throw error
+      } catch {
+        // One file that can't be read doesn't stop the others coming in.
+        if !(error is BackupArchive.Failure) { CrashLog.shared.recovered(error) }
+        broken = error
+      }
+      done.insert(f.key)
+      store.set(Array(done), forKey: k("RestoreDone"))
+      // They show up as they come in, a few at a time.
+      if Date().timeIntervalSince(shownAt) > 1.5 {
+        lib.reload()
+        shownAt = Date()
+      }
     }
+    if restored == 0, let broken { throw broken }
     if let s = remote.first(where: { $0.kind == CloudPlan.Kind.settings })?.updated { store.set(Double(s), forKey: k("SettingsSeen")) }
     markSent(total, in: lib)
     lib.reloadAfterSync()
@@ -456,14 +530,10 @@ final class CloudBackup {
     guard let lib = library else { return news }
     seedHistory(lib)
     let remote = try await cloud.list()
-    let me = Self.deviceId
     var changed = false
-    // Settings and folders another device sent since this one last saw them.
-    if let s = CloudPlan.settingsToBring(remote: remote, me: me, seen: Int64(store.double(forKey: k("SettingsSeen")))) {
-      let r = try await merge(try await cloud.get(s.id), into: lib)
+    if let r = try await bringSettings(remote, from: cloud, into: lib) {
       news.removedFolders = r.removedFolders
       news.foldersChanged = r.foldersChanged
-      store.set(Double(s.updated ?? 0), forKey: k("SettingsSeen"))
       changed = true
     }
     let all = ((try? lib.db.notebooks()) ?? []).filter { !$0.draft }
@@ -477,6 +547,15 @@ final class CloudBackup {
     // What left the shelf on screen stays until the library has puffed it away; what came in arrives on mist.
     if changed { lib.reloadAfterSync() }
     return news
+  }
+
+  /// Settings and folders another device sent since this one last saw them (nil: none).
+  private func bringSettings(_ remote: [CloudPlan.Remote], from cloud: any CloudFolder, into lib: Library) async throws -> MergeResult? {
+    guard let s = CloudPlan.settingsToBring(remote: remote, me: Self.deviceId, seen: Int64(store.double(forKey: k("SettingsSeen")))) else { return nil }
+    let r: MergeResult
+    do { r = try await merge(try await cloud.get(s.id), into: lib) } catch BackupArchive.Failure.notABackup { return nil }
+    store.set(Double(s.updated ?? 0), forKey: k("SettingsSeen"))
+    return r
   }
 
   private func toBring(_ remote: [CloudPlan.Remote], local: [String: Int64], db: NotesDb) -> [CloudPlan.Remote] {
@@ -540,12 +619,7 @@ final class CloudBackup {
 
   /// Merges one backup file into the library (off the main thread), then any settings it carries.
   private func merge(_ data: Data, into lib: Library) async throws -> MergeResult {
-    let db = lib.db, folders = AppFiles.folders, gone = Library.deletedFolders
-    let (result, settings) = try await Task.detached { try BackupArchive.restore(data, into: db, folders: folders, deletedFolders: gone) }.value
-    Library.remember(goneFolders: result.goneFolders)
-    lib.found(conflicts: result.conflicts)
-    if let settings { AppFiles.mergeSettings(settings) }
-    return result
+    try await RestoreFiles.merge(data, into: lib, showing: false)
   }
 
   /// Notebooks brought in match the cloud now: nothing to send back for them, unless both devices'
@@ -570,6 +644,12 @@ final class CloudBackup {
     return CloudPlan.hasWork(
       live: all.filter { !$0.draft }, everywhere: Set(all.filter { !$0.draft }.map(\.id)), sent: sent, pdfOn: pdf,
       settingsChanged: settingsChanged)
+  }
+
+  /// Everything here, boiled down: a backup file is saved again when this changes.
+  static func contents(of lib: Library) -> String {
+    let books = ((try? lib.db.notebooks()) ?? []).filter { !$0.draft }.map { $0.id + "|" + CloudPlan.signature($0) }.joined(separator: "\n")
+    return settingsSignature(AppFiles.settingsJSON() + "\n" + books, db: lib.db)
   }
 
   /// Her settings and folders, boiled down: the settings file goes up again when this changes.
@@ -621,7 +701,7 @@ final class CloudBackup {
 }
 
 /// The time iOS gives an app going into the background, ended once (when the backup is done or the time is up).
-private final class BackgroundTask: @unchecked Sendable {
+final class BackgroundTask: @unchecked Sendable {
   var id = UIBackgroundTaskIdentifier.invalid
   @MainActor func end() {
     guard id != .invalid else { return }
