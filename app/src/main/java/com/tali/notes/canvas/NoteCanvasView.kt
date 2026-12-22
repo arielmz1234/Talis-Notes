@@ -6451,12 +6451,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     velocity = VelocityTracker.obtain().also { it.addMovement(e) }
     zoomAtDown = camera.zoom
     // Only a pull that starts at the end of the notebook can open space for a new page; a
-    // fast scroll down just stops there. A last page that nearly fits the screen (a slide) counts
-    // as its end wherever it sits: the first pull used to stop after the little left of it, which
-    // read as pulling not working in PDFs and slides (a user's report, 22 Dec 2026).
-    val fits = pageLayout.height * camera.zoom <= height / density - VIEWER_TOP_DP
-    val nearly = if (fits && currentPage() == (pageCount ?: 0) - 1) height / density * 0.4f else NEAR_END_DP
-    pulling = !viewOnly && pageCount != null && pullDp() >= REST_DP - nearly
+    // fast scroll down just stops there.
+    pulling = !viewOnly && pageCount != null && pullDp() >= REST_DP - 4f
     // Whatever already showed below the last page (zoomed out, it can be a lot) isn't a pull.
     pullOffset = if (pulling) max(0f, pullDp() - REST_DP) else 0f
   }
@@ -7194,9 +7190,6 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
     /** Space left under the last page at rest, how far it can be pulled, and how far adds a page (screen dp). */
     private const val REST_DP = 32f
-
-    /** This close to the notebook's end (dp), a pull counts as starting at it. */
-    private const val NEAR_END_DP = 48f
     private const val MAX_PULL_DP = 210f
     private const val ADD_PULL_DP = 150f
     private const val PULL_RESISTANCE = 0.45f
