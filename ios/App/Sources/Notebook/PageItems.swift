@@ -283,7 +283,6 @@ extension NoteCanvas.Coordinator {
       }
     }
     func merged<T>(_ now: [T], _ added: [T], id: (T) -> String) -> [T] {
-      if gone.isEmpty { return now + added }
       var waiting = Dictionary(added.map { (id($0), $0) }, uniquingKeysWith: { _, b in b })
       var out: [T] = []
       for item in now {

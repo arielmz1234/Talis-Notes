@@ -35,8 +35,7 @@ extension NoteCanvas.Coordinator {
   /// The writing is [next] from now on (in drawing order): what's new or changed is saved, what's
   /// missing removed, and the page is drawn again where it changed.
   func setInk(_ next: [PageInk]) {
-    let had = Set(stored.map(ObjectIdentifier.init)), has = Set(next.map(ObjectIdentifier.init))
-    let came = next.filter { !had.contains(ObjectIdentifier($0)) }, went = stored.filter { !has.contains(ObjectIdentifier($0)) }
+    let (went, came) = Self.changes(from: stored, to: next)
     let was = Dictionary(went.map { ($0.stroke.id, $0.stroke) }, uniquingKeysWith: { a, _ in a })
     let kept = Set(came.map(\.stroke.id))
     let fresh = came.map(\.stroke).filter { was[$0.id] != $0 }
@@ -44,6 +43,31 @@ extension NoteCanvas.Coordinator {
     stored = next
     showInk(next)
     touch()
+  }
+
+  /// What's in [old] and not in [next], and the other way round. Nearly all of a full notebook is the
+  /// same in both, in the same order, so that's passed over without looking anything up.
+  static func changes(from old: [PageInk], to next: [PageInk]) -> (went: [PageInk], came: [PageInk]) {
+    var went: [PageInk] = [], came: [PageInk] = []
+    if old.count == next.count {
+      for i in old.indices where old[i] !== next[i] {
+        went.append(old[i])
+        came.append(next[i])
+      }
+    } else {
+      // Taken out or put in, the rest in order: passed over side by side.
+      let fewer = old.count > next.count ? next : old, more = old.count > next.count ? old : next
+      var j = 0, extra: [PageInk] = []
+      for p in more {
+        if j < fewer.count, p === fewer[j] { j += 1 } else { extra.append(p) }
+      }
+      let rest = Array(fewer[j...])
+      (went, came) = old.count > next.count ? (extra, rest) : (rest, extra)
+    }
+    if went.isEmpty || came.isEmpty { return (went, came) }
+    // In both, only in another place.
+    let a = Set(went.map(ObjectIdentifier.init)), b = Set(came.map(ObjectIdentifier.init))
+    return (went.filter { !b.contains(ObjectIdentifier($0)) }, came.filter { !a.contains(ObjectIdentifier($0)) })
   }
 
   /// Saves a change to the notebook's items, in the background (see `NotesDb.change`).
@@ -61,10 +85,8 @@ extension NoteCanvas.Coordinator {
   func showInk(_ next: [PageInk]) {
     guard let pages else { return }
     let old = pages.pages.under.ink
-    let had = Set(old.map(ObjectIdentifier.init)), has = Set(next.map(ObjectIdentifier.init))
-    var area: CGRect?
-    for p in old where !has.contains(ObjectIdentifier(p)) { area = joined(area, p.box) }
-    for p in next where !had.contains(ObjectIdentifier(p)) { area = joined(area, p.box) }
+    let (went, came) = Self.changes(from: old, to: next)
+    let area = (went + came).reduce(CGRect?.none) { joined($0, $1.box) }
     if area == nil, old.elementsEqual(next, by: { $0 === $1 }) { return }
     pages.pages.under.ink = next
     redrawPage(area, writingOnly: true)
