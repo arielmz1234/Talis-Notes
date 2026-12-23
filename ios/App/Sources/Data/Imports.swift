@@ -183,7 +183,7 @@ extension Library {
     layer.count = pages.count
     layer.paper = PaperSpec(style: .BLANK)
     layer.under.pictures = placed.prefix(1).compactMap(TalisNotes.placed)
-    Thumbnail.save(id: meta.id, region: Thumbnail.previewRegion(CGRect(layout.rect(0))), pages: layer, drawing: PKDrawing(), db: db)
+    Thumbnail.save(id: meta.id, region: Thumbnail.previewRegion(CGRect(layout.rect(0))), pages: layer, db: db)
     reload()
     // Something added (a photo, a file): onto Google Drive within seconds, as Android does.
     if !draft { CloudBackup.backupSoon() }

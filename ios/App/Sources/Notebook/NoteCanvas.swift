@@ -554,9 +554,9 @@ final class PagesView: UIView {
   var worldSize: CGSize { pages.worldSize }
 }
 
-/// The notebook's canvas: PencilKit draws the live stroke with Apple Pencil's low latency, and every
-/// finished stroke is stored the Android way (`InkCodec`) so backups move between platforms. The
-/// drawing is kept in world units (zoom 1 = 100%); pages sit underneath.
+/// The notebook's canvas: PencilKit's, for its scrolling and touches only. The notebook draws its own
+/// writing, live (`OwnInk`) and kept (`PageTiles`), in world units (zoom 1 = 100%), and stores it the
+/// Android way (`InkCodec`) so backups move between platforms.
 struct NoteCanvas: UIViewRepresentable {
   let notebook: NotebookMeta
   let db: NotesDb
@@ -1368,7 +1368,7 @@ struct NoteCanvas: UIViewRepresentable {
         let h = w / Thumbnail.cardAspect
         region = CGRect(x: around.midX - w / 2, y: around.midY - h / 2, width: w, height: h)
       }
-      Thumbnail.save(id: parent.notebook.id, region: region, pages: pages.pages, drawing: PKDrawing(), db: parent.db)
+      Thumbnail.save(id: parent.notebook.id, region: region, pages: pages.pages, db: parent.db)
     }
   }
 }

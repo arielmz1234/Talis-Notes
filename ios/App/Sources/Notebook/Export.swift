@@ -253,7 +253,7 @@ extension ExportSource {
       region = CGRect(x: around.midX - w / 2, y: around.midY - h / 2, width: w, height: h)
       layer.endless = CGSize(width: max(region.maxX, 1), height: max(region.maxY, 1))
     }
-    Thumbnail.save(id: id, region: region, pages: layer, drawing: PKDrawing(), db: db)
+    Thumbnail.save(id: id, region: region, pages: layer, db: db)
   }
 }
 

@@ -161,23 +161,6 @@ struct InkStroke {
     if pen == .FOUNTAIN { return CGFloat(size) * (0.35 + 1.1 * pressure) }
     return pen.pressureSensitive ? CGFloat(size) * (0.55 + 0.9 * pressure) : CGFloat(size)
   }
-
-  /// A stroke PencilKit just drew, in world units (the canvas's drawing is kept at zoom 1).
-  static func from(_ s: PKStroke, pen: PenSlot, id: String, z: Int64, tags: [String]? = nil) -> InkStroke {
-    let t = s.transform
-    // A finger has no pressure: its force reads 0, and stored as the lightest touch a fountain pen's
-    // stroke came back as a hairline, here and on Android. It's kept as a medium touch instead.
-    let finger = !s.path.contains { $0.force > 0 }
-    let pts = s.path.map { p -> InkInput in
-      let at = p.location.applying(t)
-      // Android's pressure is 0...1; half of Apple Pencil's force (which runs to about 4) reads the same.
-      let pressure = finger ? 0.5 : Float(min(max(p.force / 2, 0), 1))
-      return InkInput(
-        x: Float(at.x), y: Float(at.y), t: Float(p.timeOffset), pressure: pressure, tilt: Float(max(0, .pi / 2 - p.altitude)),
-        orientation: Float(p.azimuth.truncatingRemainder(dividingBy: 2 * .pi) + (p.azimuth < 0 ? 2 * .pi : 0)))
-    }
-    return InkStroke(id: id, z: z, pen: pen.type, tags: tags ?? InkStroke.tags(for: pen), color: pen.inkColor, size: pen.size, inputs: InkInputs(points: pts, tool: .stylus))
-  }
 }
 
 extension CGRect {

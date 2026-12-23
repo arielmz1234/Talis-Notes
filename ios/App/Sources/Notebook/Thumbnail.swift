@@ -20,8 +20,8 @@ enum Thumbnail {
     return CGRect(x: page.minX, y: page.minY, width: page.width, height: min(page.height, page.width / cardAspect))
   }
 
-  /// Renders [region] (world units) of the page layer and the drawing into a PNG and saves it.
-  static func save(id: String, region: CGRect, pages: PagesLayer, drawing: PKDrawing, db: NotesDb) {
+  /// Renders [region] (world units) of the page into a PNG and saves it.
+  static func save(id: String, region: CGRect, pages: PagesLayer, db: NotesDb) {
     guard region.width > 1, region.height > 1 else { return }
     let scale = width / region.width
     let size = CGSize(width: width, height: (region.height * scale).rounded())
@@ -38,8 +38,6 @@ enum Thumbnail {
       cg.clip(to: region)
       pages.paint(in: cg, scale: scale, pixels: scale)
       cg.restoreGState()
-      // The writing, drawn by PencilKit itself so it matches the page exactly.
-      drawing.image(from: region, scale: scale).draw(in: CGRect(origin: .zero, size: size))
     }
     guard let png = image.pngData() else { return }
     let url = AppFiles.folders.thumbs.appendingPathComponent("\(id).png")

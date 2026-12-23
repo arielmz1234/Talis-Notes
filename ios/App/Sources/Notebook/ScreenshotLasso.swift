@@ -36,14 +36,11 @@ extension NoteCanvas.Coordinator {
     let world = CGRect(area)
     let px = CGFloat(ScreenshotLasso.pixelsPerUnit(area, zoom: zoom, screenScale: Float(canvas.traitCollection.displayScale)))
     let layer = pages.pages
-    // The page draws the writing too.
-    let drawing = PKDrawing()
     let theme = ColorTheme.current
     let desk = UIColor(parent.settings.dark || canvas.superview?.traitCollection.userInterfaceStyle == .dark ? theme.dark.desk : theme.light.desk)
-    let style: UIUserInterfaceStyle = parent.settings.dark ? .dark : .light
     let name = "Tali's Notes " + Self.shotStamp.string(from: Date()) + ".png"
     lasso.shot.shooting = true
-    let job = ShotJob(world: world, px: px, layer: layer, drawing: drawing, desk: desk, style: style, name: name)
+    let job = ShotJob(world: world, px: px, layer: layer, desk: desk, name: name)
     DispatchQueue.global(qos: .userInitiated).async {
       let url = job.render()
       DispatchQueue.main.async { [weak self] in
@@ -71,9 +68,7 @@ extension NoteCanvas.Coordinator {
     var world: CGRect
     var px: CGFloat
     var layer: PagesLayer
-    var drawing: PKDrawing
     var desk: UIColor
-    var style: UIUserInterfaceStyle
     var name: String
 
     /// Draws [world] at [px] pixels a unit into `Caches/exports` (older shots there are cleared).
@@ -93,10 +88,6 @@ extension NoteCanvas.Coordinator {
       cg.clip(to: world)
       layer.paint(in: cg, scale: px)
       cg.restoreGState()
-      // The writing, drawn by PencilKit itself in the paper's own style, as on the canvas.
-      UITraitCollection(userInterfaceStyle: style).performAsCurrent {
-        drawing.image(from: world, scale: px).draw(in: CGRect(origin: .zero, size: size))
-      }
     }
     guard let png = image.pngData() else { return nil }
     let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("exports", isDirectory: true)

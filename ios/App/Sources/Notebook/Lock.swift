@@ -29,8 +29,8 @@ struct LockState {
 
 /// Lock (Android's `lockSelection`, `longPress`, `unlockAll`): locked items are left alone by the
 /// lasso, taps and the eraser. Lock from the selection menu; unlock by holding a finger on it, or
-/// all at once from the ⋯ menu. All are undoable. Locked writing is kept out of PencilKit's
-/// drawing (the page draws it), so nothing of PencilKit's can change it.
+/// all at once from the ⋯ menu. All are undoable. Locked writing is kept apart from
+/// the rest.
 extension NoteCanvas.Coordinator {
   /// A finger held still this long on a locked item unlocks it (Android's `LONG_PRESS_MS`).
   static let unlockHold: TimeInterval = 1.2

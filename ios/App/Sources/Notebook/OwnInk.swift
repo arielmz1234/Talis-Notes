@@ -189,7 +189,7 @@ extension NoteCanvas.Coordinator {
     PenSmoother.smooth(points, zoom: Float(canvas?.zoomScale ?? 1))
   }
 
-  /// One pen sample as Android keeps them (see `InkStroke.from`): seconds since the stroke began,
+  /// One pen sample as Android keeps them: seconds since the stroke began,
   /// half of Apple's force as pressure, the tilt from upright and the way the pencil leans.
   private func sample(_ t: UITouch) -> InkInput {
     let p = worldPoint(of: t)
