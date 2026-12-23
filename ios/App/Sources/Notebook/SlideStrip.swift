@@ -330,7 +330,8 @@ private struct StripList: View {
   private enum Mode { case waiting, sliding, carrying }
 
   private var strip: StripPages { bridge.strip }
-  private static let top: CGFloat = 6
+  /// Room for the first page to lift without its top being cut off.
+  private static let top: CGFloat = 10
   private static let gap: CGFloat = 10
   private var rowHeight: CGFloat { max((width - 18 - StripPage.numberRoom) / max(aspect, 0.05), 22) }
   private var step: CGFloat { rowHeight + Self.gap }
