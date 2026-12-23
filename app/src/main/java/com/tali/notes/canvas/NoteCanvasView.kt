@@ -42,6 +42,7 @@ import com.tali.notes.geometry.Pt
 import com.tali.notes.geometry.Rect
 import com.tali.notes.geometry.ScratchOut
 import com.tali.notes.geometry.ShapeRecognizer
+import com.tali.notes.model.allTransformed
 import com.tali.notes.model.ArcShape
 import com.tali.notes.model.AudioItem
 import com.tali.notes.model.CustomShape
@@ -4516,9 +4517,9 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
       return
     }
     if (mode == Mode.ROTATE_SELECTION) selection.forEach { if (facing(it) == null) turnedBy[it.id] = (turnedBy[it.id] ?: 0f) + rotateAngle }
-    var moved = selection.map { it.transformed(t) }
+    var moved = selection.allTransformed(t)
     // Pictures land back on a page (in the same undo step).
-    pageNudge(moved)?.let { nudge -> moved = moved.map { it.transformed(nudge) } }
+    pageNudge(moved)?.let { nudge -> moved = moved.allTransformed(nudge) }
     d.commit(Change(selection, moved))
     setSelection(moved, menu = false)
     activeShapeId = activeIn(moved)

@@ -39,6 +39,18 @@ sealed class CanvasItem {
     internal set
 }
 
+/**
+ * These items moved, resized or turned by [m]. Every stroke is built again, so with many of them the
+ * work is shared between the processor's cores (one after another, a few hundred froze the page for a
+ * third of a second as they were let go).
+ */
+fun List<CanvasItem>.allTransformed(m: Affine): List<CanvasItem> {
+  if (size < 8) return map { it.transformed(m) }
+  val out = arrayOfNulls<CanvasItem>(size)
+  java.util.stream.IntStream.range(0, size).parallel().forEach { out[it] = this[it].transformed(m) }
+  return out.map { it!! }
+}
+
 /** This item (just made, not yet on a page) as part of group [g]. */
 internal fun <T : CanvasItem> T.grouped(g: String?): T = apply { group = g }
 
