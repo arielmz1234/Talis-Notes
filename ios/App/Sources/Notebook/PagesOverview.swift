@@ -23,9 +23,13 @@ final class CanvasBridge {
 actor PagePictures {
   static let shared = PagePictures()
 
-  func make(of r: CGRect, width: CGFloat, from page: PagesLayer) -> UIImage? {
+  /// The page's layer, handed over to be drawn from here: it draws from its own copy of everything, under
+  /// its lock, so any thread may ask it to.
+  struct Source: @unchecked Sendable { let page: PagesLayer }
+
+  func make(of r: CGRect, width: CGFloat, from source: Source) -> UIImage? {
     guard !Task.isCancelled else { return nil }
-    return NoteCanvas.Coordinator.picture(of: r, width: width, from: page)
+    return NoteCanvas.Coordinator.picture(of: r, width: width, from: source.page)
   }
 }
 
@@ -44,8 +48,8 @@ extension NoteCanvas.Coordinator {
       guard pages?.tiles.busy == true, !Task.isCancelled else { break }
       try? await Task.sleep(for: .milliseconds(50))
     }
-    guard filled, !Task.isCancelled, let page = pages?.pages else { return nil }
-    return await PagePictures.shared.make(of: CGRect(layout.rect(i)), width: width, from: page)
+    guard filled, !Task.isCancelled, let source = pages.map({ PagePictures.Source(page: $0.pages) }) else { return nil }
+    return await PagePictures.shared.make(of: CGRect(layout.rect(i)), width: width, from: source)
   }
 
   nonisolated static func picture(of r: CGRect, width: CGFloat, from page: PagesLayer) -> UIImage {
