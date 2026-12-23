@@ -281,6 +281,8 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
   // The page to open them with, already picked (from the page strip), and the page looked at up close from there.
   var pagesPick by remember { mutableStateOf<Int?>(null) }
   var closer by remember { mutableStateOf<Int?>(null) }
+  // A page deleted from there, for the strip to take away.
+  var stripDelete by remember { mutableStateOf<Int?>(null) }
   var makingPaper by remember { mutableStateOf(false) }
   // The paper in use, opened for editing from the ⋯ menu.
   var editingPaper by remember { mutableStateOf(false) }
@@ -933,6 +935,8 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
           },
         ),
         onLook = { i -> closer = i },
+        deletePage = stripDelete,
+        onDeleteTaken = { stripDelete = null },
         onOpenInPages = { i ->
           pagesPick = i
           pagesOpen = true
@@ -1107,8 +1111,8 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
       }),
       onDelete = if (!edit || n < 2) null else ({
         closer = null
-        holder.view?.runSafely { deletePage(i, stay = true) }
-        vm.showHint(tr(R.string.page_n_deleted_undo_brings_the, i + 1))
+        // It goes into mist in the strip first.
+        stripDelete = i
       }),
     )
   }

@@ -80,11 +80,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.CleaningServices
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.PostAdd
-import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -107,6 +102,7 @@ import com.tali.notes.ui.library.LocalLibraryHold
 import com.tali.notes.ui.library.holdMenu
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.toSize
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -141,6 +137,9 @@ fun SlideStrip(
   // away. The toolbars' mist plays there: this composable fills the screen's height, and its own
   // bounds put mist down the whole left side even with only the tab showing (the owner, 1 Dec 2026).
   onFrame: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+  // A page deleted from its preview: it goes into mist here too, then [StripActions.onDelete] is called.
+  deletePage: Int? = null,
+  onDeleteTaken: () -> Unit = {},
 ) {
   val c = Tali.colors
   val context = LocalContext.current
@@ -186,7 +185,8 @@ fun SlideStrip(
         scope.launch { shown.snapTo((shown.value + dx / (stripPx + edgePx)).coerceIn(0f, 1f)) }
       }
     }
-  Box(modifier.fillMaxHeight()) {
+  // A deleted page's mist drifts over the strip's edges instead of being cut off by its list.
+  com.tali.notes.ui.components.PuffLayerHost(modifier.fillMaxHeight()) {
     // The tab left at the edge while the strip is away.
     val tabAlpha = (1f - shown.value * 1.6f).coerceIn(0f, 1f)
     if (tabAlpha > 0f) {
@@ -244,7 +244,7 @@ fun SlideStrip(
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null, tint = c.inkMuted, modifier = Modifier.size(24.dp))
           }
         }
-        StripPages(vm, doc, count, current, version, Modifier.weight(1f), actions, onLook, onOpenInPages) { i ->
+        StripPages(vm, doc, count, current, version, Modifier.weight(1f), actions, onLook, onOpenInPages, deletePage, onDeleteTaken) { i ->
           onGo(i)
           if (phone) settle(false)
         }
@@ -268,10 +268,12 @@ private class Slot(val key: Long, page: Int, image: ImageBitmap? = null) {
   /** Which page it is in the notebook. */
   var page by mutableIntStateOf(page)
   var image by mutableStateOf(image)
+  /** Deleted: it's turning into mist, and goes when that has cleared. */
+  var leaving by mutableStateOf(false)
 }
 
 @Composable
-private fun StripPages(vm: NotebookViewModel, doc: Document, count: Int, current: Int, version: Int, modifier: Modifier, actions: StripActions?, onLook: (Int) -> Unit, onOpenInPages: (Int) -> Unit, onGo: (Int) -> Unit) {
+private fun StripPages(vm: NotebookViewModel, doc: Document, count: Int, current: Int, version: Int, modifier: Modifier, actions: StripActions?, onLook: (Int) -> Unit, onOpenInPages: (Int) -> Unit, deletePage: Int?, onDeleteTaken: () -> Unit, onGo: (Int) -> Unit) {
   val c = Tali.colors
   val list = rememberLazyListState(initialFirstVisibleItemIndex = (current - 1).coerceIn(0, (count - 1).coerceAtLeast(0)))
   val density = LocalDensity.current.density
@@ -345,10 +347,41 @@ private fun StripPages(vm: NotebookViewModel, doc: Document, count: Int, current
       if (landing) land()
     }
   }
-  // Left, closed or hidden while a page is still landing: the move is kept.
-  androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { land() }
-  val landNow by rememberUpdatedState(::land)
-  DisposableEffect(Unit) { onDispose { landNow() } }
+  // A deleted page turns into mist where it is, and is deleted for real when that has cleared.
+  var going by remember { mutableStateOf<Slot?>(null) }
+  fun finishGoing() {
+    val s = going ?: return
+    going = null
+    if (slots.size < 2 || !slots.remove(s)) return
+    val page = s.page
+    renumber()
+    actions?.onDelete?.invoke(page)
+  }
+  fun vanish(s: Slot) {
+    finishGoing()
+    s.leaving = true
+    going = s
+  }
+  LaunchedEffect(going) {
+    if (going == null) return@LaunchedEffect
+    kotlinx.coroutines.delay(com.tali.notes.ui.components.PUFF_LEAVE_MS.toLong())
+    // Never while another page is being carried: that one lands first.
+    snapshotFlow { held }.first { it == null }
+    finishGoing()
+  }
+  LaunchedEffect(deletePage) {
+    val s = slots.getOrNull(deletePage ?: return@LaunchedEffect)
+    onDeleteTaken()
+    if (s != null) vanish(s)
+  }
+  // Left, closed or hidden while a page is still landing or vanishing: it's done all the same.
+  fun finishAll() {
+    land()
+    finishGoing()
+  }
+  androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { finishAll() }
+  val finishNow by rememberUpdatedState(::finishAll)
+  DisposableEffect(Unit) { onDispose { finishNow() } }
   // By the strip's top or bottom it scrolls along, while the finger rests there too.
   LaunchedEffect(held, landing) {
     if (held == null || landing) return@LaunchedEffect
@@ -387,10 +420,7 @@ private fun StripPages(vm: NotebookViewModel, doc: Document, count: Int, current
   deleting?.let { s ->
     DeletePageDialog(s.page, onDismiss = { deleting = null }) {
       deleting = null
-      val page = s.page
-      slots.remove(s)
-      renumber()
-      actions?.onDelete?.invoke(page)
+      vanish(s)
     }
   }
 
@@ -525,6 +555,7 @@ private fun StripPage(
   val shade by androidx.compose.animation.core.animateDpAsState(if (lifted) 14.dp else if (selected) 6.dp else 2.dp, tween(160), label = "stripShade")
   val shape = RoundedCornerShape(8.dp)
   val label = stringResource(R.string.look_at_page_n, number)
+  val numberAlpha by androidx.compose.animation.core.animateFloatAsState(if (slot.leaving) 0f else 1f, tween(200, easing = EaseOutStrong), label = "stripNumber")
   Row(modifier, verticalAlignment = Alignment.Top) {
     Text(
       "$number",
@@ -532,9 +563,9 @@ private fun StripPage(
       color = if (selected) c.accent else c.inkFaint,
       textAlign = TextAlign.End,
       maxLines = 1,
-      modifier = Modifier.width(24.dp).padding(end = 6.dp, top = 2.dp),
+      modifier = Modifier.width(24.dp).padding(end = 6.dp, top = 2.dp).graphicsLayer { alpha = numberAlpha },
     )
-    Box(Modifier.weight(1f)) {
+    com.tali.notes.ui.components.PuffBox(leaving = slot.leaving, appearing = false, modifier = Modifier.weight(1f)) { Box {
       Box(
         Modifier.fillMaxWidth()
           .aspectRatio(aspect)
@@ -561,7 +592,7 @@ private fun StripPage(
         androidx.compose.ui.unit.DpOffset(anchor.width.toDp() + 8.dp, (at - anchor.bottom).toDp())
       }
       PageMenu(menu, { menu = false }, beside, count, actions, slot, onAdd, onDuplicate, onClear, onDelete, onLook, onOpenInPages)
-    }
+    } }
   }
 }
 
@@ -598,15 +629,15 @@ private fun PageMenu(
     // A page with nothing added to it has nothing to clear: the row is there, faint.
     val clears = remember(open) { actions?.canClear?.invoke(slot.page) == true }
     HoldMenuColumns(rows = menuRows(actions, count), actions = {
-      Item("p1", Icons.Outlined.ZoomIn, R.string.look_closer, act = onLook)
+      Item("p1", TaliIcons.LookCloser, R.string.look_closer, act = onLook)
       if (actions != null) {
-        Item("p2", Icons.Outlined.PostAdd, R.string.add_a_page_after, act = onAdd)
-        Item("p3", Icons.Outlined.ContentCopy, R.string.duplicate, act = onDuplicate)
+        Item("p2", TaliIcons.PageAdd, R.string.add_a_page_after, act = onAdd)
+        Item("p3", TaliIcons.DuplicatePage, R.string.duplicate, act = onDuplicate)
       }
     }, side = {
-      Item("p4", Icons.Outlined.GridView, R.string.open_in_pages, act = onOpenInPages)
-      if (clears) Item("p5", Icons.Outlined.CleaningServices, R.string.clear_page, act = onClear)
-      else if (actions != null) DropdownMenuItem(text = { Text(stringResource(R.string.clear_page)) }, leadingIcon = { Icon(Icons.Outlined.CleaningServices, null) }, enabled = false, onClick = {})
+      Item("p4", TaliIcons.Grid, R.string.open_in_pages, act = onOpenInPages)
+      if (clears) Item("p5", TaliIcons.Eraser, R.string.clear_page, act = onClear)
+      else if (actions != null) DropdownMenuItem(text = { Text(stringResource(R.string.clear_page)) }, leadingIcon = { Icon(TaliIcons.Eraser, null) }, enabled = false, onClick = {})
       if (actions != null && count > 1) {
         HorizontalDivider(color = c.line)
         Item("p6", TaliIcons.Trash, R.string.delete_page, tint = c.danger, act = onDelete)

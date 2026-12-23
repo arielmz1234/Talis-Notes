@@ -36,17 +36,16 @@ data class Pages private constructor(val width: Float, val height: Float) {
   }
 
   /**
-   * Where [item] is shown on the first [count] pages: writing and shapes are never drawn past a
-   * page's sides; with [between] (Write between pages) they may cross the gaps, otherwise each stays
-   * on its own page (where a stroke began, or where most of a shape is). The rest is only hidden:
-   * moved, it shows again. Null for pictures and text, which aren't clipped.
+   * Where [item] is shown on the first [count] pages. Only writing (pen and highlighter strokes) is
+   * cut: never drawn past a page's sides; with [between] (Write between pages) it may cross the gaps,
+   * otherwise a stroke stays on the page it began on. The rest is only hidden: moved, it shows again.
+   * Null for everything else: shapes, coloured areas, pictures and text show whole, across two pages
+   * too, as on the iPad (the owner, 23 Dec 2026).
    */
   fun clipFor(item: com.tali.notes.model.CanvasItem, count: Int, between: Boolean): Rect? {
-    if (item !is com.tali.notes.model.InkItem && item !is com.tali.notes.model.ShapeItem) return null
-    if (count <= 0) return null
+    if (item !is com.tali.notes.model.InkItem || count <= 0) return null
     if (between) return Rect(0f, 0f, width, rect(count - 1).bottom)
-    val y = if (item is com.tali.notes.model.InkItem) item.start.y else item.bounds.center.y
-    return rect(indexAt(y).coerceIn(0, count - 1))
+    return rect(indexAt(item.start.y).coerceIn(0, count - 1))
   }
 
   /** How many pages it takes to hold everything down to [content]'s bottom edge. */

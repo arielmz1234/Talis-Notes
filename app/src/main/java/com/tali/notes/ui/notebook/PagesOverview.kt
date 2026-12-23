@@ -4,10 +4,7 @@ import com.tali.notes.tr
 import androidx.compose.ui.res.stringResource
 import com.tali.notes.R
 import androidx.compose.animation.togetherWith
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.CleaningServices
-import androidx.compose.material.icons.outlined.PostAdd
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
@@ -49,7 +46,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowOutward
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -318,9 +314,9 @@ fun PagesOverview(
   fun PickedTools() {
     val chosen = picked.orEmpty()
     Row(Modifier.clip(RoundedCornerShape(16.dp)).background(c.sunken.copy(alpha = 0.7f)).padding(horizontal = 4.dp).animateContentSize(tween(180, easing = com.tali.notes.ui.components.EaseOutStrong)), verticalAlignment = Alignment.CenterVertically) {
-      if (chosen.size == 1) com.tali.notes.ui.components.ToolButton(Icons.Outlined.PostAdd, stringResource(R.string.add_a_page_after), onClick = ::addAfterPicked)
-      com.tali.notes.ui.components.ToolButton(Icons.Outlined.ContentCopy, stringResource(R.string.duplicate), enabled = chosen.isNotEmpty(), onClick = ::duplicatePicked)
-      com.tali.notes.ui.components.ToolButton(Icons.Outlined.CleaningServices, stringResource(if (chosen.size > 1) R.string.clear_pages else R.string.clear_page), enabled = clears) { clearing = chosen }
+      if (chosen.size == 1) com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.PageAdd, stringResource(R.string.add_a_page_after), onClick = ::addAfterPicked)
+      com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.DuplicatePage, stringResource(R.string.duplicate), enabled = chosen.isNotEmpty(), onClick = ::duplicatePicked)
+      com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.Eraser, stringResource(if (chosen.size > 1) R.string.clear_pages else R.string.clear_page), enabled = clears) { clearing = chosen }
       if (count > 1) com.tali.notes.ui.components.ToolButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete), enabled = chosen.isNotEmpty()) { deletingPicked = true }
     }
   }
@@ -384,9 +380,9 @@ fun PagesOverview(
               Row(Modifier.fillMaxWidth().height(48.dp).padding(top = 5.dp).graphicsLayer { alpha = shown }.clip(RoundedCornerShape(16.dp)).background(c.sunken.copy(alpha = 0.7f))) {
                 // Only for one page: with more it makes way for the others.
                 val one by androidx.compose.animation.core.animateFloatAsState(if (chosen.size == 1) 1f else 0f, tween(180, easing = com.tali.notes.ui.components.EaseOutStrong), label = "pagesAddAfter")
-                if (one > 0.01f) NamedTool(Icons.Outlined.PostAdd, stringResource(R.string.add_after), stringResource(R.string.add_a_page_after), chosen.size == 1, Modifier.weight(one).graphicsLayer { alpha = one }, onClick = ::addAfterPicked)
-                NamedTool(Icons.Outlined.ContentCopy, stringResource(R.string.duplicate), stringResource(R.string.duplicate), chosen.isNotEmpty(), Modifier.weight(1f), onClick = ::duplicatePicked)
-                NamedTool(Icons.Outlined.CleaningServices, stringResource(R.string.clear_short), stringResource(if (chosen.size > 1) R.string.clear_pages else R.string.clear_page), clears, Modifier.weight(1f)) { clearing = chosen }
+                if (one > 0.01f) NamedTool(com.tali.notes.ui.components.TaliIcons.PageAdd, stringResource(R.string.add_after), stringResource(R.string.add_a_page_after), chosen.size == 1, Modifier.weight(one).graphicsLayer { alpha = one }, onClick = ::addAfterPicked)
+                NamedTool(com.tali.notes.ui.components.TaliIcons.DuplicatePage, stringResource(R.string.duplicate), stringResource(R.string.duplicate), chosen.isNotEmpty(), Modifier.weight(1f), onClick = ::duplicatePicked)
+                NamedTool(com.tali.notes.ui.components.TaliIcons.Eraser, stringResource(R.string.clear_short), stringResource(if (chosen.size > 1) R.string.clear_pages else R.string.clear_page), clears, Modifier.weight(1f)) { clearing = chosen }
                 if (count > 1) NamedTool(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete), stringResource(R.string.delete), chosen.isNotEmpty(), Modifier.weight(1f), tint = c.danger) { deletingPicked = true }
               }
             }
@@ -832,10 +828,10 @@ private fun PagePeek(
     Column(Modifier.width(pageWidth)) {
       Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
         Text(stringResource(R.string.page_n, index + 1), style = MaterialTheme.typography.titleMedium, color = c.inkFaint, modifier = Modifier.weight(1f).padding(start = 2.dp))
-        onAddAfter?.let { PeekButton(Icons.Outlined.PostAdd, stringResource(R.string.add_a_page_after), c.accent, it); Spacer(Modifier.width(8.dp)) }
-        onClear?.let { PeekButton(Icons.Outlined.CleaningServices, stringResource(R.string.clear_page), c.accent, it); Spacer(Modifier.width(8.dp)) }
+        onAddAfter?.let { PeekButton(com.tali.notes.ui.components.TaliIcons.PageAdd, stringResource(R.string.add_a_page_after), c.accent, it); Spacer(Modifier.width(8.dp)) }
+        onClear?.let { PeekButton(com.tali.notes.ui.components.TaliIcons.Eraser, stringResource(R.string.clear_page), c.accent, it); Spacer(Modifier.width(8.dp)) }
         onDelete?.let { PeekButton(com.tali.notes.ui.components.TaliIcons.Trash, stringResource(R.string.delete_page), c.danger, it); Spacer(Modifier.width(8.dp)) }
-        PeekButton(Icons.Outlined.ArrowOutward, stringResource(R.string.go_to_page), c.accent, onGo)
+        PeekButton(com.tali.notes.ui.components.TaliIcons.GoTo, stringResource(R.string.go_to_page), c.accent, onGo)
       }
       Box(
         Modifier.fillMaxWidth()

@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
 
 /** Outline icons Material doesn't have, drawn on the same 24 dp grid with a matching stroke. */
 object TaliIcons {
-  private fun outline(name: String, vararg paths: String): ImageVector =
+  private fun outline(name: String, vararg paths: String, width: Float = 1.8f): ImageVector =
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
       .apply {
         paths.forEach { d ->
@@ -18,7 +18,7 @@ object TaliIcons {
             pathData = addPathNodes(d),
             fill = null,
             stroke = SolidColor(Color.Black),
-            strokeLineWidth = 1.8f,
+            strokeLineWidth = width,
             strokeLineCap = StrokeCap.Round,
             strokeLineJoin = StrokeJoin.Round,
           )
@@ -248,7 +248,7 @@ object TaliIcons {
       .build()
   }
 
-  private fun outlineWithDetail(name: String, paths: List<String>, detail: List<String>, width: Float = 1.8f, detailWidth: Float = 1.4f): ImageVector =
+  private fun outlineWithDetail(name: String, paths: List<String>, detail: List<String>, width: Float = 1.8f, detailWidth: Float = 1.4f, solid: String? = null): ImageVector =
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
       .apply {
         fun line(d: String, width: Float) = addPath(
@@ -261,6 +261,8 @@ object TaliIcons {
         )
         paths.forEach { line(it, width) }
         detail.forEach { line(it, detailWidth) }
+        // Filled, with what lies inside it cut out.
+        solid?.let { addPath(pathData = addPathNodes(it), pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd, fill = SolidColor(Color.Black)) }
       }
       .build()
 
@@ -326,4 +328,41 @@ object TaliIcons {
   val Pages: ImageVector by lazy {
     outline("Pages", "M6 3.5 H14.5 L18.5 7.5 V20.5 H6 Z", "M14.5 3.5 V7.5 H18.5", "M9 12 H15.5", "M9 15.5 H15.5")
   }
+
+  // The pages' actions, as the iPad app has them (SF Symbols); with Eraser and Trash above.
+
+  /** `plus.magnifyingglass`. */
+  val LookCloser: ImageVector by lazy { outlineWithDetail("LookCloser", listOf("M16.6 10.2 A6.4 6.4 0 1 1 3.8 10.2 A6.4 6.4 0 1 1 16.6 10.2 Z", "M14.9 14.9 L20.2 20.2"), listOf("M10.2 7.4 V13", "M7.4 10.2 H13"), width = 1.6f) }
+
+  /** `doc.badge.plus`: a page with its corner folded and a plus on a disc at its foot. */
+  val PageAdd: ImageVector by lazy {
+    outlineWithDetail(
+      "PageAdd",
+      listOf("M7.75 11.7 V5.7 Q7.75 3.7 9.75 3.7 H13.4 Q14 3.7 14.5 4.2 L18.8 8.5 Q19.3 9 19.3 9.6 V17 Q19.3 19 17.3 19 H13", "M13.6 3.9 V8 Q13.6 9.4 15 9.4 H19.1"),
+      emptyList(),
+      width = 1.6f,
+      solid = "M7.75 13.1 A3.95 3.95 0 1 1 7.75 21 A3.95 3.95 0 1 1 7.75 13.1 Z M7.15 14.8 V16.45 H5.5 V17.65 H7.15 V19.3 H8.35 V17.65 H10 V16.45 H8.35 V14.8 Z",
+    )
+  }
+
+  /** `doc.on.doc`: a page with its corner folded over another. */
+  val DuplicatePage: ImageVector by lazy {
+    outline(
+      "DuplicatePage",
+      "M5.2 9 Q5.2 7.2 7 7.2 H9.7 Q10.3 7.2 10.8 7.7 L14.7 11.6 Q15.2 12.1 15.2 12.7 V18.5 Q15.2 20.3 13.4 20.3 H7 Q5.2 20.3 5.2 18.5 Z",
+      "M9.8 7.4 V11.3 Q9.8 12.6 11.1 12.6 H15",
+      "M8.7 5.4 Q8.7 3.7 10.4 3.7 H13.4 Q14 3.7 14.5 4.2 L18.3 8 Q18.8 8.5 18.8 9.1 V15 Q18.8 16.8 17 16.8",
+      "M13.6 3.9 V7.2 Q13.6 8.5 14.9 8.5 H18.6",
+      width = 1.6f,
+    )
+  }
+
+  /** `square.grid.2x2`. */
+  val Grid: ImageVector by lazy {
+    fun box(x: Float, y: Float) = "M${x + 1.2f} $y H${x + 5.4f} Q${x + 6.6f} $y ${x + 6.6f} ${y + 1.2f} V${y + 5.4f} Q${x + 6.6f} ${y + 6.6f} ${x + 5.4f} ${y + 6.6f} H${x + 1.2f} Q$x ${y + 6.6f} $x ${y + 5.4f} V${y + 1.2f} Q$x $y ${x + 1.2f} $y Z"
+    outline("Grid", box(4f, 4f), box(13.4f, 4f), box(4f, 13.4f), box(13.4f, 13.4f), width = 1.6f)
+  }
+
+  /** `arrow.up.right`. */
+  val GoTo: ImageVector by lazy { outline("GoTo", "M6.2 17.8 L17.4 6.6", "M8.8 6.4 H17.6 V15.2") }
 }

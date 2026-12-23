@@ -32,7 +32,7 @@ class ItemRenderer(private val strokes: CanvasStrokeRenderer, private val images
   private val srcRect = android.graphics.Rect()
 
 
-  /** On A4 pages: the area each stroke or shape is shown in (see `Pages.clipFor`), or null to draw it whole. */
+  /** On A4 pages: the area each stroke is shown in (see `Pages.clipFor`), or null to draw it whole. */
   var clipFor: ((CanvasItem) -> com.tali.notes.geometry.Rect?)? = null
 
   /** Dark paper: ink is drawn in its light counterpart colours; pictures stay as they are. */

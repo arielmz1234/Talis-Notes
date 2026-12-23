@@ -678,6 +678,11 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     v.addFinishedStrokesListener(this)
     v.textureBitmapStore = Brushes.textureStore
     v.rendererFactory = { Brushes.renderer() }
+    if (INK_IN_PAGE) {
+      v.useHighLatencyRenderHelper = true
+      // Drawn like any view, Ink's mask would wipe the page under it; in a layer of its own it only wipes ink.
+      v.setLayerType(LAYER_TYPE_HARDWARE, null)
+    }
   }
 
   // ---- When Ink stops handing strokes over ----
@@ -7323,6 +7328,14 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
      * where the page can reach the screen a frame or two after it's sent.
      */
     private const val HIDE_AFTER_FRAMES = 3
+
+    /**
+     * Live ink is drawn with the page, not on Ink's front-buffered layer. That layer is written while
+     * the screen is reading it; on a Galaxy Tab S6 Lite with Android 17 the strokes being written
+     * came out grey, in pieces and flickering (the owner's video, 23 Dec 2026; a screen recording
+     * didn't show it). Drawn with the page, ink trails the pen by about a frame more.
+     */
+    private val INK_IN_PAGE = Build.VERSION.SDK_INT >= 37
 
     /** How long the view rests before PDF pages are drawn sharp for it. */
     private const val SHARP_WAIT_MS = 140L
