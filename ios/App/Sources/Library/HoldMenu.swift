@@ -245,11 +245,11 @@ struct PopoverBackground: ViewModifier {
     Group {
       if glass && glassHere && GlassLook.available {
         // Over a page the system's dark glass is too pale to read on (and an open one doesn't turn dark
-        // with dark paper), so the menu's own colour lies over it, its arrow included.
+        // with dark paper), so the menu's own colour lies over it.
         content.background((dark && overPage ? surface.opacity(0.9) : .clear).ignoresSafeArea())
       } else { content.presentationBackground(surface) }
     }
-    .background(PopoverTint(color: UIColor(surface), dark: dark, solid: dark && overPage).frame(width: 0, height: 0))
+    .background(PopoverTint(color: UIColor(surface), dark: dark).frame(width: 0, height: 0))
   }
 }
 
