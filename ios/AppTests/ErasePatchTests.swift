@@ -117,12 +117,11 @@ final class ErasePatchTests: XCTestCase {
 
   /// Sweeps the eraser from [a] to [b] and compares the patched screen with the page drawn again.
   private func sweep(_ name: String, from a: Pt, to b: Pt, steps: Int = 1, erases: [String]) async throws {
-    let canvas = try XCTUnwrap(c.canvas)
     let before = picture("\(name)-1-before")
     c.pages?.tiles.onScreenOnly = true
     c.erasing.sweep = EraserSweep(
       before: c.pageState, last: a,
-      ink: zip(canvas.drawing.strokes, c.stored).map { EraserSweep.Ink(pk: $0, stroke: $1.stroke, box: $1.stroke.bounds) })
+      ink: c.stored.map { EraserSweep.Ink(shown: $0) })
     let t0 = CACurrentMediaTime()
     var longest = 0.0
     for k in 1...steps {
