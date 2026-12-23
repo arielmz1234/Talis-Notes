@@ -151,6 +151,15 @@ object TaliIcons {
     )
   }
 
+  /** [Eraser] for the main toolbar: a touch longer and fuller, as it looked slim beside the other tools there (the owner). */
+  val EraserTool: ImageVector by lazy {
+    outline(
+      "EraserTool",
+      "M4.07 13.43 L13.43 4.07 Q14.83 2.67 16.23 4.07 L19.93 7.77 Q21.33 9.17 19.93 10.57 L10.57 19.93 Q9.17 21.33 7.77 19.93 L4.07 16.23 Q2.67 14.83 4.07 13.43 Z",
+      "M6.89 10.61 L13.39 17.11",
+    )
+  }
+
   /** The iPad app's bin (SF Symbols' `trash`): a lid with its handle over a can with three upright lines, narrowing a touch to rounded feet. Spans y 3-21 (with its stroke 2.1-21.9), like Material's icons beside it, so its base lines up with theirs. */
   val Trash: ImageVector by lazy {
     outlineWithDetail(

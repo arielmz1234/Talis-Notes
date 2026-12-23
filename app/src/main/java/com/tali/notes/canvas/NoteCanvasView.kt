@@ -644,17 +644,18 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
 
   private fun onDocChanged(change: Change) {
     // Voice memos aren't drawn or touched by the canvas.
-    val c = if (change.removed.none { it is AudioItem } && change.added.none { it is AudioItem }) change else Change(change.removed.filterNot { it is AudioItem }, change.added.filterNot { it is AudioItem })
+    val c = if (change.removed.none { it is AudioItem } && change.added.none { it is AudioItem }) change else Change(change.removed.filterNot { it is AudioItem }, change.added.filterNot { it is AudioItem }, change.pages, change.settled)
     buildNew(c.added)
     if (pageCount == null && (c.added + c.removed).any { it is ImageItem && it.pdfPage }) refreshPages()
     c.removed.forEach { tiles.invalidate(it.bounds) }
     c.added.forEach { tiles.invalidate(it.bounds) }
     // Pages added or taken away with it (an undo gives them back).
     if (change.pages != 0) pageCount?.let { setPages((it + change.pages).coerceAtLeast(1)) }
-    // Writing (or an undo) that reaches below the last page brings the pages it needs.
+    // Writing that reaches below the last page brings the pages it needs; moving pages never does.
     val n = pageCount
     if (n != null && c.added.isNotEmpty()) {
-      val need = pageLayout.needed(c.added.map { it.bounds }.reduce(Rect::union))
+      val added = c.added.map { it.bounds }
+      val need = if (c.settled || c.pages != 0) pageLayout.holding(n, added) else pageLayout.grown(n, added, c.removed.map { it.bounds })
       if (need > n) setPages(need)
     }
     // Keep the selection pointing at live items (undo can remove them).
@@ -6868,14 +6869,15 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   /** The page under the upper-middle of the screen. */
   fun currentPage(): Int = pageIndex.coerceAtLeast(0)
 
-  /** The page (0 is the first) [item] sits on, of [n]. */
-  private fun pageOf(item: CanvasItem, n: Int) = floor(item.bounds.center.y / pageLayout.pitch).toInt().coerceIn(0, n - 1)
+  /** The page (0 is the first) everything belongs to, voice memos too, of [n]. */
+  private fun homes(d: Document, n: Int) = PageHomes.of(pageLayout, d.all + d.memos, n, settings.inkBetweenPages)
 
   /** Adds an empty page right after page [index], moving everything below it (voice memos too) down a page, and shows it if [go]. */
   fun insertPageAfter(index: Int, go: Boolean = true) {
     val d = doc ?: return
     val n = pageCount ?: return
-    val below = (d.all + d.memos).filter { pageOf(it, n) > index }
+    val home = homes(d, n)
+    val below = (d.all + d.memos).filter { home.getValue(it.id) > index }
     val shift = Affine.translate(0f, pageLayout.pitch)
     clearSelection()
     d.commit(Change(below, below.map { it.transformed(shift).withLocked(it.locked) }, pages = 1))
@@ -6886,7 +6888,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   private fun addedTo(which: Set<Int>): List<CanvasItem> {
     val d = doc ?: return emptyList()
     val n = pageCount ?: return emptyList()
-    return d.all.filter { !(it is ImageItem && it.pdfPage) && pageOf(it, n) in which }
+    val home = homes(d, n)
+    return d.all.filter { !(it is ImageItem && it.pdfPage) && home[it.id] in which }
   }
 
   /** Whether there's anything on [which] pages to clear. */
@@ -6910,7 +6913,8 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val n = pageCount ?: return
     val pitch = pageLayout.pitch
     // Voice memos go with their pages too.
-    val byPage = (d.all + d.memos).groupBy { pageOf(it, n) }
+    val home = homes(d, n)
+    val byPage = (d.all + d.memos).groupBy { home.getValue(it.id) }
     val before = ArrayList<CanvasItem>()
     val after = ArrayList<CanvasItem>()
     val placed = HashSet<Int>()
@@ -6932,7 +6936,7 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
     val here = camera.viewport()
     val now = order.indexOf(currentPage())
     val moved = now - currentPage()
-    d.commit(Change(before, after, pages = order.size.coerceAtLeast(1) - n))
+    d.commit(Change(before, after, pages = order.size.coerceAtLeast(1) - n, settled = true))
     if (stay && now >= 0) return keepView(here, moved)
     goToPage(currentPage().coerceAtMost(order.size.coerceAtLeast(1) - 1))
   }
@@ -6950,13 +6954,13 @@ class NoteCanvasView(context: Context, private val host: CanvasHost) : FrameLayo
   fun deletePage(index: Int, stay: Boolean = false) {
     val d = doc ?: return
     val n = pageCount ?: return
-    val top = index * pageLayout.pitch
-    val on = (d.all + d.memos).filter { it.bounds.center.y in top..<top + pageLayout.pitch }
+    val home = homes(d, n)
+    val on = (d.all + d.memos).filter { home[it.id] == index }
     if (n == 1) {
       if (on.isNotEmpty()) d.commit(Change(on, emptyList()))
       return
     }
-    val below = (d.all + d.memos).filter { it.bounds.center.y >= top + pageLayout.pitch }
+    val below = (d.all + d.memos).filter { home.getValue(it.id) > index }
     val shift = Affine.translate(0f, -pageLayout.pitch)
     clearSelection()
     val here = camera.viewport()

@@ -51,6 +51,23 @@ data class Pages private constructor(val width: Float, val height: Float) {
   /** How many pages it takes to hold everything down to [content]'s bottom edge. */
   fun needed(content: Rect?): Int = if (content == null) 1 else (indexAt(content.bottom) + 1).coerceAtLeast(1)
 
+  /**
+   * How many pages there should be after an edit, with [count] now: something reaching below the last
+   * page brings the pages it needs, but not when what it replaces ([was]) reached as far already (a
+   * shape hanging off the last page, recoloured).
+   */
+  fun grown(count: Int, added: List<Rect>, was: List<Rect>): Int {
+    val need = needed(added.reduceOrNull(Rect::union))
+    return if (need > count && need > needed(was.reduceOrNull(Rect::union))) need else count
+  }
+
+  /**
+   * The same after pages were laid out again, or an undo or redo: only something mostly past
+   * the last page needs one. A page moved to the end never adds another, whatever hangs over its
+   * bottom edge.
+   */
+  fun holding(count: Int, added: List<Rect>): Int = maxOf(count, (added.maxOfOrNull { indexAt(it.center.y) } ?: 0) + 1)
+
   companion object {
     /** The pages left after deleting [gone] (by index) from [count]: the order to lay them out in. */
     fun withoutPages(count: Int, gone: Set<Int>): List<Int> = (0 until count).filterNot { it in gone }

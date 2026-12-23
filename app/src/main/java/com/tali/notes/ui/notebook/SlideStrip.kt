@@ -280,6 +280,15 @@ private fun StripPages(vm: NotebookViewModel, doc: Document, count: Int, current
   val keys = remember { longArrayOf(0L) }
   val slots = remember { mutableStateListOf<Slot>() }
   fun slot(page: Int, image: ImageBitmap? = null) = Slot(keys[0]++, page, image)
+  // The page she's on keeps its outline while the notebook is laid out anew after a page is dropped:
+  // its number changes a moment before the notebook says which page is in view.
+  val now by rememberUpdatedState(current)
+  var outlined by remember { mutableStateOf<Slot?>(null) }
+  LaunchedEffect(outlined) {
+    if (outlined == null) return@LaunchedEffect
+    kotlinx.coroutines.delay(400)
+    outlined = null
+  }
   /** Slots stand for the pages in the order they show now. */
   fun renumber() = slots.forEachIndexed { i, s -> s.page = i }
 
@@ -332,9 +341,10 @@ private fun StripPages(vm: NotebookViewModel, doc: Document, count: Int, current
     landing = false
     val order = slots.map { it.page }
     val was = s.page
-    val now = slots.indexOf(s)
+    val to = slots.indexOf(s)
+    if (order != order.sorted()) outlined = slots.firstOrNull { it.page == now }
     renumber()
-    if (order != order.sorted()) actions?.onMove?.invoke(order, tr(R.string.page_n_moved_to_n, was + 1, now + 1))
+    if (order != order.sorted()) actions?.onMove?.invoke(order, tr(R.string.page_n_moved_to_n, was + 1, to + 1))
   }
   fun drop() {
     if (held == null || landing) return
@@ -449,7 +459,7 @@ private fun StripPages(vm: NotebookViewModel, doc: Document, count: Int, current
           vm, items, s, version, aspect,
           number = slots.indexOf(s) + 1,
           count = count,
-          selected = s.page == current,
+          selected = outlined?.let { it === s } ?: (s.page == current),
           lifted = carried && !landing,
           actions = actions,
           onAdd = { add(s.page) },
@@ -475,7 +485,12 @@ private fun StripPages(vm: NotebookViewModel, doc: Document, count: Int, current
           },
           onDrop = { drop() },
           modifier = if (carried) Modifier.zIndex(2f).graphicsLayer { translationY = lift(s) } else Modifier.animateItem(fadeInSpec = tween(220), fadeOutSpec = tween(150), placementSpec = androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f, visibilityThreshold = androidx.compose.ui.unit.IntOffset(1, 1))),
-        ) { if (held == null) onGo(s.page) }
+        ) {
+          if (held == null) {
+            outlined = null
+            onGo(s.page)
+          }
+        }
       }
       // At the end, a page with a plus: a new page there.
       if (actions != null) item(key = "add") {
@@ -545,18 +560,20 @@ private fun StripPage(
   LaunchedEffect(fresh) { if (fresh != null) slot.image = fresh }
   val image = fresh ?: slot.image
   var menu by remember { mutableStateOf(false) }
+  // Held, with its menu open or carried, it lifts off the strip; the outline only ever means the page she's on.
+  val up = menu || lifted
   val interaction = remember { MutableInteractionSource() }
   val pressed by interaction.collectIsPressedAsState()
-  val press by androidx.compose.animation.core.animateFloatAsState(if (lifted) 1.04f else if (pressed && !menu) 0.96f else 1f, tween(if (pressed) 90 else 160, easing = EaseOutStrong), label = "stripPress")
-  // Held, with its menu open, it's outlined, so it's clear which page the menu is for.
-  val on = selected || menu || lifted
-  val ring by androidx.compose.animation.animateColorAsState(if (on) c.accent else c.line, tween(180, easing = EaseOutStrong), label = "stripRing")
-  val ringW by androidx.compose.animation.core.animateDpAsState(if (menu) 3.dp else if (on) 2.5.dp else 1.dp, tween(180, easing = EaseOutStrong), label = "stripRingW")
-  val shade by androidx.compose.animation.core.animateDpAsState(if (lifted) 14.dp else if (selected) 6.dp else 2.dp, tween(160), label = "stripShade")
+  val press by androidx.compose.animation.core.animateFloatAsState(if (up) 1.07f else if (pressed) 0.96f else 1f, tween(if (up) 220 else if (pressed) 90 else 160, easing = EaseOutStrong), label = "stripPress")
+  val ring by androidx.compose.animation.animateColorAsState(if (selected) c.accent else c.line, tween(180, easing = EaseOutStrong), label = "stripRing")
+  val ringW by androidx.compose.animation.core.animateDpAsState(if (selected) 2.5.dp else 1.dp, tween(180, easing = EaseOutStrong), label = "stripRingW")
+  val shade by androidx.compose.animation.core.animateDpAsState(if (up) 16.dp else if (selected) 6.dp else 2.dp, tween(220, easing = EaseOutStrong), label = "stripShade")
+  val deep by androidx.compose.animation.core.animateFloatAsState(if (up) 1f else 0f, tween(220, easing = EaseOutStrong), label = "stripDeep")
   val shape = RoundedCornerShape(8.dp)
   val label = stringResource(R.string.look_at_page_n, number)
   val numberAlpha by androidx.compose.animation.core.animateFloatAsState(if (slot.leaving) 0f else 1f, tween(200, easing = EaseOutStrong), label = "stripNumber")
-  Row(modifier, verticalAlignment = Alignment.Top) {
+  // Lifted, it's over its neighbours.
+  Row(if (menu) Modifier.zIndex(1f).then(modifier) else modifier, verticalAlignment = Alignment.Top) {
     Text(
       "$number",
       style = MaterialTheme.typography.labelMedium,
@@ -574,7 +591,7 @@ private fun StripPage(
             scaleX = press
             scaleY = press
           }
-          .shadow(shade, shape, ambientColor = c.blue.copy(alpha = 0.12f), spotColor = c.accent.copy(alpha = 0.18f))
+          .shadow(shade, shape, ambientColor = c.blue.copy(alpha = 0.12f + 0.2f * deep), spotColor = c.accent.copy(alpha = 0.18f + 0.5f * deep))
           .clip(shape)
           .background(Color.White)
           .border(ringW, ring, shape)

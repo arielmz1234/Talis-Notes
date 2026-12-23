@@ -8,9 +8,13 @@ import java.util.UUID
 /**
  * One undoable edit: items removed and items added (a move or edit is both), and how many A4 pages it
  * adds ([pages], negative when it takes some away), so undoing it brings the page count back too.
+ * [settled]: it only puts things back or lays pages out again (an undo, a redo, a page moved), so
+ * nothing in it asks for a new page by reaching below the last one.
  */
-class Change(val removed: List<CanvasItem>, val added: List<CanvasItem>, val pages: Int = 0) {
-  fun inverse() = Change(added, removed, -pages)
+class Change(val removed: List<CanvasItem>, val added: List<CanvasItem>, val pages: Int = 0, val settled: Boolean = false) {
+  fun inverse() = Change(added, removed, -pages, settled = true)
+
+  fun again() = Change(removed, added, pages, settled = true)
 
   val isEmpty: Boolean
     get() = removed.isEmpty() && added.isEmpty() && pages == 0
@@ -76,7 +80,7 @@ class Document(initial: List<CanvasItem>) {
 
   fun redo() {
     val c = redoStack.removeLastOrNull() ?: return
-    applyRaw(c)
+    applyRaw(c.again())
     undoStack.addLast(c)
     notifyHistory()
   }

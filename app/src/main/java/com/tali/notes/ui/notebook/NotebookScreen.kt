@@ -2147,7 +2147,7 @@ private fun MainToolbarPhone(toolbar: @Composable (Modifier, ToolbarPart, (@Comp
       verticalAlignment = Alignment.CenterVertically,
     ) {
       val icon = when (tool) {
-        Tool.ERASER -> TaliIcons.Eraser
+        Tool.ERASER -> TaliIcons.EraserTool
         Tool.LASSO -> TaliIcons.LassoDotted
         Tool.FILL -> Icons.Outlined.FormatColorFill
         Tool.LASER -> TaliIcons.Laser

@@ -192,7 +192,7 @@ fun MainToolbar(
       else -> null
     }
     val items: List<Pair<String, @Composable () -> Unit>> = listOf(
-      stringResource(R.string.eraser) to { ToolButton(TaliIcons.Eraser, stringResource(R.string.eraser), selected = tool == Tool.ERASER, blue = true, selection = tools) { onTool(Tool.ERASER) } },
+      stringResource(R.string.eraser) to { ToolButton(TaliIcons.EraserTool, stringResource(R.string.eraser), selected = tool == Tool.ERASER, blue = true, selection = tools) { onTool(Tool.ERASER) } },
       stringResource(R.string.lasso) to {
         when {
           settings.lassoShot -> ToolButton(TaliIcons.ScreenshotLasso, stringResource(R.string.screenshot_lasso), selected = tool == Tool.LASSO, blue = true, selection = tools) { onTool(Tool.LASSO) }
