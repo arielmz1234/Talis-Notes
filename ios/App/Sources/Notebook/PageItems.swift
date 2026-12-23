@@ -186,8 +186,7 @@ enum Clipboard {
 
 /// Everything on the page but a PDF's own pages, as it stands: what one undo step puts back.
 struct PageState {
-  var drawing: PKDrawing
-  var stored: [(key: NoteCanvas.Coordinator.StrokeKey, stroke: InkStroke)]
+  var stored: [PageInk]
   var shapes: [ShapeRow]
   var texts: [TextRow]
   var pictures: [PictureRow]
@@ -199,22 +198,31 @@ extension NoteCanvas.Coordinator {
   /// The pictures on the page (not a PDF's pages, which the page layer draws from the PDF, nor fills).
   var pictures: [PictureRow] { pages?.pages.under.pictures.map(\.row) ?? [] }
 
-  /// Locked writing: kept out of PencilKit's drawing, so neither the pen nor the eraser touches it; the page draws it.
+  /// Locked writing: kept apart from the rest, so the eraser never touches it.
   var lockedInk: [InkStroke] { pages?.pages.under.lockedInk ?? [] }
 
   /// Everything that can be picked up, as it is on the page now (while something is being carried, as it was before).
   var pageItems: [PageItem] {
+    stored.map { .ink($0.stroke) } + otherItems
+  }
+
+  /// Everything but the writing the pen and eraser work on.
+  private var otherItems: [PageItem] {
     let under = lasso.lifted ?? pages?.pages.under ?? UnderItems()
-    return stored.map { .ink($0.stroke) } + under.lockedInk.map(PageItem.ink) + under.shapes.map(PageItem.shape) + under.texts.map(PageItem.text)
+    return under.lockedInk.map(PageItem.ink) + under.shapes.map(PageItem.shape) + under.texts.map(PageItem.text)
       + under.pictures.map { .picture($0.row) } + under.fills.map { .picture($0.picture) }
   }
 
-  var pickedItems: [PageItem] { pageItems.filter { lasso.picked.contains($0.id) } }
+  var pickedItems: [PageItem] {
+    let picked = lasso.picked
+    if picked.isEmpty { return [] }
+    return pickedInk.map { .ink($0.stroke) } + otherItems.filter { picked.contains($0.id) }
+  }
 
   var pageState: PageState {
     let under = lasso.lifted ?? pages?.pages.under ?? UnderItems()
     return PageState(
-      drawing: inkBase ?? canvas?.drawing ?? PKDrawing(), stored: stored, shapes: under.shapes, texts: under.texts, pictures: under.pictures.map(\.row), fills: under.fills,
+      stored: stored, shapes: under.shapes, texts: under.texts, pictures: under.pictures.map(\.row), fills: under.fills,
       lockedInk: under.lockedInk)
   }
 
@@ -241,8 +249,7 @@ extension NoteCanvas.Coordinator {
   }
 
   func restore(_ state: PageState) {
-    guard let canvas else { return }
-    setInk(state.stored, drawing: state.drawing, on: canvas)
+    setInk(fitted(state.stored))
     setShapes(state.shapes)
     setTexts(state.texts)
     setPictures(state.pictures)
@@ -265,7 +272,6 @@ extension NoteCanvas.Coordinator {
   }
 
   func apply(remove old: [PageItem], add new: [PageItem]) {
-    guard let canvas else { return }
     let gone = Set(old.map(\.id))
     var ink: [InkStroke] = [], locked: [InkStroke] = [], newShapes: [ShapeRow] = [], newTexts: [TextRow] = [], newPictures: [PictureRow] = [], newFills: [PictureRow] = []
     for item in new {
@@ -277,6 +283,7 @@ extension NoteCanvas.Coordinator {
       }
     }
     func merged<T>(_ now: [T], _ added: [T], id: (T) -> String) -> [T] {
+      if gone.isEmpty { return now + added }
       var waiting = Dictionary(added.map { (id($0), $0) }, uniquingKeysWith: { _, b in b })
       var out: [T] = []
       for item in now {
@@ -284,17 +291,10 @@ extension NoteCanvas.Coordinator {
       }
       return out + added.filter { waiting[id($0)] != nil }
     }
-    // Writing: PencilKit's drawing and what's stored of it change together, in stacking order.
-    let strokes = (inkBase ?? canvas.drawing).strokes
-    let live = stored.enumerated().compactMap { i, entry in i < strokes.count ? (pk: strokes[i], key: entry.key, stroke: entry.stroke) : nil }
-    let fresh = ink.map { s -> (pk: PKStroke, key: StrokeKey, stroke: InkStroke) in
-      let pk = canvasStroke(s)
-      return (pk, StrokeKey(pk), s)
-    }
-    if !fresh.isEmpty || inkBase != nil || live.contains(where: { gone.contains($0.stroke.id) }) {
-      let stacked = merged(live, fresh, id: { $0.stroke.id }).enumerated().sorted { a, b in a.element.stroke.z != b.element.stroke.z ? a.element.stroke.z < b.element.stroke.z : a.offset < b.offset }.map(\.element)
-      let next = Self.highlighterFirst(stacked) { $0.stroke }
-      setInk(next.map { ($0.key, $0.stroke) }, drawing: PKDrawing(strokes: next.map(\.pk)), on: canvas)
+    // Writing, in stacking order.
+    if !ink.isEmpty || stored.contains(where: { gone.contains($0.stroke.id) }) {
+      let stacked = merged(stored, made(ink), id: { $0.stroke.id }).enumerated().sorted { a, b in a.element.stroke.z != b.element.stroke.z ? a.element.stroke.z < b.element.stroke.z : a.offset < b.offset }.map(\.element)
+      setInk(Self.highlighterFirst(stacked) { $0.stroke })
     }
     setLockedInk(merged(lockedInk, locked, id: { $0.id }))
     setShapes(merged(shapes, newShapes, id: { $0.id }))
@@ -309,25 +309,6 @@ extension NoteCanvas.Coordinator {
     restack()
   }
 
-  private func setInk(_ next: [(key: StrokeKey, stroke: InkStroke)], drawing: PKDrawing, on canvas: PKCanvasView) {
-    var was: [String: InkStroke] = [:]
-    for (_, s) in stored { was[s.id] = s }
-    let kept = Set(next.map(\.stroke.id))
-    do {
-      for id in was.keys where !kept.contains(id) { try parent.db.removeItem(id) }
-      for (_, s) in next where was[s.id] != s { try parent.db.put(s.row, in: parent.notebook.id) }
-    } catch {
-      CrashNote.log("saving strokes: \(error)")
-    }
-    // Every stroke seen, so one brought back by PencilKit's own undo is stored exactly as it was.
-    for (k, st) in stored { archive[k] = st }
-    stored = next
-    loading = true
-    setDrawing(drawing)
-    loading = false
-    touch()
-  }
-
   func setPictures(_ new: [PictureRow]) {
     guard let pages else { return }
     let old = pages.pages.under.pictures
@@ -335,12 +316,8 @@ extension NoteCanvas.Coordinator {
     var before: [String: PlacedPicture] = [:]
     for p in old { before[p.row.id] = p }
     let keep = Set(new.map(\.id))
-    do {
-      for p in old where !keep.contains(p.row.id) { try parent.db.removeItem(p.row.id) }
-      for p in new where before[p.id]?.row != p { try parent.db.put(p.itemRow, in: parent.notebook.id) }
-    } catch {
-      CrashNote.log("saving pictures: \(error)")
-    }
+    let changed = new.filter { before[$0.id]?.row != $0 }.map(\.itemRow)
+    save(remove: old.map(\.row.id).filter { !keep.contains($0) }) { changed }
     // The same file shown the same way keeps the picture already decoded.
     func image(for p: PictureRow) -> CGImage? {
       (before[p.id] ?? old.first { $0.row.file == p.file }).flatMap { $0.row.file == p.file && $0.row.crop == p.crop && $0.row.flipX == p.flipX && $0.row.flipY == p.flipY ? $0.image : nil }
@@ -361,15 +338,11 @@ extension NoteCanvas.Coordinator {
     var before: [String: InkStroke] = [:]
     for s in old { before[s.id] = s }
     let keep = Set(new.map(\.id))
-    // A stroke that only moved between PencilKit's drawing and here is still on the page: not removed.
+    // A stroke that was only unlocked is still on the page: not removed.
     let live = Set(stored.map(\.stroke.id))
-    do {
-      for s in old where !keep.contains(s.id) && !live.contains(s.id) { try parent.db.removeItem(s.id) }
-      for s in new where before[s.id] != s { try parent.db.put(s.row, in: parent.notebook.id) }
-    } catch {
-      CrashNote.log("saving locked writing: \(error)")
-    }
-    pages.pages.under.setLockedInk(new) { self.mask(for: $0) }
+    let changed = new.filter { before[$0.id] != $0 }
+    save(remove: old.map(\.id).filter { !keep.contains($0) && !live.contains($0) }) { changed.map(\.row) }
+    pages.pages.under.setLockedInk(new) { self.page(of: $0) }
     let after = Dictionary(new.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     redrawPage(unionOf(old.filter { after[$0.id] != $0 } + new.filter { before[$0.id] != $0 }), writingOnly: true)
     touch()

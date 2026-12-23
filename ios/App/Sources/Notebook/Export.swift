@@ -194,7 +194,7 @@ extension NoteCanvas.Coordinator {
   var exportSource: ExportSource? {
     guard canvas != nil else { return nil }
     let rows = (try? parent.db.items(of: parent.notebook.id)) ?? []
-    let ink = rows.compactMap { InkStroke(row: $0) }.map { PageInk($0, mask: mask(for: $0)) }
+    let ink = rows.compactMap { InkStroke(row: $0) }.map { PageInk($0, page: mask(for: $0)?.bounds) }
     return ExportSource(rows: rows, ink: ink, layout: layout, pageCount: paged ? pageCount : nil, paper: parent.settings.paper)
   }
 }
@@ -209,9 +209,9 @@ extension ExportSource {
     let between = UserDefaults.standard.bool(forKey: "inkBetweenPages")
     let ink = rows.compactMap { InkStroke(row: $0) }.map { s -> PageInk in
       guard let count, let first = s.inputs.points.first, let r = layout.clip(anchorY: first.y, count: count, between: between) else {
-        return PageInk(s, mask: nil)
+        return PageInk(s, page: nil)
       }
-      return PageInk(s, mask: UIBezierPath(rect: CGRect(r)))
+      return PageInk(s, page: CGRect(r))
     }
     let paper = PaperSettings.shared.spec(n.paper, custom: PaperSettings.shared.custom(n.customPaper), dark: n.dark)
     return ExportSource(rows: rows, ink: ink, layout: layout, pageCount: count, paper: paper)

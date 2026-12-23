@@ -20,6 +20,27 @@ struct BackupTests {
     ItemRow(id: id, z: 1, kind: 0, pen: "FINELINER", color: -1, size: 2.4, payload: InkCodecTests.androidStroke, l: 0, t: 0, r: 1, b: 1)
   }
 
+  /// Several items changed at once, in the background: what's read next sees it done, and a change
+  /// that can't be saved leaves nothing half done.
+  @Test func aChangeIsSavedInOneGo() throws {
+    let db = try NotesDb(path: ":memory:")
+    try db.insert(notebook("a", "Beams", updated: 10))
+    for id in ["1", "2", "3"] { try db.put(row(id), in: "a") }
+    var moved = row("2")
+    moved.l = 40
+    let rows = [moved, row("4")]
+    db.change(remove: ["1", "3"], put: { rows }, in: "a") { error in Issue.record("\(error)") }
+    let now = try db.items(of: "a")
+    #expect(Set(now.map(\.id)) == ["2", "4"])
+    #expect(now.first { $0.id == "2" }?.l == 40)
+    // A notebook that isn't there: the removal in the same change is taken back too.
+    db.change(remove: ["2"], put: { rows }, in: "nowhere") { _ in }
+    #expect(Set(try db.items(of: "a").map(\.id)) == ["2", "4"])
+    // And the next one still works.
+    db.change(remove: ["2"], put: { [] }, in: "a") { error in Issue.record("\(error)") }
+    #expect(try db.items(of: "a").map(\.id) == ["4"])
+  }
+
   /// A folder deleted here stays deleted when a backup that still has it is merged (Tali, 9 Dec 2026).
   @Test func aDeletedFolderIsNotBroughtBack() throws {
     let here = folders()

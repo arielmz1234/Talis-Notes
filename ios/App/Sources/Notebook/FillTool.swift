@@ -213,14 +213,13 @@ extension NoteCanvas.Coordinator {
     fillTool.filling = true
     let page = paged ? layout.rect(min(max(layout.indexAt(p.y), 0), pageCount - 1)) : nil
     let window = AreaFill.window(around: p, page: page)
-    let strokes = visibleDrawing(canvas.drawing).strokes
-    let inWindow = stored.indices.filter { $0 < strokes.count && stored[$0].stroke.bounds.intersects(window) }
+    let inWindow = stored.filter { $0.stroke.bounds.intersects(window) }
     let wallShapes = all.filter { $0.geometry.bounds($0.size)?.intersects(window) ?? false }
     let frame = CGRect(window)
-    // Locked writing closes an area in like any other (it's drawn by the page, not by PencilKit).
-    let wallInk = inWindow.map { stored[$0].stroke } + lockedInk.filter { $0.bounds.intersects(window) }
+    // Locked writing closes an area in like any other.
+    let wallInk = inWindow.map(\.stroke) + lockedInk.filter { $0.bounds.intersects(window) }
     let walls = FillWalls(
-      window: window, ink: PKDrawing(strokes: inWindow.map { strokes[$0] } + lockedInk.filter { $0.bounds.intersects(window) }.map { $0.pkStroke(mask: mask(for: $0)) }),
+      window: window, ink: PKDrawing(strokes: inWindow.map(\.pk) + lockedInk.filter { $0.bounds.intersects(window) }.map { $0.pkStroke(mask: mask(for: $0)) }),
       shapes: wallShapes, texts: texts.filter { TextLook.frame($0).intersects(frame) },
       lines: wallInk.map { s in AreaFill.Wall(id: s.id, paths: [s.inputs.points.map { Pt($0.x, $0.y) }], size: s.size) }
         + wallShapes.map { AreaFill.Wall(id: $0.id, paths: $0.geometry.paths($0.size), size: $0.size) })
@@ -262,12 +261,8 @@ extension NoteCanvas.Coordinator {
     if before == newFills { return }
     let keep = Set(newFills.map(\.row.id))
     let had = Dictionary(before.map { ($0.row.id, $0.row) }, uniquingKeysWith: { a, _ in a })
-    do {
-      for f in before where !keep.contains(f.row.id) { try parent.db.removeItem(f.row.id) }
-      for f in newFills where had[f.row.id] != f.row { try parent.db.put(f.row.row, in: parent.notebook.id) }
-    } catch {
-      CrashNote.log("saving fills: \(error)")
-    }
+    let changed = newFills.filter { had[$0.row.id] != $0.row }.map(\.row.row)
+    save(remove: before.map(\.row.id).filter { !keep.contains($0) }) { changed }
     pages.pages.under.fills = newFills
     redrawFills(before, newFills)
     touch()

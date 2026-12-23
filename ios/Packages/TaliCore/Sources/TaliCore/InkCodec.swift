@@ -37,7 +37,17 @@ public struct InkInputs: Hashable, Sendable {
     self.noiseSeed = noiseSeed
   }
 
-  public var bounds: Rect? { Rect.around(points.map { Pt($0.x, $0.y) }) }
+  public var bounds: Rect? {
+    guard let first = points.first else { return nil }
+    var l = first.x, t = first.y, r = first.x, b = first.y
+    for p in points {
+      l = min(l, p.x)
+      t = min(t, p.y)
+      r = max(r, p.x)
+      b = max(b, p.y)
+    }
+    return Rect(l, t, r, b)
+  }
 }
 
 /// androidx.ink's stroke storage (`StrokeInputBatch.encode` / `decode`): a gzip'd

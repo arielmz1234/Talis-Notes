@@ -213,19 +213,11 @@ extension NoteCanvas.Coordinator {
   /// Takes back the ink written since [since]: a stroke still in hand isn't kept, and one already
   /// kept is taken out again, without an undo step of its own.
   func dropInk(since: Date) {
-    guard let canvas else { return }
     hold.dropSince = since
     if own.mode != nil, own.began >= since { clearLive() }
     let gone = ownStrokes(since: since)
-    let strokes = canvas.drawing.strokes
-    let kept = strokes.indices.filter { i in !(i < stored.count && gone.contains(stored[i].stroke.id)) }.map { strokes[$0] }
-    if kept.count == strokes.count { return }
-    loading = true
-    canvas.undoManager?.disableUndoRegistration()
-    setDrawing(PKDrawing(strokes: kept))
-    canvas.undoManager?.enableUndoRegistration()
-    loading = false
-    sync(canvas.drawing)
+    let kept = stored.filter { !gone.contains($0.stroke.id) }
+    if kept.count != stored.count { setInk(kept) }
   }
 
   /// A hold that does something else (picks up, offers Paste) took the touch: nothing it wrote is
@@ -260,7 +252,7 @@ extension NoteCanvas.Coordinator {
       snapped = .line(a: snapLiveLineStart(a), b: b, arrowStart: arrowStart, arrowEnd: false, ticks: ticks, head: head)
     }
     let shape = ShapeRow(geometry: snapped, pen: pen.type.rawValue, color: pen.color, size: pen.size, line: pen.lineStyle.rawValue)
-    // The stroke that became the shape isn't kept (`sync` drops it).
+    // The stroke that became the shape isn't kept (see OwnInk's `hand`).
     hold.dropSince = hold.began.addingTimeInterval(-0.2)
     hold.live = shape
     hold.base = shape
@@ -369,11 +361,6 @@ extension NoteCanvas.Coordinator {
     reportUndo()
   }
 
-  /// Whether a new stroke is one that isn't kept: the one that just became a shape, the dot of a tap
-  /// or hold that did something else, or one begun by a touch that was editing the selection.
-  func isSnappedStroke(_ pk: PKStroke) -> Bool {
-    [hold.dropSince, lasso.editSince].contains { since in since.map { pk.path.creationDate >= $0 } ?? false }
-  }
 }
 
 /// Whether an Apple Pencil has ever touched the screen on this iPad (kept between launches): Draw

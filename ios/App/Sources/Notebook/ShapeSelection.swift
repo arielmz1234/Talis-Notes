@@ -17,12 +17,8 @@ extension NoteCanvas.Coordinator {
     let keep = Set(new.map(\.id))
     var before: [String: ShapeRow] = [:]
     for s in old { before[s.id] = s }
-    do {
-      for s in old where !keep.contains(s.id) { try parent.db.removeItem(s.id) }
-      for s in new where before[s.id] != s { try parent.db.put(s.itemRow, in: parent.notebook.id) }
-    } catch {
-      CrashNote.log("saving shapes: \(error)")
-    }
+    let changed = new.filter { before[$0.id] != $0 }.map(\.itemRow)
+    save(remove: old.map(\.id).filter { !keep.contains($0) }) { changed }
     pages.pages.under.shapes = new
     let after = Dictionary(new.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     redrawPage(unionOf(old.filter { after[$0.id] != $0 } + new.filter { before[$0.id] != $0 }), writingOnly: true)
@@ -52,7 +48,7 @@ extension NoteCanvas.Coordinator {
     let picked = lasso.picked
     let upShapes = under.shapes.filter { picked.contains($0.id) }, upTexts = under.texts.filter { picked.contains($0.id) }
     let upPictures = under.pictures.filter { picked.contains($0.row.id) }, upFills = under.fills.filter { picked.contains($0.row.id) }
-    let upInk = under.lockedInk.filter { picked.contains($0.id) }
+    let upInk = under.lockedDrawn.filter { picked.contains($0.stroke.id) }
     guard !(upShapes.isEmpty && upTexts.isEmpty && upPictures.isEmpty && upFills.isEmpty && upInk.isEmpty) else { return }
     lasso.liftedBack = upPictures.contains { !$0.row.front }
     lasso.overlayTicket += 1
@@ -108,7 +104,7 @@ extension NoteCanvas.Coordinator {
     left.texts.removeAll { picked.contains($0.id) }
     left.pictures.removeAll { picked.contains($0.row.id) }
     left.fills.removeAll { picked.contains($0.row.id) }
-    left.setLockedInk(under.lockedInk.filter { !picked.contains($0.id) }) { self.mask(for: $0) }
+    left.setLockedInk(under.lockedInk.filter { !picked.contains($0.id) }) { self.page(of: $0) }
     // Without actions: left to animate, the lifted shapes faded in while the page's had already gone.
     CATransaction.begin()
     CATransaction.setDisableActions(true)
@@ -153,9 +149,10 @@ extension NoteCanvas.Coordinator {
 
   /// Writing carried whole (its page doesn't cut it while it moves), the highlighter under the
   /// rest, drawn as the page draws it, at this zoom.
-  func carriedInkLayer(_ strokes: [InkStroke], detail: CGFloat = 1) -> CALayer? {
+  func carriedInkLayer(_ strokes: [PageInk], detail: CGFloat = 1) -> CALayer? {
     guard let canvas, !strokes.isEmpty else { return nil }
-    let shown = Self.highlighterFirst(strokes) { $0 }.map { PageInk($0, mask: nil) }
+    // Those its page cuts off are drawn whole; the rest are drawn as they are.
+    let shown = InkWork.each(Self.highlighterFirst(strokes) { $0.stroke }) { $0.clip == nil ? $0 : PageInk($0.stroke, page: nil) }
     // With room round it: the writing is drawn as the page draws it, a little past PencilKit's own
     // bounds, and a tight picture cut the carried copy's ends (30 Nov 2026).
     let box = shown.reduce(CGRect.null) { $0.union($1.box) }.insetBy(dx: -12, dy: -12)
@@ -181,14 +178,20 @@ extension NoteCanvas.Coordinator {
         cg.fillPath()
       }
       // Drawn as the page draws writing (vector lines), so it looks the same carried as put down.
-      for l in shown where l.outline == nil { l.stroke.draw(in: cg, dark: dark) }
+      for l in shown where l.outline == nil {
+        if let lines = l.lines {
+          lines.draw(in: cg, colour: UIColor(argb: dark ? DarkInk.onDarkPaper(l.stroke.color) : l.stroke.color).cgColor, px: z * scale)
+        } else {
+          l.stroke.draw(in: cg, dark: dark)
+        }
+      }
     }.cgImage
     return l
   }
 
   /// What was carried is put back where it was. With [redraw] off (a change to it follows at once)
   /// the overlay is left as it is, so nothing shows at the old place in between. The writing stays
-  /// as the canvas's drawing has it (see `refreshInk`).
+  /// as the page has it (see `restack`).
   func restoreLifted(redraw: Bool = true) {
     guard let pages, var lifted = lasso.lifted else { return }
     lasso.lifted = nil

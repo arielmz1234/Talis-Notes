@@ -18,39 +18,40 @@ enum Tool: Equatable {
   case text
 }
 
-/// A stroke as the page draws it: how PencilKit draws it (kept to its page), where, and for the
-/// highlighter the outline the notebook fills instead (see `HighlightLook`).
-struct PageInk: @unchecked Sendable {
-  var stroke: InkStroke
-  var pk: PKStroke
-  var box: CGRect
-  var outline: CGPath?
+/// A stroke as the page draws it: kept to its page, where it is, and what it's drawn from (the line it
+/// goes along, or for the highlighter the outline the notebook fills: see `HighlightLook`). Never
+/// changed once made: a stroke that changes gets a new one, so what's the same is known at a glance.
+final class PageInk: @unchecked Sendable {
+  let stroke: InkStroke
+  /// The page it's kept to, if any.
+  let page: CGRect?
+  let box: CGRect
+  let outline: CGPath?
   /// The line it's drawn along, worked out once; nil for strokes drawn as an outline.
-  var lines: InkLines?
+  let lines: InkLines?
   /// What cuts it off, when anything does (most strokes lie wholly on their page).
-  var clip: UIBezierPath?
+  let clip: CGRect?
 
-  init(_ stroke: InkStroke, mask: UIBezierPath?) {
-    let drawn = stroke.drawnPoints
-    self.init(stroke, pk: stroke.pkStroke(mask: mask, drawn: drawn), mask: mask, drawn: drawn)
-  }
-
-  init(_ stroke: InkStroke, pk: PKStroke, mask: UIBezierPath?, drawn: [InkInput]? = nil) {
+  init(_ stroke: InkStroke, page: CGRect?) {
     self.stroke = stroke
-    self.pk = pk
-    lines = InkLook(pen: stroke.pen, line: stroke.line, square: stroke.square) == nil ? stroke.lines(drawn ?? stroke.drawnPoints) : nil
-    let outline = HighlightLook.drawnByNotebook(stroke) ? HighlightLook.outline(stroke, mask: mask) : nil
+    self.page = page
+    let drawn = stroke.drawnPoints
+    let mask = page.map { UIBezierPath(rect: $0) }
+    lines = InkLook(pen: stroke.pen, line: stroke.line, square: stroke.square) == nil ? stroke.lines(drawn) : nil
+    outline = HighlightLook.drawnByNotebook(stroke) ? HighlightLook.outline(stroke, mask: mask) : nil
     // What it covers as drawn: a highlight the notebook draws itself reaches past PencilKit's own
     // bounds, and a tile repainting just the box left the rest behind where it was (copies of a
     // marker stroke wherever it was moved, 30 Nov 2026).
-    var box = pk.renderBounds
+    var box = lines?.box ?? stroke.pkStroke(mask: mask, drawn: drawn).renderBounds
     if let outline { box = box.union(outline.boundingBoxOfPath) }
     box = box.insetBy(dx: -2, dy: -2)
-    clip = mask.flatMap { $0.cgPath.isRect(nil) && $0.bounds.contains(box) ? nil : $0 }
-    if let mask { box = box.intersection(mask.bounds.insetBy(dx: -1, dy: -1)) }
+    clip = page.flatMap { $0.contains(box) ? nil : $0 }
+    if let page { box = box.intersection(page.insetBy(dx: -1, dy: -1)) }
     self.box = box.isNull ? .zero : box
-    self.outline = outline
   }
+
+  /// As PencilKit draws it, for a picture of it (the fill's walls).
+  var pk: PKStroke { stroke.pkStroke(mask: page.map { UIBezierPath(rect: $0) }) }
 }
 
 /// What the page layer draws besides paper: pictures, fills, shapes, text and all the writing,
@@ -64,17 +65,16 @@ struct UnderItems: @unchecked Sendable {
   var texts: [TextRow] = []
   /// Filled areas: pictures behind the writing and the shapes (see FillTool.swift).
   var fills: [FillPicture] = []
-  /// Locked writing, kept out of PencilKit's drawing (see PageItems.swift), and how it's drawn.
+  /// Locked writing, kept apart from the rest (see PageItems.swift), and how it's drawn.
   private(set) var lockedInk: [InkStroke] = []
   private(set) var lockedDrawn: [PageInk] = []
-  /// The rest of the writing, as the canvas's drawing has it now (PencilKit keeps it but shows none
-  /// of it: see InkStack.swift).
+  /// The rest of the writing (see PageWriting.swift).
   var ink: [PageInk] = []
 
-  mutating func setLockedInk(_ strokes: [InkStroke], mask: (InkStroke) -> UIBezierPath?) {
+  mutating func setLockedInk(_ strokes: [InkStroke], page: (InkStroke) -> CGRect?) {
     let had = Dictionary(lockedDrawn.map { ($0.stroke.id, $0) }, uniquingKeysWith: { a, _ in a })
     lockedInk = strokes
-    lockedDrawn = strokes.map { s in had[s.id].flatMap { $0.stroke == s ? $0 : nil } ?? PageInk(s, mask: mask(s)) }
+    lockedDrawn = strokes.map { s in had[s.id].flatMap { $0.stroke == s ? $0 : nil } ?? PageInk(s, page: page(s)) }
   }
 }
 
@@ -274,6 +274,14 @@ final class PagesLayer: CALayer, @unchecked Sendable {
     // Writing next to other writing in the stack is drawn in one go, the highlighter under the rest
     // (as Android draws it).
     var run: [PageInk] = []
+    // A page's writing is in a few colours: each worked out once.
+    var colours: [Int32: CGColor] = [:]
+    func colour(_ c: Int32) -> CGColor {
+      if let known = colours[c] { return known }
+      let made = UIColor(argb: paper.dark ? DarkInk.onDarkPaper(c) : c).cgColor
+      colours[c] = made
+      return made
+    }
     func flush() {
       guard !run.isEmpty else { return }
       let marks = run.filter { $0.outline != nil }, lines = run.filter { $0.outline == nil }
@@ -289,12 +297,9 @@ final class PagesLayer: CALayer, @unchecked Sendable {
       // Pro 10.5 (29 Nov 2026), which made zooming load and the page lag behind.
       for l in lines {
         cg.saveGState()
-        if let m = l.clip {
-          cg.addPath(m.cgPath)
-          cg.clip()
-        }
+        if let m = l.clip { cg.clip(to: m) }
         if let lines = l.lines {
-          lines.draw(in: cg, colour: UIColor(argb: paper.dark ? DarkInk.onDarkPaper(l.stroke.color) : l.stroke.color).cgColor, px: pixels)
+          lines.draw(in: cg, colour: colour(l.stroke.color), px: pixels)
         } else {
           l.stroke.draw(in: cg, dark: paper.dark)
         }
@@ -685,36 +690,19 @@ struct NoteCanvas: UIViewRepresentable {
     var parent: NoteCanvas
     weak var canvas: PKCanvasView?
     weak var pages: PagesView?
-    /// Every stroke put in the canvas's drawing, with how the page draws it (see HighlightInk.swift).
-    var inkTable = InkTable()
     /// Plain paper under the tiles (see PagePatch.swift).
     weak var underlay: PaperUnderlay?
     /// The endless canvas's own pinch (see Endless.swift).
     var endlessPinch = EndlessPinchState()
     /// The zoom the selection's frame and dots were last drawn for.
     var chromeZoom: CGFloat = 0
-    /// What's stored, in drawing order, with the key that recognises each stroke in the PKDrawing.
-    var stored: [(key: StrokeKey, stroke: InkStroke)] = []
+    /// The writing, in drawing order (see PageWriting.swift).
+    var stored: [PageInk] = [] { didSet { pickedInkKnown = nil } }
+    /// What's picked up of it, once worked out (see `pickedInk`).
+    var pickedInkKnown: (of: Set<String>, ink: [PageInk])?
     var pageCount = 1
     /// The highest z among shapes, so new items go on top of them.
     var shapeZ: Int64 = 0
-    /// On while the canvas's drawing is set from here, so its change isn't taken for her writing.
-    var loading = false
-    /// The drawing last set from here (`setDrawing`). PencilKit can report a drawing set from code
-    /// after `loading` is off again (seen on CI's iOS): taken for writing, a selection's live move
-    /// was stored part way and its outline stayed behind while the fill went on.
-    private var ownDrawing: PKDrawing?
-
-    /// Sets the canvas's drawing from here (inside `loading`), remembering it so PencilKit's report
-    /// of it, however late, isn't taken for her writing.
-    /// Returns the area (world units) whose writing changed, if any.
-    @discardableResult
-    func setDrawing(_ d: PKDrawing) -> CGRect? {
-      guard let canvas else { return nil }
-      canvas.drawing = d
-      ownDrawing = canvas.drawing
-      return refreshInk(d)
-    }
     /// The window's undo manager outlives this screen, so its steps are dropped on leaving: kept,
     /// Undo stayed lit after reopening with nothing real behind it (Android starts each visit fresh).
     weak var history: UndoManager?
@@ -726,34 +714,6 @@ struct NoteCanvas: UIViewRepresentable {
       pageCount = max(parent.notebook.pages ?? 1, 1)
     }
 
-    /// Recognises a PencilKit stroke across changes: its untransformed path, so a lasso move
-    /// (which only changes the transform) keeps the same item.
-    struct StrokeKey: Hashable {
-      let created: TimeInterval
-      let count: Int
-      let first: CGPoint
-      let last: CGPoint
-      let color: Int32
-
-      init(_ s: PKStroke) {
-        created = s.path.creationDate.timeIntervalSinceReferenceDate
-        count = s.path.count
-        first = s.path.first?.location ?? .zero
-        last = s.path.last?.location ?? .zero
-        color = s.ink.color.argb
-      }
-
-      static func == (a: StrokeKey, b: StrokeKey) -> Bool {
-        a.created == b.created && a.count == b.count && a.first == b.first && a.last == b.last && a.color == b.color
-      }
-      func hash(into h: inout Hasher) {
-        h.combine(created)
-        h.combine(count)
-        h.combine(first.x)
-        h.combine(first.y)
-      }
-    }
-
     var layout: Pages { parent.notebook.pageLayout }
     var paged: Bool { parent.notebook.pages != nil }
 
@@ -763,11 +723,10 @@ struct NoteCanvas: UIViewRepresentable {
       return CGRect(r)
     }
 
-    /// The page a stroke belongs to (where it began), as a PencilKit mask.
-    func mask(for s: InkStroke) -> UIBezierPath? {
-      guard let first = s.inputs.points.first, let page = pageClip(startingAt: first.y) else { return nil }
-      return UIBezierPath(rect: page)
-    }
+    /// The page a stroke belongs to (where it began).
+    func page(of s: InkStroke) -> CGRect? { s.inputs.points.first.flatMap { pageClip(startingAt: $0.y) } }
+
+    func mask(for s: InkStroke) -> UIBezierPath? { page(of: s).map { UIBezierPath(rect: $0) } }
 
     /// Highlighter under the writing, as Android draws it; each keeps its own order.
     static func highlighterFirst<T>(_ items: [T], _ stroke: (T) -> InkStroke) -> [T] {
@@ -787,10 +746,10 @@ struct NoteCanvas: UIViewRepresentable {
       updateContent()
       applyTool()
       reportUndo()
-      let layout = self.layout, count = pageCount, between = parent.settings.between, hidden = Self.hiddenSpot
+      let clip = pageClipper
       let began = CACurrentMediaTime()
       DispatchQueue.global(qos: .userInitiated).async {
-        let ready = InkWork.ready(rows, hidden: hidden) { y in layout.clip(anchorY: y, count: count, between: between).map { CGRect($0) } }
+        let ready = InkWork.ready(rows, clip: clip)
         let took = CACurrentMediaTime() - began
         DispatchQueue.main.async { [weak self] in
           // Loaded meanwhile for another reason (a page added): it has everything.
@@ -805,21 +764,18 @@ struct NoteCanvas: UIViewRepresentable {
     func load(_ made: [String: ReadyInk] = [:]) {
       guard let canvas else { return }
       let began = CACurrentMediaTime()
-      loading = true
       // Drawn afresh; the page as it was stays up until the new one is.
       pages?.tiles.reset()
-      inkTable = InkTable()
       let rows = (try? parent.db.items(of: parent.notebook.id)) ?? []
       var ready = made
-      let layout = self.layout, count = pageCount, between = parent.settings.between, isPaged = paged
-      let clip: @Sendable (Float) -> CGRect? = { y in isPaged ? layout.clip(anchorY: y, count: count, between: between).map { CGRect($0) } : nil }
+      let clip = pageClipper
       let left = rows.filter { r in
         guard r.kind == 0 else { return false }
         guard let had = ready[r.id], had.row == r else { return true }
         return had.clip != had.shown.stroke.inputs.points.first.flatMap { clip($0.y) }
       }
-      ready.merge(InkWork.ready(left, hidden: Self.hiddenSpot, clip: clip)) { _, new in new }
-      var inks: [ReadyInk] = []
+      ready.merge(InkWork.ready(left, clip: clip)) { _, new in new }
+      var inks: [PageInk] = []
       shapeZ = 0
       var under = UnderItems()
       var lockedStrokes: [InkStroke] = []
@@ -831,7 +787,7 @@ struct NoteCanvas: UIViewRepresentable {
       for row in rows {
         if row.kind == 0 {
           guard let ink = ready[row.id] else { continue }
-          if ink.shown.stroke.locked { lockedStrokes.append(ink.shown.stroke) } else { inks.append(ink) }
+          if ink.shown.stroke.locked { lockedStrokes.append(ink.shown.stroke) } else { inks.append(ink.shown) }
           continue
         }
         if let text = TextRow(row) {
@@ -857,19 +813,14 @@ struct NoteCanvas: UIViewRepresentable {
           continue
         }
       }
-      under.setLockedInk(lockedStrokes) { self.mask(for: $0) }
+      under.setLockedInk(lockedStrokes) { self.page(of: $0) }
       under.pictures = pictureSlots.compactMap(\.ready)
       under.fills = fillSlots.compactMap(\.ready)
-      let drawn = Self.highlighterFirst(inks) { $0.shown.stroke }
-      for d in drawn { inkTable.byKey[d.key] = d.shown }
-      under.ink = drawn.map(\.shown)
+      let drawn = Self.highlighterFirst(inks) { $0.stroke }
+      under.ink = drawn
       pages?.pages.under = under
       decodeLater(pictureSlots, fillSlots)
-      stored = drawn.map { ($0.key.stroke, $0.shown.stroke) }
-      // The page has it already, just as the drawing does, so there's nothing to work out from it.
-      canvas.drawing = PKDrawing(strokes: drawn.map(\.pk))
-      ownDrawing = canvas.drawing
-      loading = false
+      stored = drawn
       let waited = !canvas.isUserInteractionEnabled
       filled = true
       canvas.isUserInteractionEnabled = true
@@ -919,21 +870,10 @@ struct NoteCanvas: UIViewRepresentable {
       }
     }
 
-    /// What the eraser left of the strokes it cut, waiting to be stored with their own pen.
-    var pending: [StrokeKey: InkStroke] = [:]
-    /// Strokes that were in the drawing at some point this session, by their key.
-    var archive: [StrokeKey: InkStroke] = [:]
     /// The lasso and what it picked up (see Selection.swift).
     var lasso = LassoState()
     /// Hold-to-shape (see HoldToShape.swift).
     var hold = HoldState()
-    /// New strokes swapped for the stored form (smoothed, kept to their page), by PencilKit's key:
-    /// after an undo or redo PencilKit puts its own form back, and it's swapped again.
-    var swappedForm: [StrokeKey: PKStroke] = [:]
-    /// PencilKit checks the drawing it made before it undoes: each drawing it handed in that was
-    /// swapped, by the drawing it became.
-    var pkSwaps: [(ours: PKDrawing, theirs: PKDrawing)] = []
-    var swappedNew = false
     /// Page numbers and the pull past the last page (see PageChrome.swift).
     var pageChrome = PageChromeState()
     /// The eraser (see Eraser.swift).
@@ -980,14 +920,14 @@ struct NoteCanvas: UIViewRepresentable {
     @objc func twoFingerTap() {
       guard parent.settings.smartUndo, !parent.viewOnly else { return }
       clearSelection()
-      undoKeepingSwaps(redo: false)
+      stepBack(redo: false)
       reportUndo()
     }
 
     @objc func threeFingerTap() {
       guard parent.settings.smartUndo, !parent.viewOnly else { return }
       clearSelection()
-      undoKeepingSwaps(redo: true)
+      stepBack(redo: true)
       reportUndo()
     }
 
@@ -1058,10 +998,10 @@ struct NoteCanvas: UIViewRepresentable {
       switch cmd {
       case .undo:
         clearSelection()
-        undoKeepingSwaps(redo: false)
+        stepBack(redo: false)
       case .redo:
         clearSelection()
-        undoKeepingSwaps(redo: true)
+        stepBack(redo: true)
       case .addPage:
         pageCount += 1
         updateContent()
@@ -1354,9 +1294,6 @@ struct NoteCanvas: UIViewRepresentable {
 
     // MARK: Keeping the store in step
 
-    /// While a carried selection is put down: the writing as it was before it was lifted, which the
-    /// change is made from, though the canvas still shows it without what was carried.
-    var inkBase: PKDrawing?
     /// Runs [f] in the frame the page shows every change made to it so far (at once if it already
     /// does), so a live picture of something just kept goes in the frame the page shows it, and a
     /// copy of something picked up shows in the frame it leaves the page: never in two places or none.
@@ -1375,153 +1312,10 @@ struct NoteCanvas: UIViewRepresentable {
         screen: canvas.traitCollection.displayScale)
     }
 
-    func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
-      guard !loading, canvasView.drawing != ownDrawing else { return }
-      sync(canvasView.drawing)
-      reportUndo()
-    }
-
-    /// Matches the drawing's strokes to what's stored: new ones are stored, moved ones rewritten,
-    /// missing ones removed. Only ink rows are touched; shapes, pictures and text stay as they are.
-    /// Undo or redo with PencilKit's own strokes in place for the moment it looks for them; `sync`
-    /// swaps them back straight after.
-    func undoKeepingSwaps(redo: Bool) {
-      guard let canvas, let undo = canvas.undoManager else { return }
+    func stepBack(redo: Bool) {
+      guard let undo = canvas?.undoManager else { return }
       forgetArrowLine()
-      if let swap = pkSwaps.last(where: { $0.ours == canvas.drawing }) {
-        loading = true
-        undo.disableUndoRegistration()
-        setDrawing(swap.theirs)
-        undo.enableUndoRegistration()
-        loading = false
-      }
       if redo { undo.redo() } else { undo.undo() }
-      // Nothing changed (the step wasn't PencilKit's): the swapped forms go straight back.
-      if canvas.drawing.strokes.contains(where: { pk in swappedForm[StrokeKey(pk)].map { !Self.sameForm($0, pk) } ?? false }) { sync(canvas.drawing) }
-    }
-
-    func sync(_ given: PKDrawing) {
-      // PencilKit's own form of a swapped stroke (back for an undo) is the swapped one.
-      var swappedBack = false
-      let drawing = PKDrawing(strokes: given.strokes.map { pk in
-        guard let swapped = swappedForm[StrokeKey(pk)], !Self.sameForm(swapped, pk) else { return pk }
-        swappedBack = true
-        return swapped
-      })
-      var byKey: [StrokeKey: [Int]] = [:]
-      for (i, s) in stored.enumerated() { byKey[s.key, default: []].append(i) }
-      var next: [(key: StrokeKey, stroke: InkStroke)] = []
-      var used = Set<Int>()
-      var changed: [InkStroke] = []
-      var rebuilt: [PKStroke] = []
-      var needsRebuild = swappedBack
-      swappedNew = false
-      let pen = currentPen
-      var z = max(stored.map(\.stroke.z).max() ?? 0, shapeZ) + 1
-      for pk in drawing.strokes {
-        let key = StrokeKey(pk)
-        if let i = byKey[key]?.first(where: { !used.contains($0) }) {
-          used.insert(i)
-          var s = stored[i].stroke
-          if pk.transform != .identity {
-            // Moved or resized with the lasso: store the moved samples, and draw it untransformed.
-            // The stored samples are carried (not read back from PencilKit, whose points are the
-            // drawn ones, filled in by InkModel), so moving a stroke never smooths it again.
-            let t = pk.transform
-            let locked = s.locked
-            s = s.transformed(Affine(a: Float(t.a), b: Float(t.b), c: Float(t.c), d: Float(t.d), tx: Float(t.tx), ty: Float(t.ty)))
-            s.locked = locked
-            changed.append(s)
-            let fresh = canvasStroke(s)
-            rebuilt.append(fresh)
-            next.append((StrokeKey(fresh), s))
-            needsRebuild = true
-          } else {
-            rebuilt.append(pk)
-            next.append((key, s))
-          }
-        } else if var s = pending.removeValue(forKey: key) ?? archive[key] {
-          // An eraser's piece, or brought back by PencilKit's undo: it keeps its own pen, and its
-          // place in the stack when it has one (a new stroke goes on top).
-          if s.z == 0 {
-            s.z = z
-            z += 1
-          }
-          changed.append(s)
-          if let box = s.inputs.bounds { growPages(toHold: box) }
-          rebuilt.append(pk)
-          next.append((key, s))
-        } else if isSnappedStroke(pk) || parent.tool == .lasso || parent.tool == .shape || parent.tool == .fill {
-          // The stroke that became a shape (hold-to-shape), or one PencilKit drew while the lasso was
-          // on (in clear ink): neither is kept.
-          needsRebuild = true
-        } else {
-          // A new stroke PencilKit drew (pens are drawn by the notebook now; see OwnInk).
-          let s = InkStroke.from(pk, pen: pen, id: newId(), z: z)
-          z += 1
-          changed.append(s)
-          if let box = s.inputs.bounds { growPages(toHold: box) }
-          if let m = mask(for: s), !m.bounds.contains(CGRect(s.bounds)) {
-            // It runs off its page: draw it hidden past the edge, as it will be from now on.
-            var masked = pk
-            masked.mask = m
-            rebuilt.append(masked)
-            remember(pk, swappedFor: masked)
-            next.append((StrokeKey(masked), s))
-            needsRebuild = true
-          } else {
-            rebuilt.append(pk)
-            next.append((key, s))
-          }
-        }
-      }
-      // A highlight added late still goes under the writing.
-      let order = Self.highlighterFirst(Array(next.indices)) { next[$0].stroke }
-      if order != Array(next.indices) {
-        next = order.map { next[$0] }
-        rebuilt = order.map { rebuilt[$0] }
-        needsRebuild = true
-      }
-      // A stroke replaced under the same id (recoloured, mirrored) isn't removed.
-      let keptIds = Set(next.map(\.stroke.id))
-      let removed = stored.indices.filter { !used.contains($0) }.map { stored[$0].stroke.id }.filter { !keptIds.contains($0) }
-      // Every stroke seen, so one brought back by undo is stored exactly as it was (not with the pen in use).
-      for (k, st) in stored { archive[k] = st }
-      stored = next
-      do {
-        for s in changed { try parent.db.put(s.row, in: parent.notebook.id) }
-        for id in removed { try parent.db.removeItem(id) }
-      } catch {
-        CrashNote.log("saving strokes: \(error)")
-      }
-      if !changed.isEmpty || !removed.isEmpty { touch() }
-      if needsRebuild, let canvas {
-        // Swap in the stored form (page mask, untransformed) without making an undo step of it.
-        loading = true
-        canvas.undoManager?.disableUndoRegistration()
-        setDrawing(PKDrawing(strokes: rebuilt))
-        canvas.undoManager?.enableUndoRegistration()
-        loading = false
-        if swappedNew {
-          pkSwaps.append((ours: canvas.drawing, theirs: given))
-          if pkSwaps.count > 200 { pkSwaps.removeFirst(pkSwaps.count - 200) }
-        }
-      }
-      // PencilKit's own undo changes its drawing without it being set from here.
-      restack()
-    }
-
-    /// Whether two forms of one stroke (same key) are drawn the same: both kept to a page or not,
-    /// and the same points where smoothing moves them.
-    static func sameForm(_ a: PKStroke, _ b: PKStroke) -> Bool {
-      guard (a.mask == nil) == (b.mask == nil), a.path.count == b.path.count, a.path.count > 0 else { return false }
-      let mid = a.path.count / 2, end = a.path.count - 1
-      return a.path[mid].location == b.path[mid].location && a.path[end].location == b.path[end].location
-    }
-
-    private func remember(_ drawn: PKStroke, swappedFor swapped: PKStroke) {
-      swappedForm[StrokeKey(drawn)] = swapped
-      swappedNew = true
     }
 
     var currentPen: PenSlot {
@@ -1567,7 +1361,7 @@ struct NoteCanvas: UIViewRepresentable {
       } else {
         let z = max(canvas.zoomScale, 0.01)
         let visible = CGRect(x: canvas.contentOffset.x / z, y: canvas.contentOffset.y / z, width: canvas.bounds.width / z, height: canvas.bounds.height / z)
-        let seen = canvas.drawing.bounds.intersection(visible)
+        let seen = stored.reduce(CGRect.null) { $0.union($1.box) }.intersection(visible)
         let around = seen.isNull || seen.isEmpty ? visible : seen.insetBy(dx: -48, dy: -48)
         var w = max(around.width, around.height * Thumbnail.cardAspect, 560)
         w = min(w, visible.width * 1.5)

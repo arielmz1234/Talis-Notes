@@ -304,6 +304,44 @@ final class PageStripTests: ShotCase {
     settle()
     settle()
     shot("bg5-light")
+    // The menu goes with a tap on the bars' side of the page; then a loop round a good part of it.
+    if app.buttons["Dark paper"].exists { at(app, 0.02, 0.5).tap() }
+    settle()
+    tapTool(app, "tool-lasso")
+    settle()
+    at(app, 0.36, 0.52).press(forDuration: 0.05, thenDragTo: at(app, 0.62, 0.74), withVelocity: .default, thenHoldForDuration: 0.05)
+    settle()
+    if !any(app, "selection-frame").exists {
+      // A straight drag isn't a loop: free form takes what it goes over.
+      tapTool(app, "tool-lasso")
+      settle()
+      let free = app.buttons["Free form"].firstMatch
+      if free.exists { free.tap() } else { app.staticTexts["Free form"].firstMatch.tap() }
+      settle()
+      at(app, 0.36, 0.52).press(forDuration: 0.05, thenDragTo: at(app, 0.62, 0.74), withVelocity: .default, thenHoldForDuration: 0.05)
+      settle()
+    }
+    shot("bg6-picked")
+    let frame = any(app, "selection-frame")
+    XCTAssertTrue(frame.exists, "the loop picked some writing up")
+    let was = frame.frame
+    let middle = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: was.midX, dy: was.midY))
+    for i in 0..<3 {
+      let by = CGVector(dx: i == 1 ? -50 : 50, dy: i == 1 ? -30 : 30)
+      let f = frame.frame
+      let from = i == 0 ? middle : app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY))
+      from.press(forDuration: 0.05, thenDragTo: from.withOffset(by), withVelocity: .fast, thenHoldForDuration: 0.02)
+      settle()
+    }
+    shot("bg7-moved")
+    XCTAssertGreaterThan(abs(frame.frame.midX - was.midX), 20, "it moved")
+    app.buttons["selection-delete"].firstMatch.tap()
+    settle()
+    shot("bg8-deleted")
+    XCTAssertFalse(frame.exists, "it's gone")
+    app.buttons["undo"].firstMatch.tap()
+    settle()
+    shot("bg9-back")
   }
 
   func testGroup() {

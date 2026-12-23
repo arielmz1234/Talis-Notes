@@ -265,7 +265,6 @@ extension NoteCanvas.Coordinator {
     if dismisses(t) { return true }
     if textEdit.view != nil { return false }
     if claim(t) != nil { return true }
-    lasso.editSince = nil
     return parent.tool == .lasso && draws(t)
   }
 
@@ -309,7 +308,7 @@ extension NoteCanvas.Coordinator {
   }
 
   func beginDrag(_ grab: SelectionGrab, at p: Pt) {
-    guard let canvas, let b = lasso.bounds else { return }
+    guard canvas != nil, let b = lasso.bounds else { return }
     endThicknessPreview()
     switch grab {
     case .resize:
@@ -330,16 +329,13 @@ extension NoteCanvas.Coordinator {
       lasso.drag = .joint(j, grab: j.at - p, base: rows, share: 1, live: rows)
       startSnap(skipping: lasso.picked)
     }
-    // The pen doesn't write while it edits; should a stroke come in anyway, `sync` drops it.
-    lasso.editSince = Date().addingTimeInterval(-0.2)
-    // Nor does the page scroll under it: with a finger, the scroll view took the touch partway
+    // The page doesn't scroll under it: with a finger, the scroll view took the touch partway
     // through the move (cancelling it) and scrolled the page (the owner, 30 Nov 2026). On again
     // when it's put down; two fingers still pinch.
     holdPage()
     lasso.menuTicket += 1
     parent.onSelection(nil)
     lasso.transform = .identity
-    lasso.before = canvas.drawing
     // A shape just made may still show its live copy over the page: it's carried now.
     shapeTool.layer.path = nil
     if hold.live == nil { hold.layer.path = nil }
@@ -351,29 +347,23 @@ extension NoteCanvas.Coordinator {
     lasso.shapeLayer.setAffineTransform(.identity)
     CATransaction.commit()
     let t0 = CACurrentMediaTime()
+    pages?.tiles.waitsForNow = true
     liftShapes()
     let t1 = CACurrentMediaTime()
     liftInk()
     FrameMeter.shared.event("lift: shapes \(Int((t1 - t0) * 1000))ms, writing \(Int((CACurrentMediaTime() - t1) * 1000))ms")
     // Seen in the frame the page shows itself without it.
     revealCarried()
+    pages?.tiles.waitsForNow = false
     drawChrome()
   }
 
-  /// The picked-up writing leaves the canvas's drawing (and so the page) for the overlay while it's
+  /// The picked-up writing leaves the page for the overlay while it's
   /// carried. It's carried whole, as Android draws a selection being dragged: what its page hid of it
   /// (Write between pages off) shows while it moves, and once it's put down it's drawn only as far as
   /// the page it now starts on (its points are all kept, so moved onto the page it shows in full).
   private func liftInk() {
-    guard let before = lasso.before else { return }
-    var up: [InkStroke] = [], left: [PKStroke] = []
-    for (i, s) in before.strokes.enumerated() {
-      guard i < stored.count, lasso.picked.contains(stored[i].stroke.id) else {
-        left.append(s)
-        continue
-      }
-      up.append(stored[i].stroke)
-    }
+    let up = pickedInk
     lasso.carriedStrokes = up
     lasso.carriedDetail = 1
     guard let l = carriedInkLayer(up) else { return }
@@ -381,9 +371,8 @@ extension NoteCanvas.Coordinator {
     CATransaction.setDisableActions(true)
     lasso.shapeLayer.addSublayer(l)
     CATransaction.commit()
-    loading = true
-    setDrawing(PKDrawing(strokes: left))
-    loading = false
+    lasso.inkAway = Set(up.map(\.stroke.id))
+    restack()
   }
 
   func continueDrag(to p: Pt) {
@@ -461,7 +450,7 @@ extension NoteCanvas.Coordinator {
     let t0 = CACurrentMediaTime()
     defer { FrameMeter.shared.event("put down \(Int((CACurrentMediaTime() - t0) * 1000))ms") }
     freePage()
-    guard let canvas, var drag = lasso.drag else { return }
+    guard canvas != nil, var drag = lasso.drag else { return }
     // A + on a table, tapped: one more column or row.
     if case let .dot(i, grab, base, _) = drag, !cancelled, !lasso.dotMoved, let t = base.table, i >= t.addColumns {
       var more = base
@@ -479,19 +468,11 @@ extension NoteCanvas.Coordinator {
     case let .joint(_, _, base, _, live): changes = !cancelled && live != base
     case .move, .scale, .turn: changes = !cancelled && t != .identity
     }
-    // Everything back where it was, then the change is made in one step. When something changes,
-    // the writing is put back only in what's stored (`inkBase`), not on screen: drawn back first, it
-    // showed at its old place until the canvas caught up, beside the overlay at the new one.
-    if let before = lasso.before {
-      lasso.before = nil
-      if changes {
-        inkBase = before
-      } else {
-        loading = true
-        setDrawing(before)
-        loading = false
-      }
-    }
+    // Everything back where it was, then the change is made in one step. When something changes, the
+    // writing isn't drawn back first: it showed at its old place until the page caught up, beside the
+    // overlay at the new one.
+    lasso.inkAway = []
+    if !changes { restack() }
     restoreLifted(redraw: !changes)
     endSnap()
     // nil leaves the menu as it was; an edit keeps it away for a moment; a tap brings it back.
@@ -527,7 +508,6 @@ extension NoteCanvas.Coordinator {
         menu = true
       }
     }
-    inkBase = nil
     restack()
     // The carried copy goes in the frame the page shows it put down.
     dropShapes()
@@ -601,11 +581,10 @@ extension NoteCanvas.Coordinator {
       if top.map({ item.z >= $0.z }) ?? true { top = item }
     }
     func onInk(_ s: InkStroke) -> Bool { s.bounds.outset(r).contains(p) && wanted(.ink(s)) && near(s.inputs.points.map { Pt($0.x, $0.y) }, r + s.size / 2) }
-    // Writing is drawn by the notebook now (see OwnInk), which remembers when each stroke began.
+    // OwnInk remembers when each stroke began.
     let fresh = since.map(ownStrokes(since:)) ?? []
-    for (key, s) in stored where !shapesOnly {
-      if let since, key.created >= since.timeIntervalSinceReferenceDate || fresh.contains(s.id) { continue }
-      if onInk(s) { offer(.ink(s)) }
+    if !shapesOnly {
+      for p in stored where onInk(p.stroke) && !fresh.contains(p.stroke.id) { offer(.ink(p.stroke)) }
     }
     for s in lockedInk where !shapesOnly && onInk(s) { offer(.ink(s)) }
     for sh in shapes where wanted(.shape(sh)) {

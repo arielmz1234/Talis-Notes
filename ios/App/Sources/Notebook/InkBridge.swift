@@ -43,7 +43,10 @@ struct InkStroke {
   var tags: [String]
   var color: Int32
   var size: Float
-  var inputs: InkInputs
+  var inputs: InkInputs { didSet { reach = inputs.bounds } }
+  /// Where its samples are, worked out once: gone through for every stroke of a full notebook at each
+  /// touch of the eraser or the lasso, it was a good part of the wait.
+  private var reach: TaliCore.Rect?
 
   /// From an item row of kind 0, or nil for other items (or a pen this version doesn't know).
   init?(row: ItemRow) {
@@ -57,6 +60,7 @@ struct InkStroke {
     color = row.color
     size = row.size
     self.inputs = inputs
+    reach = inputs.bounds
   }
 
   init(id: String, z: Int64, pen: PenType, tags: [String] = [], color: Int32, size: Float, inputs: InkInputs) {
@@ -67,6 +71,7 @@ struct InkStroke {
     self.color = color
     self.size = size
     self.inputs = inputs
+    reach = inputs.bounds
   }
 
   var row: ItemRow {
@@ -101,7 +106,7 @@ struct InkStroke {
 
   /// Where it's drawn: its samples grown by half the pen.
   var bounds: TaliCore.Rect {
-    (inputs.bounds ?? TaliCore.Rect(0, 0, 0, 0)).outset(size / 2)
+    (reach ?? TaliCore.Rect(0, 0, 0, 0)).outset(size / 2)
   }
 
   // MARK: PencilKit

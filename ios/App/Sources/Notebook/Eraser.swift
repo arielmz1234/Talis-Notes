@@ -19,16 +19,15 @@ struct EraserState {
   var watcher: StrokeWatcher?
   var sweep: EraserSweep?
   let cursor = CAShapeLayer()
-  /// Counts what PencilKit is given while erasing, so only the latest wait counts.
+  /// Counts what the page is given while erasing, so only the latest wait counts.
   var renders = 0
 }
 
 /// One pass of the eraser, from landing to lifting: a single undo step.
 struct EraserSweep {
   struct Ink {
-    var pk: PKStroke
-    var stroke: InkStroke
-    var box: TaliCore.Rect
+    var shown: PageInk
+    var stroke: InkStroke { shown.stroke }
     /// A piece cut this sweep, so not stored yet: the id of the stroke or shape the sweep found whole.
     var cutFrom: String?
   }
@@ -39,14 +38,10 @@ struct EraserSweep {
   /// Fills being rubbed out: their pictures as they are now, not yet saved (see FillEraser.swift).
   var rubbed: [String: CGContext] = [:]
   var changed = false
-  /// The writing left has changed since PencilKit was last given it.
+  /// The writing left has changed since the page was last given it.
   var inkDirty = false
-  /// PencilKit is drawing what it was last given: it isn't given more until it has shown that.
+  /// The page is drawing what it was last given: it isn't given more until it has shown that.
   var rendering = false
-  /// The page has been given the writing left, PencilKit not yet (it is when the sweep ends).
-  var pkBehind = false
-  /// What was rubbed out (world units) since the page last drew it.
-  var gone: CGRect?
   /// How far it has gone along each stretch of a line inside a table ("tableId|key", see `TableShape.rubbed`).
   var tableRubs: [String: Float] = [:]
   /// Tables whose outside it touched: erased when it lifts, unless it was merging their cells.
@@ -58,8 +53,8 @@ struct EraserSweep {
 /// The eraser (Android's `startErase`, `eraseSegment`, `finishErase`). PencilKit's own knows neither
 /// pen types, shapes nor fills, and what its precise eraser leaves can't be stored as the strokes it
 /// came from, so the notebook erases by itself. Typed text and pictures have no pen, so it leaves
-/// them alone (Android's `eraserHits`). Locked things too: locked writing isn't in PencilKit's
-/// drawing at all (the page draws it).
+/// them alone (Android's `eraserHits`). Locked things too: locked writing is
+/// kept apart.
 extension NoteCanvas.Coordinator {
   private static var cursorFill: UIColor { SelectionChromeView.accent.withAlphaComponent(0x22 / 255) }
   private static var cursorEdge: UIColor { SelectionChromeView.accent.withAlphaComponent(0xAA / 255) }
@@ -83,13 +78,10 @@ extension NoteCanvas.Coordinator {
   }
 
   private func eraseBegan(_ t: UITouch) {
-    guard let canvas else { return }
-    if canvas.drawing.strokes.count != stored.count { sync(canvas.drawing) }
     let p = worldPoint(of: t)
     pages?.tiles.onScreenOnly = true
     erasing.sweep = EraserSweep(
-      before: pageState, last: p,
-      ink: zip(canvas.drawing.strokes, stored).map { EraserSweep.Ink(pk: $0, stroke: $1.stroke, box: $1.stroke.bounds) })
+      before: pageState, last: p, ink: stored.map { EraserSweep.Ink(shown: $0) })
     erase(to: p)
     showErased()
     moveCursor(to: t)
@@ -101,29 +93,15 @@ extension NoteCanvas.Coordinator {
     if let t = touches.last { moveCursor(to: t) }
   }
 
-  /// PencilKit is given the writing that's left: once for all the pen's samples at a time, and never
-  /// while it's still drawing what it was given before. It draws all of its writing again each time
-  /// it's given some, which takes it a moment; given more every sample (several a frame), it kept
-  /// starting over, and a quick sweep through many strokes took them away late and one by one.
-  /// [now]: the sweep is over, so PencilKit gets the last of it straight away.
+  /// The page is given the writing that's left: once for all the pen's samples at a time, and never
+  /// while it's still drawing what it was given before.
+  /// [now]: the sweep is over, so it gets the last of it straight away.
   func showErased(now: Bool = false) {
-    guard var sweep = erasing.sweep, sweep.inkDirty || (now && sweep.pkBehind), now || !sweep.rendering else { return }
+    guard var sweep = erasing.sweep, sweep.inkDirty, now || !sweep.rendering else { return }
     sweep.inkDirty = false
     sweep.rendering = true
     let t0 = CACurrentMediaTime()
-    loading = true
-    let left = PKDrawing(strokes: sweep.ink.map(\.pk))
-    if now {
-      setDrawing(left)
-      sweep.pkBehind = false
-    } else {
-      // Mid-sweep only the page is told (PencilKit's own copy is hidden): handing PencilKit the whole
-      // drawing each time cost about 9 ms an erase. It gets it once, as the eraser lifts.
-      refreshInk(left)
-      sweep.pkBehind = true
-    }
-    sweep.gone = nil
-    loading = false
+    showInk(sweep.ink.map(\.shown))
     FrameMeter.shared.noteWork("erase set", since: t0)
     // What went was let through to the paper at once (`hide`); that goes in the frame the writing's
     // own tiles, painted again in the background meanwhile, show it gone.
@@ -137,7 +115,7 @@ extension NoteCanvas.Coordinator {
       self.showErased()
     }
     afterRender(next)
-    // PencilKit doesn't always say it's done (nothing it shows changed): not waited on for long.
+    // Not waited on for long.
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { next() }
   }
 
@@ -164,34 +142,36 @@ extension NoteCanvas.Coordinator {
 
     var inkChanged = false
     var gone: [InkStroke] = [], goneShapes: [ShapeRow] = [], left: [InkStroke] = []
-    var ink: [EraserSweep.Ink] = []
-    ink.reserveCapacity(sweep.ink.count)
+    // Only made anew once something is hit: most touches of the eraser reach none of the writing.
+    var changedInk: [EraserSweep.Ink]?
     func cut(_ stroke: InkStroke, from root: String, into pieces: [InkInputs]) {
+      if changedInk == nil { changedInk = sweep.ink }
       inkChanged = true
       for inputs in pieces {
         for kept in onItsPage(inputs, of: stroke) {
           let piece = InkStroke(id: newId(), z: stroke.z, pen: stroke.pen, tags: stroke.tags, color: stroke.color, size: stroke.size, inputs: kept)
           left.append(piece)
-          ink.append(EraserSweep.Ink(pk: canvasStroke(piece), stroke: piece, box: piece.bounds, cutFrom: root))
+          changedInk?.append(EraserSweep.Ink(shown: PageInk(piece, page: page(of: piece)), cutFrom: root))
         }
       }
     }
-    for item in sweep.ink {
+    for (i, item) in sweep.ink.enumerated() {
       let s = item.stroke
-      guard affects.hits(s.pen), item.box.outset(radius).intersects(path) else {
-        ink.append(item)
+      let box = s.bounds
+      guard box.outset(radius).intersects(path), affects.hits(s.pen) else {
+        changedInk?.append(item)
         continue
       }
-      switch Eraser.hit(s.inputs, size: s.size, mode: mode, from: a, to: p, radius: radius, shown: hiddenPast(s.inputs.points.first?.y, box: item.box)) {
-      case .missed: ink.append(item)
+      switch Eraser.hit(s.inputs, size: s.size, mode: mode, from: a, to: p, radius: radius, shown: hiddenPast(s.inputs.points.first?.y, box: box)) {
+      case .missed: changedInk?.append(item)
       case .whole:
+        if changedInk == nil { changedInk = Array(sweep.ink[..<i]) }
         inkChanged = true
         gone.append(s)
-        sweep.gone = (sweep.gone ?? .null).union(CGRect(item.box))
       case .pieces(let pieces):
+        if changedInk == nil { changedInk = Array(sweep.ink[..<i]) }
         gone.append(s)
         cut(s, from: item.cutFrom ?? s.id, into: pieces)
-        sweep.gone = (sweep.gone ?? .null).union(CGRect(item.box))
       }
     }
 
@@ -240,11 +220,11 @@ extension NoteCanvas.Coordinator {
     let fillsChanged = eraseFills(from: a, to: p, reach: radius, rubbed: &sweep.rubbed)
     // Gone from the screen in this frame, whatever its size (see ErasePatch.swift); what's left of it and
     // what crosses it stay.
-    letThrough(ink: gone, shapes: goneShapes, crossingInk: ink.map(\.stroke), crossingShapes: keptShapes)
+    letThrough(ink: gone, shapes: goneShapes, crossingInk: (changedInk ?? sweep.ink).map(\.stroke), crossingShapes: keptShapes)
 
     if shapesChanged { setShapes(keptShapes) }
-    if inkChanged {
-      sweep.ink = ink
+    if inkChanged, let changedInk {
+      sweep.ink = changedInk
       sweep.inkDirty = true
     }
     sweep.changed = sweep.changed || inkChanged || shapesChanged || fillsChanged
@@ -302,7 +282,7 @@ extension NoteCanvas.Coordinator {
   func eraseEnded(_ cancelled: Bool) {
     erasing.cursor.isHidden = true
     defer { pages?.tiles.onScreenOnly = false }
-    guard let canvas, erasing.sweep != nil else { return }
+    guard erasing.sweep != nil else { return }
     let t0 = CACurrentMediaTime()
     defer { FrameMeter.shared.noteWork("erase end", since: t0) }
     showErased(now: true)
@@ -324,9 +304,8 @@ extension NoteCanvas.Coordinator {
     }
     finishFillErase(sweep.rubbed, from: sweep.before.fills)
     regroupFills(after: sweep)
-    for item in sweep.ink where item.cutFrom != nil { pending[StrokeKey(item.pk)] = item.stroke }
     record(sweep.before)
-    sync(canvas.drawing)
+    setInk(Self.highlighterFirst(sweep.ink.map(\.shown)) { $0.stroke })
     reportUndo()
     pages?.tiles.unhideWhenShown()
   }

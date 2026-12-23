@@ -107,6 +107,15 @@ final class TileStack {
     front.reset(shift: shift)
   }
 
+  /// See `PageTiles.waitsForNow`.
+  var waitsForNow: Bool {
+    get { front.waitsForNow }
+    set {
+      back.waitsForNow = newValue
+      front.waitsForNow = newValue
+    }
+  }
+
   var onScreenOnly: Bool {
     get { front.onScreenOnly }
     set {

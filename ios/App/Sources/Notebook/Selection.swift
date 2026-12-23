@@ -8,7 +8,7 @@ struct LassoState {
   /// The writing being carried, and how much finer than the screen its picture is drawn: a resize
   /// that grows it well past that has it drawn again finer, so a tiny stroke pulled big in one go
   /// doesn't show blocky while it's dragged (the owner, 2 Dec 2026). Only the carried picture.
-  var carriedStrokes: [InkStroke] = []
+  var carriedStrokes: [PageInk] = []
   var carriedDetail: CGFloat = 1
   /// The touches that draw the lasso's loop or take hold of the selection (a watcher like
   /// hold-to-shape's: a pan recogniser was allowed to begin on PKCanvasView but never began).
@@ -24,14 +24,16 @@ struct LassoState {
   /// What's picked up includes pictures at the back or fills: the page's back tiles change too.
   var liftedBack = false
   let shapeLayer = CALayer()
-  /// The touch moving, resizing, turning or reshaping what's picked up, how far it has taken it, and
-  /// the drawing before it began.
+  /// Writing that's off the page, being carried.
+  var inkAway: Set<String> = []
+  /// The menu's thickness slider is moving: the page shows what's picked up that thick.
+  var previewing = false
+  /// The touch moving, resizing, turning or reshaping what's picked up, and how far it has taken it.
   var drag: SelectionDrag?
   var transform = Affine.identity
   /// Where the touch on a dot landed (world units), and whether it has really been dragged since.
   var dotFrom = Pt.zero
   var dotMoved = false
-  var before: PKDrawing?
   /// The shape picked itself up when it was drawn: the pen still writes inside it (Android's `softSelection`).
   var soft = false
   /// The menu steps aside after an edit and comes back by itself; a newer ticket calls that off.
@@ -46,8 +48,6 @@ struct LassoState {
   var swallowing = false
   /// A touch that landed outside an open menu and only put it away (it writes nothing).
   var dismissing: (touch: ObjectIdentifier, began: TimeInterval)?
-  /// PencilKit strokes begun after this belong to a touch that was editing the selection: dropped.
-  var editSince: Date?
   var chipsBackAt: Date?
   /// A newer ticket calls off taking the carried items' overlay away (see `dropShapes`), or showing
   /// it (see `revealCarried`).
@@ -407,9 +407,11 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
   }
 
   func deleteSelection() {
+    let t0 = CACurrentMediaTime()
     let items = pickedItems
     clearSelection()
     commit(remove: items, add: [])
+    FrameMeter.shared.event("deleted \(items.count) in \(Int((CACurrentMediaTime() - t0) * 1000))ms")
   }
 
   /// Copies of [items] moved by [m], with new ids, on top of everything. A fill copied with its
@@ -600,30 +602,26 @@ extension NoteCanvas.Coordinator: UIGestureRecognizerDelegate {
   /// The menu's thickness slider is moving: the selection is shown [size] thick straight away
   /// (saved once the slider is let go, in `restyleSelection`).
   func previewThickness(_ size: Float) {
-    guard let canvas, lasso.bounds != nil, lasso.drag == nil else { return }
-    if lasso.before == nil {
-      lasso.before = canvas.drawing
+    guard lasso.bounds != nil, lasso.drag == nil else { return }
+    if !lasso.previewing {
+      lasso.previewing = true
       liftShapes()
       revealCarried()
     }
-    guard let before = lasso.before else { return }
-    loading = true
-    setDrawing(PKDrawing(strokes: before.strokes.enumerated().map { i, pk in
-      guard i < stored.count, lasso.picked.contains(stored[i].stroke.id) else { return pk }
-      var s = stored[i].stroke
+    let thick = made(pickedInk.map { p in
+      var s = p.stroke
       s.size = size
-      return canvasStroke(s)
-    }))
-    loading = false
+      return s
+    })
+    let shown = Dictionary(thick.map { ($0.stroke.id, $0) }, uniquingKeysWith: { a, _ in a })
+    showInk(stored.map { shown[$0.stroke.id] ?? $0 })
     showThickness(size)
   }
 
   func endThicknessPreview() {
-    guard lasso.drag == nil, let before = lasso.before, let canvas else { return }
-    lasso.before = nil
-    loading = true
-    setDrawing(before)
-    loading = false
+    guard lasso.drag == nil, lasso.previewing else { return }
+    lasso.previewing = false
+    restack()
     restoreLifted()
     dropShapes()
   }

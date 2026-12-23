@@ -49,6 +49,8 @@ final class PageTiles {
     guard held else { return }
     held = false
     settle()
+    // The tiles off screen, left out until now.
+    schedule()
   }
 
   private struct Key: Hashable {
@@ -453,16 +455,44 @@ final class PageTiles {
     }
   }
 
+  private struct Job: @unchecked Sendable {
+    var key: Key
+    var area: CGRect
+    var base: CGImage?
+    var part: CGRect?
+  }
+
+  /// Several tiles at once, on all the cores; the caller waits for them.
+  nonisolated private static func draw(_ jobs: [Job], _ painter: PagesLayer, scale: CGFloat, points: CGFloat, layer: PagesLayer.Part) -> [(CGImage?, Int)] {
+    var made = [(CGImage?, Int)](repeating: (nil, 0), count: jobs.count)
+    made.withUnsafeMutableBufferPointer { b in
+      // Each writes only its own place.
+      nonisolated(unsafe) let places = b
+      DispatchQueue.concurrentPerform(iterations: jobs.count) { i in
+        let j = jobs[i]
+        places[i] = draw(painter, j.area, scale: scale, points: points, base: j.base, part: j.part, layer: layer)
+      }
+    }
+    return made
+  }
+
+  /// On while something is being lifted off the page: what it leaves behind is drawn by `drawNow` a
+  /// moment later. Started in the background first, those tiles were drawn twice, and whole.
+  var waitsForNow = false {
+    didSet { if oldValue, !waitsForNow { schedule() } }
+  }
+
   /// Draws now, on the main thread, the on-screen tiles of the zoom shown over [area] (world units)
   /// and puts them up. For a pick-up: the carried copy can show in the same frame, the page no longer
   /// showing what it carries. Waiting for them in the queue hid the copy for 170-190 ms on an iPad
-  /// Pro 10.5 (30 Nov 2026), half of a quick move. A few tiles, a few milliseconds each.
+  /// Pro 10.5 (30 Nov 2026), half of a quick move. A few tiles, drawn on all the cores at once.
   func drawNow(_ area: CGRect) {
     let grown = area.insetBy(dx: -12, dy: -12)
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    for (k, t) in tiles where k.level == target && t.attached && rect(k).intersects(grown) && rect(k).intersects(visible) {
-      let scale = Self.scale(k.level)
+    let scale = Self.scale(target), points = scale / max(screen, 1), painter = self.painter, which = layer
+    let jobs = tiles.compactMap { k, t -> Job? in
+      guard k.level == target, t.attached, rect(k).intersects(grown), rect(k).intersects(visible) else { return nil }
       // Being drawn in the background too: drawn whole here, as that picture's part isn't in the
       // newest one yet (a partial repaint over it left bits of erased writing on the page).
       // The area asked for is always painted again, whatever the tile has been told so far (a pick-up
@@ -470,7 +500,12 @@ final class PageTiles {
       // writing on the page while it was carried, 30 Nov 2026).
       let partial = !t.running && t.part != nil
       let part = partial ? t.part!.union(rect(k).intersection(grown)) : nil
-      let (image, version) = Self.draw(painter, rect(k), scale: scale, points: scale / max(screen, 1), base: partial ? t.newest : nil, part: part, layer: layer)
+      return Job(key: k, area: rect(k), base: partial ? t.newest : nil, part: part)
+    }
+    let made = Self.draw(jobs, painter, scale: scale, points: points, layer: which)
+    for (job, (image, version)) in zip(jobs, made) {
+      let k = job.key
+      guard let t = tiles[k] else { continue }
       t.part = .null
       if version > t.finished {
         t.finished = version
@@ -494,6 +529,7 @@ final class PageTiles {
   /// Orders what's to be drawn: what's on screen at the zoom shown first, nearest the middle first,
   /// then the ring round it, then the coarse level.
   private func schedule() {
+    if waitsForNow { return }
     let mid = CGPoint(x: visible.midX, y: visible.midY)
     let waiting = Set(groups.flatMap(\.waits.keys))
     let pdf = layer == .backdrop && !painter.pdfPages.isEmpty
@@ -511,6 +547,8 @@ final class PageTiles {
     }
     queue = tiles.compactMap { k, t in
       guard !t.running, t.finished < t.dirty else { return nil }
+      // The whole page is changing: only what it waits for, so it's there the sooner.
+      if held, !waiting.contains(k) { return nil }
       if onScreenOnly, k.level != target || !rect(k).intersects(visible) { return nil }
       return k
     }.sorted { rank($0) < rank($1) }

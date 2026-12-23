@@ -54,7 +54,7 @@ for run in "$@"; do
     -retry-tests-on-failure -test-iterations 3 $only > "build/$2.log" 2>&1 || true
   kill $load 2>/dev/null || true
   # How long the notebook's heavy work took (FrameMeter's events).
-  xcrun simctl spawn "$dev" log show --last 15m --style compact --predicate 'category == "FrameMeter" AND eventMessage CONTAINS "event"' 2>/dev/null | grep -E "notebook|whole page" | tail -40 | tee "build/$2-times.log" || true
+  xcrun simctl spawn "$dev" log show --last 15m --style compact --predicate 'category == "FrameMeter" AND eventMessage CONTAINS "event"' 2>/dev/null | grep -E "notebook|whole page|lift|put down|deleted|pick-up" | tail -60 | tee "build/$2-times.log" || true
   # Why a test failed (the element it couldn't find, the line), then the summary.
   grep -E "error:|failed:|Assertion|No matches|not hittable" "build/$2.log" | grep -v "Test Suite" | head -20 || true
   grep -E "Executed .* tests?, with|Test Case .* (passed|failed) on (Retry|Repetition)" "build/$2.log" | tail -8

@@ -15,7 +15,7 @@ extension NoteCanvas.Coordinator {
   /// everything left (in the page's order); what's under the patch is picked out of it and drawn back,
   /// so no stroke crossing what went shows a gap. The writing's own tiles follow in the background;
   /// `unhideWhenShown` then takes the patch away.
-  func letThrough(ink gone: [InkStroke], shapes goneShapes: [ShapeRow], fills goneFills: [FillPicture] = [], crossingInk: [InkStroke], crossingShapes: [ShapeRow]) {
+  func letThrough(ink gone: [InkStroke], shapes goneShapes: [ShapeRow], fills goneFills: [FillPicture] = [], crossingInk: @autoclosure () -> [InkStroke], crossingShapes: [ShapeRow]) {
     guard let pages, !(gone.isEmpty && goneShapes.isEmpty && goneFills.isEmpty) else { return }
     let t0 = CACurrentMediaTime()
     defer { FrameMeter.shared.noteWork("erase patch", since: t0) }
@@ -25,7 +25,7 @@ extension NoteCanvas.Coordinator {
     // Fills are under everything else.
     var kept: [(layer: CALayer, clip: CGRect?)] = []
     for f in fills where !goneIds.contains(f.row.id) && spots.touch(CGRect(f.row.rect)) { kept.append((Self.fillLayer(f), nil)) }
-    kept += staying(ink: crossingInk, shapes: crossingShapes, at: spots, dark: dark)
+    kept += staying(ink: crossingInk(), shapes: crossingShapes, at: spots, dark: dark)
     pages.tiles.hide(
       Self.outlines(gone, goneShapes, dark: dark), pictures: goneFills.flatMap { Self.cutOut($0) }, keep: kept,
       // Only on the paper: past a page's edge nothing of it showed, and the patch there drew the

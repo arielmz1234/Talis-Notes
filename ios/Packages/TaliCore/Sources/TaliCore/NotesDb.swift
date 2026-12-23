@@ -190,15 +190,45 @@ public final class NotesDb: @unchecked Sendable {
   }
 
   public func put(_ row: ItemRow, in notebook: String) throws {
-    try run(
-      "INSERT OR REPLACE INTO items (id, notebook_id, z, kind, pen, color, size, payload, l, t, r, b) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-      [
-        .text(row.id), .text(notebook), .int(row.z), .int(Int64(row.kind)), row.pen.map(Value.text) ?? .null, .int(Int64(row.color)),
-        .double(Double(row.size)), .blob(row.payload), .double(Double(row.l)), .double(Double(row.t)), .double(Double(row.r)), .double(Double(row.b)),
-      ])
+    try run(Self.putItem, Self.values(of: row, in: notebook))
   }
 
   public func removeItem(_ id: String) throws { try run("DELETE FROM items WHERE id=?", [.text(id)]) }
+
+  /// Takes the items [gone] out of [notebook] and stores [rows] (made on the way, off the caller's
+  /// thread), all in one go and without waiting for it. Everything asked of the database runs in turn,
+  /// so whatever is read after this sees it done. One at a time, deleting or moving a lot of writing
+  /// held the screen up for as many trips to the disk as there were strokes.
+  public func change(remove gone: [String], put rows: @escaping @Sendable () -> [ItemRow], in notebook: String, failed: @escaping @Sendable (Error) -> Void) {
+    queue.async {
+      do {
+        try self.step("SAVEPOINT change", [])
+        do {
+          for id in gone { try self.step("DELETE FROM items WHERE id=?", [.text(id)]) }
+          for r in rows() { try self.step(Self.putItem, Self.values(of: r, in: notebook)) }
+        } catch {
+          try? self.step("ROLLBACK TO change", [])
+          try? self.step("RELEASE change", [])
+          throw error
+        }
+        try self.step("RELEASE change", [])
+      } catch {
+        failed(error)
+      }
+    }
+  }
+
+  private func step(_ sql: String, _ args: [Value]) throws { _ = try rows(sql, args) { _ in () } }
+
+  private static let putItem =
+    "INSERT OR REPLACE INTO items (id, notebook_id, z, kind, pen, color, size, payload, l, t, r, b) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"
+
+  private static func values(of row: ItemRow, in notebook: String) -> [Value] {
+    [
+      .text(row.id), .text(notebook), .int(row.z), .int(Int64(row.kind)), row.pen.map(Value.text) ?? .null, .int(Int64(row.color)),
+      .double(Double(row.size)), .blob(row.payload), .double(Double(row.l)), .double(Double(row.t)), .double(Double(row.r)), .double(Double(row.b)),
+    ]
+  }
 
   // MARK: Plumbing
 
@@ -235,7 +265,12 @@ public final class NotesDb: @unchecked Sendable {
   }
 
   public func query<T>(_ sql: String, _ args: [Value], _ map: (Row) throws -> T) throws -> [T] {
-    try queue.sync {
+    try queue.sync { try rows(sql, args, map) }
+  }
+
+  /// Runs one statement; only ever on [queue].
+  private func rows<T>(_ sql: String, _ args: [Value], _ map: (Row) throws -> T) throws -> [T] {
+    do {
       var stmt: OpaquePointer?
       guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else { throw DbError.sql(String(cString: sqlite3_errmsg(db))) }
       defer { sqlite3_finalize(stmt) }

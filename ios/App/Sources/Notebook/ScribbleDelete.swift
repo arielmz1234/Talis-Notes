@@ -17,7 +17,8 @@ extension NoteCanvas.Coordinator {
     let since = hold.began.addingTimeInterval(-0.05)
     let affects = parent.eraser.affects
     var gone: [String] = []
-    for (key, s) in stored where key.created < since.timeIntervalSinceReferenceDate {
+    let fresh = ownStrokes(since: since)
+    for s in stored.map(\.stroke) where !fresh.contains(s.id) {
       guard affects.hits(s.pen), s.bounds.intersects(reach) else { continue }
       if ScratchOut.takes([s.inputs.points.map { Pt($0.x, $0.y) }], scribble) { gone.append(s.id) }
     }

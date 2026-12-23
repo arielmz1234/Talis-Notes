@@ -669,12 +669,8 @@ extension NoteCanvas.Coordinator: UITextViewDelegate {
     let keep = Set(new.map(\.id))
     var before: [String: TextRow] = [:]
     for t in old { before[t.id] = t }
-    do {
-      for t in old where !keep.contains(t.id) { try parent.db.removeItem(t.id) }
-      for t in new where before[t.id] != t { try parent.db.put(t.row(textHeight: TextLook.textHeight(t)), in: parent.notebook.id) }
-    } catch {
-      CrashNote.log("saving text: \(error)")
-    }
+    let changed = new.filter { before[$0.id] != $0 }.map { $0.row(textHeight: TextLook.textHeight($0)) }
+    save(remove: old.map(\.id).filter { !keep.contains($0) }) { changed }
     pages.pages.under.texts = new
     let after = Dictionary(new.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     var area: CGRect?
