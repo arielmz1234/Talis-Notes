@@ -74,12 +74,13 @@ struct CloudSurface: ViewModifier {
   @AppStorage("minimal") private var minimal = false
   @AppStorage(GlassLook.key) private var glass = true
   @Environment(\.glassHere) private var glassHere
+  @Environment(\.glassOverPage) private var overPage
 
   func body(content: Content) -> some View {
     if glass && glassHere && GlassLook.available {
       // Liquid Glass with continuous corners, tinted by the colour family; no crown of bumps.
       content
-        .taliGlass(in: RoundedRectangle(cornerRadius: radius + 4, style: .continuous), tint: card ? GlassFrost.card(c) : GlassFrost.bar(c))
+        .taliGlass(in: RoundedRectangle(cornerRadius: radius + 4, style: .continuous), tint: card ? GlassFrost.card(c, overPage: overPage) : GlassFrost.bar(c, overPage: overPage))
         // Arrives and leaves with the card's own fade (iOS's materializing glass on top of it made
         // Settings jump as it opened, the owner, 6 Dec 2026).
         .modifier(PlainGlassTransition())

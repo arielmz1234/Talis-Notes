@@ -54,7 +54,10 @@ extension NoteCanvas.Coordinator {
     var z = before.map(\.z).max() ?? 0
     let plan = layout.rearranged(before, count: pageCount, order: order, between: parent.settings.between, newId: { newId() }, nextZ: &z)
     let kept = Set(before.map(\.id))
-    if !stripMoved { parent.bridge?.strip.rearrange(order) }
+    if !stripMoved {
+      if stay, order.contains(here) { parent.bridge?.strip.keepOutline(on: here) }
+      parent.bridge?.strip.rearrange(order)
+    }
     // The page as it was stays up, moved with what's in view, until it's drawn afresh.
     if down != 0 { pages?.tiles.reset(shift: CGVector(dx: 0, dy: CGFloat(Float(down) * layout.pitch))) }
     replaceRows(

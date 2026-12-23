@@ -237,14 +237,19 @@ struct PopoverBackground: ViewModifier {
   var dark: Bool
   @AppStorage(GlassLook.key) private var glass = true
   @Environment(\.glassHere) private var glassHere
+  @Environment(\.glassOverPage) private var overPage
   func body(content: Content) -> some View {
     // The popover takes the light or dark of the colours inside it (PopoverTint): in a notebook in
     // dark mode the bars are light, and Quick open's glass came out dark grey under their dark words
     // and pale grey dates (the owner, 8 Dec 2026).
     Group {
-      if glass && glassHere && GlassLook.available { content } else { content.presentationBackground(surface) }
+      if glass && glassHere && GlassLook.available {
+        // Over a page the system's dark glass is too pale to read on (and an open one doesn't turn dark
+        // with dark paper), so the menu's own colour lies over it, its arrow included.
+        content.background((dark && overPage ? surface.opacity(0.9) : .clear).ignoresSafeArea())
+      } else { content.presentationBackground(surface) }
     }
-    .background(PopoverTint(color: UIColor(surface), dark: dark).frame(width: 0, height: 0))
+    .background(PopoverTint(color: UIColor(surface), dark: dark, solid: dark && overPage).frame(width: 0, height: 0))
   }
 }
 

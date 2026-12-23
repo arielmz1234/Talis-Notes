@@ -264,6 +264,24 @@ final class StripPages {
     }
   }
 
+  /// The page she's on (its slot) while the pages are laid out anew: its number changes a moment before
+  /// the notebook says which page is in view, and the outline jumped to its neighbour for that moment
+  /// (the owner, 23 Dec 2026).
+  private(set) var outlined: Int?
+  @ObservationIgnored private var outlineTicket = 0
+
+  /// Page [i] keeps the outline through the change that's about to come.
+  func keepOutline(on i: Int) {
+    guard slots.indices.contains(i) else { return }
+    outlineTicket += 1
+    let ticket = outlineTicket
+    outlined = slots[i].id
+    Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .milliseconds(400))
+      if let self, self.outlineTicket == ticket { self.outlined = nil }
+    }
+  }
+
   func picture(_ id: Int) -> UIImage? { pictures.object(forKey: id as NSNumber) }
   func isDrawn(_ s: Slot) -> Bool { drawn[s.id] == s.version && picture(s.id) != nil }
   func keep(_ image: UIImage, for s: Slot) {
@@ -312,7 +330,8 @@ private struct StripList: View {
   private enum Mode { case waiting, sliding, carrying }
 
   private var strip: StripPages { bridge.strip }
-  private static let top: CGFloat = 6
+  /// Room for the first page to lift without its top being cut off.
+  private static let top: CGFloat = 10
   private static let gap: CGFloat = 10
   private var rowHeight: CGFloat { max((width - 18 - StripPage.numberRoom) / max(aspect, 0.05), 22) }
   private var step: CGFloat { rowHeight + Self.gap }
@@ -384,7 +403,7 @@ private struct StripList: View {
 
   private func row(_ s: StripPages.Slot, at: Int, lifted: Bool = false) -> some View {
     StripPage(
-      slot: s, number: at + 1, height: rowHeight, selected: page(of: s.id) == current, lifted: lifted || menu == s.id, awake: awake, bridge: bridge
+      slot: s, number: at + 1, height: rowHeight, selected: strip.outlined.map { $0 == s.id } ?? (page(of: s.id) == current), lifted: lifted || menu == s.id, awake: awake, bridge: bridge
     ) {
       // The touch that ended a hold, or closed the menu, isn't a tap.
       if HoldTracker.takeHold() || held != nil { return }
@@ -488,6 +507,7 @@ private struct StripList: View {
     var still = Transaction()
     still.disablesAnimations = true
     withTransaction(still) {
+      if moves { strip.keepOutline(on: current) }
       if moves { strip.rearrange(pages, animated: false) }
       drop()
     }
@@ -598,7 +618,7 @@ private struct StripPage: View {
         Text("\(number)").font(TaliType.labelMedium).foregroundStyle(selected ? c.accent : c.inkFaint).lineLimit(1).minimumScaleFactor(0.7)
           .frame(width: 24, alignment: .trailing).padding(.trailing, 6).padding(.top, 2)
           .opacity(slot.leaving ? 0 : 1).animation(Ease.outStrong(duration: PuffTiming.elementLeave), value: slot.leaving)
-        Color.white
+        Color(uiColor: bridge.coordinator?.parent.settings.paper.paperColor ?? .white)
           .overlay { if let shows = picture ?? bridge.strip.picture(slot.id) { Image(uiImage: shows).resizable().scaledToFill() } }
           .frame(height: height)
           .clipShape(RoundedRectangle(cornerRadius: 8))

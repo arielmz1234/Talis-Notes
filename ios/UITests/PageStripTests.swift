@@ -140,10 +140,10 @@ final class PageStripTests: ShotCase {
   }
 
   /// A notebook of three pages, writing on the first, its strip out.
-  private func threePages() -> XCUIApplication {
+  private func threePages(_ extra: [String] = []) -> XCUIApplication {
     continueAfterFailure = false
     XCUIDevice.shared.orientation = isPad ? .landscapeLeft : .portrait
-    let app = launch(["-stripOpenNotebook", "0"])
+    let app = launch(["-stripOpenNotebook", "0"] + extra)
     open(app, "Exam revision")
     at(app, 0.45, 0.5).press(forDuration: 0.05, thenDragTo: at(app, 0.7, 0.6))
     settle()
@@ -155,6 +155,47 @@ final class PageStripTests: ShotCase {
     }
     openStrip(app)
     return app
+  }
+
+  /// The strip's pages follow the paper, and dark paper makes the notebook dark; in the dark theme only
+  /// the page changes.
+  func testDarkPaperLightTheme() { darkPaperAndPreviews("light") }
+  func testDarkPaperDarkTheme() { darkPaperAndPreviews("dark") }
+
+  private func darkPaperAndPreviews(_ theme: String) {
+    do {
+      let app = threePages(["-\(theme)"])
+      shot("dp1-\(theme)-white-paper")
+      func menu(_ act: () -> Void) {
+        app.buttons["more"].firstMatch.tap()
+        settle()
+        act()
+        settle()
+      }
+      menu {
+        shot("dp1b-\(theme)-white-paper-menu")
+        app.buttons["Dark paper"].firstMatch.tap()
+        settle()
+        shot("dp2-\(theme)-dark-paper-menu")
+        at(app, 0.45, 0.93).tap()
+      }
+      openStrip(app)
+      sleep(1)
+      shot("dp3-\(theme)-dark-paper")
+      menu {
+        if !any(app, "paper-GRID").exists { any(app, "paper-more").tap() }
+        settle()
+        any(app, "paper-GRID").tap()
+        settle()
+        app.buttons["Dark paper"].firstMatch.tap()
+        settle()
+        at(app, 0.45, 0.93).tap()
+      }
+      openStrip(app)
+      sleep(1)
+      shot("dp4-\(theme)-white-grid")
+      app.terminate()
+    }
   }
 
   func testPreviewAndClear() {

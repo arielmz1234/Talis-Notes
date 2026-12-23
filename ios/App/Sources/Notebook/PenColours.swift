@@ -182,7 +182,7 @@ struct ColorDotFace: View {
   @Environment(\.tali) private var c
 
   var body: some View {
-    Circle().fill(color).overlay(Circle().stroke(Color.black.opacity(0.13), lineWidth: 1))
+    Circle().fill(color).overlay(Circle().stroke(c.isDark ? Color.white.opacity(0.35) : Color.black.opacity(0.13), lineWidth: 1))
       .frame(width: size, height: size)
       .padding(4)
       // Drawn inside the dot's frame: stroked on its edge, half the ring stuck out, and the first
