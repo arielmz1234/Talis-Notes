@@ -94,6 +94,8 @@ fun TextEditorOverlay(
   onDone: (String) -> Unit,
 ) {
   val c = Tali.colors
+  // The frame and dots lie on the page itself: they go by the paper.
+  val onPage = com.tali.notes.theme.pageColors(darkPaper)
   val density = LocalDensity.current
   var value by remember(edit.id) { mutableStateOf(TextFieldValue(edit.text, TextRange(edit.text.length))) }
   val focus = remember { FocusRequester() }
@@ -226,7 +228,7 @@ fun TextEditorOverlay(
         lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Top, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
         platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
       ),
-      cursorBrush = SolidColor(c.accent),
+      cursorBrush = SolidColor(onPage.accent),
       onTextLayout = { r ->
         textHeight = kotlin.math.ceil(r.multiParagraph.height).toInt()
         var l = Float.MAX_VALUE
@@ -251,7 +253,7 @@ fun TextEditorOverlay(
           .height(with(density) { boxH.toDp() })
           .drawBehind {
             drawRoundRect(
-              c.accent.copy(alpha = 0.55f),
+              onPage.accent.copy(alpha = 0.55f),
               topLeft = Offset(boxLeft - fieldLeft, 0f),
               size = Size(boxW, size.height),
               cornerRadius = CornerRadius(8.dp.toPx()),
@@ -287,20 +289,20 @@ fun TextEditorOverlay(
     // Sizing the box, like a rectangle: a dot in the middle of each side moves that side (left and
     // right set the width, top and bottom the height), the opposite side staying put; the chip at the
     // corner moves the corner. The text keeps its size. In world units, so it's the same at any zoom.
-    SideDot(boxLeft, boxTop + boxH / 2, { latest }, onChangeNow) { start, d ->
+    SideDot(onPage.accent, boxLeft, boxTop + boxH / 2, { latest }, onChangeNow) { start, d ->
       val nw = (start.width - d.x / scaleNow()).coerceIn(MIN_TEXT_WIDTH, MAX_TEXT_WIDTH)
       start.copy(width = nw, origin = com.tali.notes.geometry.Pt(start.origin.x + (start.width - nw), start.origin.y), sized = true)
     }
-    SideDot(boxLeft + boxW, boxTop + boxH / 2, { latest }, onChangeNow) { start, d ->
+    SideDot(onPage.accent, boxLeft + boxW, boxTop + boxH / 2, { latest }, onChangeNow) { start, d ->
       start.copy(width = (start.width + d.x / scaleNow()).coerceIn(MIN_TEXT_WIDTH, MAX_TEXT_WIDTH), sized = true)
     }
-    SideDot(boxLeft + boxW / 2, boxTop, { latest }, onChangeNow) { start, d ->
+    SideDot(onPage.accent, boxLeft + boxW / 2, boxTop, { latest }, onChangeNow) { start, d ->
       val was = contentNow(start)
       // Never smaller than the text in it: the bottom stays where it was.
       val now = (was - d.y / scaleNow()).coerceIn(textHeight / scaleNow(), MAX_TEXT_HEIGHT)
       start.copy(height = now, origin = com.tali.notes.geometry.Pt(start.origin.x, start.origin.y + (was - now)), sized = true)
     }
-    SideDot(boxLeft + boxW / 2, boxTop + boxH, { latest }, onChangeNow) { start, d ->
+    SideDot(onPage.accent, boxLeft + boxW / 2, boxTop + boxH, { latest }, onChangeNow) { start, d ->
       start.copy(height = (contentNow(start) + d.y / scaleNow()).coerceIn(0f, MAX_TEXT_HEIGHT), sized = true)
     }
     val chip = with(density) { 30.dp.toPx() }
@@ -419,7 +421,7 @@ private fun EditorChip(icon: androidx.compose.ui.graphics.vector.ImageVector, la
  * it was when the drag began ([resize] gets that and how far the finger has gone).
  */
 @Composable
-private fun SideDot(x: Float, y: Float, latest: () -> TextEdit, change: (TextEdit) -> Unit, resize: (start: TextEdit, moved: Offset) -> TextEdit) {
+private fun SideDot(accent: Color, x: Float, y: Float, latest: () -> TextEdit, change: (TextEdit) -> Unit, resize: (start: TextEdit, moved: Offset) -> TextEdit) {
   val c = Tali.colors
   val xs by androidx.compose.runtime.rememberUpdatedState(x)
   val ys by androidx.compose.runtime.rememberUpdatedState(y)
@@ -442,7 +444,7 @@ private fun SideDot(x: Float, y: Float, latest: () -> TextEdit, change: (TextEdi
       },
     contentAlignment = Alignment.Center,
   ) {
-    Box(Modifier.size(13.dp).clip(CircleShape).background(Color.White).border(2.dp, c.accent, CircleShape))
+    Box(Modifier.size(13.dp).clip(CircleShape).background(Color.White).border(2.dp, accent, CircleShape))
   }
 }
 

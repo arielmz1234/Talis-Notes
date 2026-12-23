@@ -55,6 +55,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -704,7 +705,11 @@ private const val REST_MS = 180L
 internal fun rememberPage(vm: NotebookViewModel, items: List<CanvasItem>, index: Int, version: Int, widthPx: Int): ImageBitmap? {
   // A state of its own for each version: the old page doesn't show, not even for a frame, while the
   // new picture is made (after a delete or a move, say).
-  return androidx.compose.runtime.key(index, version, items, widthPx) {
+  // The paper counts too: another one, dark paper or its own colours and lines, and it's drawn again.
+  val m by vm.meta.collectAsState()
+  val s by vm.settings.collectAsState()
+  val paper = listOf(m?.paper, m?.dark, vm.customPaperOf(m, s), s.paperLooks, s.paperWeights, s.paperLineWeight)
+  return androidx.compose.runtime.key(index, version, items, widthPx, paper) {
     produceState<ImageBitmap?>(null) { value = vm.pageThumbnail(items, index, widthPx)?.asImageBitmap() }.value
   }
 }

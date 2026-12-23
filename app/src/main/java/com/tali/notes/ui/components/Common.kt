@@ -397,7 +397,7 @@ fun ColorDot(color: Color, selected: Boolean, size: Dp = 30.dp, selection: Slidi
       .padding(4.dp)
       .clip(CircleShape)
       .background(color)
-      .border(1.dp, Color(0x22000000), CircleShape)
+      .border(1.dp, if (c.isDark) Color(0x59FFFFFF) else Color(0x22000000), CircleShape) // a dark ink still shows on a dark bar
   )
 }
 

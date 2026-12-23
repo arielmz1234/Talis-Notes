@@ -230,18 +230,18 @@ val DarkColors: TaliColors
   @Composable get() = LocalColorTheme.current.dark
 
 /**
- * Colours for the bars over a notebook: dark ones on dark paper; on white paper the usual light
- * ones, or in dark mode the softer mist.
+ * A notebook's colours: dark when the app is, and whenever its paper is (the owner, 23 Dec 2026). In
+ * the dark theme, turning dark paper on or off changes only the page.
  */
 @Composable
 fun notebookColors(systemDark: Boolean, darkPaper: Boolean): TaliColors {
   val t = LocalColorTheme.current
-  return when {
-    darkPaper -> t.dark
-    systemDark -> t.mist
-    else -> t.light
-  }
+  return if (darkPaper || systemDark) t.dark else t.light
 }
+
+/** For marks drawn on the page itself, which go by the paper: a dark theme's pale accent is lost on white. */
+@Composable
+fun pageColors(darkPaper: Boolean): TaliColors = LocalColorTheme.current.let { if (darkPaper) it.dark else it.light }
 
 val LocalTaliColors = staticCompositionLocalOf { LilacLight }
 

@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -590,6 +591,7 @@ private fun StripPage(
   // The last picture stays until the new one is ready.
   LaunchedEffect(fresh) { if (fresh != null) slot.image = fresh }
   val image = fresh ?: slot.image
+  val meta by vm.meta.collectAsState()
   var menu by remember { mutableStateOf(false) }
   // Held, with its menu open or carried, it lifts off the strip; the outline only ever means the page she's on.
   val up = menu || lifted
@@ -624,7 +626,7 @@ private fun StripPage(
           }
           .shadow(shade, shape, ambientColor = c.blue.copy(alpha = 0.12f + 0.2f * deep), spotColor = c.accent.copy(alpha = 0.18f + 0.5f * deep))
           .clip(shape)
-          .background(Color.White)
+          .background(if (meta?.dark == true) Color(com.tali.notes.canvas.PaperRenderer.DARK_PAPER) else Color.White)
           .border(ringW, ring, shape)
           .combinedClickable(interactionSource = interaction, indication = null, onClickLabel = label, onLongClick = { menu = true }, onClick = onClick)
       ) {

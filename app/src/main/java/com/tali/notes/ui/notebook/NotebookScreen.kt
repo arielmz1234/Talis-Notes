@@ -251,13 +251,13 @@ fun NotebookScreen(notebookId: String, onBack: () -> Unit, onSwitch: (String) ->
   TaliColorsScope(notebookColors(systemDark, darkPaper)) {
     // Dialogs opened from here keep full screen when it's on.
     androidx.compose.runtime.CompositionLocalProvider(com.tali.notes.ui.components.LocalFullScreen provides hideNavBar) {
-      NotebookContent(vm, systemDark, onBack, onSwitch)
+      NotebookContent(vm, onBack, onSwitch)
     }
   }
 }
 
 @Composable
-private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: () -> Unit, onSwitch: (String) -> Unit) {
+private fun NotebookContent(vm: NotebookViewModel, onBack: () -> Unit, onSwitch: (String) -> Unit) {
   val context = LocalContext.current
   val settings by vm.settings.collectAsState()
   val meta by vm.meta.collectAsState()
@@ -271,8 +271,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
   val tightTop = LocalConfiguration.current.screenWidthDp < 380
   val pillGap = if (tightTop) 6.dp else 10.dp
   // A phone: the main toolbar splits into two rows, and the notebook's name steps aside.
-  // The desk round the pages follows the colour family.
-  val deskTheme = com.tali.notes.theme.LocalColorTheme.current
+  val onPage = com.tali.notes.theme.pageColors(meta?.dark == true)
   val phone = LocalConfiguration.current.screenWidthDp < com.tali.notes.ui.library.PHONE_DP
   var toolsOpen by remember { mutableStateOf(false) }
   val darkPaper = meta?.dark == true
@@ -502,9 +501,9 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
           v.pageLayout = vm.pageLayout
           v.pageCount = vm.pageCount
           v.darkPaper = darkPaper
-          v.deskColor = (if (darkPaper) DESK_DARK_PAPER else if (systemDark) deskTheme.dark.desk else deskTheme.light.desk).toArgb()
-          v.accentColor = c.accent.toArgb()
-          v.handleColor = c.blue.toArgb()
+          v.deskColor = c.desk.toArgb()
+          v.accentColor = onPage.accent.toArgb()
+          v.handleColor = onPage.blue.toArgb()
         },
         onRelease = { v ->
           v.detach()
@@ -755,7 +754,7 @@ private fun NotebookContent(vm: NotebookViewModel, systemDark: Boolean, onBack: 
                     close()
                     editingPaper = true
                   },
-                  dark = darkPaper || c.isDark,
+                  dark = darkPaper,
                   looks = settings.paperLooks,
                   // Five across the menu's 306 dp (four papers and More), like the iPad's.
                   tileWidth = 57.dp,
@@ -2128,7 +2127,6 @@ private fun ToolbarPuffs(tick: Int, showing: Boolean, boost: Float = 1f, bars: (
   }
 }
 
-private val DESK_DARK_PAPER = Color(0xFF0E0C13)
 
 /** The main toolbar's height ([MainToolbar]); the bars beside it centre on its middle. */
 val MAIN_TOOLBAR_HEIGHT = 60.dp

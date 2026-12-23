@@ -248,10 +248,11 @@ class SettingsStore(context: Context) {
   fun update(transform: (AppSettings) -> AppSettings) {
     val next = transform(_settings.value)
     if (next == _settings.value) return
-    _settings.value = next
+    // Before anyone hears of the change: page pictures are drawn again as they do.
     PaperRenderer.lineWeight = next.paperLineWeight
     PaperRenderer.weights = next.paperWeights
     PaperRenderer.looks = next.paperLooks
+    _settings.value = next
     // Turning all her settings (saved shapes, papers, colours…) into text and writing them takes a
     // while, so it's done off the main thread: done there, a colour picked in the pen panel froze the
     // ring's glide for long enough that it jumped. Only the newest settings are written.
