@@ -249,7 +249,7 @@ struct PopoverBackground: ViewModifier {
         content.background((dark && overPage ? surface.opacity(0.9) : .clear).ignoresSafeArea())
       } else { content.presentationBackground(surface) }
     }
-    .background(PopoverTint(color: UIColor(surface), dark: dark).frame(width: 0, height: 0))
+    .background(PopoverTint(color: UIColor(surface), dark: dark, solid: dark && overPage).frame(width: 0, height: 0))
   }
 }
 

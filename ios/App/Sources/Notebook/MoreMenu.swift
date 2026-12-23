@@ -224,20 +224,25 @@ struct HoldPickGlyph: Shape {
 struct PopoverTint: UIViewControllerRepresentable {
   var color: UIColor
   var dark: Bool
+  /// The popover is all [color] in the Glass style too, its arrow included: dark over a page.
+  var solid = false
 
-  func makeUIViewController(context: Context) -> Tinter { Tinter(color: color, dark: dark) }
+  func makeUIViewController(context: Context) -> Tinter { Tinter(color: color, dark: dark, solid: solid) }
   func updateUIViewController(_ vc: Tinter, context: Context) {
     vc.color = color
     vc.dark = dark
+    vc.solid = solid
     vc.tint()
   }
 
   final class Tinter: UIViewController {
     var color: UIColor
     var dark: Bool
-    init(color: UIColor, dark: Bool) {
+    var solid: Bool
+    init(color: UIColor, dark: Bool, solid: Bool) {
       self.color = color
       self.dark = dark
+      self.solid = solid
       super.init(nibName: nil, bundle: nil)
       view.isUserInteractionEnabled = false
       view.backgroundColor = .clear
@@ -264,7 +269,11 @@ struct PopoverTint: UIViewControllerRepresentable {
           let style: UIUserInterfaceStyle = dark ? .dark : .light
           if v.overrideUserInterfaceStyle != style { v.overrideUserInterfaceStyle = style }
           // Glass: the popover keeps the system's Liquid Glass; only its light or dark is set.
-          if !GlassLook.on { p.backgroundColor = color }
+          if !GlassLook.on || solid {
+            p.backgroundColor = color
+          } else if p.backgroundColor != nil {
+            p.backgroundColor = nil
+          }
           return
         }
         vc = v.parent

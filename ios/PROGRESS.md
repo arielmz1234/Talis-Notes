@@ -13,7 +13,7 @@
 
 - **Dark glass over a page is nearly solid** (`glassOverPage`, `GlassFrost`): over white paper the see-through dark bars came
   out grey with icons hard to see, and a menu open while dark paper was turned on went pale. Light glass is unchanged.
-- Checked on the simulators (iPad and iPhone): `testMoveOnceAndDeleteMist`, `testDarkPaperAndPreviews`. CI stops a test that
+- Checked on the simulators (iPad and iPhone): `testMoveOnceAndDeleteMist`, `testDarkPaperLightTheme`, `testDarkPaperDarkTheme`. CI stops a test that
   hangs after 7 minutes, so its log is kept.
 
 ## 23 Dec 2026, later: the menu's freeze, a page lifts, page moves (2.1.6)

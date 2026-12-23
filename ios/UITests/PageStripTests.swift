@@ -159,8 +159,11 @@ final class PageStripTests: ShotCase {
 
   /// The strip's pages follow the paper, and dark paper makes the notebook dark; in the dark theme only
   /// the page changes.
-  func testDarkPaperAndPreviews() {
-    for theme in ["light", "dark"] {
+  func testDarkPaperLightTheme() { darkPaperAndPreviews("light") }
+  func testDarkPaperDarkTheme() { darkPaperAndPreviews("dark") }
+
+  private func darkPaperAndPreviews(_ theme: String) {
+    do {
       let app = threePages(["-\(theme)"])
       shot("dp1-\(theme)-white-paper")
       func menu(_ act: () -> Void) {
