@@ -95,7 +95,7 @@ final class ErasePatchTests: XCTestCase {
       window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
     }
     if let dir = ProcessInfo.processInfo.environment["SHOT_DIR"] {
-      try? image.pngData()?.write(to: URL(fileURLWithPath: dir).appendingPathComponent("erase-\(name).png"))
+      try? image.pngData()?.write(to: URL(fileURLWithPath: dir).appendingPathComponent("erase-\(UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone")-\(name).png"))
     }
     return image
   }
