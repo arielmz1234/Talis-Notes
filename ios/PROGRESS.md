@@ -1,5 +1,16 @@
 # Progress
 
+## 23 Dec 2026, evening: dark paper, previews and the outline (2.1.7)
+
+- **The outline stays on her page when another is dropped** (the owner's video: for one frame it jumped to the page just
+  moved). The strip's order changes a moment before the canvas reports the page in view; `StripPages.keepOutline` pins it
+  for 400 ms, also when a page is copied or added from the strip.
+- **The strip's pages follow the paper**: another paper, its colours or lines, dark paper (`applySettings` →
+  `strip.redrawAll`). The old picture stays until the new one is ready.
+- **Dark paper makes the notebook dark** (`barColors`): the family's dark look when the app or the paper is dark. In the
+  dark theme, dark paper changes only the page. The desk is the family's own in both. Dark ink dots get a light rim on
+  dark bars. The clock at the top keeps the app theme's colour.
+
 ## 23 Dec 2026, later: the menu's freeze, a page lifts, page moves (2.1.6)
 
 - **The ⋯ menu froze an iPad with iPadOS 17.7; 2.1.5's guess (the library not reaching the popover) was wrong.** The
