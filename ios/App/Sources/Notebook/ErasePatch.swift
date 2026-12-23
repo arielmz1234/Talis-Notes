@@ -35,12 +35,15 @@ extension NoteCanvas.Coordinator {
   }
 
   /// What stays at [spots], as layers in page units, bottom first: the page's own order
-  /// (`PagesLayer.paint`), writing next to other writing with the highlighter under the rest.
+  /// (`PagesLayer.paint`), the highlighter under all of it (it showed over typed text until the eraser
+  /// lifted).
   private func staying(ink: [InkStroke], shapes: [ShapeRow], at spots: ErasedSpots, dark: Bool) -> [(layer: CALayer, clip: CGRect?)] {
     guard let under = pages?.pages.under else { return [] }
     let front = under.pictures.filter(\.row.front)
-    let ink = (under.lockedInk + ink).filter { spots.touch($0) }
-    var stack: [(z: Int64, kind: Int, index: Int)] = shapes.indices.map { (shapes[$0].z, 0, $0) }
+    let all = (under.lockedInk + ink).filter { spots.touch($0) }
+    let marked = all.filter(\.pen.isHighlighter).sorted { $0.z < $1.z }, ink = all.filter { !$0.pen.isHighlighter }
+    func marker(_ s: ShapeRow) -> Bool { s.pen.hasPrefix(PenType.HIGHLIGHTER.rawValue) }
+    var stack: [(z: Int64, kind: Int, index: Int)] = shapes.indices.filter { !marker(shapes[$0]) }.map { (shapes[$0].z, 0, $0) }
     stack += under.texts.indices.map { (under.texts[$0].z, 1, $0) }
     stack += front.indices.map { (front[$0].row.z, 2, $0) }
     stack += ink.indices.map { (ink[$0].z, 3, $0) }
@@ -48,9 +51,18 @@ extension NoteCanvas.Coordinator {
     var out: [(layer: CALayer, clip: CGRect?)] = []
     var run: [InkStroke] = []
     func flush() {
-      if !run.isEmpty { out += drawn(run.filter { HighlightLook.drawnByNotebook($0) } + run.filter { !HighlightLook.drawnByNotebook($0) }, dark: dark) }
+      if !run.isEmpty { out += drawn(run, dark: dark) }
       run = []
     }
+    func add(_ s: ShapeRow) {
+      guard let b = s.geometry.bounds(s.size) else { return }
+      let reach = CGFloat(ShapeOutline.cornerReach(size: s.size)) + CGFloat(s.size) * 2
+      guard spots.touch(CGRect(b).insetBy(dx: -reach, dy: -reach)) else { return }
+      for l in Self.drawnShapes([s], dark: dark) { out.append((l, nil)) }
+    }
+    run = marked.filter { HighlightLook.drawnByNotebook($0) } + marked.filter { !HighlightLook.drawnByNotebook($0) }
+    flush()
+    for s in shapes.filter(marker).sorted(by: { $0.z < $1.z }) { add(s) }
     for item in stack {
       if item.kind == 3 {
         run.append(ink[item.index])
@@ -58,13 +70,7 @@ extension NoteCanvas.Coordinator {
       }
       flush()
       switch item.kind {
-      case 0:
-        let s = shapes[item.index]
-        guard let b = s.geometry.bounds(s.size) else { continue }
-        let reach = CGFloat(ShapeOutline.cornerReach(size: s.size)) + CGFloat(s.size) * 2
-        if spots.touch(CGRect(b).insetBy(dx: -reach, dy: -reach)) {
-          for l in Self.drawnShapes([s], dark: dark) { out.append((l, nil)) }
-        }
+      case 0: add(shapes[item.index])
       case 1:
         if let l = textLayer(under.texts[item.index], at: spots, dark: dark) { out.append((l, nil)) }
       default:
