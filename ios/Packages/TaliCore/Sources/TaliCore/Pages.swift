@@ -40,9 +40,10 @@ public struct Pages: Hashable, Sendable {
     return i < count && y - Float(i) * pitch <= height
   }
 
-  /// Where a stroke or shape is shown on the first [count] pages: never past a page's sides; with
-  /// [between] (Write between pages) across the gaps, otherwise on its own page (where a stroke
-  /// began, or where most of a shape is: [anchorY]).
+  /// Where a pen or highlighter stroke is shown on the first [count] pages: never past a page's sides;
+  /// with [between] (Write between pages) across the gaps, otherwise on the page it began on
+  /// ([anchorY]). Everything else (shapes, coloured areas, pictures, text) shows whole, across two
+  /// pages too, in both apps.
   public func clip(anchorY: Float, count: Int, between: Bool) -> Rect? {
     if count <= 0 { return nil }
     if between { return Rect(0, 0, width, rect(count - 1).bottom) }

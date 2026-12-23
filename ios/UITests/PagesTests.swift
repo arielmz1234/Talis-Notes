@@ -41,6 +41,25 @@ final class PagesTests: ShotCase {
     a.press(forDuration: 0.05, thenDragTo: b, withVelocity: 260, thenHoldForDuration: hold)
   }
 
+  /// The ⋯ menu opens, its papers unfold and one can be picked (on an older iPadOS it closed the app).
+  func testMoreMenuOpens() {
+    let app = launch()
+    settle()
+    open(app, "Lab report")
+    more(app)
+    let papers = app.buttons["paper-more"].firstMatch
+    XCTAssertTrue(papers.waitForExistence(timeout: 8), "the menu is open")
+    XCTAssertEqual(app.state, .runningForeground, "the app is still there")
+    shot("mm1-menu")
+    papers.tap()
+    settle()
+    shot("mm2-papers")
+    app.descendants(matching: .any)["paper-GRID"].firstMatch.tap()
+    settle()
+    XCTAssertEqual(app.state, .runningForeground, "the app is still there")
+    shot("mm3-grid")
+  }
+
   private func pageCountShown(_ app: XCUIApplication, _ n: Int) -> Bool {
     app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH %@", "/ \(n)")).firstMatch.exists
   }

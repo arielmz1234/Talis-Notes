@@ -708,8 +708,12 @@ struct NotebookView: View {
         DeletePageCard(page: i, onClose: close) {
           close()
           withAnimation(.easeOut(duration: 0.16)) { peekPage = nil }
-          bridge.coordinator?.rearrangePages(Pages.withoutPages(pageCount, [i]), stay: true)
-          show(L("page_n_deleted_undo_brings_the", i + 1))
+          let delete = { (page: Int) in
+            bridge.coordinator?.rearrangePages(Pages.withoutPages(pageCount, [page]), stay: true)
+            show(L("page_n_deleted_undo_brings_the", page + 1))
+          }
+          // It goes into mist in the strip first (the owner, 23 Dec 2026).
+          if stripShown { bridge.strip.vanish(i, delete: delete) } else { delete(i) }
         }
       }
       .transition(.opacity)
@@ -1011,6 +1015,9 @@ struct NotebookView: View {
           // On a phone it's a card of our own (`phoneMenu`): the system's popover showed pale corners round it.
           .popover(isPresented: PhoneWriting.onPhone ? .constant(false) : $moreOpen, arrowEdge: .top) {
             moreMenu
+            // Handed over by hand: an older iPadOS doesn't pass it into a popover, and the papers need it
+            // (the menu closed the app there; the owner, 23 Dec 2026).
+            .environment(lib)
             .environment(\.tali, barColors)
             .presentationCompactAdaptation(.popover)
             // The menu's own surface (Android's white or mist menu), not the system's popover colour.

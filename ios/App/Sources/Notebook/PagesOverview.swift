@@ -44,7 +44,8 @@ extension NoteCanvas.Coordinator {
   /// (Android's `rearrangePages`): a page left out is deleted, one listed twice is copied, and
   /// `Pages.blank` is a new empty one. One undo step. With [stay] (the page strip) what's on screen
   /// stays where it is, though its page may have another number now.
-  func rearrangePages(_ order: [Int], stay: Bool = false) {
+  /// [stripMoved]: the strip shows the new order already.
+  func rearrangePages(_ order: [Int], stay: Bool = false, stripMoved: Bool = false) {
     finishText()
     saveNow()
     let here = pageInView
@@ -53,7 +54,7 @@ extension NoteCanvas.Coordinator {
     var z = before.map(\.z).max() ?? 0
     let plan = layout.rearranged(before, count: pageCount, order: order, newId: { newId() }, nextZ: &z)
     let kept = Set(before.map(\.id))
-    parent.bridge?.strip.rearrange(order)
+    if !stripMoved { parent.bridge?.strip.rearrange(order) }
     // The page as it was stays up, moved with what's in view, until it's drawn afresh.
     if down != 0 { pages?.tiles.reset(shift: CGVector(dx: 0, dy: CGFloat(Float(down) * layout.pitch))) }
     replaceRows(

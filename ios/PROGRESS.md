@@ -1,5 +1,18 @@
 # Progress
 
+## 23 Dec 2026: the three-dot menu on older iPads, the strip's move and delete (2.1.5)
+
+- **The ⋯ menu closed the app on an iPad with iPadOS 17.7** (the owner's iPad7,3; not on his iPhone). Suspected cause: that
+  iPadOS doesn't hand the notebook library on into the popover, which the paper picker in it needs. It's now given to the
+  menu directly (`.environment(lib)` in `NotebookView`). To be confirmed on that iPad. The newest Xcode can't run
+  iOS 17 and 18 simulators, so the usual tests never see them.
+- **A page moved in the strip animates once**: the strip takes the new order itself and `rearrangePages(stripMoved: true)`
+  doesn't play the move again.
+- **A page deleted in the strip goes in mist first**, then the others close up (`SlideStrip.vanish`); from its preview too.
+- Only writing is cut at the page edge; shapes, fills, pictures and text show whole across two pages (unchanged here,
+  Android now does the same).
+- `testMoreMenuOpens`, `testMoveOnceAndDeleteMist`.
+
 ## 22 Dec 2026: the page strip everywhere, page actions, Group (2.1.4)
 
 - Android's item 163. The strip (`SlideStrip`) is in everything with pages; open or closed is kept apart for notebooks,

@@ -89,6 +89,8 @@ struct SlideStrip: View {
       .onChange(of: p > 0.5) { _, out in onFrame?(out ? panelRect : tabRect) }
       .onDisappear { room = 0 }
     }
+    // A deleted page's mist drifts over the strip's edges instead of being cut off by its list.
+    .puffLayerHost()
   }
 
   private func settle(_ open: Bool, width w: CGFloat) {
@@ -183,6 +185,8 @@ final class StripPages {
     var version = 0
     /// Its picture is wanted at once (the page changed under it), not once she's stopped writing.
     var soon = true
+    /// Deleted: it's turning into mist, and goes when that has cleared.
+    var leaving = false
   }
 
   private(set) var slots: [Slot] = []
@@ -207,8 +211,32 @@ final class StripPages {
     while slots.count < count { slots.append(make()) }
   }
 
-  /// The pages are laid out as [order] (old page numbers, `Pages.blank` a new one).
-  func rearrange(_ order: [Int]) {
+  /// The page turning into mist, and what deletes it for real.
+  @ObservationIgnored private var going: (id: Int, delete: (Int) -> Void)?
+
+  /// Page [i] turns into mist where it is; then [delete] takes it out of the notebook.
+  func vanish(_ i: Int, delete: @escaping (Int) -> Void) {
+    finishVanishing()
+    guard slots.indices.contains(i) else { return delete(i) }
+    let id = slots[i].id
+    slots[i].leaving = true
+    going = (id, delete)
+    Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(PuffTiming.leave))
+      if self?.going?.id == id { self?.finishVanishing() }
+    }
+  }
+
+  /// The mist has cleared, or the strip is closing under it: the page goes now. Once per page.
+  func finishVanishing() {
+    guard let g = going else { return }
+    going = nil
+    if slots.count > 1, let i = slots.firstIndex(where: { $0.id == g.id }) { g.delete(i) }
+  }
+
+  /// The pages are laid out as [order] (old page numbers, `Pages.blank` a new one); not [animated]
+  /// when they're shown that way already.
+  func rearrange(_ order: [Int], animated: Bool = true) {
     var used: Set<Int> = []
     let now = (order.isEmpty ? [Pages.blank] : order).map { p -> Slot in
       guard slots.indices.contains(p) else { return make() }
@@ -218,7 +246,7 @@ final class StripPages {
       if let had = picture(s.id) { pictures.setObject(had, forKey: copy.id as NSNumber) }
       return copy
     }
-    withAnimation(Ease.outStrong(duration: 0.22)) { slots = now }
+    if animated { withAnimation(Ease.outStrong(duration: 0.22)) { slots = now } } else { slots = now }
   }
 
   /// Something changed on [pages] (written on): their pictures follow once she stops for a moment.
@@ -334,10 +362,15 @@ private struct StripList: View {
       .onAppear { DispatchQueue.main.async { if let s = near(current) { proxy.scrollTo(s, anchor: .top) } } }
     }
     .onChange(of: menu) { _, now in HoldTracker.menu("strip", open: now != nil) }
-    .onChange(of: scenePhase) { _, phase in if phase != .active { finish() } }
-    .onDisappear {
-      // Closed, hidden or left while a page was still landing: it moves all the same.
+    .onChange(of: scenePhase) { _, phase in
+      guard phase != .active else { return }
       finish()
+      strip.finishVanishing()
+    }
+    .onDisappear {
+      // Closed, hidden or left while a page was still landing or vanishing: it's done all the same.
+      finish()
+      strip.finishVanishing()
       HoldTracker.menu("strip", open: false)
     }
   }
@@ -446,10 +479,18 @@ private struct StripList: View {
   private func finish() {
     guard mode == .carrying, let id = held, let was = page(of: id), let o = order, o.count == strip.slots.count, let now = o.firstIndex(of: id) else { return drop() }
     let pages = o.compactMap(page(of:))
+    let moves = was != now && pages.count == count
     stillUntil = Date().addingTimeInterval(0.6)
-    drop()
-    guard was != now, pages.count == count else { return }
-    bridge.coordinator?.rearrangePages(pages, stay: true)
+    // The strip takes the new order as its own in the same step, with no animation: the old order
+    // showing for a moment made the pages move a second time (the owner, 23 Dec 2026).
+    var still = Transaction()
+    still.disablesAnimations = true
+    withTransaction(still) {
+      if moves { strip.rearrange(pages, animated: false) }
+      drop()
+    }
+    guard moves else { return }
+    bridge.coordinator?.rearrangePages(pages, stay: true, stripMoved: true)
     actions?.onHint(L("page_n_moved_to_n", was + 1, now + 1))
   }
 
@@ -555,6 +596,7 @@ private struct StripPage: View {
       HStack(alignment: .top, spacing: 0) {
         Text("\(number)").font(TaliType.labelMedium).foregroundStyle(selected ? c.accent : c.inkFaint).lineLimit(1).minimumScaleFactor(0.7)
           .frame(width: 24, alignment: .trailing).padding(.trailing, 6).padding(.top, 2)
+          .opacity(slot.leaving ? 0 : 1).animation(Ease.outStrong(duration: PuffTiming.elementLeave), value: slot.leaving)
         Color.white
           .overlay { if let shows = picture ?? bridge.strip.picture(slot.id) { Image(uiImage: shows).resizable().scaledToFill() } }
           .frame(height: height)
@@ -565,6 +607,7 @@ private struct StripPage: View {
           .shadow(color: c.accent.opacity(lifted ? 0.3 : selected ? 0.18 : 0), radius: lifted ? 14 : selected ? 6 : 0, y: 1)
           .scaleEffect(lifted ? 1.04 : 1)
           .animation(Ease.outStrong(duration: 0.18), value: on)
+          .puffBox(leaving: slot.leaving)
       }
       .contentShape(Rectangle())
     }

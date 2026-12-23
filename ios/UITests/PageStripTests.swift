@@ -57,7 +57,45 @@ final class PageStripTests: ShotCase {
     }
   }
 
+  /// Pictures one straight after another, [n] of them from [s] seconds after [act] starts.
+  private func burst(_ name: String, after s: TimeInterval, _ n: Int, _ act: () -> Void) {
+    let done = expectation(description: name), box = Boxes()
+    DispatchQueue.global().asyncAfter(deadline: .now() + s) {
+      for _ in 0..<n { box.images.append(XCUIScreen.main.screenshot()) }
+      done.fulfill()
+    }
+    act()
+    wait(for: [done], timeout: 60)
+    guard let dir = ProcessInfo.processInfo.environment["SHOT_DIR"], !dir.isEmpty else { return }
+    for (i, taken) in box.images.enumerated() {
+      try? taken.pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(tag)-\(name)-\(String(format: "%02d", i)).png"))
+    }
+  }
+
   private final class Box: @unchecked Sendable { var image: XCUIScreenshot? }
+  private final class Boxes: @unchecked Sendable { var images: [XCUIScreenshot] = [] }
+
+  /// A page let go in the strip glides into place once; one deleted goes into mist first.
+  func testMoveOnceAndDeleteMist() {
+    let app = threePages()
+    let from = any(app, "strip-page-0"), far = any(app, "strip-page-2").coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.7))
+    burst("pd1-moving", after: 2.6, 26) {
+      from.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).press(forDuration: 0.8, thenDragTo: far, withVelocity: 400, thenHoldForDuration: 1)
+    }
+    settle()
+    shot("pd2-moved")
+    holdPage(app, 1)
+    choose(app, "Delete page")
+    let yes = app.buttons["confirm"].firstMatch
+    XCTAssertTrue(yes.waitForExistence(timeout: 3), "it asks first")
+    burst("pd3-mist", after: 0.1, 14) { yes.tap() }
+    XCTAssertTrue(pages(app, 2), "the page is gone")
+    settle()
+    shot("pd4-deleted")
+    app.buttons["undo"].firstMatch.tap()
+    settle()
+    XCTAssertTrue(pages(app, 3), "undo brings it back")
+  }
 
   func testStripInANotebook() {
     continueAfterFailure = false
