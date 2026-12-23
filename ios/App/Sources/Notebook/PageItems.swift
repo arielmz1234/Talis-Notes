@@ -67,6 +67,15 @@ enum PageItem {
 
   var isFill: Bool { picture?.isFill ?? false }
 
+  /// What says which page it goes with (`PageHomes`, as `ItemRow.homeItem`).
+  func homeItem(in layout: Pages, between: Bool) -> PageHomes.Item {
+    let b = bounds
+    var item = PageHomes.Item(id, b.top, b.bottom, group: group)
+    if case .ink(let s) = self, !between { item.startY = s.inputs.points.first?.y }
+    if let p = picture { item.walls = p.walls }
+    return item
+  }
+
   func withLocked(_ on: Bool) -> PageItem {
     switch self {
     case .ink(var s):
@@ -296,7 +305,7 @@ extension NoteCanvas.Coordinator {
     // A copied fill shows the picture of the one it was copied from.
     let fillRows = merged(fills.map(\.picture), newFills, id: { $0.id })
     setFills(fillRows.compactMap { p in (byId[p.id] ?? fills.first { $0.row.file == p.file })?.with(p) ?? FillPicture(p.itemRow) })
-    if let box = new.map(\.bounds).reduce(nil, { (all: TaliCore.Rect?, r) in all?.union(r) ?? r }) { growPages(toHold: box) }
+    if paged { growPages(to: layout.grown(pageCount, added: new.map(\.bounds), was: old.map(\.bounds))) }
     restack()
   }
 
@@ -369,11 +378,13 @@ extension NoteCanvas.Coordinator {
   /// Something new reaches below the last page: pages are added to hold it (they "keep coming as you write").
   func growPages(toHold box: TaliCore.Rect) {
     guard paged else { return }
-    let need = layout.needed(box)
-    if need > pageCount {
-      pageCount = need
-      updateContent()
-      persistPages()
-    }
+    growPages(to: layout.needed(box))
+  }
+
+  private func growPages(to need: Int) {
+    guard need > pageCount else { return }
+    pageCount = need
+    updateContent()
+    persistPages()
   }
 }

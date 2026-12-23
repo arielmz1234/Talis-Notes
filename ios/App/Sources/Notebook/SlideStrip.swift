@@ -336,6 +336,8 @@ private struct StripList: View {
             row(s, at: at)
               // The carried page's own row only keeps its place; it's drawn under the finger.
               .opacity(carries(s.id) ? 0.001 : 1)
+              // Lifted, it's over its neighbours.
+              .zIndex(menu == s.id ? 1 : 0)
               .popover(isPresented: Binding(get: { menu == s.id }, set: { if !$0, menu == s.id { menu = nil } }), arrowEdge: .leading) { pageMenu(s) }
               .id(s.id)
           }
@@ -382,7 +384,7 @@ private struct StripList: View {
 
   private func row(_ s: StripPages.Slot, at: Int, lifted: Bool = false) -> some View {
     StripPage(
-      slot: s, number: at + 1, height: rowHeight, selected: page(of: s.id) == current, ringed: menu == s.id, lifted: lifted, awake: awake, bridge: bridge
+      slot: s, number: at + 1, height: rowHeight, selected: page(of: s.id) == current, lifted: lifted || menu == s.id, awake: awake, bridge: bridge
     ) {
       // The touch that ended a hold, or closed the menu, isn't a tap.
       if HoldTracker.takeHold() || held != nil { return }
@@ -574,8 +576,8 @@ private struct StripPage: View {
   var number: Int
   var height: CGFloat
   var selected: Bool
-  /// Its menu is open: outlined, so it's clear which page the menu is for.
-  var ringed: Bool
+  /// Held, with its menu open or carried: it lifts off the strip, so it's clear which page it is. The
+  /// outline only ever means the page in view.
   var lifted: Bool
   var awake: Bool
   var bridge: CanvasBridge
@@ -591,7 +593,6 @@ private struct StripPage: View {
   }
 
   var body: some View {
-    let on = selected || ringed || lifted
     Button(action: action) {
       HStack(alignment: .top, spacing: 0) {
         Text("\(number)").font(TaliType.labelMedium).foregroundStyle(selected ? c.accent : c.inkFaint).lineLimit(1).minimumScaleFactor(0.7)
@@ -601,12 +602,13 @@ private struct StripPage: View {
           .overlay { if let shows = picture ?? bridge.strip.picture(slot.id) { Image(uiImage: shows).resizable().scaledToFill() } }
           .frame(height: height)
           .clipShape(RoundedRectangle(cornerRadius: 8))
-          .overlay(RoundedRectangle(cornerRadius: 8).stroke(on ? c.accent : c.line, lineWidth: ringed ? 3 : on ? 2.5 : 1))
+          .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? c.accent : c.line, lineWidth: selected ? 2.5 : 1))
           // Only the page in view casts a soft shadow: one on every row was drawn off screen for each
           // as the strip scrolled.
-          .shadow(color: c.accent.opacity(lifted ? 0.3 : selected ? 0.18 : 0), radius: lifted ? 14 : selected ? 6 : 0, y: 1)
-          .scaleEffect(lifted ? 1.04 : 1)
-          .animation(Ease.outStrong(duration: 0.18), value: on)
+          .shadow(color: c.accent.opacity(lifted ? 0.42 : selected ? 0.18 : 0), radius: lifted ? 11 : selected ? 6 : 0, y: lifted ? 6 : 1)
+          .scaleEffect(lifted ? 1.07 : 1)
+          .animation(Ease.outStrong(duration: 0.22), value: lifted)
+          .animation(Ease.outStrong(duration: 0.18), value: selected)
           .puffBox(leaving: slot.leaving)
       }
       .contentShape(Rectangle())

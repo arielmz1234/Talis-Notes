@@ -52,7 +52,7 @@ extension NoteCanvas.Coordinator {
     let down = stay ? order.firstIndex(of: here).map { $0 - here } ?? 0 : 0
     let before = (try? parent.db.items(of: parent.notebook.id)) ?? []
     var z = before.map(\.z).max() ?? 0
-    let plan = layout.rearranged(before, count: pageCount, order: order, newId: { newId() }, nextZ: &z)
+    let plan = layout.rearranged(before, count: pageCount, order: order, between: parent.settings.between, newId: { newId() }, nextZ: &z)
     let kept = Set(before.map(\.id))
     if !stripMoved { parent.bridge?.strip.rearrange(order) }
     // The page as it was stays up, moved with what's in view, until it's drawn afresh.
@@ -77,9 +77,9 @@ extension NoteCanvas.Coordinator {
   /// she deletes those herself).
   private func added(to which: Set<Int>) -> [PageItem] {
     guard paged else { return [] }
-    return pageItems.filter { item in
-      item.picture?.pdfPage != true && which.contains(min(max(layout.indexAt(item.bounds.center.y), 0), pageCount - 1))
-    }
+    let all = pageItems
+    let home = PageHomes.of(all.map { $0.homeItem(in: layout, between: parent.settings.between) }, in: layout, count: pageCount)
+    return all.filter { item in item.picture?.pdfPage != true && which.contains(home[item.id] ?? 0) }
   }
 
   func canClear(_ which: Set<Int>) -> Bool { !added(to: which).isEmpty }

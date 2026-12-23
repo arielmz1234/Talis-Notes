@@ -1,9 +1,73 @@
 import Foundation
 
+/// Which page everything belongs to when pages are moved, copied, cleared or deleted (the same rule as
+/// Android's `PageHomes`): something across two pages goes with the one its middle is on; a stroke with
+/// the page it began on, which is where it shows; a group stays in one piece; and a coloured area goes
+/// with the lines round it.
+public enum PageHomes {
+  public struct Item: Sendable {
+    public var id: String
+    public var top: Float
+    public var bottom: Float
+    /// Where a stroke that reaches onto another page began (nil: go by its middle).
+    public var startY: Float?
+    public var group: String?
+    public var walls: [String]
+
+    public init(_ id: String, _ top: Float, _ bottom: Float, startY: Float? = nil, group: String? = nil, walls: [String] = []) {
+      self.id = id
+      self.top = top
+      self.bottom = bottom
+      self.startY = startY
+      self.group = group
+      self.walls = walls
+    }
+  }
+
+  /// The page (0 is the first) of each of [items] by id, among the first [count].
+  public static func of(_ items: [Item], in layout: Pages, count: Int) -> [String: Int] {
+    func page(_ y: Float) -> Int { min(max(layout.indexAt(y), 0), max(count - 1, 0)) }
+    var spans: [String: (top: Float, bottom: Float)] = [:]
+    for i in items {
+      guard let g = i.group else { continue }
+      let had = spans[g] ?? (i.top, i.bottom)
+      spans[g] = (min(had.top, i.top), max(had.bottom, i.bottom))
+    }
+    var out: [String: Int] = [:]
+    for i in items {
+      if let g = i.group, let span = spans[g] {
+        out[i.id] = page((span.top + span.bottom) / 2)
+      } else {
+        out[i.id] = page(i.startY ?? (i.top + i.bottom) / 2)
+      }
+    }
+    // An area's lines may lie on different pages: the one most of them are on, its own if as many.
+    var fills: [String: Int] = [:]
+    for f in items where f.group == nil && !f.walls.isEmpty {
+      var most: [Int: Int] = [:]
+      for w in f.walls { if let p = out[w] { most[p, default: 0] += 1 } }
+      guard let best = most.values.max(), let own = out[f.id], most[own] != best else { continue }
+      fills[f.id] = most.filter { $0.value == best }.keys.min()
+    }
+    return out.merging(fills) { _, b in b }
+  }
+}
+
 extension ItemRow {
-  /// The page it's on (Android's rule for moving pages: where the middle of its bounds is).
-  public func page(in layout: Pages, count: Int) -> Int {
-    min(max(layout.indexAt((t + b) / 2), 0), max(count - 1, 0))
+  /// What `PageHomes` goes by. With [between] (Write between pages) a stroke shows on every page it
+  /// reaches, so it goes by its middle too.
+  public func homeItem(in layout: Pages, between: Bool) -> PageHomes.Item {
+    var item = PageHomes.Item(id, t, b)
+    if kind == 0 {
+      item.group = group
+      // Reading where a stroke began unpacks it: only for one that reaches onto another page.
+      if !between, layout.indexAt(t) != layout.indexAt(b) { item.startY = (try? InkCodec.decode(payload))?.points.first?.y }
+    } else if payload.range(of: Data("\"group\"".utf8)) != nil || payload.range(of: Data("\"walls\"".utf8)) != nil {
+      let o = (try? JSONSerialization.jsonObject(with: payload)) as? [String: Any]
+      item.group = o?["group"] as? String
+      item.walls = o?["walls"] as? [String] ?? []
+    }
+    return item
   }
 
   /// Moved by [dx], [dy] world units, whatever kind of item it is. Everything else in it is kept.
@@ -114,10 +178,11 @@ extension Pages {
   /// everything on it, a page listed again is copied with new ids and on top, and `Pages.blank` is a
   /// new empty page. With nothing left, one empty page stays with the voice memos beside it (the
   /// owner, 22 Dec 2026: she deletes those herself).
-  public func rearranged(_ rows: [ItemRow], count: Int, order: [Int], newId: () -> String, nextZ: inout Int64) -> PageRearrangement {
+  public func rearranged(_ rows: [ItemRow], count: Int, order: [Int], between: Bool = false, newId: () -> String, nextZ: inout Int64) -> PageRearrangement {
     var out = PageRearrangement(count: max(order.count, 1))
     var byPage: [Int: [ItemRow]] = [:]
-    for r in rows { byPage[r.page(in: self, count: count), default: []].append(r) }
+    let home = PageHomes.of(rows.map { $0.homeItem(in: self, between: between) }, in: self, count: count)
+    for r in rows { byPage[home[r.id] ?? 0, default: []].append(r) }
     var placed = Set<Int>()
     for (j, p) in order.enumerated() where p != Pages.blank {
       let dy = Float(j - p) * pitch

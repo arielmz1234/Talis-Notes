@@ -1,5 +1,17 @@
 # Progress
 
+## 23 Dec 2026, later: the menu's freeze, a page lifts, page moves (2.1.6)
+
+- **The ⋯ menu froze an iPad with iPadOS 17.7; 2.1.5's guess (the library not reaching the popover) was wrong.** The
+  iPad's live log over USB (`pymobiledevice3 syslog live -pn TalisNotes`) showed the menu's own views being rebuilt
+  about 130 times a second without end, and nothing else in the notebook: the system popover never settled. iOS wrote no
+  crash report for it. Before iOS 26 the menu is now the app's own card, as on a phone (`NotebookView.menuIsCard`).
+- **A page held in the strip only lifts** (a little bigger, a deeper shadow, over its neighbours) while its menu is
+  open or it's carried; the outline only ever means the page in view.
+- **What goes with a page** when it's moved, copied, cleared or deleted (`PageHomes`, as on Android): a group as one, a
+  stroke by where it began, a coloured area with its outline, anything else by its middle. Editing something that already
+  hung past the last page doesn't add a page (`Pages.grown`).
+
 ## 23 Dec 2026: the three-dot menu on older iPads, the strip's move and delete (2.1.5)
 
 - **The ⋯ menu closed the app on an iPad with iPadOS 17.7** (the owner's iPad7,3; not on his iPhone). Suspected cause: that

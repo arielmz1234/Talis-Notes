@@ -136,4 +136,39 @@ struct PageMovesTests {
     #expect(wide.x == 860)
     #expect(wide.y == 0)
   }
+
+  // Which page things go with, and when a notebook gets another page (Android's `PageHomesTest`).
+
+  @Test func whatCrossesTwoPagesGoesWithOne() {
+    let end = layout.rect(0).bottom
+    let home = PageHomes.of(
+      [
+        .init("up", end - 300, end + 100), .init("down", end - 100, end + 300), .init("past", 3 * layout.pitch + 50, 3 * layout.pitch + 90),
+        // Most of the stroke is hidden past the edge of page 1.
+        .init("s", end - 50, end + 600, startY: end - 40),
+        .init("a", end - 400, end - 300, group: "g"), .init("b", end + 60, end + 100, group: "g"), .init("c", end + 60, end + 100),
+        .init("w", end - 300, end + 200, startY: end - 300), .init("f", end - 90, end + 190, walls: ["w"]), .init("lost", end - 90, end + 190, walls: ["gone"]),
+      ], in: layout, count: 3)
+    #expect(home == ["up": 0, "down": 1, "past": 2, "s": 0, "a": 0, "b": 0, "c": 1, "w": 0, "f": 0, "lost": 1])
+  }
+
+  @Test func aStrokeIsMovedWithThePageItBeganOn() throws {
+    let end = layout.rect(0).bottom
+    let inputs = InkInputs(points: [InkInput(x: 100, y: end - 40, t: 0, pressure: 0.5), InkInput(x: 120, y: end + 600, t: 0.1, pressure: 0.5)])
+    let row = ItemRow(id: "s", z: 1, kind: 0, pen: "FINELINER", color: -1, size: 4, payload: InkCodec.encode(inputs), l: 98, t: end - 42, r: 122, b: end + 602)
+    var z: Int64 = 1
+    let plan = layout.rearranged([row], count: 2, order: [1, 0], newId: { "x" }, nextZ: &z)
+    #expect(plan.count == 2)
+    #expect(try InkCodec.decode(plan.written[0].payload).points.first?.y == end - 40 + layout.pitch)
+    // Shown on every page it reaches, it goes by its middle.
+    #expect(layout.rearranged([row], count: 2, order: [1, 0], between: true, newId: { "x" }, nextZ: &z).written[0].t == row.t - layout.pitch)
+  }
+
+  @Test func onlyReachingFurtherDownBringsAPage() {
+    let end = layout.rect(2).bottom
+    let hanging = Rect(100, end - 300, 400, end + 120)
+    #expect(layout.grown(3, added: [hanging], was: []) == 4)
+    #expect(layout.grown(3, added: [hanging], was: [hanging]) == 3)
+    #expect(layout.grown(3, added: [], was: [hanging]) == 3)
+  }
 }

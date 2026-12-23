@@ -419,7 +419,7 @@ struct NotebookView: View {
             .gesture(DragGesture(minimumDistance: 0).onChanged { _ in withAnimation(.easeOut(duration: 0.12)) { pasteOffer = nil } })
           PasteBubble(at: at) { command = .paste }.ignoresSafeArea()
         }
-        if PhoneWriting.onPhone {
+        if NotebookView.menuIsCard {
           phoneMenu(top: 80 * k, room: geo.size.height - 80 * k - 12).zIndex(6)
         }
         viewerMenuLayer(top: 80 * k, room: geo.size.height - 80 * k - 12).zIndex(6)
@@ -888,7 +888,15 @@ struct NotebookView: View {
         }
   }
 
-  /// A phone's ⋯ menu: a card under the corner; a tap anywhere else closes it. It scrolls when it's
+  /// Whether the ⋯ menu is the app's own card (`phoneMenu`) instead of the system's popover: on a
+  /// phone, and before iOS 26. On iPadOS 17 the popover laid this menu out again and again without end
+  /// and the app froze (read from the owner's iPad's live log, 23 Dec 2026).
+  static var menuIsCard: Bool {
+    if #available(iOS 26.0, *) { return PhoneWriting.onPhone }
+    return true
+  }
+
+  /// The ⋯ menu as a card under the corner (`menuIsCard`); a tap anywhere else closes it. It scrolls when it's
   /// taller than the room ([room]: from its top to the bottom of the screen).
   private func phoneMenu(top: CGFloat, room: CGFloat) -> some View {
     ZStack(alignment: .topTrailing) {
@@ -1012,11 +1020,11 @@ struct NotebookView: View {
         // ⋯ always last, in the top-right corner.
         ToolIcon(system: "ellipsis", label: L("more")) { moreOpen = true }
           .accessibilityIdentifier("more")
-          // On a phone it's a card of our own (`phoneMenu`): the system's popover showed pale corners round it.
-          .popover(isPresented: PhoneWriting.onPhone ? .constant(false) : $moreOpen, arrowEdge: .top) {
+          // On a phone and an older iPad it's a card of our own (`menuIsCard`): the system's popover showed
+          // pale corners round it on a phone.
+          .popover(isPresented: NotebookView.menuIsCard ? .constant(false) : $moreOpen, arrowEdge: .top) {
             moreMenu
-            // Handed over by hand: an older iPadOS doesn't pass it into a popover, and the papers need it
-            // (the menu closed the app there; the owner, 23 Dec 2026).
+            // The papers need it.
             .environment(lib)
             .environment(\.tali, barColors)
             .presentationCompactAdaptation(.popover)

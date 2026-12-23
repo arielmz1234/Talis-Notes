@@ -56,6 +56,15 @@ public struct Pages: Hashable, Sendable {
     return max(indexAt(content.bottom) + 1, 1)
   }
 
+  /// How many pages there should be after an edit, with [count] now: something reaching below the last
+  /// page brings the pages it needs, but not when what it replaces ([was]) reached as far already (a
+  /// shape hanging off the last page, recoloured). Android's `grown`.
+  public func grown(_ count: Int, added: [Rect], was: [Rect]) -> Int {
+    func all(_ r: [Rect]) -> Rect? { r.dropFirst().reduce(r.first) { $0?.union($1) } }
+    let need = needed(all(added))
+    return need > count && need > needed(all(was)) ? need : count
+  }
+
   /// The pages left after deleting [gone] (by index) from [count]: the order to lay them out in.
   public static func withoutPages(_ count: Int, _ gone: Set<Int>) -> [Int] { (0..<count).filter { !gone.contains($0) } }
 
