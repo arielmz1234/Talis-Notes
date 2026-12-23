@@ -21,12 +21,20 @@ enum GlassLook {
 }
 
 private struct GlassHereKey: EnvironmentKey { static let defaultValue = true }
+private struct GlassOverPageKey: EnvironmentKey { static let defaultValue = false }
 
 extension EnvironmentValues {
   /// Whether the Glass style applies here: true in the library and its cards, false in a notebook.
   var glassHere: Bool {
     get { self[GlassHereKey.self] }
     set { self[GlassHereKey.self] = newValue }
+  }
+
+  /// True in a notebook, where the glass floats over a page: dark glass over white paper came out grey,
+  /// its icons and words hard to see, so it's nearly solid there (23 Dec 2026).
+  var glassOverPage: Bool {
+    get { self[GlassOverPageKey.self] }
+    set { self[GlassOverPageKey.self] = newValue }
   }
 }
 
@@ -61,11 +69,13 @@ private struct MenuCardSurface: ViewModifier {
   var c: TaliColors
   @AppStorage(GlassLook.key) private var glass = true
   @Environment(\.glassHere) private var glassHere
+  @Environment(\.glassOverPage) private var overPage
 
   func body(content: Content) -> some View {
     let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
     if glass && glassHere && GlassLook.available {
-      content.clipShape(shape).taliGlass(in: shape, tint: GlassFrost.card(c))
+      content.clipShape(shape).taliGlass(in: shape, tint: GlassFrost.card(c, overPage: overPage))
+        .environment(\.colorScheme, c.isDark ? .dark : .light)
     } else {
       content.background(c.surface).clipShape(RoundedRectangle(cornerRadius: 22))
         .shadow(color: .black.opacity(c.isDark ? 0.5 : 0.16), radius: 18, y: 8)
@@ -76,8 +86,8 @@ private struct MenuCardSurface: ViewModifier {
 /// How see-through a glass surface's tint is: bars and chips let the page show through; cards with a
 /// lot to read are frostier.
 enum GlassFrost {
-  static func bar(_ c: TaliColors) -> Color { c.surface.opacity(c.isDark ? 0.18 : 0.38) }
-  static func card(_ c: TaliColors) -> Color { c.surface.opacity(c.isDark ? 0.55 : 0.72) }
+  static func bar(_ c: TaliColors, overPage: Bool = false) -> Color { c.surface.opacity(c.isDark ? (overPage ? 0.85 : 0.18) : 0.38) }
+  static func card(_ c: TaliColors, overPage: Bool = false) -> Color { c.surface.opacity(c.isDark ? (overPage ? 0.9 : 0.55) : 0.72) }
   static func accent(_ c: TaliColors) -> Color { c.accent.opacity(c.isDark ? 0.85 : 0.9) }
   static func soft(_ c: TaliColors) -> Color { c.accent.opacity(c.isDark ? 0.22 : 0.14) }
   /// Text fields: nearly clear, so the sky or the card shows through, as iOS 26's own search fields.

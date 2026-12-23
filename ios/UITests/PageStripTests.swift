@@ -170,6 +170,7 @@ final class PageStripTests: ShotCase {
         settle()
       }
       menu {
+        shot("dp1b-\(theme)-white-paper-menu")
         app.buttons["Dark paper"].firstMatch.tap()
         settle()
         shot("dp2-\(theme)-dark-paper-menu")

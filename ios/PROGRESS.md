@@ -11,6 +11,11 @@
   dark theme, dark paper changes only the page. The desk is the family's own in both. Dark ink dots get a light rim on
   dark bars. The clock at the top keeps the app theme's colour.
 
+- **Dark glass over a page is nearly solid** (`glassOverPage`, `GlassFrost`): over white paper the see-through dark bars came
+  out grey with icons hard to see, and a menu open while dark paper was turned on went pale. Light glass is unchanged.
+- Checked on the simulators (iPad and iPhone): `testMoveOnceAndDeleteMist`, `testDarkPaperAndPreviews`. CI stops a test that
+  hangs after 7 minutes, so its log is kept.
+
 ## 23 Dec 2026, later: the menu's freeze, a page lifts, page moves (2.1.6)
 
 - **The ⋯ menu froze an iPad with iPadOS 17.7; 2.1.5's guess (the library not reaching the popover) was wrong.** The

@@ -567,6 +567,7 @@ struct NotebookView: View {
       }
     }
     .environment(\.tali, barColors)
+    .environment(\.glassOverPage, true)
     .tint(barColors.accent)
     .modifier(InsertFlow(request: $inserting, bridge: bridge, hint: show))
     .onAppear {
@@ -1420,7 +1421,7 @@ struct ShowToolbarsButton: View {
       // line through it that hid the toolbars.
       MaterialIconView(icon: .viewOnly, color: c.inkMuted, size: 20)
         .frame(width: 40, height: 40)
-        .glassOr(glass, in: Circle(), tint: GlassFrost.bar(c), interactive: true) {
+        .glassOr(glass, in: Circle(), tint: GlassFrost.bar(c, overPage: true), interactive: true) {
           Circle().fill(c.surface.opacity(0.72)).overlay(Circle().stroke(c.line, lineWidth: 1))
         }
         .contentShape(Circle())
