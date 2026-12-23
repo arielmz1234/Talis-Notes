@@ -1,5 +1,9 @@
 # Progress
 
+## 23 Dec 2026: 2.1.8, big notebooks and invisible cards
+
+See item 167 in [`../CLAUDE.md`](../CLAUDE.md): cards from a sync are never left invisible, notebooks with 400 strokes or more open at once and get their writing a moment later, dark paper changes in one go. Checked with `testBigNotebook` on CI's simulators; the times on the older iPad (iPad Pro 10.5, iPadOS 17.7) are the owner's to judge.
+
 ## 23 Dec 2026, evening: dark paper, previews and the outline (2.1.7)
 
 - **The outline stays on her page when another is dropped** (the owner's video: for one frame it jumped to the page just
