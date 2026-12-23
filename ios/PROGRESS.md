@@ -1,5 +1,26 @@
 # Progress
 
+## 23 Dec 2026, night: big notebooks are quicker to work in (2.1.9)
+
+The owner on the older iPad (iPad Pro 10.5, iPadOS 17.7), in a notebook with thousands of strokes: deleting lagged, fast
+moves dropped frames, dark paper took a second.
+
+- **PencilKit no longer has the writing at all** (`PageWriting.swift`; `InkStack.swift` and `InkTable` are gone). It had
+  a hidden copy that every delete, move, erase and undo went through: the whole notebook handed over and read back several
+  times. `stored` is now a list of `PageInk` (a class, never changed once made: a changed stroke gets a new one), and the
+  page draws just that. `setInk` saves and shows a change, `showInk` only shows one, `changes(from:to:)` finds what differs.
+- **Changes are saved in the background, in one go** (`NotesDb.change`), not one stroke at a time on the main thread. What's
+  read afterwards still sees them, since everything asked of the database runs in turn.
+- **Picking up**: strokes already worked out are reused, and the tiles under them are drawn on all cores at once and only
+  once (`PageTiles.drawNow`, `waitsForNow`).
+- **Dark paper**: only the tiles on screen are drawn before the switch shows; the rest follow.
+- Two older bugs found on the way: cutting a highlight with the precise eraser showed the rest of it over typed text until
+  the eraser lifted (`staying` in `ErasePatch.swift` now follows `PagesLayer.paint`); and where the finger writes, picking
+  something up by holding, carrying it and resting before letting go left a straight line (hold-to-shape was still
+  following the finger; `dropTouchInk`).
+- CI: the app's own tests can be run by hand (`-f tests=App/ErasePatchTests`). `testBigNotebook` also picks up, moves,
+  deletes and undoes; the times are in `*-times.log`.
+
 ## 23 Dec 2026: 2.1.8, big notebooks and invisible cards
 
 See item 167 in [`../CLAUDE.md`](../CLAUDE.md): cards from a sync are never left invisible, notebooks with 400 strokes or more open at once and get their writing a moment later, dark paper changes in one go. Checked with `testBigNotebook` on CI's simulators; the times on the older iPad (iPad Pro 10.5, iPadOS 17.7) are the owner's to judge.
