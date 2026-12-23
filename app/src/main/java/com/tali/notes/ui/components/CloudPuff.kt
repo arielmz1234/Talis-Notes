@@ -178,7 +178,12 @@ fun PuffBox(leaving: Boolean, appearing: Boolean, modifier: Modifier = Modifier,
   val where = remember { arrayOfNulls<LayoutCoordinates>(1) }
   var handedOff by remember { mutableStateOf(false) }
   LaunchedEffect(appearing) {
-    if (!appearing) return@LaunchedEffect
+    if (!appearing) {
+      // Its moment passed before it had come in all the way: it's simply there, never left out of sight.
+      arrive.snapTo(1f)
+      puff.snapTo(1f)
+      return@LaunchedEffect
+    }
     arrive.snapTo(0f)
     puff.snapTo(0f)
     coroutineScope {
