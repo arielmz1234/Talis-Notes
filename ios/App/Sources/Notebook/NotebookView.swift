@@ -156,7 +156,7 @@ struct NotebookView: View {
       let upright = PhoneWriting.onPhone && w < 600
       ZStack(alignment: .top) {
         // An endless canvas is paper all the way to the screen's edges; pages lie on the desk.
-        Color(uiColor: endless ? paperSpec.paperColor : dark ? UIColor(argb: Int32(bitPattern: 0xFF0E_0C13)) : UIColor(c.desk)).ignoresSafeArea()
+        Color(uiColor: endless ? paperSpec.paperColor : UIColor(barColors.desk)).ignoresSafeArea()
         NoteCanvas(
           notebook: canvasNotebook, db: lib.db, tool: tool, pens: pens, viewOnly: viewing,
           topClearance: (narrow ? 164 : 104) * k,
@@ -379,8 +379,7 @@ struct NotebookView: View {
           }
         }
         if let puff {
-          // Over dark paper the mist is the dark theme's pale, see-through one, as on Android.
-          BarPuffs(puff: puff).ignoresSafeArea().environment(\.tali, dark ? ColorTheme.current.dark : barColors)
+          BarPuffs(puff: puff).ignoresSafeArea().environment(\.tali, barColors)
         }
         if hidden {
           ShowToolbarsButton { setHidden(false) }
@@ -568,6 +567,7 @@ struct NotebookView: View {
       }
     }
     .environment(\.tali, barColors)
+    .tint(barColors.accent)
     .modifier(InsertFlow(request: $inserting, bridge: bridge, hint: show))
     .onAppear {
       scroller.bridge = bridge
@@ -836,10 +836,11 @@ struct NotebookView: View {
 
   private var fingerDraws: Bool? { fingerDrawsRaw < 0 ? nil : fingerDrawsRaw == 1 }
 
-  /// In dark mode the bars over a white page are the soft mist, as on Android.
+  /// The notebook is dark when the app is, and whenever its paper is (the owner, 23 Dec 2026): in the
+  /// dark theme, turning dark paper on or off changes only the page.
   private var barColors: TaliColors {
     let f = ColorTheme.current
-    return scheme == .dark && !dark ? f.mist : (scheme == .dark ? f.dark : f.light)
+    return scheme == .dark || dark ? f.dark : f.light
   }
 
   /// Back on a little cloud of its own, then undo and redo (Android's `TitlePill`).
@@ -971,7 +972,7 @@ struct NotebookView: View {
       papers: {
         // Five across the menu (four papers and More), as on Android.
         PaperPicker(
-          choice: paperChoice, customs: PaperSettings.shared.customPapers, tileWidth: 57, perRow: 5, dark: dark || barColors.isDark,
+          choice: paperChoice, customs: PaperSettings.shared.customPapers, tileWidth: 57, perRow: 5, dark: dark,
           onAdd: { openPaperCard(.new) },
           onRemove: { PaperSettings.shared.remove($0.id) },
           onEditCurrent: {

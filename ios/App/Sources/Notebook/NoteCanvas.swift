@@ -903,6 +903,8 @@ struct NoteCanvas: UIViewRepresentable {
         layoutUnderlay()
         canvas.overrideUserInterfaceStyle = s.dark ? .dark : .light
         updateChrome()
+        // The strip's pages show the new paper too (not while the screen is being worked out).
+        if old != nil { DispatchQueue.main.async { [weak self] in self?.parent.bridge?.strip.redrawAll() } }
       }
       if old?.pageGuides != s.pageGuides { updateChrome() }
       if old?.between != s.between, old != nil {

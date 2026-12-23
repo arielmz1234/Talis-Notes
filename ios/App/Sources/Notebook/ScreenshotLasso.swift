@@ -39,7 +39,7 @@ extension NoteCanvas.Coordinator {
     // The page draws the writing too.
     let drawing = PKDrawing()
     let theme = ColorTheme.current
-    let desk = parent.settings.dark ? UIColor(argb: Int32(bitPattern: 0xFF0E_0C13)) : UIColor(canvas.traitCollection.userInterfaceStyle == .dark ? theme.dark.desk : theme.light.desk)
+    let desk = UIColor(parent.settings.dark || canvas.superview?.traitCollection.userInterfaceStyle == .dark ? theme.dark.desk : theme.light.desk)
     let style: UIUserInterfaceStyle = parent.settings.dark ? .dark : .light
     let name = "Tali's Notes " + Self.shotStamp.string(from: Date()) + ".png"
     lasso.shot.shooting = true
