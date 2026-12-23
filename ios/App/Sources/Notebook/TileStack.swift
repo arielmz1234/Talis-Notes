@@ -36,12 +36,54 @@ final class TileStack {
   /// What's under [area] is drawn again: only the writing's tiles when [writingOnly] (writing,
   /// shapes and text changed; the paper and PDF under them didn't).
   func invalidate(_ area: CGRect?, writingOnly: Bool = false) {
+    if area == nil, !writingOnly { return invalidateWhole() }
     if !writingOnly {
       back.invalidate(area)
       sharp.changed(area)
     }
     front.invalidate(area)
   }
+
+  private var whole = 0
+
+  /// The whole page changes (its paper, light or dark): the paper and the writing go up together. The
+  /// paper is drawn far quicker, so on its own it left dark writing on dark paper until the writing
+  /// was ready (the owner, 23 Dec 2026).
+  private func invalidateWhole() {
+    whole += 1
+    let ticket = whole, began = CACurrentMediaTime()
+    let look: () -> Void = { [weak self] in
+      guard let self, self.whole == ticket, self.back.held, self.back.allReady, self.front.allReady else { return }
+      self.releaseWhole()
+      FrameMeter.shared.event("whole page changed in \(Int((CACurrentMediaTime() - began) * 1000))ms")
+    }
+    back.readied = look
+    front.readied = look
+    back.hold()
+    front.hold()
+    back.invalidate(nil)
+    sharp.changed(nil)
+    front.invalidate(nil)
+    look()
+    // Never longer than this, whatever is still being drawn.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+      guard let self, self.whole == ticket else { return }
+      self.releaseWhole()
+    }
+  }
+
+  private func releaseWhole() {
+    back.readied = {}
+    front.readied = {}
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    back.release()
+    front.release()
+    CATransaction.commit()
+  }
+
+  /// Whether something asked for isn't on screen yet.
+  var busy: Bool { back.busy || front.busy }
 
   func drawNow(_ area: CGRect, writingOnly: Bool = false) {
     if !writingOnly {

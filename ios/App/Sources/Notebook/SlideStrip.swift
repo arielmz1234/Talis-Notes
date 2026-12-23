@@ -647,7 +647,7 @@ private struct StripPage: View {
       // A page being written on waits until she stops for a moment, so drawing it never holds up the pen.
       try? await Task.sleep(for: .milliseconds(slot.soon || strip.picture(slot.id) == nil ? 90 : 1200))
       guard !Task.isCancelled, let i = strip.slots.firstIndex(where: { $0.id == slot.id }) else { return }
-      if let made = bridge.pageImage(i, width: 240) {
+      if let made = await bridge.pageImageLater(i, width: 240), !Task.isCancelled {
         strip.keep(made, for: slot)
         picture = made
       }

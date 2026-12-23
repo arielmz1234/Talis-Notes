@@ -11,33 +11,21 @@ extension InkStroke {
     let colour = UIColor(argb: dark ? DarkInk.onDarkPaper(color) : color).cgColor
     let drawn = drawnPoints
     let points = drawn.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) }
-    guard let first = points.first else { return }
+    guard !points.isEmpty else { return }
     if let look = InkLook(pen: pen, line: line, square: square) {
       cg.addPath(look.outline(size: CGFloat(size), points: points))
       cg.setFillColor(colour)
       cg.fillPath()
       return
     }
-    cg.setStrokeColor(colour)
-    cg.setLineCap(.round)
-    cg.setLineJoin(.round)
-    let widths = pieceWidths(points, drawn)
-    guard !widths.isEmpty else {
-      cg.setLineWidth(pointWidth(drawn[0]))
-      cg.addLines(between: [first, CGPoint(x: first.x + 0.01, y: first.y)])
-      cg.strokePath()
-      return
-    }
-    // Pieces of about the same width are drawn as one line, so the PDF holds a few lines per stroke.
-    var start = 0
-    while start < widths.count {
-      var end = start
-      while end + 1 < widths.count, abs(widths[end + 1] - widths[start]) < 0.05 { end += 1 }
-      cg.addPath(InkLook.centre(Array(points[start...(end + 1)])))
-      cg.setLineWidth(widths[start...end].reduce(0, +) / CGFloat(end - start + 1))
-      cg.strokePath()
-      start = end + 1
-    }
+    lines(drawn).draw(in: cg, colour: colour, px: nil)
+  }
+
+  /// The line it's drawn along with its widths, for strokes without an `InkLook`.
+  func lines(_ drawn: [InkInput]) -> InkLines {
+    guard !drawn.isEmpty else { return InkLines() }
+    let widths = pieceWidths(drawn.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) }, drawn)
+    return InkLines(x: drawn.map(\.x), y: drawn.map(\.y), widths: (widths.isEmpty ? [pointWidth(drawn[0])] : widths).map { Float($0) })
   }
 
   /// The stroke as vector pieces for the live ink (OwnInk), drawn by Core Animation on the GPU

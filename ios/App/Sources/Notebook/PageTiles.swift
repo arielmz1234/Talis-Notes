@@ -36,6 +36,21 @@ final class PageTiles {
   /// A group of new pictures waits at most this long for its last one.
   static let longestWait: TimeInterval = 1.2
 
+  /// On while the whole page changes: nothing goes up until [release], so the paper and the writing
+  /// over it change in one frame (see `TileStack.invalidateWhole`). [readied] is told when it could.
+  private(set) var held = false
+  var readied: () -> Void = {}
+  var allReady: Bool { groups.allSatisfy(satisfied) }
+  var busy: Bool { !groups.isEmpty }
+
+  func hold() { held = true }
+
+  func release() {
+    guard held else { return }
+    held = false
+    settle()
+  }
+
   private struct Key: Hashable {
     var level: Int
     var x: Int
@@ -268,6 +283,9 @@ final class PageTiles {
       // The whole notebook's coarse tiles are redrawn in the background and go up when ready: only
       // seen where nothing sharper is up, they never hold a change back.
       if onlyOverview(k) { continue }
+      // The whole page changes: the coarse tiles hold a page's worth of writing each, and where the
+      // sharp ones are up nothing of them shows, so they follow in their own time.
+      if area == nil, k.level != target, shownTarget == target { continue }
       if rect(k).intersects(visible), t.attached || k.level == target { waits[k] = version }
     }
     if !waits.isEmpty { addGroup(waits, then: [], reveal: nil) }
@@ -307,6 +325,7 @@ final class PageTiles {
     }
     tiles = [:]
     shownTarget = nil
+    held = false
   }
 
   // MARK: Groups
@@ -326,6 +345,10 @@ final class PageTiles {
   /// Puts up every group whose pictures are all ready (or that has waited long enough), each with
   /// what it runs, in one frame.
   private func settle() {
+    if held {
+      if allReady { readied() }
+      return
+    }
     let now = CACurrentMediaTime()
     var due: [Group] = []
     groups.removeAll { g in
@@ -580,7 +603,7 @@ final class PageTiles {
     cg.translateBy(x: -area.minX, y: -area.minY)
     cg.clip(to: clip)
     if base != nil { cg.clear(clip) }
-    let version = painter.paint(in: cg, scale: points, pdf: .picture, part: layer)
+    let version = painter.paint(in: cg, scale: points, pdf: .picture, part: layer, pixels: scale)
     return (cg.makeImage(), version)
   }
 }

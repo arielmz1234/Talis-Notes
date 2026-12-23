@@ -25,14 +25,20 @@ struct PageInk: @unchecked Sendable {
   var pk: PKStroke
   var box: CGRect
   var outline: CGPath?
+  /// The line it's drawn along, worked out once; nil for strokes drawn as an outline.
+  var lines: InkLines?
+  /// What cuts it off, when anything does (most strokes lie wholly on their page).
+  var clip: UIBezierPath?
 
   init(_ stroke: InkStroke, mask: UIBezierPath?) {
-    self.init(stroke, pk: stroke.pkStroke(mask: mask), mask: mask)
+    let drawn = stroke.drawnPoints
+    self.init(stroke, pk: stroke.pkStroke(mask: mask, drawn: drawn), mask: mask, drawn: drawn)
   }
 
-  init(_ stroke: InkStroke, pk: PKStroke, mask: UIBezierPath?) {
+  init(_ stroke: InkStroke, pk: PKStroke, mask: UIBezierPath?, drawn: [InkInput]? = nil) {
     self.stroke = stroke
     self.pk = pk
+    lines = InkLook(pen: stroke.pen, line: stroke.line, square: stroke.square) == nil ? stroke.lines(drawn ?? stroke.drawnPoints) : nil
     let outline = HighlightLook.drawnByNotebook(stroke) ? HighlightLook.outline(stroke, mask: mask) : nil
     // What it covers as drawn: a highlight the notebook draws itself reaches past PencilKit's own
     // bounds, and a tile repainting just the box left the rest behind where it was (copies of a
@@ -40,6 +46,7 @@ struct PageInk: @unchecked Sendable {
     var box = pk.renderBounds
     if let outline { box = box.union(outline.boundingBoxOfPath) }
     box = box.insetBy(dx: -2, dy: -2)
+    clip = mask.flatMap { $0.cgPath.isRect(nil) && $0.bounds.contains(box) ? nil : $0 }
     if let mask { box = box.intersection(mask.bounds.insetBy(dx: -1, dy: -1)) }
     self.box = box.isNull ? .zero : box
     self.outline = outline
@@ -178,7 +185,9 @@ final class PagesLayer: CALayer, @unchecked Sendable {
 
   /// [part]: only what's behind the writing (paper, PDF pages, pictures at the back), or only
   /// what's over it (see `TileStack`); everything by default (PDF export, thumbnails).
-  func paint(in cg: CGContext, scale given: CGFloat? = nil, print: Bool = false, pdf: SharpPage.Way = .lines, part: Part = .all) -> Int {
+  /// [pixels]: how many of the picture's pixels a world unit takes, so detail too small to see is left out
+  /// (nil: every point is drawn).
+  func paint(in cg: CGContext, scale given: CGFloat? = nil, print: Bool = false, pdf: SharpPage.Way = .lines, part: Part = .all, pixels: CGFloat? = nil) -> Int {
     // One copy of everything, taken at once (see `State`).
     let s = read { $0 }
     let layout = s.layout, count = s.count, paper = s.paper, picture = s.picture, under = s.under, drawsPaper = s.drawsPaper, endless = s.endless
@@ -280,11 +289,15 @@ final class PagesLayer: CALayer, @unchecked Sendable {
       // Pro 10.5 (29 Nov 2026), which made zooming load and the page lag behind.
       for l in lines {
         cg.saveGState()
-        if let m = l.pk.mask {
+        if let m = l.clip {
           cg.addPath(m.cgPath)
           cg.clip()
         }
-        l.stroke.draw(in: cg, dark: paper.dark)
+        if let lines = l.lines {
+          lines.draw(in: cg, colour: UIColor(argb: paper.dark ? DarkInk.onDarkPaper(l.stroke.color) : l.stroke.color).cgColor, px: pixels)
+        } else {
+          l.stroke.draw(in: cg, dark: paper.dark)
+        }
         cg.restoreGState()
       }
     }
@@ -638,7 +651,7 @@ struct NoteCanvas: UIViewRepresentable {
     }
     v.onTouchDown = { [weak c] e in c?.touchDown(e) }
     v.pageHeld = { [weak c] in c?.lasso.holdingPage ?? false }
-    c.load()
+    c.open()
     return v
   }
 
@@ -761,14 +774,52 @@ struct NoteCanvas: UIViewRepresentable {
       items.filter { stroke($0).pen.isHighlighter } + items.filter { !stroke($0).pen.isHighlighter }
     }
 
-    func load() {
+    /// Whether the notebook's writing is in yet (a big notebook opens first and gets it a moment later).
+    private(set) var filled = false
+
+    /// Opens the notebook. A big one is on screen at once, with its paper, and its writing is made
+    /// ready off the main thread: done before it showed, tapping one on an older iPad did nothing for
+    /// about three seconds (the owner's video, 23 Dec 2026). Nothing can be written until it's in.
+    func open() {
+      guard paged, let canvas, let rows = try? parent.db.items(of: parent.notebook.id, kind: 0), rows.count >= InkWork.big else { return load() }
+      canvas.isUserInteractionEnabled = false
+      applyPinchMode()
+      updateContent()
+      applyTool()
+      reportUndo()
+      let layout = self.layout, count = pageCount, between = parent.settings.between, hidden = Self.hiddenSpot
+      let began = CACurrentMediaTime()
+      DispatchQueue.global(qos: .userInitiated).async {
+        let ready = InkWork.ready(rows, hidden: hidden) { y in layout.clip(anchorY: y, count: count, between: between).map { CGRect($0) } }
+        let took = CACurrentMediaTime() - began
+        DispatchQueue.main.async { [weak self] in
+          // Loaded meanwhile for another reason (a page added): it has everything.
+          guard let self, !self.filled else { return }
+          FrameMeter.shared.event("big notebook: \(rows.count) strokes ready in \(Int(took * 1000))ms")
+          self.load(ready)
+        }
+      }
+    }
+
+    /// Reads the notebook in. [made]: strokes made ready already; the rest are made here.
+    func load(_ made: [String: ReadyInk] = [:]) {
       guard let canvas else { return }
+      let began = CACurrentMediaTime()
       loading = true
       // Drawn afresh; the page as it was stays up until the new one is.
       pages?.tiles.reset()
       inkTable = InkTable()
       let rows = (try? parent.db.items(of: parent.notebook.id)) ?? []
-      var inks: [InkStroke] = []
+      var ready = made
+      let layout = self.layout, count = pageCount, between = parent.settings.between, isPaged = paged
+      let clip: @Sendable (Float) -> CGRect? = { y in isPaged ? layout.clip(anchorY: y, count: count, between: between).map { CGRect($0) } : nil }
+      let left = rows.filter { r in
+        guard r.kind == 0 else { return false }
+        guard let had = ready[r.id], had.row == r else { return true }
+        return had.clip != had.shown.stroke.inputs.points.first.flatMap { clip($0.y) }
+      }
+      ready.merge(InkWork.ready(left, hidden: Self.hiddenSpot, clip: clip)) { _, new in new }
+      var inks: [ReadyInk] = []
       shapeZ = 0
       var under = UnderItems()
       var lockedStrokes: [InkStroke] = []
@@ -778,6 +829,11 @@ struct NoteCanvas: UIViewRepresentable {
       var pictureSlots: [Slot<PlacedPicture, PictureRow>] = []
       var fillSlots: [Slot<FillPicture, ItemRow>] = []
       for row in rows {
+        if row.kind == 0 {
+          guard let ink = ready[row.id] else { continue }
+          if ink.shown.stroke.locked { lockedStrokes.append(ink.shown.stroke) } else { inks.append(ink) }
+          continue
+        }
         if let text = TextRow(row) {
           under.texts.append(text)
           continue
@@ -800,23 +856,30 @@ struct NoteCanvas: UIViewRepresentable {
           if let known = had?.pictures.first(where: { $0.row == p }) { pictureSlots.append(.ready(known)) } else { pictureSlots.append(.later(p)) }
           continue
         }
-        guard let ink = InkStroke(row: row) else { continue }
-        if ink.locked { lockedStrokes.append(ink) } else { inks.append(ink) }
       }
       under.setLockedInk(lockedStrokes) { self.mask(for: $0) }
       under.pictures = pictureSlots.compactMap(\.ready)
       under.fills = fillSlots.compactMap(\.ready)
+      let drawn = Self.highlighterFirst(inks) { $0.shown.stroke }
+      for d in drawn { inkTable.byKey[d.key] = d.shown }
+      under.ink = drawn.map(\.shown)
       pages?.pages.under = under
       decodeLater(pictureSlots, fillSlots)
-      let drawn = Self.highlighterFirst(inks) { $0 }.map { (canvasStroke($0), $0) }
-      stored = drawn.map { (StrokeKey($0.0), $0.1) }
-      setDrawing(PKDrawing(strokes: drawn.map(\.0)))
+      stored = drawn.map { ($0.key.stroke, $0.shown.stroke) }
+      // The page has it already, just as the drawing does, so there's nothing to work out from it.
+      canvas.drawing = PKDrawing(strokes: drawn.map(\.pk))
+      ownDrawing = canvas.drawing
       loading = false
-      restack()
+      let waited = !canvas.isUserInteractionEnabled
+      filled = true
+      canvas.isUserInteractionEnabled = true
       applyPinchMode()
       updateContent()
       applyTool()
       reportUndo()
+      // The strip's pages wait for the writing too.
+      if waited { DispatchQueue.main.async { [weak self] in self?.parent.bridge?.strip.redrawAll() } }
+      if inks.count >= InkWork.big { FrameMeter.shared.event("notebook read in: \(inks.count) strokes, main thread \(Int((CACurrentMediaTime() - began) * 1000))ms") }
     }
 
     /// Bumped by each load: decoded pictures from an older one are dropped.
@@ -1496,7 +1559,8 @@ struct NoteCanvas: UIViewRepresentable {
 
     /// The library card's preview: the top of page 1, or the writing last seen on an endless canvas.
     private func saveThumbnail() {
-      guard let canvas, let pages else { return }
+      // Left before its writing was in: the preview it has is right.
+      guard filled, let canvas, let pages else { return }
       let region: CGRect
       if paged {
         region = Thumbnail.previewRegion(CGRect(layout.rect(0)))

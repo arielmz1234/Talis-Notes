@@ -118,14 +118,21 @@ private struct PuffBox: ViewModifier {
       .onAppear {
         guard arrive < 1 else { return }
         if arriving { return comeOut() }
-        guard appearing else { return }
+        // Made while it was arriving but only shown now (a card further down the library, scrolled to
+        // later): the moment has passed, so it's simply there. It stayed invisible, an empty space
+        // among the notebooks (the owner's video, 23 Dec 2026).
+        guard appearing else {
+          arrive = 1
+          return
+        }
         if !reduceMotion { play(0.52, strength: 0.55, vivid: false) }
         withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.26).delay(0.04)) { arrive = 1 }
       }
       // Already on screen when it's marked as arriving (a notebook shown under All notebooks, then
       // its folder opened, is the same card): it arrives again from the mist.
       .onChange(of: appearing) { _, now in
-        guard now, !arriving, !reduceMotion else { return }
+        guard now else { return shown() }
+        guard !arriving, !reduceMotion else { return }
         var t = Transaction()
         t.disablesAnimations = true
         withTransaction(t) { arrive = 0 }
@@ -135,12 +142,19 @@ private struct PuffBox: ViewModifier {
         }
       }
       .onChange(of: arriving) { _, now in
-        guard now else { return }
+        guard now else { return shown() }
         var t = Transaction()
         t.disablesAnimations = true
         withTransaction(t) { arrive = 0 }
         comeOut()
       }
+  }
+
+  /// It has arrived, whatever became of its way in: never left out of sight.
+  private func shown() {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+      if arrive < 1, !appearing, !arriving { arrive = 1 }
+    }
   }
 
   /// The mist gathers where it will be, then it comes out of it. A moment after the folder has opened:

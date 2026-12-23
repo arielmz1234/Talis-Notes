@@ -484,6 +484,7 @@ final class Library {
         try? db.run("UPDATE notebooks SET paper=? WHERE id=?", [.text(CustomPaper.prefix + "seed-paper"), .text(n.id)])
       }
     }
+    if ProcessInfo.processInfo.arguments.contains("-bigNotebook") { seedBig() }
     shelf = .all
     // A PDF of two slides, imported as she would from her files (shows the PDF item and its badge).
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("Lecture slides.pdf")
@@ -507,6 +508,29 @@ final class Library {
       // And a small PowerPoint presentation (testdata/sample-deck, bundled), for the slide viewer.
       if let deck = Self.sampleDeck() { try? await self.importSlides(deck) }
     }
+  }
+
+  /// For a UI test: six pages full of writing, 6000 strokes.
+  private func seedBig() {
+    shelf = .all
+    let n = create(title: "Big one", paper: .style(.GRID), pages: true, landscape: false, cover: Covers.soft[0])
+    try? db.run("UPDATE notebooks SET pages=6 WHERE id=?", [.text(n.id)])
+    let pitch = Pages.portrait.pitch
+    try? db.run("BEGIN", [])
+    for i in 0..<6000 {
+      let page = i / 1000, k = i % 1000
+      let x = 60 + Float(k % 25) * 48, y = Float(page) * pitch + 60 + Float(k / 25) * 44
+      let points = (0..<60).map { j -> InkInput in
+        let t = Float(j) / 59
+        let wave: Float = sin(t * 12 + Float(k)), press: Float = abs(sin(t * 5))
+        return InkInput(x: x + t * 34, y: y + 12 * wave, t: t * 0.35, pressure: 0.3 + 0.4 * press, tilt: 0.4, orientation: 1)
+      }
+      let colour: UInt32 = k % 5 == 0 ? 0xFF1F_4FD8 : 0xFF1C_1B22
+      let s = InkStroke(id: "big-\(i)", z: Int64(i), pen: k % 2 == 0 ? .FOUNTAIN : .FINELINER, color: Int32(bitPattern: colour), size: 2.5, inputs: InkInputs(points: points, tool: .stylus))
+      try? db.put(s.row, in: n.id)
+    }
+    try? db.run("COMMIT", [])
+    reload()
   }
 
   /// For a UI test: the first notebook changed here and on another device that shares the backup.

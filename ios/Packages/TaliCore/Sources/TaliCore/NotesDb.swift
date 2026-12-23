@@ -177,8 +177,12 @@ public final class NotesDb: @unchecked Sendable {
 
   public func items(of notebook: String) throws -> [ItemRow] { try items(of: notebook, in: "main") }
 
-  func items(of notebook: String, in schema: String) throws -> [ItemRow] {
-    try query("SELECT id, z, kind, pen, color, size, payload, l, t, r, b FROM \(schema).items WHERE notebook_id=? ORDER BY z", [.text(notebook)]) { r in
+  /// Only its items of [kind]: 0 writing, 1 shapes, 2 pictures, 3 text, 4 voice memos.
+  public func items(of notebook: String, kind: Int) throws -> [ItemRow] { try items(of: notebook, in: "main", kind: kind) }
+
+  func items(of notebook: String, in schema: String, kind: Int? = nil) throws -> [ItemRow] {
+    let only = kind.map { " AND kind=\($0)" } ?? ""
+    return try query("SELECT id, z, kind, pen, color, size, payload, l, t, r, b FROM \(schema).items WHERE notebook_id=?\(only) ORDER BY z", [.text(notebook)]) { r in
       ItemRow(
         id: r.text(0) ?? "", z: r.int(1), kind: Int(r.int(2)), pen: r.text(3), color: Int32(truncatingIfNeeded: r.int(4)), size: Float(r.double(5)),
         payload: r.blob(6), l: Float(r.double(7)), t: Float(r.double(8)), r: Float(r.double(9)), b: Float(r.double(10)))

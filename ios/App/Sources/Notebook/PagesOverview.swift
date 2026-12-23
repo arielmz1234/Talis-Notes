@@ -15,13 +15,40 @@ final class CanvasBridge {
   let strip = StripPages()
 
   func pageImage(_ i: Int, width: CGFloat) -> UIImage? { coordinator?.pageImage(i, width: width) }
+  /// The same, drawn off the main thread, once the page on screen has been drawn.
+  func pageImageLater(_ i: Int, width: CGFloat) async -> UIImage? { await coordinator?.pageImageLater(i, width: width) }
+}
+
+/// Draws the small pictures of pages, one after another.
+actor PagePictures {
+  static let shared = PagePictures()
+
+  func make(of r: CGRect, width: CGFloat, from page: PagesLayer) -> UIImage? {
+    guard !Task.isCancelled else { return nil }
+    return NoteCanvas.Coordinator.picture(of: r, width: width, from: page)
+  }
 }
 
 extension NoteCanvas.Coordinator {
   /// Page [i] with its paper and writing, [width] points wide.
   func pageImage(_ i: Int, width: CGFloat) -> UIImage? {
-    guard let canvas, let pages else { return nil }
-    let r = CGRect(layout.rect(i))
+    guard let pages else { return nil }
+    return Self.picture(of: CGRect(layout.rect(i)), width: width, from: pages.pages)
+  }
+
+  /// [pageImage] for the strip and the overview's small pages: one at a time in the background, after
+  /// the page on screen, so they never hold up the page or the pen. Nil while the notebook is still
+  /// being read in (they're asked for again then).
+  func pageImageLater(_ i: Int, width: CGFloat) async -> UIImage? {
+    for _ in 0..<60 {
+      guard pages?.tiles.busy == true, !Task.isCancelled else { break }
+      try? await Task.sleep(for: .milliseconds(50))
+    }
+    guard filled, !Task.isCancelled, let page = pages?.pages else { return nil }
+    return await PagePictures.shared.make(of: CGRect(layout.rect(i)), width: width, from: page)
+  }
+
+  nonisolated static func picture(of r: CGRect, width: CGFloat, from page: PagesLayer) -> UIImage {
     let scale = width / r.width
     let size = CGSize(width: width, height: (r.height * scale).rounded())
     return UIGraphicsImageRenderer(size: size).image { ctx in
@@ -31,7 +58,7 @@ extension NoteCanvas.Coordinator {
       cg.translateBy(x: -r.minX, y: -r.minY)
       cg.clip(to: r)
       // The page draws the writing too.
-      pages.pages.paint(in: cg)
+      _ = page.paint(in: cg, scale: scale, pixels: abs(cg.ctm.a))
       cg.restoreGState()
     }
   }
@@ -771,7 +798,7 @@ private struct PageTile: View {
     .accessibilityAction { action() }
     .accessibilityLabel(picking ? L("pick_page_n", number) : L("look_at_page_n", number))
     .accessibilityAddTraits(picked ? .isSelected : [])
-    .task(id: version) { if makesPicture, let made = bridge.pageImage(index, width: 240) { onPicture(made) } }
+    .task(id: version) { if makesPicture, let made = await bridge.pageImageLater(index, width: 240), !Task.isCancelled { onPicture(made) } }
   }
 }
 

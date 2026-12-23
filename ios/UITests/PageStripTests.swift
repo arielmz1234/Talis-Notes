@@ -282,6 +282,30 @@ final class PageStripTests: ShotCase {
     XCTAssertTrue(pages(app, 3), "a full pull adds a page")
   }
 
+  /// A notebook with 6000 strokes: on screen at once with its writing soon after, and dark paper takes
+  /// the writing with it. How long each took is in the log (FrameMeter).
+  func testBigNotebook() {
+    continueAfterFailure = true
+    XCUIDevice.shared.orientation = isPad ? .landscapeLeft : .portrait
+    let app = launch(["-bigNotebook"])
+    XCTAssertTrue(any(app, "notebook-Big one").waitForExistence(timeout: 60))
+    burst("bg1-open", after: 0.1, 8) { any(app, "notebook-Big one").tap() }
+    settle()
+    settle()
+    if app.buttons["write"].exists { app.buttons["write"].firstMatch.tap() }
+    settle()
+    shot("bg2-opened")
+    app.buttons["more"].firstMatch.tap()
+    settle()
+    burst("bg3-dark", after: 0.1, 8) { app.buttons["Dark paper"].firstMatch.tap() }
+    settle()
+    shot("bg4-dark")
+    app.buttons["Dark paper"].firstMatch.tap()
+    settle()
+    settle()
+    shot("bg5-light")
+  }
+
   func testGroup() {
     continueAfterFailure = true
     XCUIDevice.shared.orientation = isPad ? .landscapeLeft : .portrait
