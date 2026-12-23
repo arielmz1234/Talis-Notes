@@ -31,7 +31,10 @@ for run in "$@"; do
   # App Store screenshots get Apple's tidy status bar (9:41, full battery and signal).
   [ "$STORE" = 1 ] && xcrun simctl status_bar "$dev" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
   only=""
-  [ "$5" = all ] || for c in $(echo "$5" | tr ',' ' '); do only="$only -only-testing:TalisNotesUITests/$c"; done
+  [ "$5" = all ] || for c in $(echo "$5" | tr ',' ' '); do
+    # "App/ErasePatchTests": one of the app's own tests (AppTests/), not a UI test.
+    case "$c" in App/*) only="$only -only-testing:TalisNotesTests/${c#App/}";; *) only="$only -only-testing:TalisNotesUITests/$c";; esac
+  done
   lang=$4; [ "$lang" = - ] && lang=""
   echo "== $2 ($1, $5)"
   # A test that hangs is stopped after 7 minutes, so the run still leaves its log and shots.
