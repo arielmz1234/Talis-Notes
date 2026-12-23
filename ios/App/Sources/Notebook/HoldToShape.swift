@@ -221,8 +221,11 @@ extension NoteCanvas.Coordinator {
   }
 
   /// A hold that does something else (picks up, offers Paste) took the touch: nothing it wrote is
-  /// kept (`sync` drops everything begun since [began] until the next touch).
+  /// kept (see OwnInk's `hand`), and hold-to-shape stops following it: resting before letting go of what
+  /// was carried left a straight line from where it was picked up.
   func dropTouchInk(began: Date) {
+    stopHoldTimer()
+    hold.points = []
     dropInk(since: began.addingTimeInterval(-0.05))
     clearLive()
   }
