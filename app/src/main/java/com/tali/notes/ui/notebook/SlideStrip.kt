@@ -76,8 +76,10 @@ import com.tali.notes.theme.Tali
 import com.tali.notes.ui.components.EaseOutStrong
 import com.tali.notes.ui.components.cloudSurface
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.DropdownMenu
@@ -253,6 +255,16 @@ fun SlideStrip(
   }
 }
 
+/** How far the strip scrolls (px, down is more) to show a page at [top], [size] tall, with some of its neighbour, between [from] and [to]. */
+internal fun stripFollow(top: Float, size: Float, from: Float, to: Float): Float {
+  val room = (size * 0.4f).coerceAtMost((to - from - size) / 2).coerceAtLeast(0f)
+  return when {
+    top - room < from -> top - room - from
+    top + size + room > to -> top + size + room - to
+    else -> 0f
+  }
+}
+
 /** What the page strip can do to a page (0 is the first); [onMove] takes the pages' new order and what to say. */
 class StripActions(
   val onAddAfter: (Int) -> Unit,
@@ -311,9 +323,17 @@ private fun StripPages(vm: NotebookViewModel, doc: Document, count: Int, current
   val tall by remember { androidx.compose.runtime.derivedStateOf { list.layoutInfo.viewportSize.height } }
   LaunchedEffect(current, tall) {
     if (held != null) return@LaunchedEffect
-    val visible = list.layoutInfo.visibleItemsInfo
-    val fully = visible.filter { it.offset >= 0 && it.offset + it.size <= list.layoutInfo.viewportEndOffset }.map { it.index }
-    if (current !in fully) list.animateScrollToItem((current - 1).coerceAtLeast(0))
+    // Only as far as it takes to show it with some of its neighbour: bringing the page before it to the
+    // top jumped by most of the strip each time the notebook reached the next page (the owner, 23 Dec 2026).
+    val info = list.layoutInfo
+    val any = info.visibleItemsInfo.firstOrNull { it.key is Long } ?: return@LaunchedEffect
+    val step = any.size + info.mainAxisItemSpacing
+    val move = stripFollow((any.offset + (current - any.index) * step).toFloat(), any.size.toFloat(), info.viewportStartOffset.toFloat(), info.viewportEndOffset.toFloat())
+    if (move == 0f) return@LaunchedEffect
+    // Far away, it starts from close by instead of running past every page between.
+    val far = 2f * info.viewportSize.height
+    if (kotlin.math.abs(move) > far) list.scrollBy(move - far * kotlin.math.sign(move))
+    list.animateScrollBy(move.coerceIn(-far, far), tween(320, easing = EaseOutStrong))
   }
   fun info(s: Slot) = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == s.key }
   fun lift(s: Slot): Float {
@@ -434,6 +454,17 @@ private fun StripPages(vm: NotebookViewModel, doc: Document, count: Int, current
     }
   }
 
+  // Pages glide to new places only while they're really changing places. Left on, the strip following
+  // the notebook ended with its pages dropping back and gliding up a second time (the owner's
+  // tablet, 23 Dec 2026).
+  val order = slots.map { it.key }
+  var settled by remember { mutableStateOf(order) }
+  LaunchedEffect(order) {
+    kotlinx.coroutines.delay(600)
+    settled = order
+  }
+  val place = if (held != null || order != settled) androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f, visibilityThreshold = androidx.compose.ui.unit.IntOffset(1, 1)) else null
+
   val hold = remember { LibraryHold() }
   hold.haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
   val listAt = remember { arrayOfNulls<LayoutCoordinates>(1) }
@@ -484,7 +515,7 @@ private fun StripPages(vm: NotebookViewModel, doc: Document, count: Int, current
             } else if (!landing) top = y - grab
           },
           onDrop = { drop() },
-          modifier = if (carried) Modifier.zIndex(2f).graphicsLayer { translationY = lift(s) } else Modifier.animateItem(fadeInSpec = tween(220), fadeOutSpec = tween(150), placementSpec = androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f, visibilityThreshold = androidx.compose.ui.unit.IntOffset(1, 1))),
+          modifier = if (carried) Modifier.zIndex(2f).graphicsLayer { translationY = lift(s) } else Modifier.animateItem(fadeInSpec = tween(220), fadeOutSpec = tween(150), placementSpec = place),
         ) {
           if (held == null) {
             outlined = null
@@ -494,7 +525,7 @@ private fun StripPages(vm: NotebookViewModel, doc: Document, count: Int, current
       }
       // At the end, a page with a plus: a new page there.
       if (actions != null) item(key = "add") {
-        StripAdd(aspect, Modifier.animateItem()) { if (held == null) add(slots.lastIndex) }
+        StripAdd(aspect, Modifier.animateItem(placementSpec = place)) { if (held == null) add(slots.lastIndex) }
       }
     }
   }
