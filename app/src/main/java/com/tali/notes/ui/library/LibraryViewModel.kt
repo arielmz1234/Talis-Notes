@@ -70,7 +70,13 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
 
   val trash: StateFlow<List<NotebookMeta>> = repo.trash
 
-  val notebooks: StateFlow<List<NotebookMeta>> =
+  /**
+   * The notebooks of [place] (as [selectedFolder]) that match [query]. A list says what it's of: it can
+   * reach the screen a frame after the folder she tapped does, and must not be taken for that folder's.
+   */
+  data class Listed(val place: String?, val query: String, val notebooks: List<NotebookMeta>)
+
+  val notebooks: StateFlow<Listed> =
     combine(repo.notebooks, repo.trash, query, selectedFolder, settings) { list, trash, q, folder, s ->
         // Recently deleted stays in the order things were deleted; the rest follow her sort.
         val source =
@@ -80,9 +86,9 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
             STARRED -> sortNotebooks(list.filter { it.id in s.starredNotebooks }, s.librarySort, s.librarySortReversed, s.recentNotebooks)
             else -> sortNotebooks(list.filter { folder == null || it.folderId == folder }, s.librarySort, s.librarySortReversed, s.recentNotebooks)
           }
-        source.filter { q.isBlank() || it.title.contains(q.trim(), ignoreCase = true) }
+        Listed(folder, q, source.filter { q.isBlank() || it.title.contains(q.trim(), ignoreCase = true) })
       }
-      .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+      .stateIn(viewModelScope, SharingStarted.Eagerly, Listed(null, "", emptyList()))
 
   fun thumbnailFile(id: String) = repo.thumbnailFile(id)
 

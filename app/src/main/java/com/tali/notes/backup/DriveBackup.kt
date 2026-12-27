@@ -588,10 +588,39 @@ object DriveBackup {
 
   /**
    * True while another device's changes are being merged in: the library holds what it shows, so a
-   * deleted notebook doesn't vanish before the library knows to puff it away. Set before the first
-   * merge, cleared after [synced] (so the message, the mist and the list change land together).
+   * deleted notebook doesn't vanish before the library knows to puff it away. Set for each merge
+   * ([mergeIn]), cleared after [synced] (so the message, the mist and the list change land together).
    */
   val merging = MutableStateFlow(false)
+
+  private var lapse: kotlinx.coroutines.Job? = null
+
+  /**
+   * Downloads file [id], then merges it in with the library held. Only the merge holds it, never the
+   * download: a slow one kept the library from showing anything new for minutes, her own changes
+   * included (Tali, 27 Dec 2026). The hold stays for the next file, so quick ones land together, and
+   * lapses by itself after [HOLD_MS] if that one is slow to come. Null when [wanted] says no once the
+   * file is here (its notebook was opened meanwhile).
+   */
+  private suspend fun mergeIn(context: Context, token: String, id: String, wanted: () -> Boolean = { true }): NotesRepository.MergeResult? {
+    val file = File.createTempFile("drive-in-", ".zip", context.cacheDir)
+    try {
+      download(token, id) { input -> file.outputStream().use { input.copyTo(it) } }
+      if (!wanted()) return null
+      lapse?.cancel()
+      merging.value = true
+      try {
+        return file.inputStream().use { BackupArchive.restore(context, it) }
+      } finally {
+        lapse = timers.launch {
+          kotlinx.coroutines.delay(HOLD_MS)
+          merging.value = false
+        }
+      }
+    } finally {
+      file.delete()
+    }
+  }
 
   private fun report(news: NotesRepository.MergeResult) {
     if (news.updated + news.trashed.size + news.restored.size + news.goneFolders.size + news.foldersChanged.size > 0) synced.value = news
@@ -616,10 +645,12 @@ object DriveBackup {
       waiting += id
       return null
     }
-    merging.value = true
     val result =
       try {
-        download(token, r.id) { BackupArchive.restore(context, it) }
+        mergeIn(context, token, r.id, wanted = { id != openNotebook }) ?: run {
+          waiting += id
+          return null
+        }
       } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
       } catch (e: Throwable) {
@@ -652,10 +683,9 @@ object DriveBackup {
     val s = remote.firstOrNull { it.kind == SETTINGS } ?: return null
     val at = s.updated ?: return null
     if (s.device == null || s.device == deviceId(context) || at <= prefs(context).getLong("settings_seen", 0L)) return null
-    merging.value = true
     val r =
       try {
-        download(token, s.id) { BackupArchive.restore(context, it) }
+        mergeIn(context, token, s.id) ?: return null
       } catch (e: BackupArchive.NewerBackup) {
         throw e
       } catch (e: BackupArchive.InvalidBackup) {
@@ -722,6 +752,8 @@ object DriveBackup {
   private const val QUICK_S = 3L
   /** After closing a notebook, or leaving the app. */
   const val CLOSED_S = 1L
+  /** How long the library waits, held, for the next of another device's files after one was merged in. */
+  private const val HOLD_MS = 2_000L
   /** While writing in a notebook that stays open: once she has stopped for this long. */
   private const val WRITING_MS = 30_000L
   /** While the app is on screen: how often it looks for what another device sent. */

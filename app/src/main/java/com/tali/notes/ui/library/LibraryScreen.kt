@@ -193,7 +193,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   val vm: LibraryViewModel = viewModel { LibraryViewModel(app) }
   val adding by vm.adding.collectAsState()
   val c = Tali.colors
-  val liveNotebooks by vm.notebooks.collectAsState()
+  val listed by vm.notebooks.collectAsState()
   val all by vm.allNotebooks.collectAsState()
   val trash by vm.trash.collectAsState()
   var trashAction by remember { mutableStateOf<NotebookMeta?>(null) }
@@ -208,7 +208,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
   val query by vm.query.collectAsState()
   // While another device's changes are merged in, the library holds still; then it all lands at once.
   val merging by com.tali.notes.backup.DriveBackup.merging.collectAsState()
-  val notebooks = seenNotebooks.show(liveNotebooks, ghosts, merging, selected to query) { it.id }
+  val notebooks = seenNotebooks.show(listed.notebooks, ghosts, merging, listed.place to listed.query) { it.id }
   val folders = seenFolders.show(liveFolders, ghosts, merging, Unit) { it.id }
   val settings by vm.settings.collectAsState()
   var creating by remember { mutableStateOf(false) }
@@ -2359,10 +2359,11 @@ private fun Modifier.collapsing(on: Boolean, header: CollapsingHeader, skyTop: (
  * The last few lists the library showed, so something that has just left (another device deleted it)
  * can be shown a moment longer in its old place while it puffs away.
  */
-private class SeenLists<T> {
+internal class SeenLists<T> {
   private val recent = ArrayDeque<List<T>>()
   private var held: List<T>? = null
-  private var heldKey: Any? = null
+  /** What the lists in [recent] and [held] are of. */
+  private var shownKey: Any? = null
   private var pending: Set<String> = emptySet()
   private var arrivals: Set<String> = emptySet()
   private var arrivedAt = 0L
@@ -2375,10 +2376,20 @@ private class SeenLists<T> {
    * so nothing vanishes before the library knows why. When the merge is done, what left this view
    * (deleted or moved away elsewhere) stays in place until [takeDepartures] hands it to the screen's
    * mist, and what came in (added, moved here, brought back) [arrived], all in the same frame.
+   *
+   * [key] is what [live] is a list of (a folder, a search), never what she has just tapped: that can
+   * be a frame ahead of the list. Taken for the new folder's, the old folder's list was held under
+   * its heading for as long as the merge went on (Tali, 27 Dec 2026).
    */
   fun show(live: List<T>, ghosts: Set<String>, hold: Boolean, key: Any?, id: (T) -> String): List<T> {
-    if (hold && held == null) { held = recent.lastOrNull() ?: live; heldKey = key }
-    if (held != null && key != heldKey) held = null // she went elsewhere meanwhile: nothing to show there
+    // She went elsewhere: what the last place showed has nothing to do with this one.
+    if (key != shownKey) {
+      shownKey = key
+      recent.clear()
+      held = null
+      pending = emptySet()
+    }
+    if (hold && held == null) held = recent.lastOrNull() ?: live
     held?.let { before ->
       if (hold) return withGhosts(before, ghosts, id, record = false)
       val was = before.map(id).toSet()
