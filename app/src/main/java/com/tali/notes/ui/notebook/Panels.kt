@@ -1,6 +1,9 @@
 package com.tali.notes.ui.notebook
 
 import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineStart
 import androidx.compose.runtime.rememberCoroutineScope
@@ -117,7 +120,18 @@ import androidx.compose.ui.graphics.PathEffect
 @Composable
 private fun PanelColumn(width: Int, content: @Composable () -> Unit) {
   // Never taller than the space under the toolbar, so the whole panel stays on screen.
-  val maxHeight = (LocalConfiguration.current.screenHeightDp - 190).coerceIn(280, 640)
+  val fullHeight = (LocalConfiguration.current.screenHeightDp - 190).coerceIn(280, 640)
+  // With the keyboard up (a colour's code being typed), it ends above the keyboard; on a phone on its
+  // side there's hardly room left there, so the panel goes up over the toolbar ([LocalPanelLift]).
+  val density = androidx.compose.ui.platform.LocalDensity.current
+  val window = androidx.compose.ui.platform.LocalView.current.rootView
+  val ime = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(density)
+  var top by remember { mutableStateOf(0f) }
+  val room = with(density) { (window.height - ime - top).toDp().value } - 24f
+  val maxHeight = if (ime == 0) fullHeight else room.toInt().coerceIn(PANEL_LEAST, fullHeight)
+  val lift = LocalPanelLift.current
+  androidx.compose.runtime.SideEffect { lift.floatValue = if (ime == 0) 0f else (PANEL_LEAST - room).coerceAtLeast(0f) }
+  androidx.compose.runtime.DisposableEffect(lift) { onDispose { lift.floatValue = 0f } }
   val scroll = rememberScrollState()
   val c = Tali.colors
   // When there's more below, the first couple of times a panel opens (each time the app starts) it
@@ -131,7 +145,7 @@ private fun PanelColumn(width: Int, content: @Composable () -> Unit) {
       scroll.animateScrollTo(0, spring(dampingRatio = 0.8f, stiffness = 320f))
     }
   }
-  Box(Modifier.width(width.dp).heightIn(max = maxHeight.dp)) {
+  Box(Modifier.width(width.dp).onGloballyPositioned { top = it.positionInWindow().y + with(density) { lift.floatValue.dp.toPx() } }.heightIn(max = maxHeight.dp)) {
     Column(Modifier.verticalScroll(scroll)) { content() }
     // A soft fade at the bottom while there's more to scroll to.
     val more by androidx.compose.animation.core.animateFloatAsState(if (scroll.canScrollForward) 1f else 0f, tween(180), label = "panelMore")
@@ -144,6 +158,12 @@ private fun PanelColumn(width: Int, content: @Composable () -> Unit) {
     }
   }
 }
+
+/** The least of a panel that shows above the keyboard, dp: the colour's code with room round it. */
+private const val PANEL_LEAST = 76
+
+/** How far up (dp) the open panel goes to stay clear of the keyboard; the notebook moves its card by it. */
+internal val LocalPanelLift = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableFloatState> { androidx.compose.runtime.mutableFloatStateOf(0f) }
 
 /** How many times a panel has peeked to show it scrolls, since the app started. */
 private var panelPeeks = 0

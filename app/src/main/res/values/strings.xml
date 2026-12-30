@@ -75,6 +75,7 @@
     <string name="close">Close</string>
     <string name="cloudy">Cloudy</string>
     <string name="colour">Colour</string>
+    <string name="colour_code">Colour code</string>
     <string name="colours">Colours</string>
     <string name="copied_hold_anywhere_to_paste_it">Copied — hold anywhere to paste it</string>
     <string name="copied_hold_on_the_page_to">Copied — hold on the page to paste it, or paste it in another app</string>

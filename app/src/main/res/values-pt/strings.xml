@@ -75,6 +75,7 @@
     <string name="close">Fechar</string>
     <string name="cloudy">Nuvens</string>
     <string name="colour">Cor</string>
+    <string name="colour_code">Código da cor</string>
     <string name="colours">Cores</string>
     <string name="copied_hold_anywhere_to_paste_it">Copiado: toque e segure em qualquer lugar para colar</string>
     <string name="copied_hold_on_the_page_to">Copiado: toque e segure na página para colar, ou cole em outro app</string>

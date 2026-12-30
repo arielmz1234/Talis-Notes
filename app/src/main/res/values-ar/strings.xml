@@ -75,6 +75,7 @@
     <string name="close">إغلاق</string>
     <string name="cloudy">غيوم</string>
     <string name="colour">اللون</string>
+    <string name="colour_code">رمز اللون</string>
     <string name="colours">الألوان</string>
     <string name="copied_hold_anywhere_to_paste_it">تم النسخ — اضغط مطولًا في أي مكان للصق</string>
     <string name="copied_hold_on_the_page_to">تم النسخ — اضغط مطولًا على الصفحة للصق، أو الصقه في تطبيق آخر</string>

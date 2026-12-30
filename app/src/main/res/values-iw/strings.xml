@@ -76,6 +76,7 @@
     <string name="close">סגירה</string>
     <string name="cloudy">עננים</string>
     <string name="colour">צבע</string>
+    <string name="colour_code">קוד הצבע</string>
     <string name="colours">צבעים</string>
     <string name="copied_hold_anywhere_to_paste_it">הועתק — לוחצים לחיצה ארוכה בכל מקום כדי להדביק</string>
     <string name="copied_hold_on_the_page_to">הועתק — לוחצים לחיצה ארוכה על העמוד כדי להדביק, או מדביקים באפליקציה אחרת</string>

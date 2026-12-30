@@ -75,6 +75,7 @@
     <string name="close">Fermer</string>
     <string name="cloudy">Nuages</string>
     <string name="colour">Couleur</string>
+    <string name="colour_code">Code de la couleur</string>
     <string name="colours">Couleurs</string>
     <string name="copied_hold_anywhere_to_paste_it">Copié : maintenez n\'importe où pour coller</string>
     <string name="copied_hold_on_the_page_to">Copié : maintenez sur la page pour coller, ou collez dans une autre appli</string>

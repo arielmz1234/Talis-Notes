@@ -188,6 +188,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material.icons.outlined.FlipToFront
 import androidx.compose.material.icons.outlined.FlipToBack
 import androidx.compose.ui.graphics.graphicsLayer
@@ -704,7 +705,10 @@ private fun NotebookContent(vm: NotebookViewModel, onBack: () -> Unit, onSwitch:
             val shown = last[0]
             Column {
               Spacer(Modifier.height(10.dp))
-              Panel {
+              val lift = LocalPanelLift.current
+              // Lifted, it keeps its own height: the keyboard leaves next to none where it hangs.
+              val lifted = if (lift.floatValue > 0f) Modifier.wrapContentHeight(Alignment.Top, unbounded = true) else Modifier
+              Panel(lifted.offset { androidx.compose.ui.unit.IntOffset(0, -lift.floatValue.dp.roundToPx()) }) {
                 when (shown) {
                   PanelKind.PEN -> PenPanel(settings, vm)
                   PanelKind.ERASER -> EraserPanel(settings, vm)
