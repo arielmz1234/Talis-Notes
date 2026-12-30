@@ -308,6 +308,7 @@ struct ColourPicker: View {
         .layoutPriority(1)
         .accessibilityIdentifier("save-colour")
       }
+      .modifier(WholeWhileTyping(id: "colour-code-row"))
     }
     // Another colour picked beside it (the palette, another pen): it shows that one.
     .onChange(of: initial) { _, colour in
@@ -326,6 +327,8 @@ struct ColourCodeField: View {
   var typing: FocusState<Bool>.Binding
   var onColour: (UInt32) -> Void
   @State private var text = ""
+  @State private var bottom: CGFloat = 0
+  @Environment(\.typedInPanel) private var typedIn
   @Environment(\.tali) private var c
 
   var body: some View {
@@ -357,7 +360,9 @@ struct ColourCodeField: View {
     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(c.accent, lineWidth: 1.5).opacity(typing.wrappedValue ? 1 : 0))
     .contentShape(Rectangle())
     .onTapGesture { if !typing.wrappedValue { typing.wrappedValue = true } }
-    .background(ClearOfKeyboard(on: typing.wrappedValue))
+    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(PanelSpace.name)).maxY } action: { bottom = $0 }
+    .onChange(of: typing.wrappedValue ? bottom : nil) { _, now in typedIn(now) }
+    .onDisappear { typedIn(nil) }
     .onChange(of: colour, initial: true) { _, now in if !typing.wrappedValue { text = ColourCode.of(now) } }
     .onChange(of: typing.wrappedValue) { _, on in if !on { text = ColourCode.of(colour) } }
     .onChange(of: text) { _, now in
@@ -378,74 +383,41 @@ struct ColourCodeField: View {
 }
 
 extension EnvironmentValues {
-  /// Moves the panel this is in up by so much more (its own points) to stay clear of the keyboard; nil
-  /// puts it back.
-  @Entry var liftPanel: (CGFloat?) -> Void = { _ in }
+  /// Tells the panel how far down it (its own points) the bottom of what's being typed in is; nil: nothing is.
+  @Entry var typedInPanel: (CGFloat?) -> Void = { _ in }
 }
 
-/// Behind a field in a tool's panel: while it's typed in ([on]), the panel goes up as far as the
-/// keyboard covers the field, and comes back after.
-private struct ClearOfKeyboard: UIViewRepresentable {
-  var on: Bool
-  @Environment(\.liftPanel) private var lift
+/// Behind a tool's panel, where it lies when it isn't moved up: says how far down the panel the
+/// keyboard starts, or nil while there's none (a small floating one is moved out of the way by hand).
+struct KeyboardTop: UIViewRepresentable {
+  var changed: (CGFloat?) -> Void
 
   func makeUIView(context: Context) -> Probe { Probe() }
 
-  func updateUIView(_ v: Probe, context: Context) {
-    v.lift = lift
-    if v.on != on { v.on = on }
-  }
+  func updateUIView(_ v: Probe, context: Context) { v.changed = changed }
 
   final class Probe: UIView {
-    /// Room left between the field and the keyboard.
-    private static let gap: CGFloat = 20
-    var lift: (CGFloat?) -> Void = { _ in }
-    var on = false {
-      didSet { if !on { hidden() } }
-    }
-    private var keyboard: CGRect?
-    private var liftedAt: CFTimeInterval = 0
-    private var ticket = 0
+    var changed: (CGFloat?) -> Void = { _ in }
 
     override init(frame: CGRect) {
       super.init(frame: frame)
       isUserInteractionEnabled = false
       let centre = NotificationCenter.default
-      centre.addObserver(self, selector: #selector(moved(_:)), name: UIResponder.keyboardWillShowNotification, object: nil)
-      centre.addObserver(self, selector: #selector(moved(_:)), name: UIResponder.keyboardDidChangeFrameNotification, object: nil)
+      for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardDidShowNotification, UIResponder.keyboardDidChangeFrameNotification] {
+        centre.addObserver(self, selector: #selector(moved(_:)), name: name, object: nil)
+      }
       centre.addObserver(self, selector: #selector(hidden), name: UIResponder.keyboardWillHideNotification, object: nil)
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
-    @objc private func hidden() {
-      keyboard = nil
-      ticket += 1
-      let mine = ticket
-      // After this pass of layout: the panel's own state changes with it.
-      DispatchQueue.main.async { [weak self] in if let self, self.ticket == mine { self.lift(nil) } }
-    }
+    @objc private func hidden() { changed(nil) }
 
     @objc private func moved(_ note: Notification) {
-      keyboard = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue
-      ticket += 1
-      let mine = ticket
-      // iOS tells of one keyboard several times over: measured again only once the panel has stopped
-      // where the last one sent it.
-      DispatchQueue.main.asyncAfter(deadline: .now() + max(0, liftedAt + 0.4 - CACurrentMediaTime())) { [weak self] in
-        if let self, self.ticket == mine { self.clear() }
-      }
-    }
-
-    private func clear() {
-      guard on, let window, let keyboard else { return }
-      let frame = window.convert(keyboard, from: window.screen.coordinateSpace)
-      // A small floating keyboard is moved out of the way by hand.
-      guard frame.maxY >= window.bounds.maxY - 1, frame.width >= window.bounds.width * 0.6 else { return }
-      let covered = bounds.maxY + Self.gap - convert(frame, from: nil).minY
-      guard covered > 0.5 else { return }
-      liftedAt = CACurrentMediaTime()
-      lift(covered)
+      guard let window, let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
+      let frame = window.convert(end, from: window.screen.coordinateSpace)
+      let docked = frame.maxY >= window.bounds.maxY - 1 && frame.width >= window.bounds.width * 0.6 && frame.minY < window.bounds.maxY
+      changed(docked ? convert(frame, from: nil).minY : nil)
     }
   }
 }

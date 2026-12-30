@@ -1,5 +1,18 @@
 # Progress
 
+## 30 Dec 2026: a colour's code, and an eraser that puts itself away (not yet in a release)
+
+What it does is item 170 in [`../CLAUDE.md`](../CLAUDE.md). How:
+
+- **The code** (`ColourCodeField` in `PenColours.swift`): the notebook ignores the keyboard while the pen panel is open and no
+  card is; the panel goes up by itself instead (`ToolPanel.lift`, worked out from where the field and the keyboard are). With the keyboard taking its room,
+  `ViewThatFits` made the panel anew and the field lost the keyboard.
+- **Switch back after erasing**: the rules are `EraserReturn` (TaliCore, times come in, so they're tested without waiting);
+  `SwitchBack` keeps the time; the canvas only says when the eraser lands and lifts (`onErase`).
+- **Tests**: `AppTests/PencilSettingsTests` opens a real notebook and hands the canvas each `UIPencilPreferredAction`, from every
+  tool, with the Pencil on the page, a menu open and view only. A simulator has no Pencil, so the double-tap and squeeze
+  themselves are only tried on a real iPad. `NewCardsTests/testWhatsNew` (`-whatsNew` shows the card), `PenTests/testColourCode`.
+
 ## 23 Dec 2026, night: big notebooks are quicker to work in (2.1.9)
 
 The owner on the older iPad (iPad Pro 10.5, iPadOS 17.7), in a notebook with thousands of strokes: deleting lagged, fast

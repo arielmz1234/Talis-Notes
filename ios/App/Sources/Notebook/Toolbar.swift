@@ -590,16 +590,31 @@ struct ToolPanel<Content: View>: View {
   var width: CGFloat
   @ViewBuilder var content: Content
   @Environment(\.tali) private var c
-  /// How far up it is, clear of the keyboard, while something in it is typed in.
-  @State private var lift: CGFloat = 0
+  /// The bottom of what's being typed in, and where the keyboard starts, both down the panel as it lies
+  /// when it isn't moved up.
+  @State private var typedIn: CGFloat?
+  @State private var keyboardTop: CGFloat?
+  @State private var contentHeight: CGFloat = .infinity
+
+  /// How far up it goes to keep what's typed in clear of the keyboard.
+  private var lift: CGFloat {
+    guard let typedIn, let keyboardTop else { return 0 }
+    return max(0, typedIn + 20 - keyboardTop)
+  }
 
   var body: some View {
     ViewThatFits(in: .vertical) {
       column
       ScrollViewReader { proxy in
-        ScrollView { column.padding(.bottom, 20) }
+        ScrollView {
+          column.padding(.bottom, 20)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+        }
           .scrollIndicators(.hidden)
+          // Never taller than what's in it.
+          .frame(maxHeight: contentHeight)
           .environment(\.showInPanel) { id in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .bottom) } }
+          .environment(\.keepInPanel) { id in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id) } }
           .modifier(PanelEdge(belly: c.cloudBelly))
       }
     }
@@ -609,8 +624,11 @@ struct ToolPanel<Content: View>: View {
     .cloudSurface(radius: 22, crown: .none, shadowDepth: 10, card: true)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("tool-panel")
-    .environment(\.liftPanel) { more in withAnimation(Ease.outStrong(duration: 0.25)) { lift = more.map { max(0, lift + $0) } ?? 0 } }
+    .environment(\.typedInPanel) { typedIn = $0 }
+    .coordinateSpace(.named(PanelSpace.name))
     .offset(y: -lift)
+    .animation(Ease.outStrong(duration: 0.25), value: lift)
+    .background(KeyboardTop { keyboardTop = $0 })
   }
 
   private var column: some View { VStack(alignment: .leading, spacing: 0) { content } }
@@ -619,6 +637,31 @@ struct ToolPanel<Content: View>: View {
 extension EnvironmentValues {
   /// Scrolls a panel that doesn't fit so the part with this id shows.
   @Entry var showInPanel: (String) -> Void = { _ in }
+  /// Scrolls it only as far as the part with this id needs to show whole.
+  @Entry var keepInPanel: (String) -> Void = { _ in }
+}
+
+/// A tool's panel as the place things in it are measured in.
+enum PanelSpace { static let name = "panel" }
+
+/// A row with a field in it: as the keyboard comes and goes, SwiftUI scrolls the panel just enough for the
+/// field's letters, which cut the row in half; this brings all of it back in.
+struct WholeWhileTyping: ViewModifier {
+  var id: String
+  @Environment(\.keepInPanel) private var keep
+
+  func body(content: Content) -> some View {
+    content.id(id)
+      .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in again() }
+      .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in again() }
+  }
+
+  private func again() {
+    Task {
+      try? await Task.sleep(for: .milliseconds(60))
+      keep(id)
+    }
+  }
 }
 
 /// Something added to a panel after it opened (the colour picker) comes into view by itself:

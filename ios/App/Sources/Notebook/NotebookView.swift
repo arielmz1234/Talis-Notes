@@ -576,7 +576,7 @@ struct NotebookView: View {
         }
       }
     }
-    // A colour's code being typed: its panel goes up by itself (`ClearOfKeyboard`). The keyboard taking
+    // A colour's code being typed: its panel goes up by itself (`ToolPanel.lift`). The keyboard taking
     // its room instead made the panel anew, and it lost the keyboard. Cards with a name to type still
     // make room for it.
     .ignoresSafeArea(panel == .pen && !cardOpen ? .keyboard : [], edges: .bottom)
