@@ -76,28 +76,6 @@ final class NewCardsTests: ShotCase {
     settle()
     XCTAssertEqual(toggle.value as? String, "1", "a tap turns it on")
     shot("whats-new-on")
-    // TEMP: what each kind of tap does.
-    if toggle.value as? String != "1" {
-      print("WNDIAG row", toggle.frame, "inside", toggle.switches.allElementsBoundByIndex.map(\.frame), "hittable", toggle.isHittable)
-      print("WNDIAG later", toggle.value as? String ?? "nil")
-      let ways: [(String, () -> Void)] = [
-        ("tap", { toggle.tap() }),
-        ("inner", { let i = toggle.switches.firstMatch; if i.exists { i.tap() } }),
-        ("press", { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).press(forDuration: 0.25) }),
-        ("slide", {
-          let a = toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)), b = toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5))
-          a.press(forDuration: 0.1, thenDragTo: b)
-        }),
-      ]
-      for (name, act) in ways {
-        let before = toggle.value as? String ?? "nil"
-        act()
-        Thread.sleep(forTimeInterval: 2)
-        print("WNDIAG", name, before, "->", toggle.value as? String ?? "nil")
-        shot("whats-new-diag-\(name)")
-        if toggle.value as? String == "1" { break }
-      }
-    }
     app.buttons["whats-new-done"].firstMatch.tap()
     settle()
     app.buttons["add"].firstMatch.tap()

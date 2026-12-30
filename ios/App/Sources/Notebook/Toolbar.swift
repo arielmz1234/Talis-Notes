@@ -594,7 +594,6 @@ struct ToolPanel<Content: View>: View {
   /// when it isn't moved up.
   @State private var typedIn: CGFloat?
   @State private var keyboardTop: CGFloat?
-  @State private var contentHeight: CGFloat = .infinity
 
   /// How far up it goes to keep what's typed in clear of the keyboard.
   private var lift: CGFloat {
@@ -606,15 +605,9 @@ struct ToolPanel<Content: View>: View {
     ViewThatFits(in: .vertical) {
       column
       ScrollViewReader { proxy in
-        ScrollView {
-          column.padding(.bottom, 20)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
-        }
+        ScrollView { column.padding(.bottom, 20) }
           .scrollIndicators(.hidden)
-          // Never taller than what's in it.
-          .frame(maxHeight: contentHeight)
           .environment(\.showInPanel) { id in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .bottom) } }
-          .environment(\.keepInPanel) { id in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id) } }
           .modifier(PanelEdge(belly: c.cloudBelly))
       }
     }
@@ -637,29 +630,73 @@ struct ToolPanel<Content: View>: View {
 extension EnvironmentValues {
   /// Scrolls a panel that doesn't fit so the part with this id shows.
   @Entry var showInPanel: (String) -> Void = { _ in }
-  /// Scrolls it only as far as the part with this id needs to show whole.
-  @Entry var keepInPanel: (String) -> Void = { _ in }
 }
 
 /// A tool's panel as the place things in it are measured in.
 enum PanelSpace { static let name = "panel" }
 
-/// A row with a field in it: as the keyboard comes and goes, SwiftUI scrolls the panel just enough for the
-/// field's letters, which cut the row in half; this brings all of it back in.
-struct WholeWhileTyping: ViewModifier {
-  var id: String
-  @Environment(\.keepInPanel) private var keep
+/// Behind a row with a field in it: while it's typed in, all of the row shows. As the keyboard comes and
+/// goes, the system scrolls the panel for the field's letters alone, which cut the row in half; any
+/// scrolling but her own is put right here.
+struct WholeWhileTyping: UIViewRepresentable {
+  var typing: Bool
 
-  func body(content: Content) -> some View {
-    content.id(id)
-      .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in again() }
-      .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in again() }
-  }
+  func makeUIView(context: Context) -> Row { Row() }
 
-  private func again() {
-    Task {
-      try? await Task.sleep(for: .milliseconds(60))
-      keep(id)
+  func updateUIView(_ v: Row, context: Context) { v.typing = typing }
+
+  final class Row: UIView {
+    /// Room left between the row and the panel's edge.
+    private static let gap: CGFloat = 4
+    private weak var scroll: UIScrollView?
+    private var watching: [NSKeyValueObservation] = []
+    private var asked = false
+    /// The keyboard's going scrolls it once more, after she's done.
+    private var until: CFTimeInterval = 0
+    var typing = false {
+      didSet {
+        guard typing != oldValue else { return }
+        if !typing { until = CACurrentMediaTime() + 1 }
+        ask()
+      }
+    }
+
+    override init(frame: CGRect) {
+      super.init(frame: frame)
+      isUserInteractionEnabled = false
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func didMoveToWindow() {
+      super.didMoveToWindow()
+      watching = []
+      var v = superview
+      while let at = v, !(at is UIScrollView) { v = at.superview }
+      scroll = v as? UIScrollView
+      guard window != nil, let scroll else { return }
+      watching = [
+        scroll.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.ask() } },
+        scroll.observe(\.bounds) { [weak self] _, _ in MainActor.assumeIsolated { self?.ask() } },
+      ]
+    }
+
+    /// After this pass of layout, once however often it's asked for.
+    private func ask() {
+      guard !asked, typing || CACurrentMediaTime() < until else { return }
+      asked = true
+      DispatchQueue.main.async { [weak self] in
+        self?.asked = false
+        self?.showAll()
+      }
+    }
+
+    private func showAll() {
+      guard let scroll, !scroll.isTracking, !scroll.isDecelerating else { return }
+      let row = convert(bounds, to: scroll).insetBy(dx: 0, dy: -Self.gap), seen = scroll.bounds
+      let by = row.maxY > seen.maxY ? row.maxY - seen.maxY : min(0, row.minY - seen.minY)
+      guard abs(by) > 0.5, row.height < seen.height else { return }
+      UIView.animate(withDuration: 0.2) { scroll.contentOffset.y += by }
     }
   }
 }

@@ -51,10 +51,18 @@ struct WhatsNewCard: View {
     VStack(alignment: .leading, spacing: 10) {
       Text(L("switch_back_title")).font(TaliType.headlineSmall).foregroundStyle(c.ink).fixedSize(horizontal: false, vertical: true)
       Text(L("switch_back_body")).font(TaliType.bodyLarge).foregroundStyle(c.inkMuted).fixedSize(horizontal: false, vertical: true)
-      ToggleRow(label: L("switch_back_after_erasing"), on: $switchesBack)
-        .padding(.horizontal, 10)
-        .background(RoundedRectangle(cornerRadius: 14).fill(c.accentSoft))
-        .accessibilityIdentifier("whats-new-switch-back")
+      // A tap anywhere on the row: in a card that scrolls, the system's own switch missed quick taps.
+      Button { withAnimation(.easeOut(duration: 0.2)) { switchesBack.toggle() } } label: {
+        ToggleRow(label: L("switch_back_after_erasing"), on: $switchesBack)
+          .allowsHitTesting(false)
+          .padding(.horizontal, 10)
+          .background(RoundedRectangle(cornerRadius: 14).fill(c.accentSoft))
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityRepresentation {
+        Toggle(L("switch_back_after_erasing"), isOn: $switchesBack).accessibilityIdentifier("whats-new-switch-back")
+      }
       Label {
         Text(L("switch_back_where")).font(TaliType.bodySmall).foregroundStyle(c.inkMuted).fixedSize(horizontal: false, vertical: true)
       } icon: {
