@@ -6,27 +6,29 @@ import SwiftUI
 struct FeaturesCard: View {
   var onDone: () -> Void
   var body: some View {
-    StepsCard(
-      steps: [
-        TourStep(title: L("feat_circle_title"), body: L("feat_circle_body"), picture: AnyView(CircleSelectPicture())),
-        TourStep(title: L("feat_box_title"), body: L("feat_box_body"), picture: AnyView(BoxPicture())),
-        TourStep(title: L("feat_hold_title"), body: L("feat_hold_body"), picture: AnyView(HoldCirclePicture())),
-        TourStep(title: L("feat_shapes_title"), body: L("feat_shapes_body"), picture: AnyView(ShapesPicture())),
-        TourStep(title: L("feat_scribble_title"), body: L("feat_scribble_body"), picture: AnyView(ScribblePicture())),
-        TourStep(title: L("feat_erases_title"), body: L("feat_erases_body"), picture: AnyView(ErasesPicture())),
-        TourStep(title: L("feat_pencil_title"), body: L("feat_pencil_body"), picture: AnyView(DoubleTapPicture())),
-        TourStep(title: L("feat_fingers_title"), body: L("feat_fingers_body"), picture: AnyView(FingersPicture())),
-        TourStep(title: L("feat_record_title"), body: L("feat_record_body"), picture: AnyView(RecordPicture())),
-        TourStep(title: L("feat_files_title"), body: L("feat_files_body"), picture: AnyView(FilesPicture())),
-        TourStep(title: L("feat_fill_title"), body: L("feat_fill_body"), picture: AnyView(FillShapePicture())),
-        TourStep(title: L("feat_shot_title"), body: L("feat_shot_body"), picture: AnyView(ShotPicture())),
-        TourStep(title: L("feat_lock_title"), body: L("feat_lock_body"), picture: AnyView(LockPicture())),
-        TourStep(title: L("feat_laser_title"), body: L("feat_laser_body"), picture: AnyView(LaserPicture())),
-        TourStep(title: L("feat_pages_title"), body: L("feat_pages_body"), picture: AnyView(PagesPicture())),
-        TourStep(title: L("feat_quick_title"), body: L("feat_quick_body"), picture: AnyView(QuickOpenPicture())),
-        TourStep(title: L("feat_room_title"), body: L("feat_room_body"), picture: AnyView(RoomPicture())),
-        TourStep(title: L("feat_star_title"), body: L("feat_star_body"), picture: AnyView(StarNotebookPicture())),
-      ], finish: L("done"), heading: L("tips_and_tricks"), onDone: onDone)
+    let first: [TourStep] = [
+      TourStep(title: L("feat_circle_title"), body: L("feat_circle_body"), picture: AnyView(CircleSelectPicture())),
+      TourStep(title: L("feat_box_title"), body: L("feat_box_body"), picture: AnyView(BoxPicture())),
+      TourStep(title: L("feat_hold_title"), body: L("feat_hold_body"), picture: AnyView(HoldCirclePicture())),
+      TourStep(title: L("feat_shapes_title"), body: L("feat_shapes_body"), picture: AnyView(ShapesPicture())),
+      TourStep(title: L("feat_scribble_title"), body: L("feat_scribble_body"), picture: AnyView(ScribblePicture())),
+      TourStep(title: L("feat_erases_title"), body: L("feat_erases_body"), picture: AnyView(ErasesPicture())),
+      TourStep(title: L("feat_pencil_title"), body: L("feat_pencil_body"), picture: AnyView(DoubleTapPicture())),
+    ]
+    let rest: [TourStep] = [
+      TourStep(title: L("feat_fingers_title"), body: L("feat_fingers_body"), picture: AnyView(FingersPicture())),
+      TourStep(title: L("feat_record_title"), body: L("feat_record_body"), picture: AnyView(RecordPicture())),
+      TourStep(title: L("feat_files_title"), body: L("feat_files_body"), picture: AnyView(FilesPicture())),
+      TourStep(title: L("feat_fill_title"), body: L("feat_fill_body"), picture: AnyView(FillShapePicture())),
+      TourStep(title: L("feat_shot_title"), body: L("feat_shot_body"), picture: AnyView(ShotPicture())),
+      TourStep(title: L("feat_lock_title"), body: L("feat_lock_body"), picture: AnyView(LockPicture())),
+      TourStep(title: L("feat_laser_title"), body: L("feat_laser_body"), picture: AnyView(LaserPicture())),
+      TourStep(title: L("feat_pages_title"), body: L("feat_pages_body"), picture: AnyView(PagesPicture())),
+      TourStep(title: L("feat_quick_title"), body: L("feat_quick_body"), picture: AnyView(QuickOpenPicture())),
+      TourStep(title: L("feat_room_title"), body: L("feat_room_body"), picture: AnyView(RoomPicture())),
+      TourStep(title: L("feat_star_title"), body: L("feat_star_body"), picture: AnyView(StarNotebookPicture())),
+    ]
+    StepsCard(steps: first + TourStep.switchBack + rest, finish: L("done"), heading: L("tips_and_tricks"), onDone: onDone)
   }
 }
 

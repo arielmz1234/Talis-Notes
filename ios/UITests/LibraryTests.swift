@@ -159,8 +159,8 @@ final class LibraryTests: ShotCase {
     settle()
     app.buttons["take-tour"].firstMatch.tap()
     settle()
-    walk(app, steps: 10, name: "lib-24-tour")
-    XCTAssertFalse(app.buttons["tour-next"].exists, "Settings closes the tour after its tenth step")
+    walk(app, steps: isPad ? 12 : 11, name: "lib-24-tour")
+    XCTAssertFalse(app.buttons["tour-next"].exists, "Settings closes the tour after its last step")
     XCTAssert(app.buttons["settings-done"].waitForExistence(timeout: 3), "the tour's last button opens Settings")
     shot("lib-24-tour-to-settings")
     app.buttons["settings-done"].firstMatch.tap()
@@ -178,8 +178,8 @@ final class LibraryTests: ShotCase {
     tapSidebar(app, "settings")
     app.buttons["tips-and-tricks"].firstMatch.tap()
     settle()
-    walk(app, steps: 18, name: "lib-50-tips")
-    XCTAssertFalse(app.buttons["tour-next"].exists, "Done closes the tips after the eighteenth")
+    walk(app, steps: isPad ? 19 : 18, name: "lib-50-tips")
+    XCTAssertFalse(app.buttons["tour-next"].exists, "Done closes the tips after the last")
   }
 
   /// Her own paper made from the new-notebook card: the card comes back with it chosen, the notebook

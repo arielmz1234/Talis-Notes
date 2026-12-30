@@ -5,6 +5,11 @@ struct TourStep {
   var title: String
   var body: String
   var picture: AnyView
+
+  /// Switch back after erasing: an iPad's step only (an iPhone has no Apple Pencil).
+  @MainActor static var switchBack: [TourStep] {
+    PhoneWriting.onPhone ? [] : [TourStep(title: L("switch_back_title"), body: L("switch_back_tour"), picture: AnyView(SwitchBackPicture()))]
+  }
 }
 
 /// A short walk through the app for someone new (Android's `TourCard`), ending on the colour
@@ -13,20 +18,22 @@ struct TourCard: View {
   var onDone: () -> Void
   var onSettings: () -> Void
   var body: some View {
-    StepsCard(
-      steps: [
-        TourStep(title: L("tour_write_title"), body: L("tour_write_body"), picture: AnyView(WritingPicture())),
-        TourStep(title: L("tour_pages_title"), body: L("tour_pages_body"), picture: AnyView(NewPagePicture())),
-        TourStep(title: L("tour_pens_title"), body: L("tour_pens_body"), picture: AnyView(PensPicture())),
-        TourStep(title: L("tour_hold_title"), body: L("tour_hold_body"), picture: AnyView(HoldPicture())),
-        TourStep(title: L("tour_subjects_title"), body: L("tour_subjects_body"), picture: AnyView(StackPicture())),
-        TourStep(title: L("tour_lasso_title"), body: L("tour_lasso_body"), picture: AnyView(LassoPicture())),
-        TourStep(title: L("tour_fingerhold_title"), body: L("tour_fingerhold_body"), picture: AnyView(FingerHoldPicture())),
-        TourStep(title: L("tour_voice_title"), body: L("tour_voice_body"), picture: AnyView(VoicePicture())),
-        TourStep(title: L("tour_pencil_title"), body: L("tour_pencil_body"), picture: AnyView(PencilPicture())),
-        TourStep(title: L("tour_backup_title"), body: L("tour_backup_body_ios"), picture: AnyView(BackupPicture())),
-        TourStep(title: L("tour_look_title"), body: L("tour_look_body"), picture: AnyView(ColoursPicture())),
-      ], finish: L("settings"), onDone: onDone, onFinish: onSettings)
+    let first: [TourStep] = [
+      TourStep(title: L("tour_write_title"), body: L("tour_write_body"), picture: AnyView(WritingPicture())),
+      TourStep(title: L("tour_pages_title"), body: L("tour_pages_body"), picture: AnyView(NewPagePicture())),
+      TourStep(title: L("tour_pens_title"), body: L("tour_pens_body"), picture: AnyView(PensPicture())),
+      TourStep(title: L("tour_hold_title"), body: L("tour_hold_body"), picture: AnyView(HoldPicture())),
+      TourStep(title: L("tour_subjects_title"), body: L("tour_subjects_body"), picture: AnyView(StackPicture())),
+      TourStep(title: L("tour_lasso_title"), body: L("tour_lasso_body"), picture: AnyView(LassoPicture())),
+      TourStep(title: L("tour_fingerhold_title"), body: L("tour_fingerhold_body"), picture: AnyView(FingerHoldPicture())),
+      TourStep(title: L("tour_voice_title"), body: L("tour_voice_body"), picture: AnyView(VoicePicture())),
+      TourStep(title: L("tour_pencil_title"), body: L("tour_pencil_body"), picture: AnyView(PencilPicture())),
+    ]
+    let rest: [TourStep] = [
+      TourStep(title: L("tour_backup_title"), body: L("tour_backup_body_ios"), picture: AnyView(BackupPicture())),
+      TourStep(title: L("tour_look_title"), body: L("tour_look_body"), picture: AnyView(ColoursPicture())),
+    ]
+    StepsCard(steps: first + TourStep.switchBack + rest, finish: L("settings"), onDone: onDone, onFinish: onSettings)
   }
 }
 
@@ -124,13 +131,8 @@ struct StepsCard: View {
     }
   }
 
-  /// A soft page the picture sits on.
   private func frame(_ picture: AnyView) -> some View {
-    picture.frame(width: 240, height: 200)
-      .frame(width: 280, height: 230)
-      .background(RoundedRectangle(cornerRadius: 22).fill(c.surface))
-      .overlay(RoundedRectangle(cornerRadius: 22).stroke(c.line, lineWidth: 1))
-      .environment(\.layoutDirection, .leftToRight)
+    PictureFrame(picture: picture)
       .scaleEffect(short ? 0.48 : 1)
       .frame(width: short ? 280 * 0.48 : 280, height: short ? 230 * 0.48 : 230)
   }
@@ -155,6 +157,20 @@ struct StepsCard: View {
           .onTapGesture { go(i) }
       }
     }
+  }
+}
+
+/// A soft page a step's picture sits on.
+struct PictureFrame: View {
+  var picture: AnyView
+  @Environment(\.tali) private var c
+
+  var body: some View {
+    picture.frame(width: 240, height: 200)
+      .frame(width: 280, height: 230)
+      .background(RoundedRectangle(cornerRadius: 22).fill(c.surface))
+      .overlay(RoundedRectangle(cornerRadius: 22).stroke(c.line, lineWidth: 1))
+      .environment(\.layoutDirection, .leftToRight)
   }
 }
 
@@ -555,6 +571,54 @@ private struct PencilPicture: View {
         pencil(ctx, c, y: h * 0.84, l: w * 0.2, r: w * 0.74, tapped: phase(t, 0.33, 0.45))
       }
     }
+  }
+}
+
+/// Switch back after erasing: a word is written, a double-tap picks the eraser, it takes the end of the
+/// word, a ring fills for the wait, and the pen is back by itself and writes on. The two tools along
+/// the bottom show which is in use.
+struct SwitchBackPicture: View {
+  @Environment(\.tali) private var c
+  var body: some View {
+    Loop(seconds: 6.4, still: 0.97) { t in
+      Canvas { ctx, size in draw(ctx, size, t) }
+    }
+  }
+
+  private func draw(_ ctx: GraphicsContext, _ size: CGSize, _ t: Double) {
+    let w = size.width, h = size.height, base: CGFloat = 26 * 2 - 3
+    let from = w * 0.1, to = w * 0.9, cut = w * 0.52
+    ruledPage(ctx, size, c)
+    // The word, all but what's erased of its end.
+    let word = cursive(from, to, base, 14, seed: 1)
+    let wiped = CGFloat(ease(phase(t, 0.36, 0.5)))
+    let edge = to + 14 - (to + 14 - cut) * wiped
+    var kept = ctx
+    if wiped > 0 { kept.clip(to: Path(CGRect(x: 0, y: 0, width: edge, height: h))) }
+    ink(kept, partial(word, ease(phase(t, 0, 0.2))), c.ink, 2.6)
+    if wiped > 0.01, wiped < 0.99 { ctx.stroke(circle(CGPoint(x: edge, y: base - 6), 12), with: .color(c.accent), lineWidth: 2) }
+    // What's written once the pen is back.
+    ink(ctx, partial(cursive(cut + 8, to, base, 14, seed: 3), ease(phase(t, 0.76, 0.92))), c.accent, 2.6)
+
+    let picked = phase(t, 0.3, 0.34), back = phase(t, 0.68, 0.72)
+    let erasing = CGFloat(ease(picked) - ease(back))
+    let y = h * 0.55, pen = CGPoint(x: w * 0.36, y: y), eraser = CGPoint(x: w * 0.64, y: y)
+    let at = CGPoint(x: pen.x + (eraser.x - pen.x) * erasing, y: y)
+    ctx.fill(Path(roundedRect: CGRect(x: at.x - 23, y: at.y - 23, width: 46, height: 46), cornerRadius: 14), with: .color(c.accentSoft))
+    for (name, o, on) in [("pencil.tip", pen, 1 - erasing), ("eraser", eraser, erasing)] {
+      var icon = ctx.resolve(Image(systemName: name))
+      icon.shading = .color(on > 0.5 ? c.accent : c.inkFaint)
+      let k = 25 / max(icon.size.width, icon.size.height, 1)
+      ctx.draw(icon, in: CGRect(x: o.x - icon.size.width * k / 2, y: o.y - icon.size.height * k / 2, width: icon.size.width * k, height: icon.size.height * k))
+    }
+    // The wait after the last pass.
+    let wait = phase(t, 0.52, 0.68)
+    if wait > 0, wait < 1 {
+      var arc = Path()
+      arc.addArc(center: eraser, radius: 28, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * wait), clockwise: false)
+      ctx.stroke(arc, with: .color(c.accent), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+    }
+    pencil(ctx, c, y: h * 0.87, l: w * 0.2, r: w * 0.74, tapped: phase(t, 0.2, 0.32))
   }
 }
 

@@ -5,7 +5,7 @@ import TaliCore
 
 /// The one card over the library at a time.
 enum LibraryDialog: Equatable {
-  case newNotebook, backups, settings, tour, tips, emptyTrash, welcome, hello
+  case newNotebook, backups, settings, tour, tips, emptyTrash, welcome, hello, whatsNew
   case edit(NotebookMeta)
   case delete(NotebookMeta)
   case deletePicked(Set<String>)
@@ -366,6 +366,7 @@ struct LibraryView: View {
       }
     case .tips: FeaturesCard(onDone: { close() })
     case .hello: HelloCard(onClose: { close() })
+    case .whatsNew: WhatsNewCard(onClose: { close() })
     case .edit(let n):
       EditNotebookCard(notebook: n, onClose: { close() }) { name, cover in
         if name != n.title { lib.rename(n.id, to: name) }
@@ -568,6 +569,10 @@ struct LibraryView: View {
     // UI tests see it only when they ask (`-welcome`).
     if ProcessInfo.processInfo.arguments.contains("-welcome") { return show(.welcome) }
     if ProcessInfo.processInfo.arguments.contains("-hello") { return show(.hello) }
+    if ProcessInfo.processInfo.arguments.contains("-whatsNew") {
+      PenStore.resetForTests()
+      return show(.whatsNew)
+    }
     // A restore that takes its time (`-slowRestore`), to look at how it shows.
     if ProcessInfo.processInfo.arguments.contains("-uitest"), ProcessInfo.processInfo.arguments.contains("-slowRestore") {
       BackupJobs.shared.run(.icloud, L("restoring"), restoring: true) {
@@ -586,6 +591,15 @@ struct LibraryView: View {
       } else if !tourSeen {
         tourSeen = true
         show(.tour)
+      }
+      WhatsNew.seen()
+    } else if WhatsNew.due, crashReport == nil {
+      // A moment after the library is there; not over anything else, or a notebook opened meanwhile (next time then).
+      Task {
+        try? await Task.sleep(for: .seconds(0.8))
+        guard dialog == nil, !Moments.shared.inNotebook else { return }
+        WhatsNew.seen()
+        show(.whatsNew)
       }
     }
     checkNudge()

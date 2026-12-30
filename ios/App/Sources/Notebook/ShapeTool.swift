@@ -91,7 +91,7 @@ extension NoteCanvas.Coordinator {
     drawShapePreview()
   }
 
-  private func shapeEnded(_ cancelled: Bool) {
+  func shapeEnded(_ cancelled: Bool) {
     let shape = shapeTool.drawing && !cancelled ? shapeTool.preview : nil
     let tapped = shapeTool.drawing || cancelled ? nil : shapeTool.start
     shapeTool.start = nil

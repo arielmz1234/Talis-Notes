@@ -43,6 +43,9 @@ struct NotebookView: View {
   @State private var savingShape: ShapeGeometry?
   /// The tool in use before this one, for Apple Pencil's double-tap to go back to.
   @State private var toolBefore: Tool?
+  /// Switch back after erasing (the ⋯ menu, on an iPad), and what waits for her to be done.
+  @AppStorage(SwitchBack.key) private var switchesBack = false
+  @State private var switchBack = SwitchBack()
   @AppStorage("eraserPrecise") private var eraserPrecise = false
   @AppStorage("eraserSize") private var eraserSize: Double = 16
   @AppStorage("scribbleDelete") private var scribbleDelete = false
@@ -169,6 +172,7 @@ struct NotebookView: View {
           onUndoState: { u, r in
             canUndo = u
             canRedo = r
+            switchBack.busy()
           },
           onPageCount: { pageCount = $0 },
           onSelection: { r in
@@ -196,6 +200,11 @@ struct NotebookView: View {
             if phoneToolsOpen { foldPhoneTools &+= 1 }
           },
           onPencil: pencilGesture,
+          onErase: { switchBack.erase($0) },
+          onPick: { picked in
+            panel = nil
+            tool = picked
+          },
           onScreenshot: { url in withAnimation(Ease.outStrong(duration: 0.24)) { screenshot = url } },
           onView: { p, z in
             // Only what changed: this comes every frame the page scrolls.
@@ -204,6 +213,7 @@ struct NotebookView: View {
               camera.zoom = z
               if !FrameMeter.cameraFix { cameraTick &+= 1 }
             }
+            switchBack.busy()
             memos.cameraMoved()
             crop.cameraMoved()
             scroller.moved()
@@ -566,6 +576,10 @@ struct NotebookView: View {
         }
       }
     }
+    // A colour's code being typed: its panel goes up by itself (`ClearOfKeyboard`). The keyboard taking
+    // its room instead made the panel anew, and it lost the keyboard. Cards with a name to type still
+    // make room for it.
+    .ignoresSafeArea(panel == .pen && !cardOpen ? .keyboard : [], edges: .bottom)
     .environment(\.tali, barColors)
     .environment(\.glassOverPage, true)
     .tint(barColors.accent)
@@ -580,6 +594,7 @@ struct NotebookView: View {
       CloudBackup.setOpen(notebook.id)
     }
     .onDisappear {
+      switchBack.cancel()
       memos.leave()
       CloudBackup.setOpen(nil)
       // Closed: back up what changed in it straight away.
@@ -592,7 +607,10 @@ struct NotebookView: View {
       toolBefore = old
       if case .pen(let id) = old { lastPenId = id }
       if case .pen(let id) = new { PenStore.activePen = id }
+      if new != .eraser { switchBack.cancel() }
     }
+    .onChange(of: panel) { _, now in if now == .eraser { switchBack.cancel() } }
+    .onChange(of: switchesBack) { _, on in if !on { switchBack.cancel() } }
     .onChange(of: eraserAffects) { _, new in PenFilters.save(new, "eraserAffects") }
     .onChange(of: dark) { _, d in try? lib.db.run("UPDATE notebooks SET dark=? WHERE id=?", [.int(d ? 1 : 0), .text(notebook.id)]) }
     .statusBarHidden(fullScreen)
@@ -603,6 +621,9 @@ struct NotebookView: View {
     .defersSystemGestures(on: .top)
     .persistentSystemOverlays(fullScreen ? .hidden : .automatic)
   }
+
+  /// A card with something to type in is over the notebook.
+  private var cardOpen: Bool { renaming || paperCard != nil || savingShape != nil || typingFunction != nil || savingDraft }
 
   /// Write: the viewer leaves and the toolbars come in, remembered for this item (not on a phone).
   private func startWriting() {
@@ -756,16 +777,37 @@ struct NotebookView: View {
   private func pencilGesture(_ preference: PencilGesture.Preference) {
     switch PencilGesture.action(for: preference, erasing: tool == .eraser) {
     case .none: break
-    case .eraser:
-      panel = nil
-      withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) { tool = .eraser }
-    case .previousTool:
-      panel = nil
-      withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) { tool = toolBefore ?? .pen(PenStore.activePen) }
+    case .eraser: pickWithPencil(.eraser)
+    case .previousTool: pickWithPencil(earlierTool)
     case .penSettings:
       if activePenIndex == nil { tool = .pen(PenStore.activePen) }
       withAnimation(Ease.outStrong(duration: 0.18)) { panel = panel == .pen ? nil : .pen }
     }
+  }
+
+  private func pickWithPencil(_ picked: Tool) {
+    panel = nil
+    withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) { tool = picked }
+    if picked == .eraser, switchesBack { switchBack.pickedWithPencil(doneErasing) }
+  }
+
+  private var earlierTool: Tool { Self.earlier(toolBefore, pens: pens, active: PenStore.activePen) }
+
+  /// The tool in use before this one ([before]); a pen removed meanwhile gives way to the one in use ([active]).
+  static func earlier(_ before: Tool?, pens: [PenSlot], active: String) -> Tool {
+    if let before {
+      guard case .pen(let id) = before else { return before }
+      if pens.contains(where: { $0.id == id }) { return before }
+    }
+    return .pen(pens.contains { $0.id == active } ? active : pens.first?.id ?? active)
+  }
+
+  /// She's done erasing: the tool from before comes back, unless she has something else in hand
+  /// (picked up, being typed or cropped), which changing tools would put down; then it waits on.
+  private func doneErasing() {
+    guard tool == .eraser, !viewing else { return switchBack.cancel() }
+    if selection != nil || textBar != nil || crop.edit != nil { return switchBack.busy() }
+    withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) { tool = earlierTool }
   }
 
   private func addPen() {
@@ -982,7 +1024,7 @@ struct NotebookView: View {
       },
       dark: $dark,
       fingerDraws: Binding(get: { fingerDraws }, set: { fingerDrawsRaw = $0 == nil ? -1 : ($0! ? 1 : 0) }),
-      smartUndo: $smartUndo, between: $between,
+      smartUndo: $smartUndo, switchesBack: SwitchBack.offered ? $switchesBack : nil, between: $between,
       pageGuides: Binding(get: { PaperSettings.shared.pageGuides }, set: { PaperSettings.shared.pageGuides = $0 }), fullScreen: $fullScreen,
       onEndless: { on in
         endless = on
@@ -1269,7 +1311,7 @@ enum ViewOnly {
 enum PenStore {
   private static let reset: Void = {
     if ProcessInfo.processInfo.arguments.contains("-uitest"), !ProcessInfo.processInfo.arguments.contains("-keep-pens") {
-      for key in ["pens", "activePen", "savedColors", "highlighterColors", "eraserAffects", "eraserFills", "eraserPrecise", "eraserSize", "scribbleDelete", ShapeSettings.Key.autoArrow] + LassoSettings.Key.all {
+      for key in ["pens", "activePen", "savedColors", "highlighterColors", "eraserAffects", "eraserFills", "eraserPrecise", "eraserSize", "scribbleDelete", SwitchBack.key, PencilGestureSeen.key, ShapeSettings.Key.autoArrow] + LassoSettings.Key.all {
         UserDefaults.standard.removeObject(forKey: key)
       }
     }

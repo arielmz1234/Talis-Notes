@@ -46,8 +46,26 @@ extension NoteCanvas.Coordinator: UIPencilInteractionDelegate {
     if squeeze.phase == .ended { pencil(UIPencilInteraction.preferredSqueezeAction) }
   }
 
-  private func pencil(_ action: UIPencilPreferredAction) {
-    guard !parent.viewOnly else { return }
-    parent.onPencil(PencilGesture.Preference(action))
+  func pencil(_ action: UIPencilPreferredAction) { pencil(PencilGesture.Preference(action)) }
+
+  /// A gesture while something is being drawn, erased or carried is a slip of the fingers: it does
+  /// nothing, so a stroke, shape or loop never changes tool halfway.
+  func pencil(_ preference: PencilGesture.Preference) {
+    PencilGestureSeen.note()
+    guard !parent.viewOnly, !handAtWork else { return }
+    parent.onPencil(preference)
   }
+
+  private var handAtWork: Bool {
+    [own.watcher, shapeTool.watcher, erasing.watcher, lasso.pan].contains { $0?.following == true }
+  }
+}
+
+/// Whether a double-tap or squeeze of Apple Pencil was ever used here: only then does the ⋯ menu offer
+/// what it's for (iOS doesn't tell which Pencil is there; a first-generation one has neither).
+@MainActor
+enum PencilGestureSeen {
+  nonisolated static let key = "pencilGestureSeen"
+  static var yes: Bool { UserDefaults.standard.bool(forKey: key) }
+  static func note() { if !yes { UserDefaults.standard.set(true, forKey: key) } }
 }

@@ -193,28 +193,55 @@ struct ColorDotFace: View {
   }
 }
 
-/// Android's `ColorPicker`: a saturation and brightness square plus a hue strip. [onChange] fires
-/// when she lets go of either; [onSave] adds the colour to her palette.
+/// Android's `ColorPicker`: a saturation and brightness square plus a hue strip, and the colour's code,
+/// which can be typed too (`ColourCodeField`). [onChange] fires when she lets go of either, or once a
+/// typed code is whole; [onSave] adds the colour to her palette.
 struct ColourPicker: View {
+  var initial: UInt32
   var onChange: (UInt32) -> Void
   var onSave: (UInt32) -> Void
   @State private var hue: Double
   @State private var saturation: Double
   @State private var brightness: Double
+  /// The colour itself until the square or the strip is touched: going through hue and back can be a step off.
+  @State private var exact: UInt32?
+  @FocusState private var typing: Bool
   @Environment(\.tali) private var c
 
   init(initial: UInt32, onChange: @escaping (UInt32) -> Void, onSave: @escaping (UInt32) -> Void) {
+    self.initial = initial
     self.onChange = onChange
     self.onSave = onSave
+    let (h, s, b) = Self.parts(initial)
+    _hue = State(initialValue: h)
+    _saturation = State(initialValue: s)
+    _brightness = State(initialValue: b)
+    _exact = State(initialValue: initial | 0xFF00_0000)
+  }
+
+  private static func parts(_ colour: UInt32) -> (hue: Double, saturation: Double, brightness: Double) {
     var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-    UIColor(argb: Int32(bitPattern: initial | 0xFF00_0000)).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
-    _hue = State(initialValue: Double(h))
-    _saturation = State(initialValue: Double(s))
-    _brightness = State(initialValue: Double(b))
+    UIColor(argb: Int32(bitPattern: colour | 0xFF00_0000)).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+    return (Double(h), Double(s), Double(b))
   }
 
   private var current: UInt32 {
-    UInt32(bitPattern: UIColor(hue: hue, saturation: saturation, brightness: brightness, alpha: 1).argb)
+    exact ?? UInt32(bitPattern: UIColor(hue: hue, saturation: saturation, brightness: brightness, alpha: 1).argb)
+  }
+
+  /// Shows [colour] as it is. A grey has no hue of its own: the strip stays where it is.
+  private func show(_ colour: UInt32) {
+    let (h, s, b) = Self.parts(colour)
+    if s > 0 { hue = h }
+    saturation = s
+    brightness = b
+    exact = colour | 0xFF00_0000
+  }
+
+  /// The square or the strip is being dragged: it's what they say now, and the keyboard goes.
+  private func dragged() {
+    exact = nil
+    typing = false
   }
 
   var body: some View {
@@ -240,6 +267,7 @@ struct ColourPicker: View {
           // Handing every move to the pen rebuilt and saved the whole notebook screen each frame
           // and dropped most of them (the owner, 30 Nov 2026).
           DragGesture(minimumDistance: 0).onChanged { v in
+            dragged()
             saturation = min(max(v.location.x / g.size.width, 0), 1)
             brightness = 1 - min(max(v.location.y / g.size.height, 0), 1)
           }
@@ -258,6 +286,7 @@ struct ColourPicker: View {
           .contentShape(Rectangle())
           .gesture(
             DragGesture(minimumDistance: 0).onChanged { v in
+              dragged()
               hue = min(max(v.location.x / g.size.width, 0), 1)
             }
             .onEnded { _ in onChange(current) })
@@ -266,10 +295,157 @@ struct ColourPicker: View {
       Spacer().frame(height: 14)
       HStack(spacing: 12) {
         Circle().fill(Color(argb: current)).overlay(Circle().stroke(c.line, lineWidth: 1)).frame(width: 34, height: 34)
-        Text(String(format: "#%06X", current & 0xFF_FFFF)).font(TaliType.titleSmall).foregroundStyle(c.inkMuted)
-        Spacer()
-        Button(L("save_colour")) { onSave(current) }.buttonStyle(PrimaryButtonStyle())
+        ColourCodeField(colour: current, typing: $typing) { colour in
+          show(colour)
+          onChange(colour)
+        }
+        Spacer(minLength: 0)
+        // Its words a little smaller where a phone's panel has no room for them (French).
+        ViewThatFits(in: .horizontal) {
+          Button(L("save_colour")) { onSave(current) }.buttonStyle(PrimaryButtonStyle())
+          Button(L("save_colour")) { onSave(current) }.buttonStyle(PrimaryButtonStyle(side: 10, fills: true))
+        }
+        .layoutPriority(1)
+        .accessibilityIdentifier("save-colour")
       }
+    }
+    // Another colour picked beside it (the palette, another pen): it shows that one.
+    .onChange(of: initial) { _, colour in
+      guard colour | 0xFF00_0000 != current else { return }
+      typing = false
+      show(colour)
+    }
+  }
+}
+
+/// The colour's code with a pencil beside it (Android's `ColorCodeField`): a tap opens the keyboard to
+/// type or paste another. It takes the colour ([onColour]) as soon as the code is whole; one left
+/// unfinished goes back to the colour in use.
+struct ColourCodeField: View {
+  var colour: UInt32
+  var typing: FocusState<Bool>.Binding
+  var onColour: (UInt32) -> Void
+  @State private var text = ""
+  @Environment(\.tali) private var c
+
+  var body: some View {
+    HStack(spacing: 0) {
+      Text("#").foregroundStyle(c.inkMuted)
+      TextField("", text: $text)
+        .foregroundStyle(c.ink).tint(c.accent)
+        .focused(typing)
+        .keyboardType(.asciiCapable).textInputAutocapitalization(.characters).autocorrectionDisabled()
+        .submitLabel(.done)
+        .onSubmit {
+          // Three characters are short for six (F0A is FF00AA), once she says she's done.
+          if let short = ColourCode.colour(ColourCode.whole(text)), short != colour { onColour(short) }
+          typing.wrappedValue = false
+        }
+        .frame(width: 66)
+        // Until it's being typed in, the tap is the whole field's: it picks out the whole code (in the
+        // text itself it would only put the cursor among the letters).
+        .allowsHitTesting(typing.wrappedValue)
+        .accessibilityLabel(L("colour_code"))
+        .accessibilityIdentifier("colour-code")
+      Image(systemName: "pencil").font(.system(size: 14, weight: .semibold)).foregroundStyle(c.accent)
+        .padding(.leading, 6).accessibilityHidden(true)
+    }
+    .font(TaliType.titleSmall)
+    .padding(.leading, 12).padding(.trailing, 10)
+    .frame(height: 40)
+    .background(RoundedRectangle(cornerRadius: 12).fill(c.accentSoft))
+    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(c.accent, lineWidth: 1.5).opacity(typing.wrappedValue ? 1 : 0))
+    .contentShape(Rectangle())
+    .onTapGesture { if !typing.wrappedValue { typing.wrappedValue = true } }
+    .background(ClearOfKeyboard(on: typing.wrappedValue))
+    .onChange(of: colour, initial: true) { _, now in if !typing.wrappedValue { text = ColourCode.of(now) } }
+    .onChange(of: typing.wrappedValue) { _, on in if !on { text = ColourCode.of(colour) } }
+    .onChange(of: text) { _, now in
+      guard typing.wrappedValue else { return }
+      let kept = ColourCode.typed(now)
+      if kept != now {
+        text = kept
+      } else if let whole = ColourCode.colour(kept), whole != colour {
+        onColour(whole)
+      }
+    }
+    .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
+      guard let field = note.object as? UITextField, field.text == text else { return }
+      // After the tap that opened it, which would put the cursor at its end.
+      DispatchQueue.main.async { if typing.wrappedValue { field.selectAll(nil) } }
+    }
+  }
+}
+
+extension EnvironmentValues {
+  /// Moves the panel this is in up by so much more (its own points) to stay clear of the keyboard; nil
+  /// puts it back.
+  @Entry var liftPanel: (CGFloat?) -> Void = { _ in }
+}
+
+/// Behind a field in a tool's panel: while it's typed in ([on]), the panel goes up as far as the
+/// keyboard covers the field, and comes back after.
+private struct ClearOfKeyboard: UIViewRepresentable {
+  var on: Bool
+  @Environment(\.liftPanel) private var lift
+
+  func makeUIView(context: Context) -> Probe { Probe() }
+
+  func updateUIView(_ v: Probe, context: Context) {
+    v.lift = lift
+    if v.on != on { v.on = on }
+  }
+
+  final class Probe: UIView {
+    /// Room left between the field and the keyboard.
+    private static let gap: CGFloat = 20
+    var lift: (CGFloat?) -> Void = { _ in }
+    var on = false {
+      didSet { if !on { hidden() } }
+    }
+    private var keyboard: CGRect?
+    private var liftedAt: CFTimeInterval = 0
+    private var ticket = 0
+
+    override init(frame: CGRect) {
+      super.init(frame: frame)
+      isUserInteractionEnabled = false
+      let centre = NotificationCenter.default
+      centre.addObserver(self, selector: #selector(moved(_:)), name: UIResponder.keyboardWillShowNotification, object: nil)
+      centre.addObserver(self, selector: #selector(moved(_:)), name: UIResponder.keyboardDidChangeFrameNotification, object: nil)
+      centre.addObserver(self, selector: #selector(hidden), name: UIResponder.keyboardWillHideNotification, object: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    @objc private func hidden() {
+      keyboard = nil
+      ticket += 1
+      let mine = ticket
+      // After this pass of layout: the panel's own state changes with it.
+      DispatchQueue.main.async { [weak self] in if let self, self.ticket == mine { self.lift(nil) } }
+    }
+
+    @objc private func moved(_ note: Notification) {
+      keyboard = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue
+      ticket += 1
+      let mine = ticket
+      // iOS tells of one keyboard several times over: measured again only once the panel has stopped
+      // where the last one sent it.
+      DispatchQueue.main.asyncAfter(deadline: .now() + max(0, liftedAt + 0.4 - CACurrentMediaTime())) { [weak self] in
+        if let self, self.ticket == mine { self.clear() }
+      }
+    }
+
+    private func clear() {
+      guard on, let window, let keyboard else { return }
+      let frame = window.convert(keyboard, from: window.screen.coordinateSpace)
+      // A small floating keyboard is moved out of the way by hand.
+      guard frame.maxY >= window.bounds.maxY - 1, frame.width >= window.bounds.width * 0.6 else { return }
+      let covered = bounds.maxY + Self.gap - convert(frame, from: nil).minY
+      guard covered > 0.5 else { return }
+      liftedAt = CACurrentMediaTime()
+      lift(covered)
     }
   }
 }

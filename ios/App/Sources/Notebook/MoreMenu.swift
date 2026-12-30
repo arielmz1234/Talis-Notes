@@ -27,6 +27,8 @@ struct MoreMenu<Papers: View>: View {
   @Binding var dark: Bool
   @Binding var fingerDraws: Bool?
   @Binding var smartUndo: Bool
+  /// Switch back after erasing, where it's offered (`SwitchBack.offered`).
+  var switchesBack: Binding<Bool>?
   @Binding var between: Bool
   @Binding var pageGuides: Bool
   @Binding var fullScreen: Bool
@@ -66,6 +68,10 @@ struct MoreMenu<Papers: View>: View {
       row(.material(.undo), L("tap_2_fingers_to_undo_3"), checked: smartUndo) { smartUndo.toggle() }
 
         .accessibilityIdentifier("finger-picks-up")
+      if let switchesBack {
+        row(.system("eraser"), L("switch_back_after_erasing"), checked: switchesBack.wrappedValue) { switchesBack.wrappedValue.toggle() }
+          .accessibilityIdentifier("switch-back")
+      }
       if paged {
         row(.system("arrow.up.and.down.text.horizontal"), L("write_between_pages"), checked: between) { between.toggle() }
       } else {

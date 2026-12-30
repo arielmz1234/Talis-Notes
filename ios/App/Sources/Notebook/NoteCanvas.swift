@@ -591,6 +591,10 @@ struct NoteCanvas: UIViewRepresentable {
   var onCloseMenus: () -> Void = {}
   /// Apple Pencil was double-tapped or squeezed, with what the system's settings say it should do.
   var onPencil: (PencilGesture.Preference) -> Void = { _ in }
+  /// The eraser landed on the page, or lifted having erased something or not.
+  var onErase: (EraseStep) -> Void = { _ in }
+  /// Picks a tool as the toolbar does: for the app's own tests (`PencilSettingsTests`), which only reach the canvas.
+  var onPick: (Tool) -> Void = { _ in }
   /// A picture just taken with the screenshot lasso, to save, share or copy.
   var onScreenshot: (URL) -> Void = { _ in }
   /// The page in the middle of the screen and the zoom, as they change (for the page and zoom chips).
@@ -972,7 +976,12 @@ struct NoteCanvas: UIViewRepresentable {
         freePage()
       }
       let shapes = !parent.viewOnly && parent.tool == .shape
-      if let w = shapeTool.watcher, w.isEnabled != shapes { w.isEnabled = shapes }
+      if let w = shapeTool.watcher, w.isEnabled != shapes {
+        w.isEnabled = shapes
+        // Another tool picked with a shape half drawn: switched off, it never hears that touch end, and
+        // the shape would stay on the page.
+        if !shapes, shapeTool.start != nil { shapeEnded(true) }
+      }
       let tool: PKInkingTool
       switch parent.tool {
       case .pen(let id):

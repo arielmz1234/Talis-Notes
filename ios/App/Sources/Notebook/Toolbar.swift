@@ -590,6 +590,8 @@ struct ToolPanel<Content: View>: View {
   var width: CGFloat
   @ViewBuilder var content: Content
   @Environment(\.tali) private var c
+  /// How far up it is, clear of the keyboard, while something in it is typed in.
+  @State private var lift: CGFloat = 0
 
   var body: some View {
     ViewThatFits(in: .vertical) {
@@ -607,6 +609,8 @@ struct ToolPanel<Content: View>: View {
     .cloudSurface(radius: 22, crown: .none, shadowDepth: 10, card: true)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("tool-panel")
+    .environment(\.liftPanel) { more in withAnimation(Ease.outStrong(duration: 0.25)) { lift = more.map { max(0, lift + $0) } ?? 0 } }
+    .offset(y: -lift)
   }
 
   private var column: some View { VStack(alignment: .leading, spacing: 0) { content } }

@@ -230,5 +230,53 @@
     "pt-BR": "Escolha um lugar uma vez, em Arquivos, e o app mantém ali um arquivo de backup sempre em dia, sozinho.",
     "ar": "اختر مكانًا مرة واحدة في تطبيق الملفات، ويُبقي التطبيق ملف نسخة احتياطية واحدًا هناك محدّثًا من تلقاء نفسه.",
     "he": "בוחרים מקום פעם אחת, באפליקציית הקבצים, והאפליקציה שומרת שם קובץ גיבוי אחד ומעדכנת אותו לבד."
+  },
+  "whats_new": {
+    "en": "What's new",
+    "es": "Novedades",
+    "fr": "Nouveautés",
+    "pt-BR": "Novidades",
+    "ar": "ما الجديد",
+    "he": "מה חדש"
+  },
+  "switch_back_after_erasing": {
+    "en": "Switch back after erasing",
+    "es": "Volver tras borrar",
+    "fr": "Revenir après la gomme",
+    "pt-BR": "Voltar depois de apagar",
+    "ar": "الرجوع بعد المسح",
+    "he": "חזרה לכלי אחרי מחיקה"
+  },
+  "switch_back_title": {
+    "en": "The eraser puts itself away",
+    "es": "El borrador se guarda solo",
+    "fr": "La gomme se range toute seule",
+    "pt-BR": "A borracha se guarda sozinha",
+    "ar": "الممحاة تعود إلى مكانها وحدها",
+    "he": "המחק חוזר למקום לבד"
+  },
+  "switch_back_body": {
+    "en": "When a double-tap or squeeze of Apple Pencil picks the eraser, the app notices when you're done. About a second after you stop erasing, the tool you had before is back: your pen, shapes, lasso or any other.",
+    "es": "Cuando eliges el borrador tocando dos veces o apretando el Apple Pencil, la app nota cuándo has terminado. Alrededor de un segundo después de dejar de borrar, vuelve la herramienta que tenías antes: el lápiz, las formas, el lazo o cualquier otra.",
+    "fr": "Quand vous prenez la gomme en touchant deux fois ou en pressant l'Apple Pencil, l'app remarque que vous avez fini. Environ une seconde après le dernier coup de gomme, l'outil d'avant revient : le stylo, les formes, le lasso ou un autre.",
+    "pt-BR": "Quando você escolhe a borracha tocando duas vezes ou apertando o Apple Pencil, o app percebe quando você terminou. Cerca de um segundo depois de parar de apagar, a ferramenta de antes volta: a caneta, as formas, o laço ou qualquer outra.",
+    "ar": "عندما تختار الممحاة بالنقر مرتين على Apple Pencil أو بالضغط عليه، يلاحظ التطبيق أنك انتهيت. بعد نحو ثانية من توقفك عن المسح، تعود الأداة السابقة: القلم أو الأشكال أو اللاسو أو غيرها.",
+    "he": "כשבוחרים במחק בהקשה כפולה על Apple Pencil או בלחיצה עליו, האפליקציה מבינה מתי סיימת. בערך שנייה אחרי שמפסיקים למחוק, הכלי הקודם חוזר: העט, הצורות, הלאסו או כל כלי אחר."
+  },
+  "switch_back_where": {
+    "en": "You'll also find it in a notebook's ⋯ menu, once you've double-tapped or squeezed Apple Pencil there.",
+    "es": "También está en el menú ⋯ de los cuadernos, una vez que toques dos veces o aprietes allí el Apple Pencil.",
+    "fr": "Vous le trouverez aussi dans le menu ⋯ d'un carnet, une fois que vous y aurez touché deux fois ou pressé l'Apple Pencil.",
+    "pt-BR": "Também fica no menu ⋯ do caderno, depois que você tocar duas vezes ou apertar o Apple Pencil nele.",
+    "ar": "ستجده أيضًا في القائمة ⋯ داخل الدفتر، بعد أن تنقر مرتين على Apple Pencil أو تضغط عليه هناك.",
+    "he": "האפשרות נמצאת גם בתפריט ⋯ של המחברת, אחרי הקשה כפולה או לחיצה ראשונה על Apple Pencil בתוכה."
+  },
+  "switch_back_tour": {
+    "en": "Once you've double-tapped or squeezed Apple Pencil in a notebook, its ⋯ menu has Switch back after erasing. Turn it on, and about a second after you stop erasing, the tool you had before is back by itself.",
+    "es": "Después de tocar dos veces o apretar el Apple Pencil en un cuaderno, su menú ⋯ incluye Volver tras borrar. Actívalo y, alrededor de un segundo después de dejar de borrar, la herramienta de antes vuelve sola.",
+    "fr": "Une fois que vous avez touché deux fois ou pressé l'Apple Pencil dans un carnet, son menu ⋯ propose Revenir après la gomme. Activez-le, et environ une seconde après le dernier coup de gomme, l'outil d'avant revient tout seul.",
+    "pt-BR": "Depois que você toca duas vezes ou aperta o Apple Pencil em um caderno, o menu ⋯ mostra Voltar depois de apagar. Ative e, cerca de um segundo depois de parar de apagar, a ferramenta de antes volta sozinha.",
+    "ar": "بعد أن تنقر مرتين على Apple Pencil أو تضغط عليه في دفتر، يظهر في قائمته ⋯ خيار «الرجوع بعد المسح». فعّله، وبعد نحو ثانية من توقفك عن المسح تعود الأداة السابقة وحدها.",
+    "he": "אחרי הקשה כפולה או לחיצה על Apple Pencil בתוך מחברת, מופיעה בתפריט ⋯ שלה האפשרות \"חזרה לכלי אחרי מחיקה\". מפעילים אותה, ובערך שנייה אחרי שמפסיקים למחוק, הכלי הקודם חוזר לבד."
   }
 }

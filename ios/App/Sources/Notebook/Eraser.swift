@@ -78,6 +78,7 @@ extension NoteCanvas.Coordinator {
   }
 
   private func eraseBegan(_ t: UITouch) {
+    parent.onErase(.began)
     let p = worldPoint(of: t)
     pages?.tiles.onScreenOnly = true
     erasing.sweep = EraserSweep(
@@ -281,7 +282,11 @@ extension NoteCanvas.Coordinator {
 
   func eraseEnded(_ cancelled: Bool) {
     erasing.cursor.isHidden = true
-    defer { pages?.tiles.onScreenOnly = false }
+    var erased = false
+    defer {
+      pages?.tiles.onScreenOnly = false
+      parent.onErase(.ended(erased: erased))
+    }
     guard erasing.sweep != nil else { return }
     let t0 = CACurrentMediaTime()
     defer { FrameMeter.shared.noteWork("erase end", since: t0) }
@@ -302,6 +307,7 @@ extension NoteCanvas.Coordinator {
       pages?.tiles.unhideWhenShown()
       return
     }
+    erased = true
     finishFillErase(sweep.rubbed, from: sweep.before.fills)
     regroupFills(after: sweep)
     record(sweep.before)

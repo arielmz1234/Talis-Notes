@@ -13,6 +13,8 @@ final class StrokeWatcher: UIGestureRecognizer {
   /// which may wait for it to fail, goes ahead).
   var accepts: (UITouch) -> Bool = { _ in true }
   private weak var tracked: UITouch?
+  /// A touch is being followed now.
+  var following: Bool { tracked != nil }
 
   override init(target: Any?, action: Selector?) {
     super.init(target: target, action: action)

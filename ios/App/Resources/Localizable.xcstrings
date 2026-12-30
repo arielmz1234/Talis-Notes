@@ -5290,6 +5290,47 @@
         }
       }
     },
+    "colour_code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colour code"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código del color"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code de la couleur"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código da cor"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رمز اللون"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "קוד הצבע"
+          }
+        }
+      }
+    },
     "colours": {
       "extractionState": "manual",
       "localizations": {
@@ -33375,6 +33416,211 @@
         }
       }
     },
+    "switch_back_after_erasing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch back after erasing"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver tras borrar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revenir après la gomme"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar depois de apagar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الرجوع بعد المسح"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "חזרה לכלי אחרי מחיקה"
+          }
+        }
+      }
+    },
+    "switch_back_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When a double-tap or squeeze of Apple Pencil picks the eraser, the app notices when you're done. About a second after you stop erasing, the tool you had before is back: your pen, shapes, lasso or any other."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando eliges el borrador tocando dos veces o apretando el Apple Pencil, la app nota cuándo has terminado. Alrededor de un segundo después de dejar de borrar, vuelve la herramienta que tenías antes: el lápiz, las formas, el lazo o cualquier otra."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand vous prenez la gomme en touchant deux fois ou en pressant l'Apple Pencil, l'app remarque que vous avez fini. Environ une seconde après le dernier coup de gomme, l'outil d'avant revient : le stylo, les formes, le lasso ou un autre."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando você escolhe a borracha tocando duas vezes ou apertando o Apple Pencil, o app percebe quando você terminou. Cerca de um segundo depois de parar de apagar, a ferramenta de antes volta: a caneta, as formas, o laço ou qualquer outra."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عندما تختار الممحاة بالنقر مرتين على Apple Pencil أو بالضغط عليه، يلاحظ التطبيق أنك انتهيت. بعد نحو ثانية من توقفك عن المسح، تعود الأداة السابقة: القلم أو الأشكال أو اللاسو أو غيرها."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כשבוחרים במחק בהקשה כפולה על Apple Pencil או בלחיצה עליו, האפליקציה מבינה מתי סיימת. בערך שנייה אחרי שמפסיקים למחוק, הכלי הקודם חוזר: העט, הצורות, הלאסו או כל כלי אחר."
+          }
+        }
+      }
+    },
+    "switch_back_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The eraser puts itself away"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El borrador se guarda solo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La gomme se range toute seule"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A borracha se guarda sozinha"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الممحاة تعود إلى مكانها وحدها"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "המחק חוזר למקום לבד"
+          }
+        }
+      }
+    },
+    "switch_back_tour": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once you've double-tapped or squeezed Apple Pencil in a notebook, its ⋯ menu has Switch back after erasing. Turn it on, and about a second after you stop erasing, the tool you had before is back by itself."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Después de tocar dos veces o apretar el Apple Pencil en un cuaderno, su menú ⋯ incluye Volver tras borrar. Actívalo y, alrededor de un segundo después de dejar de borrar, la herramienta de antes vuelve sola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une fois que vous avez touché deux fois ou pressé l'Apple Pencil dans un carnet, son menu ⋯ propose Revenir après la gomme. Activez-le, et environ une seconde après le dernier coup de gomme, l'outil d'avant revient tout seul."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois que você toca duas vezes ou aperta o Apple Pencil em um caderno, o menu ⋯ mostra Voltar depois de apagar. Ative e, cerca de um segundo depois de parar de apagar, a ferramenta de antes volta sozinha."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بعد أن تنقر مرتين على Apple Pencil أو تضغط عليه في دفتر، يظهر في قائمته ⋯ خيار «الرجوع بعد المسح». فعّله، وبعد نحو ثانية من توقفك عن المسح تعود الأداة السابقة وحدها."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אחרי הקשה כפולה או לחיצה על Apple Pencil בתוך מחברת, מופיעה בתפריט ⋯ שלה האפשרות \"חזרה לכלי אחרי מחיקה\". מפעילים אותה, ובערך שנייה אחרי שמפסיקים למחוק, הכלי הקודם חוזר לבד."
+          }
+        }
+      }
+    },
+    "switch_back_where": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You'll also find it in a notebook's ⋯ menu, once you've double-tapped or squeezed Apple Pencil there."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También está en el menú ⋯ de los cuadernos, una vez que toques dos veces o aprietes allí el Apple Pencil."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous le trouverez aussi dans le menu ⋯ d'un carnet, une fois que vous y aurez touché deux fois ou pressé l'Apple Pencil."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Também fica no menu ⋯ do caderno, depois que você tocar duas vezes ou apertar o Apple Pencil nele."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ستجده أيضًا في القائمة ⋯ داخل الدفتر، بعد أن تنقر مرتين على Apple Pencil أو تضغط عليه هناك."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "האפשרות נמצאת גם בתפריט ⋯ של המחברת, אחרי הקשה כפולה או לחיצה ראשונה על Apple Pencil בתוכה."
+          }
+        }
+      }
+    },
     "sync_n_brought_back": {
       "extractionState": "manual",
       "localizations": {
@@ -39316,6 +39562,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "ברוכים הבאים ל-Tali's Notes"
+          }
+        }
+      }
+    },
+    "whats_new": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What's new"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novedades"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouveautés"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novidades"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ما الجديد"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מה חדש"
           }
         }
       }

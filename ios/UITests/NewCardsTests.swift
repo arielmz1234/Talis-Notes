@@ -46,6 +46,49 @@ final class NewCardsTests: ShotCase {
     shot("welcome-file-save-screen")
   }
 
+  /// What's new on an iPad: turned on there, it's on in a notebook's ⋯ menu; off again, the menu goes
+  /// back to offering it only once the Pencil was double-tapped or squeezed.
+  func testWhatsNew() {
+    guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+    for look in looks {
+      for way in [UIDeviceOrientation.landscapeLeft, .portrait] {
+        XCUIDevice.shared.orientation = way
+        let app = launch(["-whatsNew"] + look.args)
+        let done = app.buttons["whats-new-done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 8), "\(look.name): what's new")
+        Thread.sleep(forTimeInterval: 3)
+        assertAllOnScreen(app, "\(look.name) what's new")
+        shot("whats-new-\(look.name)-\(way == .portrait ? "upright" : "wide")")
+        app.terminate()
+      }
+    }
+    XCUIDevice.shared.orientation = .landscapeLeft
+    let app = launch(["-whatsNew"] + looks[0].args)
+    let toggle = app.switches["whats-new-switch-back"].firstMatch
+    XCTAssertTrue(toggle.waitForExistence(timeout: 8))
+    XCTAssertEqual(toggle.value as? String, "0", "off at first")
+    toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    settle()
+    XCTAssertEqual(toggle.value as? String, "1")
+    shot("whats-new-on")
+    app.buttons["whats-new-done"].firstMatch.tap()
+    settle()
+    app.buttons["add"].firstMatch.tap()
+    settle()
+    app.buttons["add-notebook"].firstMatch.tap()
+    settle()
+    app.buttons["create"].firstMatch.tap()
+    settle()
+    app.buttons["more"].firstMatch.tap()
+    settle()
+    let row = app.buttons["switch-back"].firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 3), "the ⋯ menu has it")
+    shot("whats-new-in-the-menu")
+    row.tap()
+    settle()
+    shot("whats-new-menu-off")
+  }
+
   /// The system's save screen, which can take a while to come up on CI's machines.
   private func saveScreen(_ app: XCUIApplication) -> Bool {
     let words = NSPredicate(format: "label IN %@", ["Save", "Move", "Export"])
