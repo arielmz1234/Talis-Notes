@@ -14,9 +14,10 @@ final class SwitchBack {
   /// The setting, app-wide: off until she turns it on, in the ⋯ menu or the what's new card.
   nonisolated static let key = "eraserSwitchesBack"
 
-  /// An iPad's ⋯ menu offers it once a double-tap or squeeze was used here, or while it's on.
+  /// An iPad's ⋯ menu offers it once a double-tap or squeeze was used here, or it was ever turned on
+  /// (turned off again there, its row stays to turn it back on).
   static var offered: Bool {
-    UIDevice.current.userInterfaceIdiom == .pad && (PencilGestureSeen.yes || UserDefaults.standard.bool(forKey: key))
+    UIDevice.current.userInterfaceIdiom == .pad && (PencilGestureSeen.yes || UserDefaults.standard.object(forKey: key) != nil)
   }
 
   private var rules = EraserReturn()

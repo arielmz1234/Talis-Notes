@@ -310,5 +310,7 @@ final class PencilSettingsTests: XCTestCase {
     UserDefaults.standard.removeObject(forKey: PencilGestureSeen.key)
     UserDefaults.standard.set(true, forKey: SwitchBack.key)
     XCTAssertTrue(SwitchBack.offered, "turned on in the what's new card")
+    UserDefaults.standard.set(false, forKey: SwitchBack.key)
+    XCTAssertTrue(SwitchBack.offered, "turned off, it can be turned on again")
   }
 }

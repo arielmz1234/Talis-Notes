@@ -63,8 +63,8 @@ final class NewCardsTests: ShotCase {
     }
   }
 
-  /// Its switch: turned on there, it's on in a notebook's ⋯ menu; off again, the menu goes back to
-  /// offering it only once the Pencil was double-tapped or squeezed.
+  /// Its switch: turned on there, it's on in a notebook's ⋯ menu; off again, its row stays there to
+  /// turn it back on.
   func testWhatsNewSwitch() {
     guard UIDevice.current.userInterfaceIdiom == .pad else { return }
     XCUIDevice.shared.orientation = .landscapeLeft
@@ -91,6 +91,7 @@ final class NewCardsTests: ShotCase {
     shot("whats-new-in-the-menu")
     row.tap()
     settle()
+    XCTAssertTrue(row.exists, "turned off, it stays in the menu")
     shot("whats-new-menu-off")
   }
 
