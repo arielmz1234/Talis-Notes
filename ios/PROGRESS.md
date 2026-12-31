@@ -14,7 +14,7 @@ What it does is item 170 in [`../CLAUDE.md`](../CLAUDE.md). How:
   `SwitchBack` keeps the time; the canvas only says when the eraser lands and lifts (`onErase`).
 - **Tests**: `AppTests/PencilSettingsTests` opens a real notebook and hands the canvas each `UIPencilPreferredAction`, from every
   tool, with the Pencil on the page, a menu open and view only. A simulator has no Pencil, so the double-tap and squeeze
-  themselves are only tried on a real iPad. `NewCardsTests/testWhatsNew` (`-whatsNew` shows the card), `PenTests/testColourCode`.
+  themselves are only tried on a real iPad. `NewCardsTests/testWhatsNew` (`-whatsNew` shows the card), `testWhatsNewComesOnce` (a real start), `PenTests/testColourCode`.
 
 ## 23 Dec 2026, night: big notebooks are quicker to work in (2.1.9)
 

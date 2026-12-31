@@ -63,6 +63,44 @@ final class NewCardsTests: ShotCase {
     }
   }
 
+  /// It comes by itself, as for a real person (without `-uitest`, on the app's own notes): once after an
+  /// update, and never for someone new.
+  func testWhatsNewComesOnce() {
+    guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+    XCUIDevice.shared.orientation = .landscapeLeft
+    // Leaves no "closed unexpectedly" behind from the tests before: that card would come first.
+    leave(launch())
+    // What an older version had written down: the first cards seen, nothing of this one.
+    let before = ["-tourSeen", "YES", "-seenTips", "(\"welcome-restore\")"]
+    XCTAssertFalse(comes(before, "whats-new-someone-new"), "someone new, with nothing in the library: nothing is new")
+    XCTAssertFalse(comes(["-tourSeen", "YES", "-seed"], "whats-new-new-later"), "nor later, once they have notebooks")
+    XCTAssertTrue(comes(before, "whats-new-after-the-update"), "notebooks from before the update: it comes by itself")
+    XCTAssertFalse(comes(["-tourSeen", "YES"], "whats-new-next-time"), "and never again")
+  }
+
+  /// Opens the app as a person does; whether what's new came. Closes it with Done, then leaves the app.
+  private func comes(_ args: [String], _ name: String) -> Bool {
+    let app = XCUIApplication()
+    app.launchArguments = args + ["-AppleLanguages", "(en)"]
+    app.launch()
+    XCTAssertTrue(app.buttons["add"].firstMatch.waitForExistence(timeout: 20), "\(name): the library")
+    let done = app.buttons["whats-new-done"].firstMatch, came = done.waitForExistence(timeout: 8)
+    shot(name)
+    if came {
+      done.tap()
+      settle()
+      XCTAssertFalse(done.exists, "Done closes it")
+    }
+    leave(app)
+    return came
+  }
+
+  private func leave(_ app: XCUIApplication) {
+    XCUIDevice.shared.press(.home)
+    Thread.sleep(forTimeInterval: 2)
+    app.terminate()
+  }
+
   /// Its switch: turned on there, it's on in a notebook's ⋯ menu; off again, its row stays there to
   /// turn it back on.
   func testWhatsNewSwitch() {
