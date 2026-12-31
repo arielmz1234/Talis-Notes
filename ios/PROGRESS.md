@@ -1,6 +1,6 @@
 # Progress
 
-## 30 Dec 2026: a colour's code, and an eraser that puts itself away (not yet in a release)
+## 30 Dec 2026: a colour's code, and an eraser that puts itself away (2.1.11)
 
 What it does is item 170 in [`../CLAUDE.md`](../CLAUDE.md). How:
 
