@@ -308,7 +308,7 @@ struct ColourPicker: View {
         .layoutPriority(1)
         .accessibilityIdentifier("save-colour")
       }
-      .background(WholeWhileTyping(typing: typing))
+      .background(ShownWhole(typing: typing))
     }
     // Another colour picked beside it (the palette, another pen): it shows that one.
     .onChange(of: initial) { _, colour in

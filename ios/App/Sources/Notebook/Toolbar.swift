@@ -604,12 +604,9 @@ struct ToolPanel<Content: View>: View {
   var body: some View {
     ViewThatFits(in: .vertical) {
       column
-      ScrollViewReader { proxy in
-        ScrollView { column.padding(.bottom, 20) }
-          .scrollIndicators(.hidden)
-          .environment(\.showInPanel) { id in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .bottom) } }
-          .modifier(PanelEdge(belly: c.cloudBelly))
-      }
+      ScrollView { column.padding(.bottom, 20) }
+        .scrollIndicators(.hidden)
+        .modifier(PanelEdge(belly: c.cloudBelly))
     }
     // Its own width, or less on a phone so it never runs off the screen.
     .frame(maxWidth: width, alignment: .leading)
@@ -627,18 +624,14 @@ struct ToolPanel<Content: View>: View {
   private var column: some View { VStack(alignment: .leading, spacing: 0) { content } }
 }
 
-extension EnvironmentValues {
-  /// Scrolls a panel that doesn't fit so the part with this id shows.
-  @Entry var showInPanel: (String) -> Void = { _ in }
-}
-
 /// A tool's panel as the place things in it are measured in.
 enum PanelSpace { static let name = "panel" }
 
-/// Behind a row with a field in it: while it's typed in, all of the row shows. As the keyboard comes and
-/// goes, the system scrolls the panel for the field's letters alone, which cut the row in half; any
-/// scrolling but her own is put right here.
-struct WholeWhileTyping: UIViewRepresentable {
+/// Behind the last row of something added to an open panel (the colour picker), with a field in it. All of
+/// the row shows as it's added (below the fold of a panel that scrolls, it would look as if nothing had
+/// happened), and while it's typed in: as the keyboard comes and goes, the system scrolls the panel for
+/// the field's letters alone, which cut the row in half. Any scrolling but her own is put right here.
+struct ShownWhole: UIViewRepresentable {
   var typing: Bool
 
   func makeUIView(context: Context) -> Row { Row() }
@@ -651,13 +644,12 @@ struct WholeWhileTyping: UIViewRepresentable {
     private weak var scroll: UIScrollView?
     private var watching: [NSKeyValueObservation] = []
     private var asked = false
-    /// The keyboard's going scrolls it once more, after she's done.
+    /// The panel is still growing as the row is added, and the keyboard's going scrolls it once more after she's done.
     private var until: CFTimeInterval = 0
     var typing = false {
       didSet {
         guard typing != oldValue else { return }
-        if !typing { until = CACurrentMediaTime() + 1 }
-        ask()
+        askForAWhile()
       }
     }
 
@@ -678,7 +670,17 @@ struct WholeWhileTyping: UIViewRepresentable {
       watching = [
         scroll.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.ask() } },
         scroll.observe(\.bounds) { [weak self] _, _ in MainActor.assumeIsolated { self?.ask() } },
+        scroll.observe(\.contentSize) { [weak self] _, _ in MainActor.assumeIsolated { self?.ask() } },
       ]
+      askForAWhile()
+    }
+
+    /// Its place can still change with nothing scrolling.
+    private func askForAWhile() {
+      until = CACurrentMediaTime() + 1
+      for wait in [0, 0.06, 0.2, 0.4, 0.7] {
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.ask() }
+      }
     }
 
     /// After this pass of layout, once however often it's asked for.
@@ -692,26 +694,16 @@ struct WholeWhileTyping: UIViewRepresentable {
     }
 
     private func showAll() {
-      guard let scroll, !scroll.isTracking, !scroll.isDecelerating else { return }
+      guard let scroll, bounds.height > 0 else { return }
+      // Hers to scroll.
+      if scroll.isTracking || scroll.isDecelerating {
+        if scroll.isDragging { until = 0 }
+        return
+      }
       let row = convert(bounds, to: scroll).insetBy(dx: 0, dy: -Self.gap), seen = scroll.bounds
       let by = row.maxY > seen.maxY ? row.maxY - seen.maxY : min(0, row.minY - seen.minY)
       guard abs(by) > 0.5, row.height < seen.height else { return }
       UIView.animate(withDuration: 0.2) { scroll.contentOffset.y += by }
-    }
-  }
-}
-
-/// Something added to a panel after it opened (the colour picker) comes into view by itself:
-/// below the fold of a panel that scrolls, it would look as if nothing had happened.
-struct ShownWhenAdded: ViewModifier {
-  var id: String
-  @Environment(\.showInPanel) private var show
-
-  func body(content: Content) -> some View {
-    // After this pass of layout: the panel hasn't grown to hold it yet when it first appears.
-    content.id(id).task {
-      try? await Task.sleep(for: .milliseconds(60))
-      show(id)
     }
   }
 }
@@ -802,7 +794,6 @@ struct PenPanel: View {
             withAnimation(.easeOut(duration: 0.18)) { pickingColour = false }
           }
         )
-        .modifier(ShownWhenAdded(id: "colour-picker"))
       }
       Spacer().frame(height: 10)
       // What the eraser and lasso take is set in their own panels; this pen's own trick is circling to select.
