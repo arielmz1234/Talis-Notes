@@ -6,7 +6,10 @@ What it does is item 170 in [`../CLAUDE.md`](../CLAUDE.md). How:
 
 - **The code** (`ColourCodeField` in `PenColours.swift`): the notebook ignores the keyboard while the pen panel is open and no
   card is; the panel goes up by itself instead (`ToolPanel.lift`, worked out from where the field and the keyboard are). With the keyboard taking its room,
-  `ViewThatFits` made the panel anew and the field lost the keyboard.
+  `ViewThatFits` made the panel anew and the field lost the keyboard. `ShownWhole` scrolls the panel so the picker's last row
+  shows whole, as it's added and while it's typed in. Letters that aren't a code's leave the field at once (`keepCode`): left to
+  the view's next pass, the letter typed after one was lost (`AppTests/ColourCodeTests`).
+- **Remove colour** points at the colour that was held (it pointed at the first one).
 - **Switch back after erasing**: the rules are `EraserReturn` (TaliCore, times come in, so they're tested without waiting);
   `SwitchBack` keeps the time; the canvas only says when the eraser lands and lifts (`onErase`).
 - **Tests**: `AppTests/PencilSettingsTests` opens a real notebook and hands the canvas each `UIPencilPreferredAction`, from every

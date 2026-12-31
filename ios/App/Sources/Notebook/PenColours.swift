@@ -91,13 +91,7 @@ struct ReorderableColors: View {
         let home = CGPoint(x: CGFloat(layout.colors[i].x), y: CGFloat(layout.colors[i].y))
         let chosen = color | 0xFF00_0000 == selected | 0xFF00_0000
         ColorDotFace(color: Color(argb: color), selected: chosen)
-          .scaleEffect(lifted ? 1.18 : 1)
-          .offset(x: lifted ? dragAt.x - Self.dot / 2 : home.x, y: lifted ? dragAt.y - Self.dot / 2 : home.y)
-          .zIndex(lifted ? 1 : 0)
-          .animation(lifted || !settled ? nil : .spring(response: 0.28, dampingFraction: 0.82), value: home)
-          .animation(.easeOut(duration: 0.16), value: lifted)
-          .onTapGesture { onPick(color) }
-          .gesture(holdAndDrag(color, home: home, layout: layout))
+          // Before it's moved to its place: after, it pointed at the first colour whichever was held.
           .popover(isPresented: Binding(get: { removeTarget == color }, set: { if !$0 { removeTarget = nil } })) {
             Button(L("remove_colour")) {
               removeTarget = nil
@@ -108,6 +102,13 @@ struct ReorderableColors: View {
             .presentationCompactAdaptation(.popover)
             .popoverSurface(c.surface, dark: c.isDark)
           }
+          .scaleEffect(lifted ? 1.18 : 1)
+          .offset(x: lifted ? dragAt.x - Self.dot / 2 : home.x, y: lifted ? dragAt.y - Self.dot / 2 : home.y)
+          .zIndex(lifted ? 1 : 0)
+          .animation(lifted || !settled ? nil : .spring(response: 0.28, dampingFraction: 0.82), value: home)
+          .animation(.easeOut(duration: 0.16), value: lifted)
+          .onTapGesture { onPick(color) }
+          .gesture(holdAndDrag(color, home: home, layout: layout))
           .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
           .accessibilityLabel(L("colour"))
           .accessibilityIdentifier(String(format: "colour-%06X", color & 0xFF_FFFF))
@@ -376,9 +377,24 @@ struct ColourCodeField: View {
     }
     .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
       guard let field = note.object as? UITextField, field.text == text else { return }
+      // Named, so opening it again puts this in the place of the last one.
+      field.addAction(UIAction(identifier: .init("colour-code")) { act in if let f = act.sender as? UITextField { keepCode(f) } }, for: .editingChanged)
       // After the tap that opened it, which would put the cursor at its end.
       DispatchQueue.main.async { if typing.wrappedValue { field.selectAll(nil) } }
     }
+  }
+
+  /// What isn't a code's goes from the field at once: taken out in the next pass of the view (`onChange`),
+  /// a character typed right after it was lost ("#1" quickly left nothing).
+  private func keepCode(_ field: UITextField) {
+    guard field.markedTextRange == nil, let now = field.text else { return }
+    let kept = ColourCode.typed(now)
+    guard kept != now else { return }
+    let before = field.selectedTextRange.map { field.offset(from: field.beginningOfDocument, to: $0.start) } ?? now.count
+    let at = min(kept.count, ColourCode.typed(String(now.prefix(before))).count)
+    field.text = kept
+    if let place = field.position(from: field.beginningOfDocument, offset: at) { field.selectedTextRange = field.textRange(from: place, to: place) }
+    text = kept
   }
 }
 
